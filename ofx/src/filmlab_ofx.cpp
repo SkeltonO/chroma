@@ -118,6 +118,8 @@ static const char *P_WRAP_R = "lightWrapColourR";
 static const char *P_WRAP_G = "lightWrapColourG";
 static const char *P_WRAP_B = "lightWrapColourB";
 static const char *P_HAL_GAUGE = "halationGauge";
+static const char *P_PRT_BLEACH = "prtBleach";
+static const char *P_TEX_FORMAT = "textureFormat";
 static const char *P_TEX_SYNC = "textureSync";
 static const char *P_PRH_ON = "prtHalationOn";
 static const char *P_PRH_AMT = "prtHalationAmount";
@@ -347,6 +349,8 @@ static const Hint kHints[] = {
     {P_PRH_WR, "Print bleed weight, red."},
     {P_PRH_WG, "Print bleed weight, green."},
     {P_PRH_WB, "Print bleed weight, blue."},
+    {P_PRT_BLEACH, "Bleach bypass on the print: retained silver replaces dye, so the print greys and firms. The negative has its own, on the Film Development page."},
+    {P_TEX_FORMAT, "Gauge for the whole texture module: 65 / 35 / 16mm seeds grain, halation and MTF together, because a smaller gauge is grainier, softer and blooms more. Per-subsystem gauges still override it."},
     {P_PRG_ON, "Grain in the print, laid on after the print curve."},
     {P_PRG_AMT, "Print grain strength at mid density."},
     {P_PRG_SIZE, "Print grain clump size."},
@@ -506,6 +510,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
     defineInt(set, P_SEED, "Neg seed", 0, 0, 999);
 
+    defineChoice(set, P_TEX_FORMAT, "Texture format", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineDouble(set, P_PRT_BLEACH, "Print bleach bypass", 0.0, 0.0, 1.0, 0.01);
+
     // --- Textures, block 2: the print. Same five shapes as the negative's,
     // which is what makes Sync a straight copy.
     defineBool(set, P_PRH_ON, "Print halation on", 1);
@@ -571,7 +579,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     // repeated here - a control belongs to exactly one page.
     std::vector<const char *> printPage = {P_CONTRAST, P_PR_R, P_PR_G, P_PR_B};
     std::vector<const char *> texPage = {
-        P_TEX_SYNC,
+        P_TEX_FORMAT, P_TEX_SYNC,
         // block 1: the negative
         P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
         P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B,
@@ -579,6 +587,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         P_MTF_A, P_MTF_S, P_MTF_R, P_ANTIHAL,
         // block 2: the print
         P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
+        P_PRT_BLEACH,
         P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_COL, P_PRG_SEED,
         P_PMTF_A, P_PMTF_S, P_PMTF_R,
     };
@@ -844,6 +853,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.prtHalationWeights[0] = valueOf(set, P_PRH_WR, 1.0f);
     p.prtHalationWeights[1] = valueOf(set, P_PRH_WG, 0.55f);
     p.prtHalationWeights[2] = valueOf(set, P_PRH_WB, 0.25f);
+    p.prtBleach = valueOf(set, P_PRT_BLEACH, 0.0f);
     p.prtGrain = prtGrainOn ? valueOf(set, P_PRG_AMT, 0.2f) : 0.0f;
     p.prtGrainSize = valueOf(set, P_PRG_SIZE, 0.8f);
     p.prtGrainDensity = valueOf(set, P_PRG_DENS, 1.0f);
@@ -1051,6 +1061,36 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         setIfExists(set, P_GR_AMT, amounts[gauge]);
                         setIfExists(set, P_GR_ON, 1);
                     }
+                } else if (std::strcmp(name, P_TEX_FORMAT) == 0) {
+                    // one gauge for the whole texture module: smaller gauge is
+                    // grainier, softer and blooms more, so all three move as a set
+                    const int fmt = intOf(set, P_TEX_FORMAT, 0);
+                    const double grainSize[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double grainAmt[4] = {0.20, 0.07, 0.20, 0.45};
+                    const double halRadius[4] = {9.0, 5.0, 9.0, 16.0};
+                    const double halAmt[4] = {0.30, 0.15, 0.30, 0.55};
+                    const double mtfSoft[4] = {0.30, 0.15, 0.30, 0.55};
+                    const double mtfAcut[4] = {0.45, 0.30, 0.45, 0.60};
+                    if (fmt > 0) {
+                        for (int side = 0; side < 2; ++side) {
+                            const char *gsize = side ? P_PRG_SIZE : P_GR_SIZE;
+                            const char *gamt = side ? P_PRG_AMT : P_GR_AMT;
+                            const char *hrad = side ? P_PRH_RAD : P_HAL_RAD;
+                            const char *hamt = side ? P_PRH_AMT : P_HAL_AMT;
+                            const char *msoft = side ? P_PMTF_S : P_MTF_S;
+                            const char *macut = side ? P_PMTF_A : P_MTF_A;
+                            const char *gon = side ? P_PRG_ON : P_GR_ON;
+                            const char *hon = side ? P_PRH_ON : P_HAL_ON;
+                            setIfExists(set, gsize, grainSize[fmt]);
+                            setIfExists(set, gamt, grainAmt[fmt]);
+                            setIfExists(set, gon, 1);
+                            setIfExists(set, hrad, halRadius[fmt]);
+                            setIfExists(set, hamt, halAmt[fmt]);
+                            setIfExists(set, hon, 1);
+                            setIfExists(set, msoft, mtfSoft[fmt]);
+                            setIfExists(set, macut, mtfAcut[fmt]);
+                        }
+                    }
                 } else if (std::strcmp(name, P_HAL_GAUGE) == 0) {
                     // radius and strength move together, as they do on real stock
                     const int gauge = intOf(set, P_HAL_GAUGE, 0);
@@ -1111,9 +1151,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 3, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 3, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 3, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 4, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 4, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 4, setHost, entryLab},
 };
 
 extern "C" {

@@ -71,6 +71,17 @@ class TestLookDocument(unittest.TestCase):
         kwargs = look_mod.chain_kwargs(look)
         self.assertEqual(kwargs["grain_amount"], 0.0)
 
+    def test_print_bleach_travels_in_the_print_stage(self):
+        look = look_mod.from_stock("portra400")
+        look["stages"]["print"]["bleach"] = 0.6
+        self.assertEqual(look_mod.chain_kwargs(look)["prt_bleach"], 0.6)
+        del look["stages"]["print"]["bleach"]
+        self.assertEqual(look_mod.chain_kwargs(look)["prt_bleach"], 0.0)
+        look["stages"]["print"]["bleach"] = 9
+        with self.assertRaises(ValueError) as ctx:
+            look_mod.validate(look)
+        self.assertIn("stages.print.bleach", str(ctx.exception))
+
     def test_input_transfer_travels_in_the_look(self):
         look = look_mod.from_stock("portra400")
         for transfer in ("srgb", "linear", "acescct", "davinci_intermediate"):

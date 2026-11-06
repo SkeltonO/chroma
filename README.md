@@ -200,9 +200,9 @@ to their defaults.
 | **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
 | **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode, camera filter, scene and stock range, rescale pivot, test pattern |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
-| **Print** | Print contrast, printer lights R/G/B |
+| **Print** | Print contrast, printer lights R/G/B, print bleach bypass |
 | **Printer calibration** (Quick Processing) | Calibration R/G/B, lamp ceiling, ceiling softness |
-| **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |
+| **Textures** | Texture format (65/35/16, seeds all three), sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's halation, gauge, grain, bleach bypass and MTF |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12
 stop**, and because more light means more print exposure, *lower prints

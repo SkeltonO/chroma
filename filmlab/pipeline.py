@@ -488,6 +488,7 @@ def chain(
     print_density_trim=0.0,
     printer_points=None,
     printer_cal=None,
+    prt_bleach=0.0,
     lamp_ceiling=50.0,
     ceiling_softness=0.5,
     screen_base=None,
@@ -579,6 +580,8 @@ def chain(
     print_density_trim  shifts the aim print density, exposing the print up/down
     printer_points lab printer points per channel, 25 = neutral, 1 point = 1/12 stop
     printer_cal    calibration offsets riding on top, same units and convention
+    prt_bleach     bleach bypass on the print: retained silver in the print stock,
+                   which greys it and firms it the way the negative's does
     lamp_ceiling   how far one printer valve can open before the light rolls back
                    toward white, in printer points (50 = full open, 25 = pinned at
                    neutral). One lamp split three ways, as a real printer is
@@ -789,6 +792,9 @@ def chain(
         + np.asarray(stock.get("print_balance", (0.0, 0.0, 0.0)), dtype=np.float64)
     )
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
+    # retained silver in the print: the same mechanism as the negative's bypass,
+    # applied to print density, so the print greys and firms rather than the neg
+    d_print = bleach_bypass(d_print, prt_bleach)
 
     # print grain, in the print's own density. Sync on means one texture set:
     # the negative's, which is what this engine did before 3.0.

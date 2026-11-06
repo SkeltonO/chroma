@@ -130,6 +130,7 @@ class TestEveryControlMovesThePicture(unittest.TestCase):
         ("chroma expansion", dict(chroma_expansion=0.0), dict(chroma_expansion=0.4)),
         ("highlight softness", dict(highlight_softness=0.0), dict(highlight_softness=0.6)),
         ("look amount", dict(amount=1.0), dict(amount=0.5)),
+        ("print bleach", dict(prt_bleach=0.0), dict(prt_bleach=0.7)),
         ("print grain", dict(texture_sync=False, prt_grain_amount=0.0),
          dict(texture_sync=False, prt_grain_amount=0.5)),
         ("print halation", dict(texture_sync=False, prt_halation_amount=0.0),
@@ -213,6 +214,11 @@ class TestDocumentedDirections(unittest.TestCase):
 
     def test_contrast_steepens_the_ramp(self):
         self.assertGreater(_span(_render(contrast=1.4)), _span(_render(contrast=1.0)))
+
+    def test_print_bleach_greys_the_print(self):
+        """Retained silver in the print, not the negative: the picture loses dye
+        separation the same way, which is why Genesis offers it on both stages."""
+        self.assertLess(_chroma(_render(prt_bleach=0.8)), _chroma(_render(prt_bleach=0.0)))
 
     def test_bleach_desaturates(self):
         self.assertLess(_chroma(_render(bleach=0.8)), _chroma(_render(bleach=0.0)))

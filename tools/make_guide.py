@@ -107,7 +107,9 @@ BLOCKS = [
           "the base fog, because that is what more time in the developer does."),
     ("h2", "Bleach bypass"),
     ("p", "Retained silver replaces dye, so the three layers pull toward a common density and the "
-          "image goes neutral and firm. Silver tone tints that retained silver warm or cool."),
+          "image goes neutral and firm. Silver tone tints that retained silver warm or cool. The print "
+          "has its own bleach bypass, because real labs bleached both stages and the print's silver is "
+          "a different look from the negative's."),
     ("h2", "Halation, on each side of the film"),
     ("p", "Light scatters in the base and re-exposes the emulsion around a highlight. Red carries "
           "furthest because it penetrates deepest. The weights let you change that balance; the "

@@ -18,7 +18,8 @@
         0.0,
         -0.05
       ],
-      "power": 0.0
+      "power": 0.0,
+      "bleach": 0.0
     }
   },
   "textures": {

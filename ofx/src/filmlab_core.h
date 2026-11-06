@@ -223,6 +223,7 @@ struct Params {
     // ---- print texture group. The negative's set is the block above, under the
     // names it has always had; the print gets its own, and `textureSync` (the
     // default) means one texture set, applied in the negative.
+    float prtBleach;              // retained silver in the print
     float prtGrain;               // in print density
     float prtGrainSize;           // unused per-pixel, like grainSize
     float prtGrainDensity;
@@ -278,6 +279,7 @@ inline Params defaultParams() {
     p.chromaExpansion = 0.0f;
     // print texture off until asked for, so a caller that ignores the new fields
     // renders exactly what it rendered before 3.0
+    p.prtBleach = 0.0f;
     p.prtGrain = 0.0f;
     p.prtGrainSize = 0.8f;
     p.prtGrainDensity = 1.0f;
@@ -565,6 +567,17 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
         dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
+    }
+
+    // retained silver in the print, before grain: it replaces dye with a
+    // broadband density, so it greys and firms the print
+    if (p.prtBleach > 0.0f) {
+        const float lumaP = (dp[0] + dp[1] + dp[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            float per = p.prtBleach;
+            per = per < 0.0f ? 0.0f : (per > 1.0f ? 1.0f : per);
+            dp[i] = lumaP + (dp[i] - lumaP) * (1.0f - per);
+        }
     }
 
     // Print grain, in the print's own density, from its own seed. It belongs in

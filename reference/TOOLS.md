@@ -485,3 +485,50 @@ base (Theater Screen Sim) 0.040.
 Ours start elsewhere on purpose (halation threshold 0.55, boosts 1/0.55/0.25),
 because they are set against our stock table rather than theirs. Adopting their
 numbers wholesale would be copying a look, not a model.
+
+## Genesis — the publisher's page (read 2026-11-06)
+
+`cullenkellycolor.com/genesis`. Marketing, not documentation: no control table,
+no ranges. It is still worth recording because it states the processes the tool
+is built from, and two of them settle our own gaps.
+
+**What it claims** (their words, condensed): 42 negative and 13 print stocks,
+"each modeled from the original design intent"; processes are Printer Points,
+Push/Pull, **Bleach Bypass on both the negative and the print**, Interlayer,
+Neutralize Curves, Grain (credited to Steve Yedlin, ASC, gauges 8/16/35/65mm)
+and Halation; LUT export at 33 and 65 points; HDR outputs; "use it with your
+favorite working color space - ACES, RCM, LogC, RED, S-Log3"; and a
+**Texture-only Mode**.
+
+**What it corroborates in ours**
+
+- *Bleach bypass on both stages* - we had it only on the negative until 3.4.0.
+- *Printer points that behave like the lab* - the direction we corrected in
+  3.3.1 (higher point = more light = denser print).
+- *Gauge as a set* - grain, halation and MTF moving together per gauge is what
+  our new texture Format does.
+- *Interlayer* - our `saturation` / Interlayer coupling, same idea.
+
+**What it has that we do not**
+
+1. **Neutralize Curves** - their process for neutralising a stock's cast, next
+   to our printer calibration. Ours works through calibration offsets and a test
+   pattern; theirs is a curve operation.
+2. **Texture-only Mode** - bypass the colour transform and keep grain/halation.
+   We have the inverse (LUT export drops textures); the texture-only case is a
+   genuinely useful split for finishing.
+3. **Camera working spaces** - ACES, RCM, LogC, RED, S-Log3. We decode sRGB,
+   linear, ACEScct and DaVinci Intermediate; the rest need their primaries, not
+   just a transfer function.
+4. **55 stocks** to our 14 negatives and 5 prints. Hard rule: we only model a
+   stock we have a datasheet for (`filmlab/provenance.py`), so this is a
+   coverage gap that closes one sheet at a time, not a coding gap.
+5. **The grain model.** Theirs is a named, film-credited algorithm with gauge
+   structure; ours is density-weighted noise with a colour mix. Ours is honest
+   but simpler.
+6. **8mm gauge**, HDR outputs, 65-point LUTs, PowerGrades.
+
+**What we should not copy**: their grain and halation are third-party credited
+algorithms, and their stock models are their design intent. We read behaviour
+from shipped artifacts and implement our own maths; nothing from this page is
+code, and nothing from it was pasted into the engine.

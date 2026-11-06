@@ -34,6 +34,7 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 14 ACEScct input
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 15 printer points
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 16 lamp ceiling
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 17 print bleach
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -74,6 +75,9 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             break;
         case 11:
             p.processingMode = 2;
+            break;
+        case 17:
+            p.prtBleach = 0.7f;
             break;
         case 16:
             // a hard trim with the lamp pinned: the spill must match the engine
