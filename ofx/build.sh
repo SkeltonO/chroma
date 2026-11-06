@@ -51,6 +51,10 @@ PLIST
 $CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
 "$OUT/test_load" "$BIN"
 
+# bit depth: byte and short must agree with float to within their quantisation
+$CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_depth" ofx/src/test_depth.cpp
+"$OUT/test_depth"
+
 echo
 echo "built $BUNDLE"
 echo

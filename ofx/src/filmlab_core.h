@@ -196,6 +196,33 @@ struct Params {
     float blueYellow;
 };
 
+// A neutral parameter set. Zero-initialising Params is wrong: `amount` would be
+// 0, which makes the chain a passthrough, and printerPoints of 0 is +2 stops.
+inline Params defaultParams() {
+    Params p{};
+    p.contrast = 1.0f;
+    p.amount = 1.0f;
+    p.saturation = 1.0f;
+    p.grainSize = 0.8f;
+    p.grainDensity = 1.0f;
+    p.grainColour = 0.35f;
+    p.wb[0] = p.wb[1] = p.wb[2] = 1.0f;
+    p.printerPoints[0] = p.printerPoints[1] = p.printerPoints[2] = 25.0f;
+    p.printerCal[0] = p.printerCal[1] = p.printerCal[2] = 25.0f;
+    p.conditionPivot = 0.18f;
+    p.mtfRadius = 1.2f;
+    p.highlightSoftness = 0.35f;
+    p.layerGamma[0] = p.layerGamma[1] = p.layerGamma[2] = 1.0f;
+    p.layerDmax[0] = p.layerDmax[1] = p.layerDmax[2] = 1.0f;
+    p.halationWeights[0] = 1.0f;
+    p.halationWeights[1] = 0.55f;
+    p.halationWeights[2] = 0.25f;
+    p.filmFilter[0] = p.filmFilter[1] = p.filmFilter[2] = 1.0f;
+    p.projectorPower = 1.0f;
+    p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;
+    return p;
+}
+
 inline void srgbToLinear(const float *in, float *out, int n) {
     for (int i = 0; i < n; ++i) {
         const float v = in[i];
@@ -229,6 +256,33 @@ inline void softHighlight(float *rgb, float softness) {
     for (int i = 0; i < 3; ++i) {
         rgb[i] += (y - rgb[i]) * k;
         rgb[i] = rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]);
+    }
+}
+
+// ---------------------------------------------------------------- bit depth
+// OFX hands over the host's native depth. Declaring Float/Short/Byte support
+// means all three must be read correctly: a float-only reader turns 8-bit
+// footage into noise, which is most clips on a real timeline.
+
+constexpr int kDepthByte = 1;
+constexpr int kDepthShort = 2;
+constexpr int kDepthFloat = 4;
+
+inline float unpackChan(const char *row, int i, int depth) {
+    if (depth == kDepthByte) return ((const unsigned char *)row)[i] * (1.0f / 255.0f);
+    if (depth == kDepthShort) return ((const unsigned short *)row)[i] * (1.0f / 65535.0f);
+    return ((const float *)row)[i];
+}
+
+inline void packChan(char *row, int i, int depth, float v) {
+    if (depth == kDepthByte) {
+        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        ((unsigned char *)row)[i] = (unsigned char)(v * 255.0f + 0.5f);
+    } else if (depth == kDepthShort) {
+        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        ((unsigned short *)row)[i] = (unsigned short)(v * 65535.0f + 0.5f);
+    } else {
+        ((float *)row)[i] = v;
     }
 }
 

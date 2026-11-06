@@ -190,21 +190,11 @@ static int depthOf(OfxPropertySetHandle image) {
 }
 
 static inline float readChan(const char *row, int i, int depth) {
-    if (depth == 1) return ((const unsigned char *)row)[i] * (1.0f / 255.0f);
-    if (depth == 2) return ((const unsigned short *)row)[i] * (1.0f / 65535.0f);
-    return ((const float *)row)[i];
+    return filmlab::unpackChan(row, i, depth);
 }
 
 static inline void writeChan(char *row, int i, int depth, float v) {
-    if (depth == 1) {
-        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-        ((unsigned char *)row)[i] = (unsigned char)(v * 255.0f + 0.5f);
-    } else if (depth == 2) {
-        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-        ((unsigned short *)row)[i] = (unsigned short)(v * 65535.0f + 0.5f);
-    } else {
-        ((float *)row)[i] = v;
-    }
+    filmlab::packChan(row, i, depth, v);
 }
 
 static int channelsOf(OfxPropertySetHandle image) {

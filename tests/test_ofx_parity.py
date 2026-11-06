@@ -134,3 +134,30 @@ class TestOfxBundle(unittest.TestCase):
                        check=True, capture_output=True)
         after = open(os.path.join(SRC, "stocks_generated.h")).read()
         self.assertEqual(before, after, "stocks_generated.h was stale; rerun tools/gen_stocks.py")
+
+
+class TestBitDepth(unittest.TestCase):
+    """8/16/32-bit: the conversion must be correct, not merely present.
+
+    Compares each depth against the float pipeline fed the same quantised input,
+    so the only difference measured is our packing, not the precision the format
+    already threw away.
+    """
+
+    def test_byte_short_and_float_agree(self):
+        cc = shutil.which("clang++") or shutil.which("c++") or shutil.which("g++")
+        if cc is None:
+            raise unittest.SkipTest("no C++ compiler available")
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "test_depth")
+            build = subprocess.run(
+                [cc, "-std=c++17", "-O2", "-I", SRC, os.path.join(SRC, "test_depth.cpp"),
+                 "-o", exe],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr[-2000:])
+            run = subprocess.run([exe], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("byte", run.stdout)
+        self.assertIn("ok", run.stdout)
+        self.assertNotIn("FAIL", run.stdout)
