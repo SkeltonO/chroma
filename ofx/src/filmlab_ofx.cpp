@@ -292,7 +292,7 @@ static const Hint kHints[] = {
     {P_GR_SIZE, "Grain clump size."},
     {P_GR_DENS, "How much grain follows density. 0 is even, 1 peaks in the mid-tones like film."},
     {P_SEED, "Changes the grain field without changing its statistics."},
-    {P_LINEAR, "On a scene-linear timeline, tick this. On a plain Rec.709 timeline, leave it off."},
+    {P_LINEAR, "What the host is handing over. sRGB for a plain Rec.709 timeline, Scene-linear for a linear one, ACEScct or DaVinci Intermediate on a log timeline - decoded here so no CST node is needed."},
     {P_LS_R, "Trim the red layer's speed against the stock's measured value."},
     {P_LS_G, "Trim the green layer's speed."},
     {P_LS_B, "Trim the blue layer's speed."},
@@ -518,7 +518,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PMTF_A, "Print MTF acutance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_S, "Print MTF softness", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
-    defineBool(set, P_LINEAR, "Input is scene-linear", 0);
+    defineChoice(set, P_LINEAR, "Input transfer", 4,
+                 (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
+                                  "DaVinci Intermediate"});
 
     // PhotoChemist's Input Condition: squeeze the scene into the stock's window
     defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
@@ -744,7 +746,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     const int halationOn = intOf(set, P_HAL_ON, gDepth == 0 ? 1 : 1);
     const int grainOn = intOf(set, P_GR_ON, gDepth == 0 ? 1 : 1);
-    const int linear = intOf(set, P_LINEAR, 0);
+    const int transfer = intOf(set, P_LINEAR, 0);
+    const bool linearTimeline = (transfer == filmlab::kTransferLinear);
     const int testPattern = intOf(set, P_TESTPAT, 0);
 
     filmlab::Params p{};
@@ -920,8 +923,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 const float third = std::max(1.0f, width / 3.0f);
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
-            } else if (!linear) {
-                filmlab::srgbToLinear(rgb, rgb, 3);
+            } else {
+                filmlab::decodeTransfer(rgb, rgb, 3, transfer);
             }
             // the engine folds a mono stock before any texture stage, so the
             // spatial passes below see the folded value
@@ -969,7 +972,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // second pass: the print's own halation needs neighbours, so it runs on the
     // whole frame, and the display tail lives with it
     filmlab::finishFrame(buf, height, width, p, stock,
-                         blended ? &blendSource : nullptr, !linear);
+                         blended ? &blendSource : nullptr, !linearTimeline);
 
     auto write = [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
@@ -1099,9 +1102,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 2, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 2, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 2, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 3, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 3, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 3, setHost, entryLab},
 };
 
 extern "C" {

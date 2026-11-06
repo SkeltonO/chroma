@@ -38,6 +38,48 @@ def linear_to_srgb(v):
     return np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
 
 
+# ---------------------------------------------------------------- input transfers
+#
+# The chain wants scene light. A host may hand over any of these instead, and
+# decoding here saves the user a CST node - the same job Contour's input
+# selector does. DaVinci Intermediate constants are Blackmagic's published pair
+# (a=0.0075, b=7, c=0.07329248, m=10.44426855); ACEScct is ACES S-2016-001.
+
+ACESCCT_BREAK = 0.155251141552511
+ACESCCT_A = 10.5402377416545
+ACESCCT_B = 0.0729055341958355
+ACESCCT_C = 17.52
+ACESCCT_D = 9.72
+
+DI_A = 0.0075
+DI_B = 7.0
+DI_C = 0.07329248
+DI_M = 10.44426855
+DI_BREAK = 0.02740668
+
+TRANSFERS = ("srgb", "linear", "acescct", "davinci_intermediate")
+
+
+def decode_transfer(v, transfer="srgb"):
+    """Scene linear light from the transfer the source was encoded with."""
+    if transfer == "linear":
+        return np.asarray(v, dtype=np.float64)
+    if transfer == "srgb":
+        return srgb_to_linear(v)
+    x = np.maximum(np.asarray(v, dtype=np.float64), 0.0)
+    if transfer == "acescct":
+        with np.errstate(invalid="ignore"):
+            log_branch = (x - ACESCCT_B) / ACESCCT_A
+            lin_branch = np.power(2.0, x * ACESCCT_C - ACESCCT_D)
+        return np.where(x <= ACESCCT_BREAK, log_branch, lin_branch)
+    if transfer == "davinci_intermediate":
+        with np.errstate(invalid="ignore"):
+            log_branch = np.power(2.0, x / DI_C - DI_B) - DI_A
+            lin_branch = x / DI_M
+        return np.where(x > DI_BREAK, log_branch, lin_branch)
+    raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
+
+
 # ---------------------------------------------------------------- halation
 
 def _gauss_blur(img, radius, mode="edge"):
@@ -507,13 +549,16 @@ def chain(
     grain_density=None,
     grain_colour=None,
     seed=None,
+    input_transfer=None,
     input_is_linear=False,
     display=True,
     stop_after=None,
 ):
     """Render RGB through the film chain.
 
-    rgb            HxWx3, 0..1, sRGB-encoded unless input_is_linear
+    rgb            HxWx3, 0..1, in the transfer named by input_transfer
+    input_transfer srgb (default), linear, acescct or davinci_intermediate;
+                   input_is_linear=True is the old spelling of "linear"
     stock          entry from stocks.STOCKS
     exposure       stops of scene exposure, the box-speed dial
     wb             per-channel gain applied in scene linear (white balance)
@@ -578,7 +623,9 @@ def chain(
     if not np.all(np.isfinite(rgb)):
         raise ValueError("input contains NaN or infinity")
 
-    lin = rgb if input_is_linear else srgb_to_linear(rgb)
+    if input_transfer is None:
+        input_transfer = "linear" if input_is_linear else "srgb"
+    lin = decode_transfer(rgb, input_transfer)
 
     if test_pattern:
         # three vertical bands: -1 stop, 18% grey, +1 stop

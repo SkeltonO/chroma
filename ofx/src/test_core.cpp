@@ -31,6 +31,7 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 11 print only
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 12 light wrap
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 13 printer power
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 14 ACEScct input
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -123,7 +124,10 @@ int main() {
 
             for (int i = 0; i < nProbes; ++i) {
                 float lin[3];
-                filmlab::srgbToLinear(probes[i], lin, 3);
+                // scenario 14 arrives as ACEScct, the rest as sRGB
+                const int transfer = (si == 14) ? filmlab::kTransferAcescct
+                                                : filmlab::kTransferSrgb;
+                filmlab::decodeTransfer(probes[i], lin, 3, transfer);
                 filmlab::foldMono(st, lin);  // before any texture stage
                 if (p.lightWrapAmount > 0.0f) {
                     // the wrap runs on the frame buffer, like the negative's own

@@ -71,6 +71,16 @@ class TestLookDocument(unittest.TestCase):
         kwargs = look_mod.chain_kwargs(look)
         self.assertEqual(kwargs["grain_amount"], 0.0)
 
+    def test_input_transfer_travels_in_the_look(self):
+        look = look_mod.from_stock("portra400")
+        for transfer in ("srgb", "linear", "acescct", "davinci_intermediate"):
+            look["input"] = transfer
+            self.assertEqual(look_mod.chain_kwargs(look)["input_transfer"], transfer)
+        look["input"] = "logc4"
+        with self.assertRaises(ValueError) as ctx:
+            look_mod.validate(look)
+        self.assertIn("input must be one of", str(ctx.exception))
+
     def test_printer_power_travels_in_the_print_stage(self):
         look = look_mod.from_stock("portra400")
         look["stages"]["print"]["power"] = 0.6

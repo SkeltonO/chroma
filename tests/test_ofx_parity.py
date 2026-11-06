@@ -74,6 +74,8 @@ SCENARIOS = [
          light_wrap_threshold=0.2, light_wrap_colour=(1.0, 0.7, 0.4)),
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # printer power
          printer_power=0.8),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # ACEScct input
+         input_transfer="acescct"),
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so

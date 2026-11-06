@@ -305,6 +305,37 @@ inline void srgbToLinear(const float *in, float *out, int n) {
     }
 }
 
+// Input transfers. The chain wants scene light; a host may hand over any of
+// these. DaVinci Intermediate constants are Blackmagic's published pair, ACEScct
+// is ACES S-2016-001, so both are reproducible from their specifications rather
+// than fitted.
+constexpr int kTransferSrgb = 0;
+constexpr int kTransferLinear = 1;
+constexpr int kTransferAcescct = 2;
+constexpr int kTransferDavinciIntermediate = 3;
+
+inline float acescctToLinear(float v) {
+    if (v <= 0.155251141552511f) return (v - 0.0729055341958355f) / 10.5402377416545f;
+    return powf(2.0f, v * 17.52f - 9.72f);
+}
+
+inline float davinciIntermediateToLinear(float v) {
+    if (v > 0.02740668f) return powf(2.0f, v / 0.07329248f - 7.0f) - 0.0075f;
+    return v / 10.44426855f;
+}
+
+inline void decodeTransfer(const float *in, float *out, int n, int transfer) {
+    if (transfer == kTransferLinear) {
+        for (int i = 0; i < n; ++i) out[i] = in[i];
+    } else if (transfer == kTransferAcescct) {
+        for (int i = 0; i < n; ++i) out[i] = acescctToLinear(in[i]);
+    } else if (transfer == kTransferDavinciIntermediate) {
+        for (int i = 0; i < n; ++i) out[i] = davinciIntermediateToLinear(in[i]);
+    } else {
+        srgbToLinear(in, out, n);
+    }
+}
+
 inline void linearToSrgb(const float *in, float *out, int n) {
     for (int i = 0; i < n; ++i) {
         float v = in[i];

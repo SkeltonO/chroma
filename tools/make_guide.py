@@ -66,7 +66,8 @@ BLOCKS = [
     ("h2", "Studio pages"),
     ("mono", [
         "Film        preset, stock pairing, look amount, interlayer coupling",
-        "Input       processing mode, camera filter, scene range, stock range,",
+        "Input       transfer (sRGB / linear / ACEScct / DaVinci Intermediate),",
+        "            processing mode, camera filter, scene range, stock range,",
         "            rescale pivot, mid-grey test pattern",
         "Negative    exposure",
         "Develop     push / pull",

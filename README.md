@@ -103,6 +103,7 @@ before any colour work. The PDFs are copyrighted and are not in the repo; run
 | `--contrast` | negative straight-line slope — the real contrast, not a gamma hack |
 | `--printer R,G,B` | printer lights, per-channel print exposure |
 | `--printer-power` | the whole print light under those lights: denser, darker print |
+| `--input-transfer` | `srgb` (default), `linear`, `acescct`, `davinci_intermediate` |
 | `--wb R,G,B` | white balance in scene linear, before the film |
 | `--saturation` | pulls the dye crosstalk apart or pushes it together |
 | `--halation` / `--halation-radius` | bleed amount and spread |
@@ -197,7 +198,7 @@ to their defaults.
 | --- | --- |
 | **Film** | Preset, pairing, look amount |
 | **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
-| **Input / Output** | Processing mode, camera filter, scene and stock range, rescale pivot, test pattern, input is scene-linear |
+| **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode, camera filter, scene and stock range, rescale pivot, test pattern |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
 | **Print** | Print contrast, printer lights R/G/B |
 | **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |

@@ -84,6 +84,59 @@ look-development surface that sits around one.
 - Freehand per-channel curve drawing. `filmlab.fit` solves the curve from
   measured data instead, which is slower to author and harder to get wrong.
 
+## Contour v2.1.6 — read from the installed bundle, 2026-11-06
+
+`/Library/OFX/Plugins/Contour.ofx.bundle`, 4.2 MB, **arm64 only**, version 2.1.6
+by Cullen Kelly Color. Unlike the other references this one ships its own Metal
+shader **source as readable text inside the binary**, comments included, so the
+question "what does this control do" can be answered from the artifact rather
+than from its marketing.
+
+**The control set**, from its labels: Curve Start, Curve End, Pivot,
+Toe Length, Toe Strength, Shoulder Length, Shoulder Strength, Black Point,
+Blue vs Yellow, Density, Channel, Curve, Diagnostics, Output, and an input
+selector offering DaVinci Intermediate and ACEScct.
+
+**What the source shows about how they work** (behaviour, in plain terms):
+
+- **Curve Start / Curve End** are the curve's black and white points: the input
+  is mapped from that window into 0..1 before the curve runs (their comments say
+  "Map 0-1 space to curve's black/white point space"). So they are a levels-style
+  window, not a contrast control.
+- **Pivot** is where the S-curve hinges; toe and shoulder are placed **relative
+  to the pivot**, not to the frame edges — the toe centre is interpolated from
+  curve start toward the pivot, the shoulder centre from the pivot toward curve
+  end.
+- **Toe Strength / Shoulder Strength** shape the ends, and they are **coupled to
+  Contrast**: their code clamps how far the ceiling and floor may move by a
+  fraction of contrast and scales shoulder strength by `(contrast - 0.5) * 2`,
+  so at contrast 1 the shoulder is unchanged and it fades out as contrast falls.
+  Their toe/shoulder also carry a "subtractive" mode that offsets all three
+  channels together when one would leave 0..1.
+- **Density** is **not** a global density: it is six hue-bell bands (red,
+  magenta, blue, cyan, green, yellow) each with a width and a weight, applied as
+  a gain. A colour-density tool, not a film-density one.
+- **Diagnostics** is a display mode, the same instinct as our processing modes.
+- **Input selector**: DaVinci Intermediate / ACEScct, i.e. it decodes a log
+  timeline itself rather than requiring a node before it.
+
+**Adopted in 3.3.0**: the input selector. Our plugin now takes sRGB,
+scene-linear, **ACEScct** or **DaVinci Intermediate** and decodes in the plugin,
+so a log timeline needs no CST node. The decode maths is not theirs: ACEScct is
+ACES S-2016-001 and DaVinci Intermediate is Blackmagic's published pair, checked
+against the `MONO-RGB-Split-Tone` DCTL already in this machine's Resolve LUT
+folder (`a=0.0075, b=7, c=0.07329248, m=10.44426855`).
+
+**Read but not adopted**: Curve Start/End, Pivot, and Toe/Shoulder shaping. Our
+tone comes from the stock's fitted H&D curve and its own toe and shoulder, and a
+second display-side S-curve would be a duplicate contrast stage with its own
+pivot — a design decision, not an oversight. Per-hue Density is a colour tool we
+may want later; it is recorded here as a candidate.
+
+**What this does not give us**: their *rendered* colour. Same limit as Genesis
+and PhotoChemist - no host, no frame - so their maths is understood, not
+certified against ours.
+
 ## How they fit together
 
 Typical look development on this machine is Contour for the curve, SpektraFilm

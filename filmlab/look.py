@@ -224,8 +224,8 @@ def validate(look):
         raise ValueError("saturation must be between 0 and 3")
     if not _num(look.get("amount"), 0, 1):
         raise ValueError("amount must be between 0 and 1")
-    if look.get("input") not in ("srgb", "linear"):
-        raise ValueError("input must be 'srgb' or 'linear'")
+    if look.get("input") not in pipeline.TRANSFERS:
+        raise ValueError(f"input must be one of {', '.join(pipeline.TRANSFERS)}")
     return look
 
 
@@ -259,7 +259,7 @@ def chain_kwargs(look):
         "bleach": float(look["bleach"]),
         "saturation": float(look["saturation"]),
         "amount": float(look["amount"]),
-        "input_is_linear": look["input"] == "linear",
+        "input_transfer": look["input"],
     }
 
 

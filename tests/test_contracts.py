@@ -120,6 +120,41 @@ class TestGrainIsScaleInvariant(unittest.TestCase):
         self.assertLess(ratio, 1.25)
 
 
+class TestInputTransfers(unittest.TestCase):
+    """Log timelines without a CST node: the decode Contour offers as a control."""
+
+    def test_acescct_decodes_the_published_mid_grey(self):
+        # ACEScct(0.18 linear) = 0.4135884, from ACES S-2016-001
+        out = pipeline.decode_transfer(np.array([0.4135884]), "acescct")
+        self.assertAlmostEqual(float(out[0]), 0.18, places=6)
+
+    def test_davinci_intermediate_round_trips(self):
+        # Blackmagic's published pair, the same constants Resolve's DCTLs use
+        def to_di(x):
+            return (np.log2(x + 0.0075) + 7.0) * 0.07329248 if x > 0.00262409 else x * 10.44426855
+
+        for v in (0.002, 0.018, 0.18, 0.9):
+            back = pipeline.decode_transfer(np.array([to_di(v)]), "davinci_intermediate")
+            self.assertAlmostEqual(float(back[0]), v, places=7, msg=f"at {v}")
+
+    def test_unknown_transfer_names_itself(self):
+        with self.assertRaises(ValueError) as ctx:
+            pipeline.decode_transfer(np.array([0.5]), "logc4")
+        self.assertIn("logc4", str(ctx.exception))
+
+    def test_default_is_still_srgb(self):
+        img = np.random.default_rng(19).random((6, 6, 3))
+        a = pipeline.chain(img, _stock("portra400"))
+        b = pipeline.chain(img, _stock("portra400"), input_transfer="srgb")
+        self.assertTrue(np.array_equal(a, b))
+
+    def test_linear_spelling_still_works(self):
+        img = np.random.default_rng(20).random((4, 4, 3))
+        a = pipeline.chain(img, _stock("portra400"), input_is_linear=True)
+        b = pipeline.chain(img, _stock("portra400"), input_transfer="linear")
+        self.assertTrue(np.array_equal(a, b))
+
+
 class TestPrinterPower(unittest.TestCase):
     """PhotoChemist's Printer Power: one master light, per-channel lights trim it."""
 
