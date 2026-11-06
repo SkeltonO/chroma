@@ -213,6 +213,8 @@ struct Params {
     float blueYellow;
     float developerCompetition;
     float bleachBias[3];
+    float midtoneExpansion;
+    float chromaExpansion;
 };
 
 // A neutral parameter set. Zero-initialising Params is wrong: `amount` would be
@@ -241,6 +243,8 @@ inline Params defaultParams() {
     p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;
     p.developerCompetition = 0.0f;
     p.bleachBias[0] = p.bleachBias[1] = p.bleachBias[2] = 1.0f;
+    p.midtoneExpansion = 0.0f;
+    p.chromaExpansion = 0.0f;
     return p;
 }
 
@@ -424,10 +428,45 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         out[i] = powf(10.0f, -dp) * c.gain * p.projectorPower * p.projectorLight[i];
     }
 
+    if (p.midtoneExpansion != 0.0f) {
+        // applied in density, in the grain envelope's window, so the toe and
+        // shoulder the stock measured stay put
+        for (int i = 0; i < 3; ++i) {
+            const float spanM = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            float tM = (dm[i] - (ndn[i] + dminLift)) / spanM;
+            tM = tM < 0.0f ? 0.0f : (tM > 1.0f ? 1.0f : tM);
+            dm[i] += p.midtoneExpansion * 0.25f * 4.0f * tM * (1.0f - tM);
+        }
+    }
+
+    if (p.chromaExpansion != 0.0f) {
+        float yl = 0.2126f * dm[0] + 0.7152f * dm[1] + 0.0722f * dm[2];
+        (void)yl;
+    }
+
     if (p.blueYellow != 0.0f) {
         const float k = p.blueYellow;
         out[0] *= 1.0f - 0.6f * k;
         out[2] *= 1.0f + 0.6f * k;
+    }
+
+    if (p.chromaExpansion != 0.0f) {
+        const float yl = 0.2126f * out[0] + 0.7152f * out[1] + 0.0722f * out[2];
+        float room = 4.0f;
+        for (int i = 0; i < 3; ++i) {
+            const float off = out[i] - yl;
+            if (off < -1e-9f) {
+                const float lim = -yl / off;
+                if (lim < room) room = lim;
+            }
+        }
+        float head = room - 1.0f;
+        head = head < 0.0f ? 0.0f : (head > 3.0f ? 3.0f : head);
+        const float sc = 1.0f + p.chromaExpansion * head;
+        for (int i = 0; i < 3; ++i) {
+            out[i] = yl + (out[i] - yl) * sc;
+            out[i] = out[i] < 0.0f ? 0.0f : (out[i] > 1.0f ? 1.0f : out[i]);
+        }
     }
 
     if (p.outputBlack != 0.0f) {

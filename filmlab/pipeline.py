@@ -375,6 +375,8 @@ def chain(
     projector_light=(1.0, 1.0, 1.0),
     developer_competition=0.0,
     bleach_bias=(1.0, 1.0, 1.0),
+    midtone_expansion=0.0,
+    chroma_expansion=0.0,
     output_black=0.0,
     blue_yellow_amount=0.0,
     mtf_acutance=0.0,
@@ -426,6 +428,8 @@ def chain(
                    the lamp through the print: overall gain and per-channel tint
     developer_competition  shared-developer coupling; makes the layers talk more
     bleach_bias    per-layer retained-silver weight, R/G/B; tints the crossover
+    midtone_expansion  lifts the middle of the density range without moving toe or shoulder
+    chroma_expansion   opponent-space colour boost that leaves luminance alone
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
@@ -505,6 +509,11 @@ def chain(
     envelope = (1.0 - grain_density) + grain_density * 4.0 * t * (1.0 - t)
     d_neg = d_neg + n * (0.06 * envelope)
 
+    if midtone_expansion:
+        # move density in the middle of the range only, so toe and shoulder
+        # stay where the stock put them
+        d_neg = d_neg + float(midtone_expansion) * 0.25 * envelope
+
     lights = np.asarray(printer, dtype=np.float64)
     if printer_points is not None:
         lights = lights + printer_stops(printer_points)
@@ -524,6 +533,20 @@ def chain(
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
     out = projector(C.density_to_linear(d_print) * gain, projector_power, projector_light)
+    if chroma_expansion:
+        y = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+        offset = out - y
+        # a flat gain drives dark saturated pixels negative, so cap the scale per
+        # pixel at the point where any channel would cross zero. Luminance and
+        # hue survive; only the amount of expansion is limited.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            limit = np.where(offset < 0, -y / np.minimum(offset, -1e-9), 4.0)
+            room = limit.min(axis=-1, keepdims=True)
+            # expand by a fraction of the available headroom, so 1.0 means "as
+            # far as this pixel can go without clipping" and 0.5 half of that
+            scale = 1.0 + float(chroma_expansion) * np.clip(room - 1.0, 0.0, 3.0)
+        out = np.clip(y + offset * scale, 0.0, 1.0)
+
     out = blue_yellow(out, blue_yellow_amount)
     out = black_point(out, output_black)
     out = soft_highlight(out, highlight_softness)

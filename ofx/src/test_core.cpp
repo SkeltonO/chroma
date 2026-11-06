@@ -63,6 +63,8 @@ int main() {
             p.grainColour = 0.35f;
             p.highlightSoftness = 0.35f;
             p.bleachBias[0] = p.bleachBias[1] = p.bleachBias[2] = 1.0f;
+            p.midtoneExpansion = 0.0f;
+            p.chromaExpansion = 0.0f;
             p.filmFilter[0] = p.filmFilter[1] = p.filmFilter[2] = 1.0f;
             p.projectorPower = 1.0f;
             p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;

@@ -100,6 +100,8 @@ static const char *P_BLUYEL = "blueYellow";
 static const char *P_DEVCOMP = "developerCompetition";
 static const char *P_GAUGE = "grainGauge";
 static const char *P_GANG = "gangPrinter";
+static const char *P_MIDEXP = "midtoneExpansion";
+static const char *P_CHREXP = "chromaExpansion";
 static const char *P_BBR = "bleachBiasR";
 static const char *P_BBG = "bleachBiasG";
 static const char *P_BBB = "bleachBiasB";
@@ -284,6 +286,8 @@ static const Hint kHints[] = {
     {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
     {P_DEVCOMP, "Shared-developer coupling between the three layers. Higher makes the dyes talk more, which is what rich shadow colour comes from."},
     {P_GAUGE, "Gauge sets grain size and strength together, because they move as a set in real stock. 65mm is fine and quiet, 16mm is coarse."},
+    {P_MIDEXP, "Lifts the middle of the density range without moving the toe or shoulder the stock measured."},
+    {P_CHREXP, "Colour boost in opponent space, limited per pixel to the headroom it actually has, so hue holds."},
     {P_BBR, "How much silver the red layer retains under bleach bypass. Unequal weights tint the crossover."},
     {P_BBG, "Retained-silver weight, green layer."},
     {P_BBB, "Retained-silver weight, blue layer."},
@@ -391,6 +395,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_CHREXP, "Chroma expansion", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
@@ -483,7 +489,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> quick = {
         P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP,
         P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B, P_GANG,
-        P_SCREEN, P_HIGHSOFT,
+        P_SCREEN, P_HIGHSOFT, P_MIDEXP, P_CHREXP,
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
     std::vector<const char *> io = {
@@ -626,6 +632,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.outputBlack = valueOf(set, P_BLACK, 0.0f);
     p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
     p.developerCompetition = valueOf(set, P_DEVCOMP, 0.0f);
+    p.midtoneExpansion = valueOf(set, P_MIDEXP, 0.0f);
+    p.chromaExpansion = valueOf(set, P_CHREXP, 0.0f);
     p.bleachBias[0] = valueOf(set, P_BBR, 1.0f);
     p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
     p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
