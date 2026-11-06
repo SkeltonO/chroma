@@ -177,6 +177,36 @@ static void defineInt(OfxParamSetHandle set, const char *name, const char *label
     gProp->propSetInt(p, kOfxParamPropMax, 0, hi);
 }
 
+// OFX hands us the host's native depth. We declared Float, Short and Byte, so
+// all three have to be read correctly: a float-only reader turns 8-bit footage
+// into noise, which is almost every clip on a real timeline.
+static int depthOf(OfxPropertySetHandle image) {
+    char *d = nullptr;
+    if (gProp->propGetString(image, kOfxImageEffectPropPixelDepth, 0, &d) != kOfxStatOK || !d)
+        return 4;
+    if (std::strcmp(d, kOfxBitDepthByte) == 0) return 1;
+    if (std::strcmp(d, kOfxBitDepthShort) == 0) return 2;
+    return 4;
+}
+
+static inline float readChan(const char *row, int i, int depth) {
+    if (depth == 1) return ((const unsigned char *)row)[i] * (1.0f / 255.0f);
+    if (depth == 2) return ((const unsigned short *)row)[i] * (1.0f / 65535.0f);
+    return ((const float *)row)[i];
+}
+
+static inline void writeChan(char *row, int i, int depth, float v) {
+    if (depth == 1) {
+        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        ((unsigned char *)row)[i] = (unsigned char)(v * 255.0f + 0.5f);
+    } else if (depth == 2) {
+        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        ((unsigned short *)row)[i] = (unsigned short)(v * 65535.0f + 0.5f);
+    } else {
+        ((float *)row)[i] = v;
+    }
+}
+
 static int channelsOf(OfxPropertySetHandle image) {
     char *comp = nullptr;
     if (gProp->propGetString(image, kOfxImageEffectPropComponents, 0, &comp) != kOfxStatOK || !comp)
@@ -587,6 +617,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int height = rw.y2 - rw.y1;
     const int srcBpp = channelsOf(srcImg);
     const int dstBpp = channelsOf(dstImg);
+    const int srcDepth = depthOf(srcImg);
+    const int dstDepth = depthOf(dstImg);
     if (width <= 0 || height <= 0) {
         gEffect->clipReleaseImage(srcImg);
         gEffect->clipReleaseImage(dstImg);
@@ -596,10 +628,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     std::vector<float> buf((size_t)width * height * 3);
     for (int y = 0; y < height; ++y) {
         const char *row = (const char *)srcData + (size_t)(y + rw.y1 - bounds.y1) * srcRowBytes;
-        const float *in = (const float *)row;
         for (int x = 0; x < width; ++x) {
             const int i = (x + rw.x1 - bounds.x1) * srcBpp;
-            float rgb[3] = {in[i], in[i + 1], in[i + 2]};
+            float rgb[3] = {readChan(row, i, srcDepth), readChan(row, i + 1, srcDepth),
+                            readChan(row, i + 2, srcDepth)};
             if (testPattern) {
                 const float third = std::max(1.0f, width / 3.0f);
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
@@ -624,7 +656,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     auto work = [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
-            float *outRow = (float *)((char *)dstData + (size_t)(y + rw.y1 - bounds.y1) * dstRowBytes);
+            char *outRow = (char *)dstData + (size_t)(y + rw.y1 - bounds.y1) * dstRowBytes;
             for (int x = 0; x < width; ++x) {
                 const float *q = &buf[((size_t)y * width + x) * 3];
                 float out[3];
@@ -633,15 +665,15 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 if (!linear) {
                     float srgb[3];
                     filmlab::linearToSrgb(out, srgb, 3);
-                    outRow[i] = srgb[0];
-                    outRow[i + 1] = srgb[1];
-                    outRow[i + 2] = srgb[2];
+                    writeChan(outRow, i, dstDepth, srgb[0]);
+                    writeChan(outRow, i + 1, dstDepth, srgb[1]);
+                    writeChan(outRow, i + 2, dstDepth, srgb[2]);
                 } else {
-                    outRow[i] = out[0];
-                    outRow[i + 1] = out[1];
-                    outRow[i + 2] = out[2];
+                    writeChan(outRow, i, dstDepth, out[0]);
+                    writeChan(outRow, i + 1, dstDepth, out[1]);
+                    writeChan(outRow, i + 2, dstDepth, out[2]);
                 }
-                if (dstBpp == 4) outRow[i + 3] = 1.0f;
+                if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, 1.0f);
             }
         }
     };

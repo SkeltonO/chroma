@@ -43,6 +43,9 @@ def _gauss_blur(img, radius, mode="edge"):
     h, w = img.shape[:2]
     sigma = max(radius / 2.0, 1e-3)
     pad = int(np.ceil(3.0 * sigma))
+    # clamp on a small frame: 3 sigma of a large radius around a thumbnail would
+    # allocate a buffer far larger than the image
+    pad = min(pad, max(h, w))
     hp, wp = h + 2 * pad, w + 2 * pad
     padding = ((pad, pad), (pad, pad)) + ((0, 0),) * (img.ndim - 2)
     p = np.pad(img, padding, mode=mode)

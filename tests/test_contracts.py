@@ -279,3 +279,26 @@ class TestCinemaStocks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEveryFrameSize(unittest.TestCase):
+    """Small to big: the chain must survive any shape a host hands it."""
+
+    SHAPES = [(1, 1, 3), (2, 7, 3), (7, 2, 3), (16, 16, 3), (64, 64, 3),
+              (513, 257, 3), (1, 4096, 3), (4096, 1, 3)]
+
+    def test_extreme_shapes_render_finite_and_in_range(self):
+        stock = _stock("portra400")
+        for shape in self.SHAPES:
+            img = np.random.default_rng(3).random(shape)
+            out = pipeline.chain(img, stock, halation_amount=1.0, grain_amount=0.3)
+            self.assertEqual(out.shape, shape)
+            self.assertTrue(np.all(np.isfinite(out)), shape)
+            self.assertGreaterEqual(float(out.min()), 0.0, shape)
+            self.assertLessEqual(float(out.max()), 1.0, shape)
+
+    def test_large_radius_on_a_tiny_frame_does_not_explode(self):
+        img = np.random.default_rng(4).random((8, 8, 3))
+        out = pipeline.chain(img, _stock("portra400"), halation_amount=1.5,
+                             halation_radius=60.0, grain_amount=0.0)
+        self.assertTrue(np.all(np.isfinite(out)))

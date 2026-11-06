@@ -372,7 +372,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 // Separable blur over a float image. Padded so a bright edge cannot bloom onto
 // the opposite edge, which is the bug the unpadded FFT version had.
 inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
-    const int pad = (int)std::ceil(3.0f * sigma);
+    // clamp the padding on a small frame: 3 sigma of a 60 px radius around a
+    // 16x16 thumbnail would otherwise allocate a far bigger buffer than needed
+    int pad = (int)std::ceil(3.0f * sigma);
+    if (pad > std::max(h, w)) pad = std::max(h, w);
     const int hp = h + 2 * pad, wp = w + 2 * pad;
     std::vector<float> tmp((size_t)hp * wp, 0.0f);
     std::vector<float> src((size_t)hp * wp, 0.0f);
