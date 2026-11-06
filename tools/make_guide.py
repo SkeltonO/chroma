@@ -127,6 +127,13 @@ BLOCKS = [
     ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
           "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
           "softness is the roll-off. Both act on luminance, so they cannot invent colour."),
+    ("h2", "Two paths: photochemical and digital"),
+    ("p", "Neg to Print runs the film chain. Digital Look skips it entirely: exposure, white balance, "
+          "camera filter and input conditioning still apply, then a digital contrast about a pivot, "
+          "chroma expansion, blue vs yellow, black point and the soft highlight roll-off shape the "
+          "light directly. No grain, no halation, no MTF, because those are film properties and this "
+          "path is not pretending to be film. Use it when the brief is a clean grade rather than a "
+          "stock, or as the digitally-graded middle of a film sandwich."),
     ("h2", "Processing mode and the camera filter"),
     ("p", "Neg to Print runs the whole chain. Scanned Negative stops at the developed "
           "negative, which is the fastest way to see what the stock is actually doing. "

@@ -185,7 +185,7 @@ you want to think about the chemistry.
 | Plugin | Controls | For |
 | --- | --- | --- |
 | **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
-| **FilmLab Studio** | ~58 | The chain as stages: negative, print, two texture blocks. |
+| **FilmLab Studio** | ~60 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
 | **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
 A Light render and a Lab render of the same settings are the same pixels —
@@ -199,7 +199,8 @@ to their defaults.
 | **Film** | Preset, pairing, look amount |
 | **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
 | **Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
-| **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode, camera filter, test pattern |
+| **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode (including Digital Look), camera filter, test pattern |
+| **Digital Look** | Digital contrast and its pivot — the digital path's own curve |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
 | **Print** | Print contrast, printer lights R/G/B, print bleach bypass |
 | **Printer calibration** (Quick Processing) | Calibration R/G/B, lamp ceiling, ceiling softness |

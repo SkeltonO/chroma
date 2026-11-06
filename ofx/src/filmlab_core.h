@@ -208,6 +208,8 @@ struct Params {
     float saturationAware;    // 0 rescales per layer, 1 rescales luminance
     float mtfAcutance, mtfSoftness, mtfRadius;
     float mtfPressure;        // master strength for both MTF stages
+    float digitalContrast;    // the digital path's own contrast
+    float digitalPivot;
     int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
     float antiHalation;
     float grainColour;
@@ -268,6 +270,8 @@ inline Params defaultParams() {
     p.saturationAware = 1.0f;
     p.mtfRadius = 1.2f;
     p.mtfPressure = 1.0f;
+    p.digitalContrast = 1.0f;
+    p.digitalPivot = 0.18f;
     p.highlightSoftness = 0.35f;
     p.layerGamma[0] = p.layerGamma[1] = p.layerGamma[2] = 1.0f;
     p.layerDmax[0] = p.layerDmax[1] = p.layerDmax[2] = 1.0f;
@@ -460,6 +464,18 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     // the source the look is blended against: after white balance and exposure,
     // which is what the Python engine uses too
     const float source[3] = {lin[0], lin[1], lin[2]};
+    if (sourceOut) {
+        for (int i = 0; i < 3; ++i)
+            sourceOut[i] = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+    }
+
+    if (p.processingMode == 3) {
+        // fully digital: no negative, no print, no textures. The finishing pass
+        // shapes the light directly.
+        for (int i = 0; i < 3; ++i)
+            out[i] = lin[i] < 0.0f ? 0.0f : (lin[i] > 1.0f ? 1.0f : lin[i]);
+        return;
+    }
 
     const float sbReal[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
     const float sb[3] = {sbReal[0], sbReal[1], sbReal[2]};
@@ -547,11 +563,6 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             tM = tM < 0.0f ? 0.0f : (tM > 1.0f ? 1.0f : tM);
             dm[i] += p.midtoneExpansion * 0.25f * 4.0f * tM * (1.0f - tM);
         }
-    }
-
-    if (sourceOut) {
-        for (int i = 0; i < 3; ++i)
-            sourceOut[i] = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
     }
 
     if (p.processingMode == 1) {
@@ -758,13 +769,20 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
         return;
     }
 
-    if (!p.textureSync && p.prtHalationAmount > 0.0f)
+    // the digital path's contrast; inert at 1.0, so the film modes never see it
+    if (p.digitalContrast != 1.0f) {
+        const float piv = p.digitalPivot > 1e-6f ? p.digitalPivot : 1e-6f;
+        for (size_t i = 0; i < rgb.size(); ++i)
+            rgb[i] = piv * exp2f(log2f(fmaxf(rgb[i], 1e-8f) / piv) * p.digitalContrast);
+    }
+
+    if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f)
         halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
                  p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights);
 
     // the print's own modulation response, in the same order the negative uses:
     // bleed first, then the adjacency overshoot and roll-off
-    if (!p.textureSync)
+    if (p.processingMode != 3 && !p.textureSync)
         applyMtf(rgb, h, w, p.prtMtfAcutance * p.mtfPressure,
                  p.prtMtfSoftness * p.mtfPressure, p.prtMtfRadius);
 

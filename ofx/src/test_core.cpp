@@ -36,6 +36,7 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 16 lamp ceiling
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 17 print bleach
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 18 input condition
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 19 digital look
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -76,6 +77,11 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             break;
         case 11:
             p.processingMode = 2;
+            break;
+        case 19:
+            p.processingMode = 3;
+            p.digitalContrast = 1.4f;
+            p.digitalPivot = 0.18f;
             break;
         case 18:
             // dynamic-range rescale with saturation awareness, the Input

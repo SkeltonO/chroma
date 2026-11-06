@@ -85,6 +85,8 @@ SCENARIOS = [
          prt_bleach=0.7),
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # input condition
          input_range=16.0, target_range=5.0, saturation_aware=0.6),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # digital look
+         processing_mode=3, digital_contrast=1.4, digital_pivot=0.18),
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so

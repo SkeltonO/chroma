@@ -90,6 +90,8 @@ static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
 static const char *P_MTF_PRESSURE = "mtfPressure";
 static const char *P_SAT_AWARE = "saturationAware";
+static const char *P_DIG_CONTRAST = "digitalContrast";
+static const char *P_DIG_PIVOT = "digitalPivot";
 static const char *P_MODE = "processingMode";
 static const char *P_TESTPAT = "testPattern";
 static const char *P_ANTIHAL = "antiHalation";
@@ -325,6 +327,8 @@ static const Hint kHints[] = {
     {P_MTF_R, "Radius of the MTF kernel in pixels."},
     {P_MTF_PRESSURE, "Master strength for the whole MTF module, both stages. 1 is as drawn, 0 is off, above 1 is strong; it scales acutance and roll-off without moving the per-channel shape."},
     {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
+    {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
+    {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
     {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
     {P_MODE, "Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
@@ -563,8 +567,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_MTF_R, "MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
     defineDouble(set, P_MTF_PRESSURE, "MTF pressure", 1.0, 0.0, 3.0, 0.01);
     defineDouble(set, P_SAT_AWARE, "Saturation awareness", 1.0, 0.0, 1.0, 0.01);
-    defineChoice(set, P_MODE, "Processing mode", 3,
-                 (const char *[]){"Neg to Print", "Scanned Negative", "Print Only"});
+    defineDouble(set, P_DIG_CONTRAST, "Digital contrast", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_DIG_PIVOT, "Digital pivot", 0.18, 0.01, 1.0, 0.01);
+    defineChoice(set, P_MODE, "Processing mode", 4,
+                 (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
+                                  "Digital Look"});
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
     defineDouble(set, P_ANTIHAL, "Anti-halation", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_GRAINCOL, "Grain colour", 0.35, 0.0, 1.0, 0.01);
@@ -667,6 +674,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     addPage(set, "pageIO", "Input / Output", io);
     addPage(set, "pageDevelop", "Film Development", dev);
     addPage(set, "pagePrint", "Print", printPage);
+    addPage(set, "pageDigital", "Digital Look", {P_DIG_CONTRAST, P_DIG_PIVOT});
     addPage(set, "pageTextures", "Textures", texPage);
 
     applyHints(set);
@@ -825,6 +833,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.conditionPivot = valueOf(set, P_PIVOT, 0.18f);
     p.saturationAware = valueOf(set, P_SAT_AWARE, 1.0f);
     p.mtfPressure = valueOf(set, P_MTF_PRESSURE, 1.0f);
+    p.digitalContrast = valueOf(set, P_DIG_CONTRAST, 1.0f);
+    p.digitalPivot = valueOf(set, P_DIG_PIVOT, 0.18f);
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
     p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
     p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
@@ -1167,9 +1177,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 5, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 5, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 5, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 6, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 6, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 6, setHost, entryLab},
 };
 
 extern "C" {

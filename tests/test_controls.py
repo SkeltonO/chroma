@@ -124,6 +124,11 @@ class TestEveryControlMovesThePicture(unittest.TestCase):
         ("test pattern", dict(test_pattern=False), dict(test_pattern=True)),
         ("processing mode", dict(processing_mode=0), dict(processing_mode=1)),
         ("print only mode", dict(processing_mode=0), dict(processing_mode=2)),
+        ("digital look mode", dict(processing_mode=0), dict(processing_mode=3)),
+        ("digital contrast", dict(processing_mode=3, digital_contrast=1.0),
+         dict(processing_mode=3, digital_contrast=1.5)),
+        ("digital pivot", dict(processing_mode=3, digital_contrast=1.5, digital_pivot=0.05),
+         dict(processing_mode=3, digital_contrast=1.5, digital_pivot=0.5)),
         ("camera filter", dict(film_filter="none"), dict(film_filter="85")),
         ("projector power", dict(projector_power=1.0), dict(projector_power=1.3)),
         ("projector tint", dict(projector_light=(1, 1, 1)),
@@ -270,6 +275,31 @@ class TestDocumentedDirections(unittest.TestCase):
                              halation_amount=0, grain_amount=0,
                              mtf_acutance=0.0, mtf_softness=0.0)
         self.assertLess(float(np.abs(out - img).max()), 1e-9)
+
+    def test_digital_path_is_the_light_itself(self):
+        """No negative, no print, no textures: with the finishing controls at
+        their inert settings the digital path returns the conditioned light."""
+        img = _scene()
+        out = pipeline.chain(img, stocks.get(STOCK), processing_mode=3,
+                             highlight_softness=0.0, amount=1.0, display=False)
+        want = np.clip(pipeline.srgb_to_linear(img), 0.0, 1.0)
+        self.assertLess(float(np.abs(out - want).max()), 1e-12)
+
+    def test_digital_contrast_hinges_on_the_pivot(self):
+        img = np.full((1, 1, 3), 0.18)
+        flat = pipeline.chain(img, stocks.get(STOCK), processing_mode=3,
+                              input_is_linear=True)
+        pushed = pipeline.chain(img, stocks.get(STOCK), processing_mode=3,
+                                input_is_linear=True, digital_contrast=1.8)
+        self.assertLess(float(np.abs(flat - pushed).max()), 1e-9)
+
+    def test_digital_contrast_steepens_the_ramp(self):
+        img = _scene()
+        flat = pipeline.chain(img, stocks.get(STOCK), processing_mode=3,
+                              highlight_softness=0.0)
+        steep = pipeline.chain(img, stocks.get(STOCK), processing_mode=3,
+                               highlight_softness=0.0, digital_contrast=1.5)
+        self.assertGreater(_span(steep), _span(flat))
 
     def test_saturation_awareness_keeps_colour_relationships(self):
         """Compressing 16 stops into 5 per layer flattens saturated colour; the

@@ -299,6 +299,22 @@ def camera_filter(lin, name):
     return lin * np.asarray(gain, dtype=np.float64)
 
 
+def digital_contrast_curve(rgb, contrast=1.0, pivot=0.18):
+    """An S-free contrast about a pivot, in log light.
+
+    The digital path has no negative curve to lean on, so it gets its own
+    contrast: the pivot is the value that does not move, and everything else
+    expands or compresses around it in stops. Clip and roll-off happen later,
+    with the same black point and highlight softness the film path uses.
+    """
+    c = float(contrast)
+    if c == 1.0:
+        return rgb
+    p = max(float(pivot), 1e-6)
+    x = np.log2(np.maximum(np.asarray(rgb, dtype=np.float64), 1e-8) / p) * c
+    return p * np.power(2.0, x)
+
+
 def projector(rgb, power, light):
     """The lamp through the print. Power is overall, light is per channel tint."""
     p = float(power)
@@ -419,6 +435,8 @@ def finish_display(
     prt_mtf_acutance=0.0,
     prt_mtf_softness=0.0,
     prt_mtf_radius=1.2,
+    digital_contrast=1.0,
+    digital_pivot=0.18,
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
     chroma_expansion=0.0,
@@ -442,7 +460,7 @@ def finish_display(
     projector, chroma expansion, blue-vs-yellow, black point, the soft
     highlight roll-off, the blend over the source, and the encode.
     """
-    out = rgb_print
+    out = digital_contrast_curve(rgb_print, digital_contrast, digital_pivot)
     if prt_halation_amount > 0:
         out = halation(out, prt_halation_amount, threshold=prt_halation_threshold,
                        radius=prt_halation_radius, weights=prt_halation_weights)
@@ -524,6 +542,8 @@ def chain(
     mtf_softness=0.0,
     mtf_radius=1.2,
     mtf_pressure=1.0,
+    digital_contrast=1.0,
+    digital_pivot=0.18,
     saturation=None,
     # ---- negative texture group
     neg_halation_amount=None,
@@ -608,7 +628,10 @@ def chain(
                    and it scales acutance and roll-off without moving the shape
     mtf_acutance, mtf_softness, mtf_radius
                    film MTF: edge overshoot and high-frequency roll-off
-    processing_mode 0 neg->print, 1 scanned negative, 2 print only
+    processing_mode 0 neg->print, 1 scanned negative, 2 print only,
+                   3 digital: skip the film and grade the light directly
+    digital_contrast, digital_pivot
+                   the digital path's own contrast about a pivot; inert at 1.0
     test_pattern   replace the frame with -1 / 0 / +1 stop patches for calibration
     anti_halation  0..1 anti-halation backing; 1 suppresses the bleed
     highlight_softness  roll saturated highlights toward white instead of clipping
@@ -674,6 +697,27 @@ def chain(
                                  saturation_aware)
 
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
+
+    if processing_mode == 3:
+        # Fully digital: no negative, no print, no textures. The graded result is
+        # the scene light after exposure, white balance, filter and conditioning,
+        # shaped by the finishing controls - a look-dev surface that does not
+        # pretend to be film.
+        look = np.clip(lin, 0.0, 1.0)
+        return finish_display(
+            look,
+            digital_contrast=digital_contrast,
+            digital_pivot=digital_pivot,
+            projector_power=projector_power,
+            projector_light=projector_light,
+            chroma_expansion=chroma_expansion,
+            blue_yellow_amount=blue_yellow_amount,
+            output_black=output_black,
+            highlight_softness=highlight_softness,
+            amount=amount,
+            source=look,
+            display=display,
+        )
 
     # ---- two texture groups. A group value wins over its pre-3.0 alias, and a
     # print value that was never set follows the negative's.

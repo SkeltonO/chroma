@@ -41,6 +41,10 @@ Five stages, in the order light actually takes them.
 | **Grain** | Density-dependent, channel-correlated noise, in negative density and again in print density. | Modelled; amount and size are controls |
 | **Output** | Transmittance → linear or sRGB, blended against the source by `amount`. | — |
 
+Processing mode 3 is the **digital path**: it skips every film stage and sends the
+conditioned scene light to the finishing controls, with its own `digital_contrast`
+about a `digital_pivot`. Same node, same finishing pass, no photochemistry.
+
 Negative and print are one node and cannot be split apart in the plugins,
 because a print stock is defined against a negative's density. Halation and
 grain are additive and can be switched off independently, per stage.

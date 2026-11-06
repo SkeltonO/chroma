@@ -39,8 +39,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>FilmLab</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>3.5.0</string>
-    <key>CFBundleVersion</key>               <string>3.5.0</string>
+    <key>CFBundleShortVersionString</key>    <string>3.6.0</string>
+    <key>CFBundleVersion</key>               <string>3.6.0</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
