@@ -90,6 +90,11 @@ static const char *P_TESTPAT = "testPattern";
 static const char *P_ANTIHAL = "antiHalation";
 static const char *P_GRAINCOL = "grainColour";
 static const char *P_HIGHSOFT = "highlightSoftness";
+static const char *P_FILTER = "filmFilter";
+static const char *P_PROJ_POWER = "projectorPower";
+static const char *P_PROJ_R = "projectorR";
+static const char *P_PROJ_G = "projectorG";
+static const char *P_PROJ_B = "projectorB";
 
 // ---------------------------------------------------------------- helpers
 
@@ -242,6 +247,11 @@ static const Hint kHints[] = {
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
     {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
     {P_HIGHSOFT, "Rolls saturated highlights toward white instead of clipping, so hue holds as it nears the top. 0 clips hard."},
+    {P_FILTER, "A filter in front of the film, before exposure. This is how a tungsten stock is shot in daylight."},
+    {P_PROJ_POWER, "Lamp intensity through the print. Below 1 dims the projection evenly."},
+    {P_PROJ_R, "Per-channel lamp tint, the projector's own colour balance."},
+    {P_PROJ_G, "Per-channel lamp tint, green."},
+    {P_PROJ_B, "Per-channel lamp tint, blue."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -352,6 +362,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_GRAINCOL, "Grain colour", 0.35, 0.0, 1.0, 0.01);
     defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
+    // a filter in front of the film: the thing you actually screw onto the lens
+    defineChoice(set, P_FILTER, "Camera filter", 7,
+                 (const char *[]){"None", "85", "85B", "80A", "81EF", "CTO 1/4", "CTB 1/4"});
+    defineDouble(set, P_PROJ_POWER, "Projector power", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_R, "Projector R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_G, "Projector G", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_B, "Projector B", 1.0, 0.0, 2.0, 0.01);
+
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
     std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
@@ -387,11 +405,12 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     }
 
     addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
-    addPage(set, "pageInput", "Input", {P_MODE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT});
+    addPage(set, "pageInput", "Input", {P_MODE, P_FILTER, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT});
     addPage(set, "pageNegative", "Negative", negPage);
     if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
     else addPage(set, "pageDevelop", "Develop", {P_PUSH});
     addPage(set, "pagePrint", "Print", prtPage);
+    addPage(set, "pageProjection", "Projection", {P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B});
     addPage(set, "pageTextures", "Textures", texPage);
     addPage(set, "pageOutput", "Output", {P_LINEAR});
 
@@ -495,6 +514,20 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
     p.highlightSoftness = valueOf(set, P_HIGHSOFT, 0.35f);
+
+    static const float kFilters[7][3] = {
+        {1.000f, 1.000f, 1.000f}, {1.000f, 0.880f, 0.700f}, {1.000f, 0.840f, 0.630f},
+        {0.620f, 0.800f, 1.000f}, {1.000f, 0.960f, 0.900f}, {1.000f, 0.940f, 0.820f},
+        {0.860f, 0.940f, 1.000f},
+    };
+    int f = intOf(set, P_FILTER, 0);
+    if (f < 0 || f > 6) f = 0;
+    for (int i = 0; i < 3; ++i) p.filmFilter[i] = kFilters[f][i];
+
+    p.projectorPower = valueOf(set, P_PROJ_POWER, 1.0f);
+    p.projectorLight[0] = valueOf(set, P_PROJ_R, 1.0f);
+    p.projectorLight[1] = valueOf(set, P_PROJ_G, 1.0f);
+    p.projectorLight[2] = valueOf(set, P_PROJ_B, 1.0f);
 
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))

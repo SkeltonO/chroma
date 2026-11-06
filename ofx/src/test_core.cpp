@@ -62,6 +62,9 @@ int main() {
             p.antiHalation = 0.0f;
             p.grainColour = 0.35f;
             p.highlightSoftness = 0.35f;
+            p.filmFilter[0] = p.filmFilter[1] = p.filmFilter[2] = 1.0f;
+            p.projectorPower = 1.0f;
+            p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;
             p.devFog = scenarios[si][4];
             p.layerGamma[0] = scenarios[si][5];
             p.layerDmax[2] = scenarios[si][6];

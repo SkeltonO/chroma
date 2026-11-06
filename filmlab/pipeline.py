@@ -198,6 +198,36 @@ def apply_mtf(lin, acutance, softness, radius):
     return lin * np.clip(gain, 0.0, 4.0)[..., None]
 
 
+# Approximate colour-temperature shifts for the filters a set actually uses.
+# These are white-balance gains, not spectral curves: honest enough to shoot a
+# tungsten stock in daylight, not a substitute for the real filter's curve.
+FILTERS = {
+    "none": (1.0, 1.0, 1.0),
+    "85": (1.000, 0.880, 0.700),       # daylight stock in tungsten light
+    "85B": (1.000, 0.840, 0.630),
+    "80A": (0.620, 0.800, 1.000),      # tungsten stock in daylight
+    "81EF": (1.000, 0.960, 0.900),
+    "CTO 1/4": (1.000, 0.940, 0.820),
+    "CTB 1/4": (0.860, 0.940, 1.000),
+}
+
+
+def camera_filter(lin, name):
+    """A filter in front of the film. Applied before exposure, like a real one."""
+    gain = FILTERS.get(name)
+    if not gain or gain == (1.0, 1.0, 1.0):
+        return lin
+    return lin * np.asarray(gain, dtype=np.float64)
+
+
+def projector(rgb, power, light):
+    """The lamp through the print. Power is overall, light is per channel tint."""
+    p = float(power)
+    if p == 1.0 and tuple(light) == (1.0, 1.0, 1.0):
+        return rgb
+    return rgb * (p * np.asarray(light, dtype=np.float64))
+
+
 def soft_highlight(rgb, softness=0.35):
     """Roll saturated highlights toward luminance instead of clipping them.
 
@@ -300,6 +330,9 @@ def chain(
     anti_halation=0.0,
     grain_colour=0.35,
     highlight_softness=0.35,
+    film_filter="none",
+    projector_power=1.0,
+    projector_light=(1.0, 1.0, 1.0),
     mtf_acutance=0.0,
     mtf_softness=0.0,
     mtf_radius=1.2,
@@ -344,6 +377,9 @@ def chain(
     anti_halation  0..1 anti-halation backing; 1 suppresses the bleed
     grain_colour   0 is shared monochrome grain, 1 is independent per channel
     highlight_softness  roll saturated highlights toward white instead of clipping
+    film_filter    a filter in front of the film (85, 80A, ...), applied pre-exposure
+    projector_power, projector_light
+                   the lamp through the print: overall gain and per-channel tint
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -369,6 +405,8 @@ def chain(
     if stock.get("monochrome"):
         y = lin @ np.array([0.2126, 0.7152, 0.0722])
         lin = np.repeat(y[..., None], 3, axis=2)
+
+    lin = camera_filter(lin, film_filter)
 
     if input_range and target_range:
         lin = condition_exposure(lin, input_range, target_range, condition_pivot)
@@ -435,7 +473,8 @@ def chain(
     )
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
-    out = soft_highlight(C.density_to_linear(d_print) * gain, highlight_softness)
+    out = projector(C.density_to_linear(d_print) * gain, projector_power, projector_light)
+    out = soft_highlight(out, highlight_softness)
 
     if processing_mode == 1:
         # show the developed negative: its transmittance, not the print

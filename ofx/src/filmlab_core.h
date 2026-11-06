@@ -189,6 +189,9 @@ struct Params {
     float antiHalation;
     float grainColour;
     float highlightSoftness;
+    float filmFilter[3];    // gains applied in front of the film
+    float projectorPower;
+    float projectorLight[3];
 };
 
 inline void srgbToLinear(const float *in, float *out, int n) {
@@ -249,7 +252,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     const float k = exp2f(p.exposure);
     for (int i = 0; i < 3; ++i) {
-        float v = lin[i];
+        float v = lin[i] * p.filmFilter[i];
         if (p.inputRange > 0.0f && p.targetRange > 0.0f)
             v = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
         lin[i] = fmaxf(v * p.wb[i] * k, 1e-8f);
@@ -335,7 +338,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
         const float dp = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
-        out[i] = powf(10.0f, -dp) * c.gain;
+        out[i] = powf(10.0f, -dp) * c.gain * p.projectorPower * p.projectorLight[i];
     }
 
     softHighlight(out, p.highlightSoftness);
