@@ -1,1 +1,5 @@
 .DS_Store
+build/
+examples/out/
+__pycache__/
+*.pyc
