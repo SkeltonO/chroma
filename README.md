@@ -30,6 +30,26 @@ Softmin/softmax of a rising function against a constant can only rise, so the
 curve is monotone by construction — no wiggles, no inversions, no fitted tables.
 `tests/test_math.py` proves it over 4000 samples per random parameter set.
 
+## Install from GitHub
+
+Every release attaches a zip. Download it, unzip, run the installer:
+
+```bash
+cd FilmLab-v1.1.0
+./install.sh            # OpenFX bundle (sudo) + DCTLs
+./install.sh --user     # DCTLs only, no sudo
+```
+
+Then restart DaVinci Resolve. The PDF guide is in `docs/FilmLab-Guide.pdf`,
+and the DCTLs are in `dctl/` if you only want those.
+
+Manual install, if you prefer:
+
+```bash
+sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/
+cp dctl/*.dctl ~/Library/Application\ Support/Blackmagic\ Design/DaVinci\ Resolve/LUT/
+```
+
 ## Quick start
 
 ```bash

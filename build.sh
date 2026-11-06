@@ -39,6 +39,16 @@ for pair in ("vision3_500t@kodak_2383", "vision3_500t@fuji_3510", "vision3_250d@
 print(f"  {count} DCTLs (3 by stage, {count - 3} by stock)")
 PY
 
+# keep the committed dctl/ folder current so the repo is downloadable as-is
+mkdir -p dctl
+rm -f dctl/*.dctl
+cp build/dctl/*.dctl dctl/
+echo "  mirrored to dctl/"
+
+echo
+echo "── guide"
+python3 tools/make_guide.py
+
 echo
 echo "── OFX bundle"
 ./ofx/build.sh
