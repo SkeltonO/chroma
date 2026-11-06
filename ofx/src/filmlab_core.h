@@ -212,6 +212,7 @@ struct Params {
     float outputBlack;
     float blueYellow;
     float developerCompetition;
+    float bleachBias[3];
 };
 
 // A neutral parameter set. Zero-initialising Params is wrong: `amount` would be
@@ -239,6 +240,7 @@ inline Params defaultParams() {
     p.projectorPower = 1.0f;
     p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;
     p.developerCompetition = 0.0f;
+    p.bleachBias[0] = p.bleachBias[1] = p.bleachBias[2] = 1.0f;
     return p;
 }
 
@@ -380,7 +382,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     if (p.bleach > 0.0f) {
         const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;
-        for (int i = 0; i < 3; ++i) dm[i] = luma + (dm[i] - luma) * (1.0f - p.bleach);
+        for (int i = 0; i < 3; ++i) {
+            float per = p.bleach * p.bleachBias[i];
+            per = per < 0.0f ? 0.0f : (per > 1.0f ? 1.0f : per);
+            dm[i] = luma + (dm[i] - luma) * (1.0f - per);
+        }
         if (p.silverTone != 0.0f) {
             const float tone[3] = {0.05f, 0.0f, -0.05f};
             for (int i = 0; i < 3; ++i) dm[i] += p.silverTone * p.bleach * tone[i];

@@ -100,6 +100,9 @@ static const char *P_BLUYEL = "blueYellow";
 static const char *P_DEVCOMP = "developerCompetition";
 static const char *P_GAUGE = "grainGauge";
 static const char *P_GANG = "gangPrinter";
+static const char *P_BBR = "bleachBiasR";
+static const char *P_BBG = "bleachBiasG";
+static const char *P_BBB = "bleachBiasB";
 
 // ---------------------------------------------------------------- helpers
 
@@ -281,6 +284,9 @@ static const Hint kHints[] = {
     {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
     {P_DEVCOMP, "Shared-developer coupling between the three layers. Higher makes the dyes talk more, which is what rich shadow colour comes from."},
     {P_GAUGE, "Gauge sets grain size and strength together, because they move as a set in real stock. 65mm is fine and quiet, 16mm is coarse."},
+    {P_BBR, "How much silver the red layer retains under bleach bypass. Unequal weights tint the crossover."},
+    {P_BBG, "Retained-silver weight, green layer."},
+    {P_BBB, "Retained-silver weight, blue layer."},
     {P_GANG, "Link the three printer points so a neutral trim moves them together. Turn off to trim one channel."},
 };
 
@@ -368,6 +374,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
     defineBool(set, P_HAL_ON, "Halation on", 1);
     defineDouble(set, P_HAL_AMT, "Halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_HAL_RAD, "Radius (px)", 9.0, 0.0, 60.0, 0.5);
@@ -421,7 +430,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> devPage;
     std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
                                         P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN,
-                                        P_HIGHSOFT, P_BLEACH, P_GANG};
+                                        P_HIGHSOFT, P_BLEACH, P_BBR, P_BBG, P_BBB, P_GANG};
     std::vector<const char *> texPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
                                         P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED,
                                         P_MTF_A, P_MTF_S, P_MTF_R, P_GRAINCOL, P_ANTIHAL, P_GAUGE};
@@ -579,6 +588,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.outputBlack = valueOf(set, P_BLACK, 0.0f);
     p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
     p.developerCompetition = valueOf(set, P_DEVCOMP, 0.0f);
+    p.bleachBias[0] = valueOf(set, P_BBR, 1.0f);
+    p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
+    p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
 
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))

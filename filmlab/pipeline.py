@@ -286,7 +286,7 @@ def soft_highlight(rgb, softness=0.35):
     return np.clip(blended, 0.0, 1.0)
 
 
-def bleach_bypass(d_neg, amount):
+def bleach_bypass(d_neg, amount, bias=(1.0, 1.0, 1.0)):
     """Retained silver replaces dye, so the image goes neutral and contrasty.
 
     Modelled as a pull toward the mean density: at 1.0 the three dyes are
@@ -297,7 +297,10 @@ def bleach_bypass(d_neg, amount):
     if amount <= 0.0:
         return d_neg
     luma = d_neg.mean(axis=-1, keepdims=True)
-    return luma + (d_neg - luma) * (1.0 - amount)
+    # each layer can retain a different amount of silver, which tints the
+    # neutral crossover instead of just greying the image
+    per_layer = np.clip(float(amount) * np.asarray(bias, dtype=np.float64), 0.0, 1.0)
+    return luma + (d_neg - luma) * (1.0 - per_layer)
 
 
 def _calibrate(stock, contrast, push=0.0, dev_fog=0.0, density_trim=0.0,
@@ -371,6 +374,7 @@ def chain(
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
     developer_competition=0.0,
+    bleach_bias=(1.0, 1.0, 1.0),
     output_black=0.0,
     blue_yellow_amount=0.0,
     mtf_acutance=0.0,
@@ -421,6 +425,7 @@ def chain(
     projector_power, projector_light
                    the lamp through the print: overall gain and per-channel tint
     developer_competition  shared-developer coupling; makes the layers talk more
+    bleach_bias    per-layer retained-silver weight, R/G/B; tints the crossover
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
@@ -485,7 +490,7 @@ def chain(
         _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
     _m = interimage(_m, developer_competition)
     d_neg = d_neg @ _m.T
-    d_neg = bleach_bypass(d_neg, bleach)
+    d_neg = bleach_bypass(d_neg, bleach, bleach_bias)
     if bleach and silver_tone:
         d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach
                          * np.array([0.05, 0.0, -0.05]))
