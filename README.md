@@ -102,6 +102,7 @@ before any colour work. The PDFs are copyrighted and are not in the repo; run
 | `--exposure` | scene stops, the box-speed dial |
 | `--contrast` | negative straight-line slope — the real contrast, not a gamma hack |
 | `--printer R,G,B` | printer lights, per-channel print exposure |
+| `--printer-power` | the whole print light under those lights: denser, darker print |
 | `--wb R,G,B` | white balance in scene linear, before the film |
 | `--saturation` | pulls the dye crosstalk apart or pushes it together |
 | `--halation` / `--halation-radius` | bleed amount and spread |
@@ -198,7 +199,7 @@ to their defaults.
 | **Input** | Scene range, stock range, rescale pivot |
 | **Negative** | Exposure |
 | **Develop** | Push/pull |
-| **Print** | Print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
+| **Print** | Printer power, print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
 | **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |
 | **Output** | Input is scene-linear |
 

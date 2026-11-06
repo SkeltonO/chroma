@@ -205,6 +205,8 @@ def main(argv=None):
     a.add_argument("--exposure", type=float, default=None)
     a.add_argument("--contrast", type=float, default=None)
     a.add_argument("--printer", type=_triple, default=None)
+    a.add_argument("--printer-power", type=float, default=None,
+                   help="the whole print light, added to all three printer lights")
     a.add_argument("--wb", type=_triple, default=None)
     a.add_argument("--saturation", type=float, default=None)
     a.add_argument("--halation", type=float, default=None)
@@ -356,7 +358,8 @@ def main(argv=None):
             # a portable look is the whole chain: stages and textures both
             given = [name for name, value in (
                 ("--exposure", args.exposure), ("--contrast", args.contrast),
-                ("--printer", args.printer), ("--wb", args.wb),
+                ("--printer", args.printer), ("--printer-power", args.printer_power),
+                ("--wb", args.wb),
                 ("--saturation", args.saturation), ("--halation", args.halation),
                 ("--halation-radius", args.halation_radius),
                 ("--grain", args.grain), ("--seed", args.seed),
@@ -376,6 +379,7 @@ def main(argv=None):
         exposure=0.0 if args.exposure is None else args.exposure,
         contrast=1.0 if args.contrast is None else args.contrast,
         printer=(0.0, 0.0, 0.0) if args.printer is None else args.printer,
+        printer_power=0.0 if args.printer_power is None else args.printer_power,
         wb=(1.0, 1.0, 1.0) if args.wb is None else args.wb,
         saturation=args.saturation,
         halation_amount=args.halation,

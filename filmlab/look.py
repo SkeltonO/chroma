@@ -16,7 +16,7 @@ than half-apply it, so `validate` is strict.
       "stock": {"negative": "vision3_500t", "print": "fuji_3510"},
       "stages": {
         "negative": {"enabled": true, "exposure": 0.0, "push": 0.0},
-        "print":    {"enabled": true, "contrast": 1.0, "printer": [0,0,0]}
+        "print":    {"enabled": true, "contrast": 1.0, "printer": [0,0,0], "power": 0.0}
       },
       "textures": {
         "sync": true,
@@ -87,7 +87,8 @@ def from_stock(stock_name, name=None):
         "stock": pair,
         "stages": {
             "negative": {"enabled": True, "exposure": 0.0, "push": 0.0},
-            "print": {"enabled": True, "contrast": 1.0, "printer": [0.0, 0.0, 0.0]},
+            "print": {"enabled": True, "contrast": 1.0,
+                      "printer": [0.0, 0.0, 0.0], "power": 0.0},
         },
         "textures": {
             "sync": True,
@@ -201,6 +202,9 @@ def validate(look):
     printer = prt.get("printer")
     if not (isinstance(printer, list) and len(printer) == 3 and all(_num(v, -4, 4) for v in printer)):
         raise ValueError("stages.print.printer must be three numbers between -4 and 4")
+    # optional: looks written before 3.2.1 have no power, and mean zero by it
+    if "power" in prt and not _num(prt["power"], -2, 2):
+        raise ValueError("stages.print.power must be between -2 and 2 stops")
 
     textures = look.get("textures")
     if not isinstance(textures, dict):
@@ -238,6 +242,7 @@ def chain_kwargs(look):
         "contrast": float(prt["contrast"]) if prt["enabled"] else 1.0,
         "push": float(neg["push"]) if neg["enabled"] else 0.0,
         "printer": tuple(prt["printer"]) if prt["enabled"] else (0.0, 0.0, 0.0),
+        "printer_power": (float(prt.get("power", 0.0)) if prt["enabled"] else 0.0),
         "halation_amount": float(nh["amount"]) if nh["enabled"] else 0.0,
         "halation_radius": float(nh["radius"]),
         "halation_threshold": float(nh["threshold"]),

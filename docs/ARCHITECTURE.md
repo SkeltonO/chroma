@@ -65,7 +65,7 @@ development stages and the texture on each side of the film:
   "stock": {"negative": "vision3_500t", "print": "fuji_3510"},
   "stages": {
     "negative": {"enabled": true, "exposure": 0.0, "push": 0.0},
-    "print":    {"enabled": true, "contrast": 1.0, "printer": [0, 0, 0]}
+    "print":    {"enabled": true, "contrast": 1.0, "printer": [0, 0, 0], "power": 0.0}
   },
   "textures": {
     "sync": true,

@@ -71,6 +71,18 @@ class TestLookDocument(unittest.TestCase):
         kwargs = look_mod.chain_kwargs(look)
         self.assertEqual(kwargs["grain_amount"], 0.0)
 
+    def test_printer_power_travels_in_the_print_stage(self):
+        look = look_mod.from_stock("portra400")
+        look["stages"]["print"]["power"] = 0.6
+        self.assertEqual(look_mod.chain_kwargs(look)["printer_power"], 0.6)
+        # a look written before the field existed means zero, not an error
+        del look["stages"]["print"]["power"]
+        self.assertEqual(look_mod.chain_kwargs(look)["printer_power"], 0.0)
+        look["stages"]["print"]["power"] = 99
+        with self.assertRaises(ValueError) as ctx:
+            look_mod.validate(look)
+        self.assertIn("stages.print.power", str(ctx.exception))
+
     def test_two_texture_stages_reach_the_chain(self):
         look = look_mod.from_stock("portra400")
         look["textures"]["sync"] = False
@@ -172,9 +184,10 @@ class TestCommandLine(unittest.TestCase):
             src = self._scene(d)
             dst = os.path.join(d, "out.png")
             self.assertEqual(cli.main(["apply", src, dst, "--stock", "portra400",
-                                       "--grain", "0.4", "--exposure", "0.5"]), 0)
+                                       "--grain", "0.4", "--exposure", "0.5",
+                                       "--printer-power", "0.4"]), 0)
             want = pipeline.chain(png.read(src), stocks.get("portra400"),
-                                  grain_amount=0.4, exposure=0.5)
+                                  grain_amount=0.4, exposure=0.5, printer_power=0.4)
             self.assertLess(float(np.abs(png.read(dst) - want).max()), 1e-3)
 
     def test_apply_refuses_to_mix_a_look_with_stage_flags(self):
