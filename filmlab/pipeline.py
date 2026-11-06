@@ -1,12 +1,20 @@
 """The film chain: negative -> print -> scan, all closed form.
 
 Order matters and follows the physical path:
-  linear light -> halation -> log exposure -> negative H&D -> dye crosstalk
-  -> grain -> printer lights -> print H&D -> transmittance -> display encode
+  linear light -> neg halation -> log exposure -> negative H&D -> dye crosstalk
+  -> neg grain -> printer lights -> print H&D -> prt grain
+  -> print transmittance -> prt halation -> projector -> display encode
+
+Each side of the film carries its own texture, as real stock does: the negative
+and the print both have grain, and both bloom. `texture_sync` keeps the two
+groups moving together (the default), which is one texture set applied where the
+negative is developed. `texture_sync=False` runs both stages, each with its own
+values and seed.
 
 Every stage has a knob. Nothing is a LUT, nothing is a table lookup: the output
 of any pixel depends only on its own value plus, for halation and grain, its
-neighbours.
+neighbours. The print-stage halation is spatial and lives in `finish_display`,
+so the per-pixel maths never tries to blur.
 """
 
 import numpy as np
@@ -339,6 +347,74 @@ def _calibrate(stock, contrast, push=0.0, dev_fog=0.0, density_trim=0.0,
 
 # ---------------------------------------------------------------- the chain
 
+def _pick(new, old, default):
+    """New parameter name, then the pre-3.0 alias, then the built-in default."""
+    if new is not None:
+        return new
+    if old is not None:
+        return old
+    return default
+
+
+def finish_display(
+    rgb_print,
+    *,
+    prt_halation_amount=0.0,
+    prt_halation_radius=9.0,
+    prt_halation_threshold=0.55,
+    prt_halation_weights=None,
+    projector_power=1.0,
+    projector_light=(1.0, 1.0, 1.0),
+    chroma_expansion=0.0,
+    blue_yellow_amount=0.0,
+    output_black=0.0,
+    highlight_softness=0.35,
+    amount=1.0,
+    source=None,
+    display=True,
+):
+    """Everything after the print density: the second, spatial texture pass.
+
+    `rgb_print` is print transmittance in linear light, before the lamp. The
+    print's own halation happens here because it is the one stage that needs
+    neighbours: scattering in the print base cannot be written per pixel, so
+    `chain()` hands the whole frame over instead of pretending otherwise.
+
+    The rest is the display path that used to sit inline in `chain()`:
+    projector, chroma expansion, blue-vs-yellow, black point, the soft
+    highlight roll-off, the blend over the source, and the encode.
+    """
+    out = rgb_print
+    if prt_halation_amount > 0:
+        out = halation(out, prt_halation_amount, threshold=prt_halation_threshold,
+                       radius=prt_halation_radius, weights=prt_halation_weights)
+
+    out = projector(out, projector_power, projector_light)
+
+    if chroma_expansion:
+        y = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+        offset = out - y
+        # a flat gain drives dark saturated pixels negative, so cap the scale per
+        # pixel at the point where any channel would cross zero. Luminance and
+        # hue survive; only the amount of expansion is limited.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            limit = np.where(offset < 0, -y / np.minimum(offset, -1e-9), 4.0)
+            room = limit.min(axis=-1, keepdims=True)
+            # expand by a fraction of the available headroom, so 1.0 means "as
+            # far as this pixel can go without clipping" and 0.5 half of that
+            scale = 1.0 + float(chroma_expansion) * np.clip(room - 1.0, 0.0, 3.0)
+        out = np.clip(y + offset * scale, 0.0, 1.0)
+
+    out = blue_yellow(out, blue_yellow_amount)
+    out = black_point(out, output_black)
+    out = soft_highlight(out, highlight_softness)
+
+    if amount != 1.0 and source is not None:
+        out = np.clip(source * (1.0 - amount) + out * amount, 0.0, 1.0)
+
+    return linear_to_srgb(out) if display else out
+
+
 def chain(
     rgb,
     stock,
@@ -356,9 +432,6 @@ def chain(
     layer_gamma=(1.0, 1.0, 1.0),
     layer_dmax=(1.0, 1.0, 1.0),
     print_density_trim=0.0,
-    halation_threshold=0.55,
-    halation_weights=None,
-    grain_density=1.0,
     printer_points=None,
     printer_cal=None,
     screen_base=None,
@@ -368,7 +441,6 @@ def chain(
     processing_mode=0,
     test_pattern=False,
     anti_halation=0.0,
-    grain_colour=0.35,
     highlight_softness=0.35,
     film_filter="none",
     projector_power=1.0,
@@ -383,13 +455,40 @@ def chain(
     mtf_softness=0.0,
     mtf_radius=1.2,
     saturation=None,
+    # ---- negative texture group
+    neg_halation_amount=None,
+    neg_halation_radius=None,
+    neg_halation_threshold=None,
+    neg_halation_weights=None,
+    neg_grain_amount=None,
+    neg_grain_size=None,
+    neg_grain_density=None,
+    neg_grain_colour=None,
+    neg_grain_seed=None,
+    # ---- print texture group
+    prt_halation_amount=None,
+    prt_halation_radius=None,
+    prt_halation_threshold=None,
+    prt_halation_weights=None,
+    prt_grain_amount=None,
+    prt_grain_size=None,
+    prt_grain_density=None,
+    prt_grain_colour=None,
+    prt_grain_seed=None,
+    texture_sync=True,
+    # ---- pre-3.0 names, aliases for the negative group
     halation_amount=None,
-    halation_radius=9.0,
+    halation_radius=None,
+    halation_threshold=None,
+    halation_weights=None,
     grain_amount=None,
-    grain_size=0.8,
-    seed=0,
+    grain_size=None,
+    grain_density=None,
+    grain_colour=None,
+    seed=None,
     input_is_linear=False,
     display=True,
+    stop_after=None,
 ):
     """Render RGB through the film chain.
 
@@ -408,9 +507,6 @@ def chain(
     layer_gamma    per-layer contrast multiplier
     layer_dmax     per-layer density ceiling multiplier
     print_density_trim  shifts the aim print density, exposing the print up/down
-    halation_threshold  scene-linear level where bleed starts
-    halation_weights    R/G/B bloom weights; defaults to the stock's dye bleed
-    grain_density  how much grain follows density; 0 is uniform, 1 is film-like
     printer_points lab printer points per channel, 25 = neutral, 1 point = 1/12 stop
     printer_cal    calibration offsets riding on top, same units and convention
     screen_base    print base density floor; raises the black point
@@ -421,7 +517,6 @@ def chain(
     processing_mode 0 neg->print, 1 scanned negative, 2 print only
     test_pattern   replace the frame with -1 / 0 / +1 stop patches for calibration
     anti_halation  0..1 anti-halation backing; 1 suppresses the bleed
-    grain_colour   0 is shared monochrome grain, 1 is independent per channel
     highlight_softness  roll saturated highlights toward white instead of clipping
     film_filter    a filter in front of the film (85, 80A, ...), applied pre-exposure
     projector_power, projector_light
@@ -433,8 +528,23 @@ def chain(
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
-    halation_amount, grain_amount override the stock defaults; 0 disables
+    neg_halation_amount/radius/threshold/weights
+                   the negative's bleed, on scene light; amount 0 disables
+    neg_grain_amount/size/density/colour/seed
+                   the negative's grain, in negative density
+    prt_halation_amount/radius/threshold/weights
+                   the print's bleed, on print transmittance, in finish_display()
+    prt_grain_amount/size/density/colour/seed
+                   the print's grain, in print density, own seed
+    texture_sync   True (default) runs one texture set, the negative's, which is
+                   the pre-3.0 behaviour; False runs both stages independently
+    stop_after     "print_linear" returns print transmittance before the second
+                   texture pass, the projector and the encode
     display        True encodes to sRGB, False returns linear light
+
+    The pre-3.0 names (halation_amount, halation_radius, halation_threshold,
+    halation_weights, grain_amount, grain_size, grain_density, grain_colour,
+    seed) still work and are aliases for the negative group.
     """
     rgb = np.asarray(rgb, dtype=np.float64)
     if rgb.ndim != 3 or rgb.shape[2] != 3:
@@ -465,16 +575,48 @@ def chain(
 
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
 
-    if halation_amount is None:
-        halation_amount = stock["halation"]
-    if halation_weights is not None:
-        weights = tuple(halation_weights)
-    elif stock.get("monochrome"):
-        weights = (1.0, 1.0, 1.0)
-    else:
-        weights = (1.0, 0.55, 0.25)
-    lin = halation(lin, halation_amount * (1.0 - float(np.clip(anti_halation, 0.0, 1.0))),
-                   threshold=halation_threshold, radius=halation_radius, weights=weights)
+    # ---- two texture groups. A group value wins over its pre-3.0 alias, and a
+    # print value that was never set follows the negative's.
+    neg_hal = {
+        "amount": _pick(neg_halation_amount, halation_amount, stock["halation"]),
+        "radius": _pick(neg_halation_radius, halation_radius, 9.0),
+        "threshold": _pick(neg_halation_threshold, halation_threshold, 0.55),
+        "weights": _pick(neg_halation_weights, halation_weights, None),
+    }
+    neg_gr = {
+        "amount": _pick(neg_grain_amount, grain_amount, stock["grain"]),
+        "size": _pick(neg_grain_size, grain_size, 0.8),
+        "density": _pick(neg_grain_density, grain_density, 1.0),
+        "colour": _pick(neg_grain_colour, grain_colour, 0.35),
+        "seed": _pick(neg_grain_seed, seed, 0),
+    }
+    prt_hal = {
+        "amount": neg_hal["amount"] if prt_halation_amount is None else prt_halation_amount,
+        "radius": neg_hal["radius"] if prt_halation_radius is None else prt_halation_radius,
+        "threshold": (neg_hal["threshold"] if prt_halation_threshold is None
+                      else prt_halation_threshold),
+        "weights": prt_halation_weights,
+    }
+    prt_gr = {
+        "amount": neg_gr["amount"] if prt_grain_amount is None else prt_grain_amount,
+        "size": neg_gr["size"] if prt_grain_size is None else prt_grain_size,
+        "density": neg_gr["density"] if prt_grain_density is None else prt_grain_density,
+        "colour": neg_gr["colour"] if prt_grain_colour is None else prt_grain_colour,
+        # the print is a different emulsion, so its grain never repeats the
+        # negative's pattern unless the caller asks for it
+        "seed": (neg_gr["seed"] + 1) if prt_grain_seed is None else prt_grain_seed,
+    }
+
+    default_weights = ((1.0, 1.0, 1.0) if stock.get("monochrome")
+                       else (1.0, 0.55, 0.25))
+    neg_weights = (tuple(neg_hal["weights"]) if neg_hal["weights"] is not None
+                   else default_weights)
+    prt_weights = (tuple(prt_hal["weights"]) if prt_hal["weights"] is not None
+                   else neg_weights)
+
+    lin = halation(lin, neg_hal["amount"] * (1.0 - float(np.clip(anti_halation, 0.0, 1.0))),
+                   threshold=neg_hal["threshold"], radius=neg_hal["radius"],
+                   weights=neg_weights)
     lin = apply_mtf(lin, mtf_acutance, mtf_softness, mtf_radius)
     lin = np.clip(lin, 1e-8, None)
 
@@ -499,20 +641,23 @@ def chain(
         d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach
                          * np.array([0.05, 0.0, -0.05]))
 
-    if grain_amount is None:
-        grain_amount = stock["grain"]
     h, w = d_neg.shape[:2]
-    rng = np.random.default_rng(seed)
-    n = _grain(h, w, grain_amount, grain_size, 3, rng, colour=grain_colour)
+    rng = np.random.default_rng(neg_gr["seed"])
+    n = _grain(h, w, neg_gr["amount"], neg_gr["size"], 3, rng, colour=neg_gr["colour"])
     span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
     t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
-    envelope = (1.0 - grain_density) + grain_density * 4.0 * t * (1.0 - t)
+    envelope = (1.0 - neg_gr["density"]) + neg_gr["density"] * 4.0 * t * (1.0 - t)
     d_neg = d_neg + n * (0.06 * envelope)
 
     if midtone_expansion:
         # move density in the middle of the range only, so toe and shoulder
         # stay where the stock put them
         d_neg = d_neg + float(midtone_expansion) * 0.25 * envelope
+
+    if processing_mode == 1:
+        # show the developed negative: its transmittance, not the print
+        neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
+        return linear_to_srgb(neg_view) if display else neg_view
 
     lights = np.asarray(printer, dtype=np.float64)
     if printer_points is not None:
@@ -532,36 +677,41 @@ def chain(
     )
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
-    out = projector(C.density_to_linear(d_print) * gain, projector_power, projector_light)
-    if chroma_expansion:
-        y = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
-        offset = out - y
-        # a flat gain drives dark saturated pixels negative, so cap the scale per
-        # pixel at the point where any channel would cross zero. Luminance and
-        # hue survive; only the amount of expansion is limited.
-        with np.errstate(divide="ignore", invalid="ignore"):
-            limit = np.where(offset < 0, -y / np.minimum(offset, -1e-9), 4.0)
-            room = limit.min(axis=-1, keepdims=True)
-            # expand by a fraction of the available headroom, so 1.0 means "as
-            # far as this pixel can go without clipping" and 0.5 half of that
-            scale = 1.0 + float(chroma_expansion) * np.clip(room - 1.0, 0.0, 3.0)
-        out = np.clip(y + offset * scale, 0.0, 1.0)
+    # print grain, in the print's own density. Sync on means one texture set:
+    # the negative's, which is what this engine did before 3.0.
+    if not texture_sync and prt_gr["amount"] > 0:
+        dmin_p = _bcast(prt_eff["dmin"])
+        span_p = np.maximum(_bcast(prt_eff["dmax"]) - dmin_p, 1e-6)
+        t_p = np.clip((d_print - dmin_p) / span_p, 0, 1)
+        env_p = (1.0 - prt_gr["density"]) + prt_gr["density"] * 4.0 * t_p * (1.0 - t_p)
+        rng_p = np.random.default_rng(prt_gr["seed"])
+        n_p = _grain(h, w, prt_gr["amount"], prt_gr["size"], 3, rng_p,
+                     colour=prt_gr["colour"])
+        d_print = d_print + n_p * (0.06 * env_p)
 
-    out = blue_yellow(out, blue_yellow_amount)
-    out = black_point(out, output_black)
-    out = soft_highlight(out, highlight_softness)
+    # print transmittance, pre-display: the handover point between the per-pixel
+    # maths and the spatial second pass
+    out = C.density_to_linear(d_print) * gain
+    if stop_after == "print_linear":
+        return out
 
-    if processing_mode == 1:
-        # show the developed negative: its transmittance, not the print
-        neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
-        return linear_to_srgb(neg_view) if display else neg_view
-
-    if amount != 1.0:
+    return finish_display(
+        out,
+        prt_halation_amount=0.0 if texture_sync else prt_hal["amount"],
+        prt_halation_radius=prt_hal["radius"],
+        prt_halation_threshold=prt_hal["threshold"],
+        prt_halation_weights=prt_weights,
+        projector_power=projector_power,
+        projector_light=projector_light,
+        chroma_expansion=chroma_expansion,
+        blue_yellow_amount=blue_yellow_amount,
+        output_black=output_black,
+        highlight_softness=highlight_softness,
+        amount=amount,
         # blend in linear light against the source as it entered the chain
-        base = np.clip(lin, 0.0, 1.0)
-        out = np.clip(base * (1.0 - amount) + out * amount, 0.0, 1.0)
-
-    return linear_to_srgb(out) if display else out
+        source=np.clip(lin, 0.0, 1.0),
+        display=display,
+    )
 
 
 def render(rgb, stock_name, **kw):
