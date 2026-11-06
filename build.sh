@@ -23,18 +23,20 @@ echo "── DCTLs"
 rm -rf build/dctl
 mkdir -p build/dctl
 python3 - <<'PY'
-import os
-from filmlab import stocks, dctl
+from filmlab import stocks, dctl, dctl_tools
 
 count = 0
+# by stage: the node-splittable set
+for path in dctl_tools.write_all("build/dctl"):
+    count += 1
+# by stock: one node, whole look
 for name in stocks.STOCKS:
     dctl.write(name, f"build/dctl/{name}.dctl")
     count += 1
-# a couple of explicit pairings so the technique is visible in the folder
 for pair in ("vision3_500t@kodak_2383", "vision3_500t@fuji_3510", "vision3_250d@kodak_2393"):
     dctl.write(pair, "build/dctl/" + pair.replace("@", "_") + ".dctl")
     count += 1
-print(f"  {count} DCTLs")
+print(f"  {count} DCTLs (3 by stage, {count - 3} by stock)")
 PY
 
 echo

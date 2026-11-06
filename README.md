@@ -198,12 +198,30 @@ Same maths, two delivery mechanisms, because they are good at different things.
 Use the OFX build when you want the actual film chain, halation included. Use
 the DCTL when you want it on the GPU on a machine with no compiler.
 
-### DCTL
+### DCTL — two sets, by stage and by stock
+
+**By stage**, for node work. Each one is a stage you can place, reorder, and
+grade between:
+
+| File | In → out |
+| --- | --- |
+| `FilmLab_NEG` | scene-linear → negative density (0..1 = density / 4) |
+| `FilmLab_PRINT` | negative density → scene-linear |
+| `FilmLab_GRAIN` | scene-linear → scene-linear, with grain |
+
+NEG and PRINT are a matched pair. The negative carries no print timing, so
+mid-grey is trimmed with the printer lights, exactly like a real printer. That
+is a working workflow, not a calibrated one — for an exact render that matches
+the engine, use a by-stock DCTL or the OFX plugin.
+
+Halation has no by-stage DCTL on purpose: a shader sees one pixel and cannot
+fake a bloom. It stays a node recipe.
+
+**By stock**, one node for the whole look:
 
 `python3 -m filmlab dctl <stock> build/dctl/` writes a DCTL with the stock baked
-in and live sliders for exposure, printer lights, dye saturation, grain and seed.
-Input and output are scene-linear, so it replaces your display transform
-mid-chain — put your display transform after it.
+in and live sliders for exposure, printer lights, dye saturation, bleach, look
+amount, grain and seed.
 
 Point Resolve at the folder: Preferences → System → General → DCTL, or drop the
 files in `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/DCTL/`.

@@ -160,6 +160,63 @@ static int channelsOf(OfxPropertySetHandle image) {
     return 4;
 }
 
+// ---------------------------------------------------------------- hints
+
+struct Hint {
+    const char *name;
+    const char *text;
+};
+
+// Tooltips. A colourist should not have to guess what "print aim trim" moves.
+static const Hint kHints[] = {
+    {P_PRESET, "A starting point. Sets every control below; nothing is locked."},
+    {P_STOCK, "The camera negative on the print stock it was printed to."},
+    {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
+    {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
+    {P_EXPOSURE, "Scene exposure in stops, the box-speed dial."},
+    {P_PUSH, "Development time. +1 pushes a stop: steeper, denser, grainier."},
+    {P_DEVFOG, "Base density from over-active developer or heat. Lifts the blacks."},
+    {P_CONTRAST, "Print contrast. The engine re-solves mid-grey so it does not drift."},
+    {P_PR_R, "Printer light, red. Exposes the print up or down in that channel."},
+    {P_PR_G, "Printer light, green."},
+    {P_PR_B, "Printer light, blue."},
+    {P_BLEACH, "Bleach bypass: retained silver replaces dye, so the image goes neutral and firm."},
+    {P_SILVERTONE, "Warm or cool the retained silver. Only does anything with bleach above zero."},
+    {P_PDTRIM, "Move the print aim off the stock's rated density, exposing the whole frame."},
+    {P_HAL_ON, "Highlight bleed through the base."},
+    {P_HAL_AMT, "How much of the bloom is added back."},
+    {P_HAL_RAD, "Spread in pixels. Real film bleeds a few tens of microns."},
+    {P_HAL_THR, "Scene-linear level where bleed starts. Raise it to keep speculars clean."},
+    {P_HAL_WR, "Red penetrates the base deepest, so its bleed carries furthest."},
+    {P_HAL_WG, "Green bleed weight."},
+    {P_HAL_WB, "Blue bleed weight."},
+    {P_GR_ON, "Density-dependent grain."},
+    {P_GR_AMT, "Grain strength at mid density."},
+    {P_GR_SIZE, "Grain clump size."},
+    {P_GR_DENS, "How much grain follows density. 0 is even, 1 peaks in the mid-tones like film."},
+    {P_SEED, "Changes the grain field without changing its statistics."},
+    {P_LINEAR, "On a scene-linear timeline, tick this. On a plain Rec.709 timeline, leave it off."},
+    {P_LS_R, "Trim the red layer's speed against the stock's measured value."},
+    {P_LS_G, "Trim the green layer's speed."},
+    {P_LS_B, "Trim the blue layer's speed."},
+    {P_LG_R, "Scale the red layer's contrast. Mid-grey stays put."},
+    {P_LG_G, "Scale the green layer's contrast."},
+    {P_LG_B, "Scale the blue layer's contrast."},
+    {P_LD_R, "Scale the red layer's maximum density."},
+    {P_LD_G, "Scale the green layer's maximum density."},
+    {P_LD_B, "Scale the blue layer's maximum density."},
+};
+
+static void applyHints(OfxParamSetHandle set) {
+    for (const Hint &h : kHints) {
+        OfxParamHandle p = getParam(set, h.name);
+        if (!p) continue;
+        OfxPropertySetHandle props = nullptr;
+        if (gParam->paramGetPropertySet(p, &props) == kOfxStatOK && props)
+            gProp->propSetString(props, kOfxParamPropHint, 0, h.text);
+    }
+}
+
 // ---------------------------------------------------------------- describe
 
 static const char *depthLabel() {
@@ -210,6 +267,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_GR_AMT, "Grain", 0.2, 0.0, 1.0, 0.01);
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_STOCK, P_EXPOSURE, P_HAL_AMT, P_GR_AMT, P_AMOUNT});
+        applyHints(set);
         return kOfxStatOK;
     }
 
@@ -232,7 +290,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineInt(set, P_SEED, "Seed", 0, 0, 999);
     defineBool(set, P_LINEAR, "Input is scene-linear", 0);
 
-    std::vector<const char *> negPage = {P_EXPOSURE, P_PUSH};
+    std::vector<const char *> negPage = {P_EXPOSURE};
+    std::vector<const char *> devPage;
     std::vector<const char *> prtPage = {P_CONTRAST, P_PR_R, P_PR_G, P_PR_B, P_BLEACH};
     std::vector<const char *> halPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR};
     std::vector<const char *> grnPage = {P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED};
@@ -256,8 +315,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_HAL_WB, "Bleed weight B", 0.25, 0.0, 2.0, 0.01);
         defineDouble(set, P_GR_DENS, "Grain density response", 1.0, 0.0, 2.0, 0.01);
 
-        negPage.insert(negPage.end(), {P_DEVFOG, P_LS_R, P_LS_G, P_LS_B,
-                                       P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
+        devPage = {P_PUSH, P_DEVFOG, P_LS_R, P_LS_G, P_LS_B};
+        negPage.insert(negPage.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
         prtPage.insert(prtPage.end(), {P_PDTRIM, P_SILVERTONE});
         halPage.insert(halPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB});
         grnPage.insert(grnPage.end(), {P_GR_DENS});
@@ -265,10 +324,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
 
     addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
     addPage(set, "pageNegative", "Negative", negPage);
+    if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
+    else addPage(set, "pageDevelop", "Develop", {P_PUSH});
     addPage(set, "pagePrint", "Print", prtPage);
     addPage(set, "pageHalation", "Halation", halPage);
     addPage(set, "pageGrain", "Grain", grnPage);
     addPage(set, "pageOutput", "Output", {P_LINEAR});
+
+    applyHints(set);
     return kOfxStatOK;
 }
 
