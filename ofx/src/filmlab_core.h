@@ -92,15 +92,30 @@ struct Calibration {
 // Re-solved every render. This is why the OFX plugin can offer Contrast and the
 // DCTL cannot: mid-grey depends on the contrast, and the solve is per frame,
 // not per pixel.
-inline Calibration calibrate(const FilmStock &s, float contrast) {
+// Push or pull development, in stops. First-order model: the straight line
+// steepens, the ceiling rises and the base fog lifts.
+struct Development {
+    float gammaScale, dmaxScale, dminLift;
+};
+
+inline Development development(float push) {
+    Development d;
+    d.gammaScale = 1.0f + 0.15f * push;
+    d.dmaxScale = 1.0f + 0.05f * push;
+    d.dminLift = 0.02f * push;
+    return d;
+}
+
+inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.0f) {
     Calibration c{};
+    const Development dev = development(push);
 
     double dNeg[3];
     for (int i = 0; i < 3; ++i) {
         const double x = (i == 0 ? s.speedBalance.r : i == 1 ? s.speedBalance.g : s.speedBalance.b);
-        const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b) * contrast;
-        const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b);
-        const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b);
+        const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b) * contrast * dev.gammaScale;
+        const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b) + dev.dminLift;
+        const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b) * dev.dmaxScale;
         const double toe = (i == 0 ? s.negToe.r : i == 1 ? s.negToe.g : s.negToe.b);
         const double sh = (i == 0 ? s.negShoulder.r : i == 1 ? s.negShoulder.g : s.negShoulder.b);
         dNeg[i] = curveT(x, (double)s.negSpeed, g, dmin, dmax, toe, sh);
@@ -135,9 +150,13 @@ constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
 struct Params {
     float exposure;      // stops
     float contrast;
+    float push;          // development, in stops
+    float bleach;        // 0..1, retained silver
+    float amount;        // 0..1 blend of the look over the source
     float printer[3];
     float saturation;
     float grain;
+    float grainSize;     // unused in the per-pixel path; kept for parity
     int seed;
     float wb[3];
     float printBalance[3];
@@ -171,6 +190,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     const float k = exp2f(p.exposure);
     for (int i = 0; i < 3; ++i) lin[i] = fmaxf(lin[i] * p.wb[i] * k, 1e-8f);
 
+    // the source the look is blended against: after white balance and exposure,
+    // which is what the Python engine uses too
+    const float source[3] = {lin[0], lin[1], lin[2]};
+
     const float sb[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
     const float ng[3] = {s.negGamma.r, s.negGamma.g, s.negGamma.b};
     const float ndn[3] = {s.negDmin.r, s.negDmin.g, s.negDmin.b};
@@ -178,10 +201,15 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     const float nt[3] = {s.negToe.r, s.negToe.g, s.negToe.b};
     const float ns[3] = {s.negShoulder.r, s.negShoulder.g, s.negShoulder.b};
 
+    const float gammaScale = 1.0f + 0.15f * p.push;
+    const float dmaxScale = 1.0f + 0.05f * p.push;
+    const float dminLift = 0.02f * p.push;
+
     float d[3];
     for (int i = 0; i < 3; ++i) {
         const float x = log2f(lin[i] / 0.18f) + sb[i];
-        d[i] = curve(x, s.negSpeed, ng[i] * p.contrast, ndn[i], ndx[i], nt[i], ns[i]);
+        d[i] = curve(x, s.negSpeed, ng[i] * p.contrast * gammaScale,
+                     ndn[i] + dminLift, ndx[i] * dmaxScale, nt[i], ns[i]);
     }
 
     const float sat = p.saturation;
@@ -193,6 +221,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     dm[0] = d[0] * i00 + d[1] * i01 + d[2] * i02;
     dm[1] = d[0] * i10 + d[1] * i11 + d[2] * i12;
     dm[2] = d[0] * i20 + d[1] * i21 + d[2] * i22;
+
+    if (p.bleach > 0.0f) {
+        const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) dm[i] = luma + (dm[i] - luma) * (1.0f - p.bleach);
+    }
 
     if (p.grain > 0.0f) {
         const float n0 = (hash2(px, py, p.seed) - 0.5f) * kNoiseScale;
@@ -212,7 +245,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         const float xp = -kLog2_10 * dm[i] + p.printer[i] + c.balance[i] + p.printBalance[i];
         const float dp = curve(xp, c.speed, s.prtGamma, s.prtDmin, s.prtDmax, s.prtToe, s.prtShoulder);
         float v = powf(10.0f, -dp) * c.gain;
-        out[i] = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        if (p.amount < 1.0f) {
+            const float src = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+            v = src * (1.0f - p.amount) + v * p.amount;
+        }
+        out[i] = v;
     }
 }
 

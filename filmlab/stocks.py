@@ -254,6 +254,19 @@ STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
 
 
+def all_stocks():
+    """Every still film, plus every negative on every print stock.
+
+    The plugin menu lists this; the CLI accepts the same keys. Pairing is a
+    first-class choice because a negative is not a look until it is printed.
+    """
+    out = dict(STOCKS)
+    for neg in NEGATIVE:
+        for prt in PRINT:
+            out[f"{neg}@{prt}"] = compose(neg, prt)
+    return out
+
+
 def _key(name):
     return name.lower().replace(" ", "").replace("-", "").replace("_", "")
 

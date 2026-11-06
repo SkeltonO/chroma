@@ -49,6 +49,34 @@ FOOTER = """\
 };
 
 static const int kStockCount = (int)(sizeof(kStocks) / sizeof(kStocks[0]));
+
+// ------------------------------------------------------------------ presets
+// Generated from presets/*.json. Drop your own look in that folder and rerun
+// this script to have it appear in the plugin menu.
+
+struct FilmPreset {
+    const char *name;
+    int stockIndex;
+    float exposure, push, contrast;
+    float printerR, printerG, printerB;
+    int halationOn;
+    float halationAmount, halationRadius, halationThreshold;
+    int grainOn;
+    float grainAmount, grainSize;
+    int seed;
+    float bleach, saturation, amount;
+    int linearInput;
+};
+"""
+
+PRESET_HEADER = """
+static const FilmPreset kPresets[] = {
+"""
+
+PRESET_FOOTER = """\
+};
+
+static const int kPresetCount = (int)(sizeof(kPresets) / sizeof(kPresets[0]));
 """
 
 
@@ -61,12 +89,53 @@ def _layer(v):
     return f"{{{a[0]:.6f}f, {a[1]:.6f}f, {a[2]:.6f}f}}"
 
 
+def _presets_block(root):
+    import glob
+    import json
+
+    from filmlab import look as look_mod
+
+    names = list(stocks.all_stocks())
+    index = {stocks._key(n): i for i, n in enumerate(names)}
+    out = [PRESET_HEADER]
+    out.append('    {"Custom", -1, 0,0,1, 0,0,0, 1, 0,9,0.55, 1, 0.2f,0.8f, 0, 0,1,1, 0},\n')
+    for path in sorted(glob.glob(os.path.join(root, "presets", "*.json"))):
+        with open(path) as f:
+            lk = json.load(f)
+        look_mod.validate(lk)
+        st = lk["stages"]
+        neg, prt, hal, gr = st["negative"], st["print"], st["halation"], st["grain"]
+        key = stocks._key(look_mod.stock_name(lk))
+        if key not in index:
+            raise SystemExit(f"preset {lk['name']!r} refers to unknown stock {look_mod.stock_name(lk)!r}")
+        idx = index[key]
+        label = lk["name"].replace('"', "")
+        out.append(
+            '    {"%s", %d, %.4ff,%.4ff,%.4ff, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, '
+            '%d, %.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, %d},\n'
+            % (label, idx,
+               neg["exposure"], neg["push"], prt["contrast"],
+               prt["printer"][0], prt["printer"][1], prt["printer"][2],
+               1 if hal["enabled"] else 0, hal["amount"], hal["radius"], hal["threshold"],
+               1 if gr["enabled"] else 0, gr["amount"], gr["size"], int(gr["seed"]),
+               lk["bleach"], lk["saturation"], lk["amount"],
+               1 if lk["input"] == "linear" else 0)
+        )
+    out.append(PRESET_FOOTER)
+    return "".join(out)
+
+
+def _stock_key(name):
+    return name.lower().replace(" ", "").replace("-", "").replace("_", "")
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_path = os.path.join(root, "ofx", "src", "stocks_generated.h")
 
     lines = [HEADER]
-    for name, stock in stocks.STOCKS.items():
+    table = stocks.all_stocks()
+    for name, stock in table.items():
         neg = pipeline.neg_vectors(stock)
         m = pipeline.crosstalk_matrix(stock)
         sb = stock["speed_balance"]
@@ -98,10 +167,11 @@ def main():
         if any(creative):
             lines.append(f"    // note: print_balance {tuple(creative)} applied by the host UI\n")
     lines.append(FOOTER)
+    lines.append(_presets_block(root))
 
     with open(out_path, "w") as f:
         f.write("".join(lines))
-    print(f"{out_path}: {len(stocks.STOCKS)} stocks")
+    print(f"{out_path}: {len(table)} stocks, presets included")
 
 
 if __name__ == "__main__":

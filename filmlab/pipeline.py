@@ -139,7 +139,39 @@ def _x_for_density(prt, target, speed):
     return (lo + hi) / 2
 
 
-def _calibrate(stock, contrast):
+def developed_negative(neg, push=0.0):
+    """The negative after push or pull development, in stops.
+
+    Pushing exposes less and develops longer: the straight line steepens, the
+    ceiling rises a little and the base fog lifts. Pulling does the opposite.
+    This is a first-order model of that, not a measurement — the datasheets do
+    not publish per-push curves.
+    """
+    if push == 0.0:
+        return neg
+    return {
+        **neg,
+        "gamma": neg["gamma"] * (1.0 + 0.15 * push),
+        "dmax": neg["dmax"] * (1.0 + 0.05 * push),
+        "dmin": neg["dmin"] + 0.02 * push,
+    }
+
+
+def bleach_bypass(d_neg, amount):
+    """Retained silver replaces dye, so the image goes neutral and contrasty.
+
+    Modelled as a pull toward the mean density: at 1.0 the three dyes are
+    identical and the frame is a silver image. The extra contrast that real
+    bleach bypass brings falls out of the print curve, because the silver
+    density is denser than the dye it replaces.
+    """
+    if amount <= 0.0:
+        return d_neg
+    luma = d_neg.mean(axis=-1, keepdims=True)
+    return luma + (d_neg - luma) * (1.0 - amount)
+
+
+def _calibrate(stock, contrast, push=0.0):
     """Solve the print so mid-grey lands on the stock's print density.
 
     Returns (neg, prt, speed, gain, balance). `balance` is the per-channel
@@ -147,7 +179,7 @@ def _calibrate(stock, contrast):
     land at three different densities and a neutral goes coloured. Creative
     `print_balance` is applied by the caller on top.
     """
-    base = neg_vectors(stock)
+    base = developed_negative(neg_vectors(stock), push)
     neg = {**base, "gamma": base["gamma"] * contrast}
     prt = stock["prt"]
     target = float(stock["print_density"])
@@ -174,6 +206,9 @@ def chain(
     wb=(1.0, 1.0, 1.0),
     printer=(0.0, 0.0, 0.0),
     contrast=1.0,
+    push=0.0,
+    bleach=0.0,
+    amount=1.0,
     saturation=None,
     halation_amount=None,
     halation_radius=9.0,
@@ -191,6 +226,9 @@ def chain(
     wb             per-channel gain applied in scene linear (white balance)
     printer        printer lights, per-channel stops of print exposure
     contrast       scales the negative's straight-line slope
+    push           development in stops: +2 pushes two stops, -1 pulls one
+    bleach         bleach bypass, 0..1; 1 leaves a pure silver image
+    amount         0..1 blend of the developed look over the source
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -215,12 +253,13 @@ def chain(
     lin = halation(lin, halation_amount, radius=halation_radius, weights=weights)
     lin = np.clip(lin, 1e-8, None)
 
-    neg, prt, speed, gain, balance = _calibrate(stock, contrast)
+    neg, prt, speed, gain, balance = _calibrate(stock, contrast, push)
 
     speed_balance = stock["speed_balance"]
     x = np.log2(lin / 0.18) + np.asarray(speed_balance)
     d_neg = C.curve(x, **neg)
     d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
+    d_neg = bleach_bypass(d_neg, bleach)
 
     if grain_amount is None:
         grain_amount = stock["grain"]
@@ -240,6 +279,11 @@ def chain(
     d_print = C.curve(x_print, **{**prt, "speed": speed})
 
     out = np.clip(C.density_to_linear(d_print) * gain, 0.0, 1.0)
+
+    if amount != 1.0:
+        # blend in linear light against the source as it entered the chain
+        base = np.clip(lin, 0.0, 1.0)
+        out = np.clip(base * (1.0 - amount) + out * amount, 0.0, 1.0)
 
     return linear_to_srgb(out) if display else out
 

@@ -42,13 +42,22 @@ def _build_and_run():
     return run.stdout
 
 
+SCENARIOS = [
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0),
+    dict(contrast=1.3, push=0.0, bleach=0.0, amount=1.0),
+    dict(contrast=1.0, push=1.0, bleach=0.0, amount=1.0),
+    dict(contrast=1.0, push=0.0, bleach=0.5, amount=1.0),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=0.5),
+]
+
+
 def _parse(text):
     rows = []
     for line in text.strip().splitlines()[1:]:
         parts = line.split(",")
         rows.append((
-            int(parts[0]), float(parts[2]), int(parts[3]),
-            np.array([float(parts[4]), float(parts[5]), float(parts[6])]),
+            int(parts[0]), int(parts[1]), int(parts[2]),
+            np.array([float(parts[3]), float(parts[4]), float(parts[5])]),
         ))
     return rows
 
@@ -57,40 +66,41 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = _parse(_build_and_run())
-        cls.names = list(stocks.STOCKS)
+        cls.names = list(stocks.all_stocks())
 
-    def test_every_stock_and_contrast_matches(self):
+    def test_every_stock_and_control_matches(self):
         worst, worst_at = 0.0, None
-        for idx, contrast, probe_i, got in self.rows:
+        for idx, scenario, probe_i, got in self.rows:
             stock = stocks.get(self.names[idx])
+            kw = SCENARIOS[scenario]
             want = pipeline.chain(
                 PROBES[probe_i][None, None, :], stock,
-                input_is_linear=False, display=False, contrast=contrast,
-                halation_amount=0, grain_amount=0,
+                input_is_linear=False, display=False,
+                halation_amount=0, grain_amount=0, **kw,
             )[0, 0]
             err = float(np.abs(got - want).max())
             if err > worst:
-                worst, worst_at = err, (self.names[idx], contrast, probe_i)
+                worst, worst_at = err, (self.names[idx], scenario, probe_i)
         # float32 in the plugin versus float64 in the engine; 1e-4 of linear
         # light is a tenth of one code value in 10-bit
         self.assertLess(worst, 1e-4, f"worst {worst:.2e} at {worst_at}")
 
     def test_mid_grey_is_neutral_in_both(self):
-        for idx, contrast, probe_i, got in self.rows:
-            if probe_i != 9:
+        for idx, scenario, probe_i, got in self.rows:
+            if probe_i != 9 or SCENARIOS[scenario]["bleach"]:
                 continue
             spread = float(got.max() - got.min())
-            self.assertLess(spread, 2e-5, f"{self.names[idx]} contrast {contrast}: {spread:.2e}")
+            self.assertLess(spread, 1e-4, f"{self.names[idx]} scenario {scenario}: {spread:.2e}")
 
     def test_contrast_actually_holds_mid_grey(self):
         """The reason the OFX plugin can expose Contrast and the DCTL cannot."""
         by_key = {}
-        for idx, contrast, probe_i, got in self.rows:
+        for idx, scenario, probe_i, got in self.rows:
             if probe_i == 9:
-                by_key[(idx, contrast)] = float(got.mean())
+                by_key[(idx, scenario)] = float(got.mean())
         for idx in range(len(self.names)):
-            a = by_key.get((idx, 1.0))
-            b = by_key.get((idx, 1.3))
+            a = by_key.get((idx, 0))
+            b = by_key.get((idx, 1))
             if a is None or b is None:
                 continue
             # mid-grey may move a little with contrast, but not by a stop

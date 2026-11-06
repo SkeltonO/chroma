@@ -113,6 +113,51 @@ fitted to your scans. Changing them is data, not code: every number in
 vector paths inside the PDFs and have not been digitised here yet. `filmlab.fit`
 will overwrite them from a real scan or a reference cube.
 
+## How it fits together
+
+`docs/ARCHITECTURE.md` is the map. The short version:
+
+```
+stocks.py + presets/*.json → look.py (portable look) → pipeline / DCTL / OFX / Premiere / CLI
+```
+
+One stock table, one look document, several hosts. Every port is checked against
+the Python engine by a test that fails if it drifts.
+
+## The look document
+
+A look is the whole chain — negative, print, halation, grain, plus how much of
+the result to keep — stored as one JSON file:
+
+```bash
+python3 -m filmlab look list                 # the preset library
+python3 -m filmlab look show portra-400      # dump one
+python3 -m filmlab look new --stock vision3_500t@fuji_3510 --out my-look.json
+python3 -m filmlab apply in.png out.png --look presets/portra-400.json
+```
+
+Drop your own file in `presets/`, run `python3 tools/make_presets.py` and
+`python3 tools/gen_stocks.py`, rebuild the plugin, and it appears in the menu.
+Validation is strict: a bad field raises with its name and allowed range rather
+than half-applying.
+
+## The plugin UI
+
+The inspector is laid out as the chain, the same way the reference tools do it:
+
+| Page | Controls |
+| --- | --- |
+| **Film** | Preset, negative/print pairing, look amount, dye saturation |
+| **Negative** | Exposure, push/pull development |
+| **Print** | Print contrast, printer R/G/B, bleach bypass |
+| **Halation** | On, amount, radius, threshold |
+| **Grain** | On, amount, size, seed |
+| **Output** | Input is scene-linear |
+
+Halation and grain switch off independently because they are additive stages.
+Negative and print do not, because a print stock is defined against a negative's
+density — "print off" has no meaning.
+
 ## DaVinci Resolve — two builds
 
 Same maths, two delivery mechanisms, because they are good at different things.
@@ -199,7 +244,7 @@ Honest status of "works with all my tools":
 | Resolve Studio | OFX, full chain including halation | built and load-tested, needs a render test in Resolve |
 | Lightroom Classic | ICC/DCP profile: curve + matrix only, no halation, no grain | not built |
 | Capture One | ICC profile, same limits | not built |
-| Premiere Pro | no pure-math pixel plugin without a C++ SDK build; roundtrip or engine pass | not built |
+| Premiere Pro | Adobe Effect SDK plugin sharing the same core | source written, needs Xcode + the Adobe SDK |
 | Anywhere / batch | the engine itself, ffmpeg filter wrapper | engine built, wrapper not built |
 
 Lightroom and Capture One cannot run a pixel plugin at all — their math surface
@@ -225,7 +270,10 @@ value at its worst setting.
 - The PNG reader decodes filters 1 and 2 with numpy, but filters 3 (Average) and
   4 (Paeth) are a sequential prediction along each row and stay in Python. A
   24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
-- Premier Pro is unbuilt, as above.
+- Premiere Pro cannot host OFX. `premiere/src/FilmLab.cpp` is a PF_Effect plugin
+  built on the same core header, but it has **not** been compiled or run here:
+  it needs a full Xcode install and the licensed Adobe SDK, neither of which is
+  on this machine. Treat it as reviewed source, not as a working binary.
 - Halation in the DCTL is a node recipe; in the OFX build it is code.
 - The OFX plugin is CPU-only and single-machine tested. There is no GPU path,
   and it has been load-tested but not yet rendered inside Resolve.

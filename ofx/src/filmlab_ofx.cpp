@@ -1,12 +1,19 @@
-// FilmLab for OpenFX — the full chain, halation included.
+// FilmLab for OpenFX — the full chain in one node.
 //
-// The DCTL build cannot read neighbouring pixels, so halation there is a node
-// recipe. This build has the whole frame, so it does the bleed itself and can
-// also re-solve the print calibration per render — which is why Contrast is a
-// real control here and absent from the DCTL.
+// The inspector is laid out as the film chain, not as a bag of sliders: Film
+// (which negative on which print, and how much of the result to keep) then
+// Negative, Print, Halation, Grain. That mirrors how the reference tools work
+// and how a colourist thinks about the problem — you choose the stock, then
+// you adjust the process.
+//
+// Halation and grain can be switched off because they are additive stages on
+// top of the image. Negative and print cannot: a print stock is defined against
+// a negative's density, so "print off" would have no meaning. That is physics,
+// not a missing feature.
 //
 // The pixel maths lives in filmlab_core.h and is checked against the Python
-// engine by tests/test_ofx_parity.py. This file is OFX plumbing only.
+// engine by tests/test_ofx_parity.py. Presets come from presets/*.json, so the
+// plugin menu, the CLI and the DCTL all read one library.
 
 #include <algorithm>
 #include <cstring>
@@ -26,23 +33,56 @@ static OfxPropertySuiteV1 *gProp = nullptr;
 static OfxImageEffectSuiteV1 *gEffect = nullptr;
 static OfxParameterSuiteV1 *gParam = nullptr;
 
-static const char *kStock = "stock";
-static const char *kExposure = "exposure";
-static const char *kContrast = "contrast";
-static const char *kPrinterR = "printerR";
-static const char *kPrinterG = "printerG";
-static const char *kPrinterB = "printerB";
-static const char *kSaturation = "saturation";
-static const char *kGrain = "grain";
-static const char *kSeed = "seed";
-static const char *kHalation = "halation";
-static const char *kHalationRadius = "halationRadius";
-static const char *kLinearInput = "linearInput";
+// ---------------------------------------------------------------- param names
 
-// ------------------------------------------------------------------ helpers
+static const char *P_PRESET = "preset";
+static const char *P_STOCK = "stock";
+static const char *P_AMOUNT = "amount";
+static const char *P_SATURATION = "saturation";
+static const char *P_EXPOSURE = "exposure";
+static const char *P_PUSH = "push";
+static const char *P_CONTRAST = "contrast";
+static const char *P_PR_R = "printerR";
+static const char *P_PR_G = "printerG";
+static const char *P_PR_B = "printerB";
+static const char *P_BLEACH = "bleach";
+static const char *P_HAL_ON = "halationOn";
+static const char *P_HAL_AMT = "halationAmount";
+static const char *P_HAL_RAD = "halationRadius";
+static const char *P_HAL_THR = "halationThreshold";
+static const char *P_GR_ON = "grainOn";
+static const char *P_GR_AMT = "grainAmount";
+static const char *P_GR_SIZE = "grainSize";
+static const char *P_SEED = "seed";
+static const char *P_LINEAR = "linearInput";
 
-static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
-                         double def, double lo, double hi, double inc) {
+static const char *PAGE_FILM = "pageFilm";
+static const char *PAGE_NEG = "pageNegative";
+static const char *PAGE_PRT = "pagePrint";
+static const char *PAGE_HAL = "pageHalation";
+static const char *PAGE_GRN = "pageGrain";
+static const char *PAGE_OUT = "pageOutput";
+
+// ---------------------------------------------------------------- helpers
+
+static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
+    OfxParamHandle h = nullptr;
+    gParam->paramGetHandle(set, name, &h, nullptr);
+    return h;
+}
+
+static void addPage(OfxParamSetHandle set, const char *name, const char *label,
+                    const std::vector<const char *> &children) {
+    OfxPropertySetHandle p = nullptr;
+    gParam->paramDefine(set, kOfxParamTypePage, name, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    for (size_t i = 0; i < children.size(); ++i)
+        gProp->propSetString(p, kOfxParamPropPageChild, (int)i, children[i]);
+}
+
+static OfxPropertySetHandle defineDouble(OfxParamSetHandle set, const char *name,
+                                         const char *label, double def, double lo, double hi,
+                                         double inc) {
     OfxPropertySetHandle p = nullptr;
     gParam->paramDefine(set, kOfxParamTypeDouble, name, &p);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
@@ -53,12 +93,27 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
     gProp->propSetDouble(p, kOfxParamPropDisplayMin, 0, lo);
     gProp->propSetDouble(p, kOfxParamPropDisplayMax, 0, hi);
     gProp->propSetDouble(p, kOfxParamPropIncrement, 0, inc);
+    return p;
 }
 
-static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
-    OfxParamHandle h = nullptr;
-    gParam->paramGetHandle(set, name, &h, nullptr);
-    return h;
+static OfxPropertySetHandle defineInt(OfxParamSetHandle set, const char *name, const char *label,
+                                      int def, int lo, int hi) {
+    OfxPropertySetHandle p = nullptr;
+    gParam->paramDefine(set, kOfxParamTypeInteger, name, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
+    gProp->propSetInt(p, kOfxParamPropMin, 0, lo);
+    gProp->propSetInt(p, kOfxParamPropMax, 0, hi);
+    return p;
+}
+
+static OfxPropertySetHandle defineBool(OfxParamSetHandle set, const char *name, const char *label,
+                                       int def) {
+    OfxPropertySetHandle p = nullptr;
+    gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
+    return p;
 }
 
 static int channelsOf(OfxPropertySetHandle image) {
@@ -67,11 +122,10 @@ static int channelsOf(OfxPropertySetHandle image) {
         return 4;
     if (std::strcmp(comp, kOfxImageComponentRGB) == 0) return 3;
     if (std::strcmp(comp, kOfxImageComponentAlpha) == 0) return 1;
-    if (std::strcmp(comp, kOfxImageComponentRGBA) == 0) return 4;
     return 4;
 }
 
-// ------------------------------------------------------------------ describe
+// ---------------------------------------------------------------- describe
 
 static OfxStatus describe(OfxImageEffectHandle instance) {
     OfxPropertySetHandle props = nullptr;
@@ -79,16 +133,11 @@ static OfxStatus describe(OfxImageEffectHandle instance) {
 
     gProp->propSetString(props, kOfxPropLabel, 0, "FilmLab");
     gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
-    gProp->propSetString(props, kOfxPropLabel, 0, "FilmLab");
-
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
-
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 1, kOfxBitDepthShort);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 2, kOfxBitDepthByte);
-
-    // halation needs the whole frame, so tiles must be off
     gProp->propSetInt(props, kOfxImageEffectPropSupportsTiles, 0, 0);
     gProp->propSetInt(props, kOfxImageEffectPropTemporalClipAccess, 0, 0);
     gProp->propSetInt(props, kOfxImageEffectPluginPropHostFrameThreading, 0, 0);
@@ -101,7 +150,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     gEffect->clipDefine(instance, kOfxImageEffectSimpleSourceClipName, &c);
     gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
     gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
-
     gEffect->clipDefine(instance, kOfxImageEffectOutputClipName, &c);
     gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
     gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
@@ -109,36 +157,91 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
 
+    // --- Film: what you are looking at
     OfxPropertySetHandle p = nullptr;
-    gParam->paramDefine(set, kOfxParamTypeChoice, kStock, &p);
-    gProp->propSetString(p, kOfxPropLabel, 0, "Stock");
+    gParam->paramDefine(set, kOfxParamTypeChoice, P_PRESET, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, "Preset");
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
+    for (int i = 0; i < kPresetCount; ++i)
+        gProp->propSetString(p, kOfxParamPropChoiceOption, i, kPresets[i].name);
+
+    gParam->paramDefine(set, kOfxParamTypeChoice, P_STOCK, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, "Negative / print");
     gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
     for (int i = 0; i < kStockCount; ++i)
         gProp->propSetString(p, kOfxParamPropChoiceOption, i, kStocks[i].label);
 
-    defineDouble(set, kExposure, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-    defineDouble(set, kContrast, "Contrast", 1.0, 0.4, 2.0, 0.01);
-    defineDouble(set, kPrinterR, "Printer R", 0.0, -2.0, 2.0, 0.01);
-    defineDouble(set, kPrinterG, "Printer G", 0.0, -2.0, 2.0, 0.01);
-    defineDouble(set, kPrinterB, "Printer B", 0.0, -2.0, 2.0, 0.01);
-    defineDouble(set, kSaturation, "Dye saturation", 1.0, 0.0, 2.0, 0.01);
-    defineDouble(set, kGrain, "Grain", 0.2, 0.0, 1.0, 0.01);
-    defineDouble(set, kHalation, "Halation", 0.3, 0.0, 1.5, 0.01);
-    defineDouble(set, kHalationRadius, "Halation radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_SATURATION, "Dye saturation", 1.0, 0.0, 2.0, 0.01);
 
-    gParam->paramDefine(set, kOfxParamTypeInteger, kSeed, &p);
-    gProp->propSetString(p, kOfxPropLabel, 0, "Seed");
-    gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
-    gProp->propSetInt(p, kOfxParamPropMin, 0, 0);
-    gProp->propSetInt(p, kOfxParamPropMax, 0, 999);
+    // --- Negative
+    defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
+    defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
 
-    gParam->paramDefine(set, kOfxParamTypeBoolean, kLinearInput, &p);
-    gProp->propSetString(p, kOfxPropLabel, 0, "Input is scene-linear");
-    gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
+    // --- Print
+    defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+    defineDouble(set, P_PR_R, "Printer R", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+
+    // --- Halation
+    defineBool(set, P_HAL_ON, "Halation on", 1);
+    defineDouble(set, P_HAL_AMT, "Halation amount", 0.3, 0.0, 1.5, 0.01);
+    defineDouble(set, P_HAL_RAD, "Radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_HAL_THR, "Threshold", 0.55, 0.0, 2.0, 0.01);
+
+    // --- Grain
+    defineBool(set, P_GR_ON, "Grain on", 1);
+    defineDouble(set, P_GR_AMT, "Grain amount", 0.2, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
+    defineInt(set, P_SEED, "Seed", 0, 0, 999);
+
+    // --- Output
+    defineBool(set, P_LINEAR, "Input is scene-linear", 0);
+
+    addPage(set, PAGE_FILM, "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
+    addPage(set, PAGE_NEG, "Negative", {P_EXPOSURE, P_PUSH});
+    addPage(set, PAGE_PRT, "Print", {P_CONTRAST, P_PR_R, P_PR_G, P_PR_B, P_BLEACH});
+    addPage(set, PAGE_HAL, "Halation", {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR});
+    addPage(set, PAGE_GRN, "Grain", {P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED});
+    addPage(set, PAGE_OUT, "Output", {P_LINEAR});
+
     return kOfxStatOK;
 }
 
-// ------------------------------------------------------------------ render
+// ---------------------------------------------------------------- presets
+
+/// Apply one preset to the instance's parameters. Called when the preset menu
+/// changes; the individual parameters stay editable afterwards, which is the
+/// whole point of shipping presets rather than locked looks.
+static void applyPreset(OfxParamSetHandle set, int index) {
+    if (index <= 0 || index >= kPresetCount) return;  // 0 is "Custom"
+    const FilmPreset &pr = kPresets[index];
+
+    if (pr.stockIndex >= 0 && pr.stockIndex < kStockCount)
+        gParam->paramSetValue(getParam(set, P_STOCK), pr.stockIndex);
+    gParam->paramSetValue(getParam(set, P_EXPOSURE), pr.exposure);
+    gParam->paramSetValue(getParam(set, P_PUSH), pr.push);
+    gParam->paramSetValue(getParam(set, P_CONTRAST), pr.contrast);
+    gParam->paramSetValue(getParam(set, P_PR_R), pr.printerR);
+    gParam->paramSetValue(getParam(set, P_PR_G), pr.printerG);
+    gParam->paramSetValue(getParam(set, P_PR_B), pr.printerB);
+    gParam->paramSetValue(getParam(set, P_HAL_ON), pr.halationOn);
+    gParam->paramSetValue(getParam(set, P_HAL_AMT), pr.halationAmount);
+    gParam->paramSetValue(getParam(set, P_HAL_RAD), pr.halationRadius);
+    gParam->paramSetValue(getParam(set, P_HAL_THR), pr.halationThreshold);
+    gParam->paramSetValue(getParam(set, P_GR_ON), pr.grainOn);
+    gParam->paramSetValue(getParam(set, P_GR_AMT), pr.grainAmount);
+    gParam->paramSetValue(getParam(set, P_GR_SIZE), pr.grainSize);
+    gParam->paramSetValue(getParam(set, P_SEED), pr.seed);
+    gParam->paramSetValue(getParam(set, P_BLEACH), pr.bleach);
+    gParam->paramSetValue(getParam(set, P_SATURATION), pr.saturation);
+    gParam->paramSetValue(getParam(set, P_AMOUNT), pr.amount);
+    gParam->paramSetValue(getParam(set, P_LINEAR), pr.linearInput);
+}
+
+// ---------------------------------------------------------------- render
 
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs) {
     double time = 0.0;
@@ -150,41 +253,46 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
 
-    int choice = 0;
-    gParam->paramGetValue(getParam(set, kStock), &choice);
+    auto dbl = [&](const char *name) {
+        double v = 0.0;
+        gParam->paramGetValue(getParam(set, name), &v);
+        return (float)v;
+    };
+    auto integer = [&](const char *name) {
+        int v = 0;
+        gParam->paramGetValue(getParam(set, name), &v);
+        return v;
+    };
+
+    int choice = integer(P_STOCK);
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
 
-    filmlab::Params params{};
-    double v = 0.0;
-    gParam->paramGetValue(getParam(set, kExposure), &v);
-    params.exposure = (float)v;
-    gParam->paramGetValue(getParam(set, kContrast), &v);
-    params.contrast = (float)v;
-    gParam->paramGetValue(getParam(set, kPrinterR), &v);
-    params.printer[0] = (float)v;
-    gParam->paramGetValue(getParam(set, kPrinterG), &v);
-    params.printer[1] = (float)v;
-    gParam->paramGetValue(getParam(set, kPrinterB), &v);
-    params.printer[2] = (float)v;
-    gParam->paramGetValue(getParam(set, kSaturation), &v);
-    params.saturation = (float)v;
-    gParam->paramGetValue(getParam(set, kGrain), &v);
-    params.grain = (float)v;
-    gParam->paramGetValue(getParam(set, kHalation), &v);
-    const float halationAmount = (float)v;
-    gParam->paramGetValue(getParam(set, kHalationRadius), &v);
-    const float halationRadius = (float)v;
-    int seed = 0;
-    gParam->paramGetValue(getParam(set, kSeed), &seed);
-    params.seed = seed;
-    int linear = 0;
-    gParam->paramGetValue(getParam(set, kLinearInput), &linear);
+    const int halationOn = integer(P_HAL_ON);
+    const int grainOn = integer(P_GR_ON);
+    const int linear = integer(P_LINEAR);
 
+    filmlab::Params params{};
+    params.exposure = dbl(P_EXPOSURE);
+    params.contrast = dbl(P_CONTRAST);
+    params.push = dbl(P_PUSH);
+    params.bleach = dbl(P_BLEACH);
+    params.amount = dbl(P_AMOUNT);
+    params.printer[0] = dbl(P_PR_R);
+    params.printer[1] = dbl(P_PR_G);
+    params.printer[2] = dbl(P_PR_B);
+    params.saturation = dbl(P_SATURATION);
+    params.grain = grainOn ? dbl(P_GR_AMT) : 0.0f;
+    params.grainSize = dbl(P_GR_SIZE);
+    params.seed = integer(P_SEED);
     params.wb[0] = params.wb[1] = params.wb[2] = 1.0f;
     params.printBalance[0] = params.printBalance[1] = params.printBalance[2] = 0.0f;
 
-    const filmlab::Calibration cal = filmlab::calibrate(stock, params.contrast);
+    const float halationAmount = halationOn ? dbl(P_HAL_AMT) : 0.0f;
+    const float halationRadius = dbl(P_HAL_RAD);
+    const float halationThreshold = dbl(P_HAL_THR);
+
+    const filmlab::Calibration cal = filmlab::calibrate(stock, params.contrast, params.push);
 
     OfxImageClipHandle srcClip = nullptr, dstClip = nullptr;
     gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &srcClip, nullptr);
@@ -235,7 +343,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         }
     }
 
-    filmlab::halation(buf, height, width, halationAmount, 0.55f, halationRadius,
+    filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
                       stock.monochrome != 0);
 
     unsigned hw = std::thread::hardware_concurrency();
@@ -281,7 +389,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     return kOfxStatOK;
 }
 
-// ------------------------------------------------------------------ plumbing
+// ---------------------------------------------------------------- plumbing
 
 static void setHost(OfxHost *host) {
     gHost = host;
@@ -300,13 +408,24 @@ static OfxStatus mainEntry(const char *action, const void *handle, OfxPropertySe
         if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance);
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
-        if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0) return describeInContext(instance);
+        if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0)
+            return describeInContext(instance);
         if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs);
-        if (std::strcmp(action, kOfxActionInstanceChanged) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
+            char *name = nullptr;
+            if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name &&
+                std::strcmp(name, P_PRESET) == 0) {
+                OfxParamSetHandle set = nullptr;
+                gEffect->getParamSet(instance, &set);
+                int index = 0;
+                gParam->paramGetValue(getParam(set, P_PRESET), &index);
+                applyPreset(set, index);
+            }
+            return kOfxStatOK;
+        }
         if (std::strcmp(action, kOfxActionBeginInstanceChanged) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionEndInstanceChanged) == 0) return kOfxStatOK;
     } catch (...) {
-        // never let a C++ exception cross the C boundary into the host
         return kOfxStatFailed;
     }
     return kOfxStatReplyDefault;
@@ -326,9 +445,7 @@ extern "C" {
 
 int OfxGetNumberOfPlugins(void) { return 1; }
 
-OfxPlugin *OfxGetPlugin(int nth) {
-    return nth == 0 ? &gPlugin : nullptr;
-}
+OfxPlugin *OfxGetPlugin(int nth) { return nth == 0 ? &gPlugin : nullptr; }
 
 OfxStatus OfxSetHost(const OfxHost *host) {
     setHost(const_cast<OfxHost *>(host));

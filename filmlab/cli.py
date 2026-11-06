@@ -11,8 +11,11 @@ import argparse
 import os
 import sys
 
+import json
+
 from . import dctl as dctl_mod
 from . import fit as fit_mod
+from . import look as look_mod
 from . import png, pipeline, stocks, xmppreset
 
 
@@ -21,6 +24,62 @@ def _triple(text):
     if len(parts) != 3:
         raise argparse.ArgumentTypeError("expected three comma-separated numbers")
     return tuple(parts)
+
+
+PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
+
+
+def _look_command(args):
+    if args.action == "list":
+        if not os.path.isdir(PRESET_DIR):
+            print("no presets/ directory", file=sys.stderr)
+            return 1
+        for name in sorted(os.listdir(PRESET_DIR)):
+            if not name.endswith(".json"):
+                continue
+            path = os.path.join(PRESET_DIR, name)
+            try:
+                look = look_mod.load(path)
+            except ValueError as exc:
+                print(f"  {name:34s} INVALID: {exc}")
+                continue
+            print(f"  {name[:-5]:30s} {look['name']:26s} {look_mod.stock_name(look)}")
+        return 0
+
+    if args.action == "show":
+        if not args.path:
+            print("look show needs a preset name or a path", file=sys.stderr)
+            return 2
+        path = args.path
+        if not os.path.exists(path):
+            path = os.path.join(PRESET_DIR, args.path if args.path.endswith(".json") else args.path + ".json")
+        print(json.dumps(look_mod.load(path), indent=2))
+        return 0
+
+    if args.action == "new":
+        if not args.stock or not args.out:
+            print("look new needs --stock and --out", file=sys.stderr)
+            return 2
+        look = look_mod.from_stock(args.stock, name=args.stock)
+        look_mod.save(look, args.out)
+        print(args.out)
+        return 0
+
+    if args.action == "apply":
+        if not args.path or not args.dst:
+            print("look apply needs a look and an output image", file=sys.stderr)
+            return 2
+        path = args.path
+        if not os.path.exists(path):
+            path = os.path.join(PRESET_DIR, args.path if args.path.endswith(".json") else args.path + ".json")
+        look = look_mod.load(path)
+        img = png.read(args.src) if getattr(args, "src", None) else None
+        if img is None:
+            print("look apply needs an input image; use `apply` instead", file=sys.stderr)
+            return 2
+        png.write(args.dst, look_mod.apply(img, look))
+        return 0
+    return 2
 
 
 def main(argv=None):
@@ -57,6 +116,13 @@ def main(argv=None):
     f.add_argument("--dctl", help="also write a DCTL to this path")
     f.add_argument("--tone-iters", type=int, default=1500)
     f.add_argument("--colour-iters", type=int, default=1500)
+
+    lk = sub.add_parser("look", help="work with portable look files")
+    lk.add_argument("action", choices=["list", "show", "new", "apply"])
+    lk.add_argument("path", nargs="?", help="look file, or preset name")
+    lk.add_argument("dst", nargs="?", help="output image for apply")
+    lk.add_argument("--stock", help="stock for `new`")
+    lk.add_argument("--out", help="output path for `new`")
 
     r = sub.add_parser("report", help="score a fitted look against a reference")
     r.add_argument("--look", required=True)
@@ -116,6 +182,9 @@ def main(argv=None):
                 fh.write(dctl_mod.build(stock))
         print(f"{args.out}  {stock['_fit']}")
         return 0
+
+    if args.cmd == "look":
+        return _look_command(args)
 
     if args.cmd == "report":
         if bool(args.lut) == bool(args.preset):

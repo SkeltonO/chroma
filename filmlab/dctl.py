@@ -76,6 +76,8 @@ DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, ${grain}f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
@@ -130,6 +132,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     lin.z = y;
 #endif
 
+    float3 src = lin;
+
     float3 x;
     x.x = _log2f(lin.x / 0.18f) + NEG_SB_R;
     x.y = _log2f(lin.y / 0.18f) + NEG_SB_G;
@@ -147,6 +151,14 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     float d0 = d.x * i00 + d.y * i01 + d.z * i02;
     float d1 = d.x * i10 + d.y * i11 + d.z * i12;
     float d2 = d.x * i20 + d.y * i21 + d.z * i22;
+
+    // retained silver replaces dye: pull the three densities toward their mean
+    if (BLEACH > 0.0f) {
+        float luma = (d0 + d1 + d2) / 3.0f;
+        d0 = luma + (d0 - luma) * (1.0f - BLEACH);
+        d1 = luma + (d1 - luma) * (1.0f - BLEACH);
+        d2 = luma + (d2 - luma) * (1.0f - BLEACH);
+    }
 
     if (GRAIN > 0.0f) {
         float n0 = (hash2(p_X, p_Y, SEED) - 0.5f) * NOISE_SCALE;
@@ -171,11 +183,20 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     dp.y = hd(xp.y, PRT_SPEED, PRT_GAMMA, PRT_DMIN, PRT_DMAX, PRT_TOE, PRT_SHOULDER);
     dp.z = hd(xp.z, PRT_SPEED, PRT_GAMMA, PRT_DMIN, PRT_DMAX, PRT_TOE, PRT_SHOULDER);
 
-    return make_float3(
-        _powf(10.0f, -dp.x) * GAIN,
-        _powf(10.0f, -dp.y) * GAIN,
-        _powf(10.0f, -dp.z) * GAIN
-    );
+    float3 outc;
+    outc.x = _powf(10.0f, -dp.x) * GAIN;
+    outc.y = _powf(10.0f, -dp.y) * GAIN;
+    outc.z = _powf(10.0f, -dp.z) * GAIN;
+    outc.x = _fminf(_fmaxf(outc.x, 0.0f), 1.0f);
+    outc.y = _fminf(_fmaxf(outc.y, 0.0f), 1.0f);
+    outc.z = _fminf(_fmaxf(outc.z, 0.0f), 1.0f);
+
+    if (AMOUNT < 1.0f) {
+        outc.x = src.x * (1.0f - AMOUNT) + outc.x * AMOUNT;
+        outc.y = src.y * (1.0f - AMOUNT) + outc.y * AMOUNT;
+        outc.z = src.z * (1.0f - AMOUNT) + outc.z * AMOUNT;
+    }
+    return outc;
 }
 """
 )

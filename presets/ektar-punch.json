@@ -1,0 +1,39 @@
+{
+  "format": "filmlab.look/1",
+  "name": "ektar-punch",
+  "stock": {
+    "still": "ektar100"
+  },
+  "stages": {
+    "negative": {
+      "enabled": true,
+      "exposure": 0.0,
+      "push": 0.0
+    },
+    "print": {
+      "enabled": true,
+      "contrast": 1.15,
+      "printer": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "halation": {
+      "enabled": true,
+      "amount": 0.3,
+      "radius": 9.0,
+      "threshold": 0.55
+    },
+    "grain": {
+      "enabled": true,
+      "amount": 0.1,
+      "size": 0.8,
+      "seed": 0
+    }
+  },
+  "bleach": 0.0,
+  "saturation": 1.08,
+  "amount": 1.0,
+  "input": "srgb"
+}
