@@ -17,11 +17,11 @@ as a colourist would on a real printer. For an exact render that matches the
 engine, use the per-stock DCTL or the OFX plugin.
 """
 
-from . import pipeline, stocks
+from . import __version__, pipeline, stocks
 
 HEADER = """\
 // FilmLab — {title}
-// {blurb}
+// FilmLab {version} · {blurb}
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //
@@ -250,6 +250,7 @@ def build_neg():
     switch = "    switch (STOCK) {\n" + "".join(cases) + "        default: break;\n    }"
     body = NEG_BODY.format(last=len(entries) - 1, stock_switch=switch)
     head = HEADER.format(
+        version=__version__,
         title="NEG",
         blurb="Scene-linear in, negative density out (0..1 = density / 4).",
         space="Pair with FilmLab_PRINT. Record what stock the negative is:\n// " + ", ".join(n for n, _ in entries),
@@ -274,6 +275,7 @@ def build_print():
     switch = "    switch (STOCK) {\n" + "".join(cases) + "        default: break;\n    }"
     body = PRINT_BODY.format(last=len(entries) - 1, stock_switch=switch)
     head = HEADER.format(
+        version=__version__,
         title="PRINT",
         blurb="Negative density in (0..1 = density / 4), scene-linear out.",
         space="Pair with FilmLab_NEG. Printer lights are the trim: the negative\n// carries no print timing, so mid-grey is set here.",
@@ -283,6 +285,7 @@ def build_print():
 
 def build_grain():
     head = HEADER.format(
+        version=__version__,
         title="GRAIN",
         blurb="Density-aware, channel-correlated grain. Add after the chain.",
         space="No neighbour sampling, so grain size is fixed at one pixel. Use the\n// OFX plugin or the CLI if you need clumps.",

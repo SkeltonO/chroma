@@ -27,6 +27,7 @@
 
 #include "filmlab_core.h"
 
+
 static OfxHost *gHost = nullptr;
 static OfxPropertySuiteV1 *gProp = nullptr;
 static OfxImageEffectSuiteV1 *gEffect = nullptr;
@@ -569,9 +570,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 0, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 0, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 0, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 1, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 1, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 1, setHost, entryLab},
 };
 
 extern "C" {

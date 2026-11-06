@@ -14,12 +14,13 @@ Resolve exposure/contrast controls upstream instead, where they belong.
 
 from string import Template
 
+from . import __version__
 from . import curve as C
 from . import stocks as S
 
 TEMPLATE = Template(
     """// FilmLab — $label
-// Generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab $version · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -211,6 +212,7 @@ def build(stock_name):
     pb = [balance[i] + creative[i] for i in range(3)]
     return TEMPLATE.substitute(
         label=stock["label"],
+        version=__version__,
         mono="1" if stock.get("monochrome") else "0",
         neg_speed=f"{neg['speed']:.7f}",
         ngr=f"{neg['gamma'][0]:.7f}", ngg=f"{neg['gamma'][1]:.7f}", ngb=f"{neg['gamma'][2]:.7f}",
