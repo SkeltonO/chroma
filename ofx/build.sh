@@ -24,9 +24,8 @@ rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 
 echo "compiling $BIN"
-$CC -std=c++17 -O2 -fPIC -dynamiclib \
+$CC -std=c++17 -O2 -fPIC -bundle \
     -I ofx/include -I ofx/src \
-    -install_name "@rpath/FilmLab.ofx" \
     -o "$BIN" \
     ofx/src/filmlab_ofx.cpp
 
@@ -54,4 +53,7 @@ $CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
 
 echo
 echo "built $BUNDLE"
-echo "install with:  sudo cp -R $BUNDLE /Library/OFX/Plugins/"
+echo
+echo "install:"
+echo "  sudo cp -R $BUNDLE /Library/OFX/Plugins/"
+echo "then restart DaVinci Resolve."
