@@ -507,7 +507,9 @@ favorite working color space - ACES, RCM, LogC, RED, S-Log3"; and a
   3.3.1 (higher point = more light = denser print).
 - *Gauge as a set* - grain, halation and MTF moving together per gauge is what
   our new texture Format does.
-- *Interlayer* - our `saturation` / Interlayer coupling, same idea.
+- *Interlayer* - our `saturation` / Interlayer coupling, same idea; it is in
+  Light as of 3.5.0, so Light now carries every Genesis process we model
+  (printer points, push/pull, bleach bypass, interlayer, grain, halation).
 
 **What it has that we do not**
 

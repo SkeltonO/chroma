@@ -88,6 +88,8 @@ static const char *P_PIVOT = "conditionPivot";
 static const char *P_MTF_A = "mtfAcutance";
 static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
+static const char *P_MTF_PRESSURE = "mtfPressure";
+static const char *P_SAT_AWARE = "saturationAware";
 static const char *P_MODE = "processingMode";
 static const char *P_TESTPAT = "testPattern";
 static const char *P_ANTIHAL = "antiHalation";
@@ -321,6 +323,9 @@ static const Hint kHints[] = {
     {P_MTF_A, "Film's adjacency overshoot: edges gain bite without a digital halo."},
     {P_MTF_S, "Resolving-power roll-off. This is what makes a smaller gauge look softer."},
     {P_MTF_R, "Radius of the MTF kernel in pixels."},
+    {P_MTF_PRESSURE, "Master strength for the whole MTF module, both stages. 1 is as drawn, 0 is off, above 1 is strong; it scales acutance and roll-off without moving the per-channel shape."},
+    {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
+    {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
     {P_MODE, "Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
@@ -439,6 +444,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
         defineDouble(set, P_PUSH, "Development push / pull", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
         defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
         defineDouble(set, P_PP_R, "Red printer points", 25.0, 0.0, 50.0, 1.0);
         defineDouble(set, P_PP_G, "Green printer points", 25.0, 0.0, 50.0, 1.0);
@@ -463,7 +469,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
-                {P_EXPOSURE, P_PUSH, P_BLEACH, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG});
+                {P_EXPOSURE, P_PUSH, P_BLEACH, P_SATURATION,
+                 P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG});
         addPage(set, "pageHalation", "Halation",
                 {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
                  P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
@@ -554,6 +561,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_MTF_A, "MTF acutance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_MTF_S, "MTF softness", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_MTF_R, "MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+    defineDouble(set, P_MTF_PRESSURE, "MTF pressure", 1.0, 0.0, 3.0, 0.01);
+    defineDouble(set, P_SAT_AWARE, "Saturation awareness", 1.0, 0.0, 1.0, 0.01);
     defineChoice(set, P_MODE, "Processing mode", 3,
                  (const char *[]){"Neg to Print", "Scanned Negative", "Print Only"});
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
@@ -584,7 +593,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
         P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B,
         P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
-        P_MTF_A, P_MTF_S, P_MTF_R, P_ANTIHAL,
+        P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE, P_ANTIHAL,
         // block 2: the print
         P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
         P_PRT_BLEACH,
@@ -633,8 +642,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
     std::vector<const char *> io = {
-        P_MODE, P_FILTER, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT, P_LINEAR,
+        P_MODE, P_FILTER, P_TESTPAT, P_LINEAR,
     };
+    // Input Condition is its own group, as it is in PhotoChemist: the rescale
+    // is a scene-wide decision, not an I/O setting
+    std::vector<const char *> condition = {P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE};
     std::vector<const char *> dev = {P_EXPOSURE, P_PUSH, P_DEVFOG};
     dev.insert(dev.end(), negPage.begin(), negPage.end());
     if (!devPage.empty()) dev.insert(dev.end(), devPage.begin() + 1, devPage.end());
@@ -651,6 +663,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     }
 
     addPage(set, "pageQuick", "Quick Processing", quick);
+    addPage(set, "pageCondition", "Input Condition", condition);
     addPage(set, "pageIO", "Input / Output", io);
     addPage(set, "pageDevelop", "Film Development", dev);
     addPage(set, "pagePrint", "Print", printPage);
@@ -810,6 +823,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.inputRange = valueOf(set, P_IN_RANGE, 0.0f);
     p.targetRange = valueOf(set, P_TG_RANGE, 0.0f);
     p.conditionPivot = valueOf(set, P_PIVOT, 0.18f);
+    p.saturationAware = valueOf(set, P_SAT_AWARE, 1.0f);
+    p.mtfPressure = valueOf(set, P_MTF_PRESSURE, 1.0f);
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
     p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
     p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
@@ -962,7 +977,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (p.lightWrapAmount > 0.0f)
         filmlab::halation(buf, height, width, p.lightWrapAmount, p.lightWrapThreshold,
                           p.lightWrapRadius, stock.monochrome != 0, p.lightWrapColour);
-    filmlab::applyMtf(buf, height, width, p.mtfAcutance, p.mtfSoftness, p.mtfRadius);
+    filmlab::applyMtf(buf, height, width, p.mtfAcutance * p.mtfPressure,
+                      p.mtfSoftness * p.mtfPressure, p.mtfRadius);
 
     unsigned hw = std::thread::hardware_concurrency();
     if (hw == 0) hw = 4;
@@ -1151,9 +1167,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 4, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 4, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 4, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 5, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 5, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 5, setHost, entryLab},
 };
 
 extern "C" {

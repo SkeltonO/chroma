@@ -117,6 +117,10 @@ class TestEveryControlMovesThePicture(unittest.TestCase):
          dict(input_range=12.0, target_range=7.0)),
         ("condition pivot", dict(input_range=12.0, target_range=7.0, condition_pivot=0.18),
          dict(input_range=12.0, target_range=7.0, condition_pivot=0.5)),
+        ("saturation awareness", dict(input_range=16.0, target_range=5.0, saturation_aware=0.0),
+         dict(input_range=16.0, target_range=5.0, saturation_aware=1.0)),
+        ("mtf pressure", dict(mtf_acutance=0.6, mtf_pressure=0.2),
+         dict(mtf_acutance=0.6, mtf_pressure=1.0)),
         ("test pattern", dict(test_pattern=False), dict(test_pattern=True)),
         ("processing mode", dict(processing_mode=0), dict(processing_mode=1)),
         ("print only mode", dict(processing_mode=0), dict(processing_mode=2)),
@@ -266,6 +270,20 @@ class TestDocumentedDirections(unittest.TestCase):
                              halation_amount=0, grain_amount=0,
                              mtf_acutance=0.0, mtf_softness=0.0)
         self.assertLess(float(np.abs(out - img).max()), 1e-9)
+
+    def test_saturation_awareness_keeps_colour_relationships(self):
+        """Compressing 16 stops into 5 per layer flattens saturated colour; the
+        luma-preserving path keeps every channel's ratio to luminance."""
+        cond = dict(input_range=16.0, target_range=5.0, halation_amount=0,
+                    grain_amount=0)
+        off = _render(saturation_aware=0.0, **cond)
+        on = _render(saturation_aware=1.0, **cond)
+        self.assertGreater(_chroma(on), _chroma(off))
+
+    def test_mtf_pressure_is_the_master_strength(self):
+        off = _render(mtf_acutance=0.6, mtf_pressure=0.0, halation_amount=0)
+        none = _render(mtf_acutance=0.0, halation_amount=0)
+        self.assertLess(float(np.abs(off - none).max()), 1e-12)
 
     def test_midtone_expansion_moves_the_middle_more_than_the_ends(self):
         base = _render(midtone_expansion=0.0)

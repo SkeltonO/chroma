@@ -151,6 +151,10 @@ BLOCKS = [
     ("p", "Maps the scene's stops into the stock's usable window before exposure. A 16-stop "
           "capture compressed into a 6-stop stock keeps its highlights on the curve instead of "
           "crashing through the shoulder."),
+    ("p", "Saturation awareness decides how that compression treats colour. At 0 every layer is "
+          "stretched by its own factor, which flattens saturated colour as the range squeezes; at "
+          "1 the luminance is rescaled and each channel keeps its ratio to it, so a red stays as "
+          "red as it was."),
     ("rule", None),
 
     ("h1", "Colour management"),

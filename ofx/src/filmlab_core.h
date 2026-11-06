@@ -205,7 +205,9 @@ struct Params {
     float ceilingSoftness;
     float screenBase;         // print base density floor
     float inputRange, targetRange, conditionPivot;
+    float saturationAware;    // 0 rescales per layer, 1 rescales luminance
     float mtfAcutance, mtfSoftness, mtfRadius;
+    float mtfPressure;        // master strength for both MTF stages
     int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
     float antiHalation;
     float grainColour;
@@ -263,7 +265,9 @@ inline Params defaultParams() {
     p.lampCeiling = 50.0f;
     p.ceilingSoftness = 0.5f;
     p.conditionPivot = 0.18f;
+    p.saturationAware = 1.0f;
     p.mtfRadius = 1.2f;
+    p.mtfPressure = 1.0f;
     p.highlightSoftness = 0.35f;
     p.layerGamma[0] = p.layerGamma[1] = p.layerGamma[2] = 1.0f;
     p.layerDmax[0] = p.layerDmax[1] = p.layerDmax[2] = 1.0f;
@@ -433,12 +437,25 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     float lin[3] = {linR, linG, linB};
 
     const float k = exp2f(p.exposure);
-    for (int i = 0; i < 3; ++i) {
-        float v = lin[i] * p.filmFilter[i];
-        if (p.inputRange > 0.0f && p.targetRange > 0.0f)
-            v = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
-        lin[i] = fmaxf(v * p.wb[i] * k, 1e-8f);
+    for (int i = 0; i < 3; ++i) lin[i] *= p.filmFilter[i];
+    if (p.inputRange > 0.0f && p.targetRange > 0.0f) {
+        float pc[3];
+        for (int i = 0; i < 3; ++i)
+            pc[i] = conditionExposure(lin[i], p.inputRange, p.targetRange, p.conditionPivot);
+        const float aware = p.saturationAware < 0.0f ? 0.0f
+                          : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
+        if (aware > 0.0f) {
+            // rescale luminance and let every channel keep its ratio to it,
+            // instead of stretching each layer by its own factor
+            const float y = 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
+            const float ys = conditionExposure(y, p.inputRange, p.targetRange, p.conditionPivot);
+            const float ratio = ys / fmaxf(y, 1e-8f);
+            for (int i = 0; i < 3; ++i)
+                pc[i] = pc[i] * (1.0f - aware) + lin[i] * ratio * aware;
+        }
+        for (int i = 0; i < 3; ++i) lin[i] = pc[i];
     }
+    for (int i = 0; i < 3; ++i) lin[i] = fmaxf(lin[i] * p.wb[i] * k, 1e-8f);
 
     // the source the look is blended against: after white balance and exposure,
     // which is what the Python engine uses too
@@ -748,7 +765,8 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
     // the print's own modulation response, in the same order the negative uses:
     // bleed first, then the adjacency overshoot and roll-off
     if (!p.textureSync)
-        applyMtf(rgb, h, w, p.prtMtfAcutance, p.prtMtfSoftness, p.prtMtfRadius);
+        applyMtf(rgb, h, w, p.prtMtfAcutance * p.mtfPressure,
+                 p.prtMtfSoftness * p.mtfPressure, p.prtMtfRadius);
 
     const bool blend = p.amount < 1.0f && source && source->size() == rgb.size();
 

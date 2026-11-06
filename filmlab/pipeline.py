@@ -235,7 +235,7 @@ def printer_stops(points):
     return np.asarray([(float(p) - 25.0) / 12.0 for p in points], dtype=np.float64)
 
 
-def condition_exposure(lin, input_range, target_range, pivot=0.18):
+def condition_exposure(lin, input_range, target_range, pivot=0.18, saturation_aware=1.0):
     """Map the scene's stops into the stock's usable window.
 
     A 16-stop HDR capture throws away most of a negative's shoulder. Compressing
@@ -246,7 +246,18 @@ def condition_exposure(lin, input_range, target_range, pivot=0.18):
         return lin
     scale = float(target_range) / float(input_range)
     x = np.log2(np.maximum(lin, 1e-8) / pivot) * scale
-    return pivot * np.power(2.0, x)
+    per_channel = pivot * np.power(2.0, x)
+
+    # Per-channel rescaling stretches each layer by its own factor, which
+    # exaggerates colour as the range compresses. At full awareness the scene's
+    # luminance is what gets rescaled and every channel keeps its ratio to it.
+    a = float(np.clip(saturation_aware, 0.0, 1.0))
+    if a <= 0.0:
+        return per_channel
+    y = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
+    y_scaled = pivot * np.power(2.0, np.log2(np.maximum(y, 1e-8) / pivot) * scale)
+    ratio = (y_scaled / np.maximum(y, 1e-8))[..., None]
+    return per_channel * (1.0 - a) + lin * ratio * a
 
 
 def apply_mtf(lin, acutance, softness, radius):
@@ -495,6 +506,7 @@ def chain(
     input_range=None,
     target_range=None,
     condition_pivot=0.18,
+    saturation_aware=1.0,
     processing_mode=0,
     test_pattern=False,
     anti_halation=0.0,
@@ -511,6 +523,7 @@ def chain(
     mtf_acutance=0.0,
     mtf_softness=0.0,
     mtf_radius=1.2,
+    mtf_pressure=1.0,
     saturation=None,
     # ---- negative texture group
     neg_halation_amount=None,
@@ -587,8 +600,12 @@ def chain(
                    neutral). One lamp split three ways, as a real printer is
     ceiling_softness  how gently the light rolls into that ceiling; 0 is a hard clip
     screen_base    print base density floor; raises the black point
-    input_range, target_range, condition_pivot
-                   compress the scene's stops into the stock's window
+    input_range, target_range, condition_pivot, saturation_aware
+                   compress the scene's stops into the stock's window;
+                   saturation_aware 0 rescales each layer, 1 rescales luminance
+                   and keeps every channel's ratio to it
+    mtf_pressure   master strength of the MTF module: 1 is as drawn, 0 is off,
+                   and it scales acutance and roll-off without moving the shape
     mtf_acutance, mtf_softness, mtf_radius
                    film MTF: edge overshoot and high-frequency roll-off
     processing_mode 0 neg->print, 1 scanned negative, 2 print only
@@ -653,7 +670,8 @@ def chain(
     lin = camera_filter(lin, film_filter)
 
     if input_range and target_range:
-        lin = condition_exposure(lin, input_range, target_range, condition_pivot)
+        lin = condition_exposure(lin, input_range, target_range, condition_pivot,
+                                 saturation_aware)
 
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
 
@@ -715,7 +733,8 @@ def chain(
             radius=float(light_wrap_radius),
             weights=tuple(light_wrap_colour),
         )
-    lin = apply_mtf(lin, mtf_acutance, mtf_softness, mtf_radius)
+    p_mtf = float(mtf_pressure)
+    lin = apply_mtf(lin, mtf_acutance * p_mtf, mtf_softness * p_mtf, mtf_radius)
     lin = np.clip(lin, 1e-8, None)
 
     neg, prt, speed, gain, balance = _calibrate(

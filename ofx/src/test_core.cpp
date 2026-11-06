@@ -35,6 +35,7 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 15 printer points
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 16 lamp ceiling
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 17 print bleach
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 18 input condition
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -75,6 +76,14 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             break;
         case 11:
             p.processingMode = 2;
+            break;
+        case 18:
+            // dynamic-range rescale with saturation awareness, the Input
+            // Condition group's whole job
+            p.inputRange = 16.0f;
+            p.targetRange = 5.0f;
+            p.conditionPivot = 0.18f;
+            p.saturationAware = 0.6f;
             break;
         case 17:
             p.prtBleach = 0.7f;

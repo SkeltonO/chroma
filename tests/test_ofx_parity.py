@@ -83,6 +83,8 @@ SCENARIOS = [
          ceiling_softness=0.4),
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # print bleach
          prt_bleach=0.7),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # input condition
+         input_range=16.0, target_range=5.0, saturation_aware=0.6),
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so
@@ -296,18 +298,22 @@ class TestPluginPages(unittest.TestCase):
                 seen.add(c)
                 dev_unique.append(c)
 
-        # only vectors actually handed to addPage() are reachable: an orphaned
-        # list is exactly the bug, so it must not count as showing its controls
-        used = set(re.findall(r'addPage\(set, "page\w+", "[^"]+",\s*(\w+)\)', body))
+        # every addPage() in the Studio/Lab half is reachable; its children are
+        # either one of the page vectors or an inline brace list. Modelling the
+        # call this way means a new page is audited without touching the test,
+        # and an orphaned vector still counts as invisible.
+        studio_half = body[body.index("    // --- Studio and Lab"):]
         studio_pages = []
-        for name, names in (("quick", quick), ("io", io), ("printPage", print_page),
-                            ("texPage", tex)):
-            if name in used:
-                studio_pages += names
-        if "dev" in used:
-            studio_pages += dev_unique
-
-        self.assertIn("quick", used, "the page assembly moved; update this audit")
+        page_calls = re.findall(r'addPage\(set, "page\w+", "[^"]+",\s*(\{[^}]*\}|\w+)\)',
+                                studio_half)
+        self.assertTrue(page_calls, "the page assembly moved; update this audit")
+        for arg in page_calls:
+            if arg.startswith("{"):
+                studio_pages += re.findall(r"P_\w+", arg)
+            elif arg == "dev":
+                studio_pages += dev_unique
+            else:
+                studio_pages += self._vector(body, arg)
         for depth, defined in depths.items():
             pages = light_pages if depth == "Light" else studio_pages
             missing = sorted(defined - set(pages))
