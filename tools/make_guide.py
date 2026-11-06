@@ -65,13 +65,17 @@ BLOCKS = [
           "glance, nothing that needs a manual."),
     ("h2", "Studio pages"),
     ("mono", [
-        "Film       preset, stock pairing, look amount, interlayer coupling",
-        "Input      scene range, stock range, rescale pivot",
-        "Negative   exposure",
-        "Develop    push / pull",
-        "Print      contrast, printer points, calibration, screen base, bleach",
-        "Textures   halation, grain, MTF",
-        "Output     input is scene-linear",
+        "Film        preset, stock pairing, look amount, interlayer coupling",
+        "Input       processing mode, camera filter, scene range, stock range,",
+        "            rescale pivot, mid-grey test pattern",
+        "Negative    exposure",
+        "Develop     push / pull",
+        "Print       contrast, printer points, calibration, screen base,",
+        "            highlight softness, bleach",
+        "Projection  projector power and per-channel tint, black point,",
+        "            blue vs yellow",
+        "Textures    halation, grain, MTF",
+        "Output      input is scene-linear",
     ]),
     ("h2", "Lab adds"),
     ("mono", [
@@ -105,6 +109,22 @@ BLOCKS = [
     ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
           "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
           "softness is the roll-off. Both act on luminance, so they cannot invent colour."),
+    ("h2", "Processing mode and the camera filter"),
+    ("p", "Neg to Print runs the whole chain. Scanned Negative stops at the developed "
+          "negative, which is the fastest way to see what the stock is actually doing. "
+          "Print Only treats the input as an already-scanned negative, so the plugin "
+          "matches the by-stage DCTLs."),
+    ("p", "The camera filter sits in front of the film, before exposure, because that is "
+          "where a real filter sits. Drop a tungsten stock into daylight and pick 85; "
+          "there is no need to rebalance in a second node."),
+    ("h2", "Printer calibration"),
+    ("p", "Turn on the mid-grey test pattern, read the centre band on a waveform, and move "
+          "the R/G/B calibration until it is neutral. Calibration rides outside your "
+          "grading printer points, so balancing a stock costs you nothing."),
+    ("h2", "Black point and blue vs yellow"),
+    ("p", "Two controls worth knowing. Black point lifts or crushes the floor. Blue vs "
+          "yellow moves the whole image along the single axis white balance is judged on, "
+          "which is quicker than three channel gains."),
     ("h2", "Input conditioning"),
     ("p", "Maps the scene's stops into the stock's usable window before exposure. A 16-stop "
           "capture compressed into a 6-stop stock keeps its highlights on the curve instead of "

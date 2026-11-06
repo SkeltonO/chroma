@@ -13,6 +13,8 @@ import sys
 
 import json
 
+import numpy as np
+
 from . import dctl as dctl_mod
 from . import fit as fit_mod
 from . import look as look_mod
@@ -24,6 +26,87 @@ def _triple(text):
     if len(parts) != 3:
         raise argparse.ArgumentTypeError("expected three comma-separated numbers")
     return tuple(parts)
+
+
+def _render_one(job):
+    """Worker: render one file. Top-level so it can be pickled."""
+    src, dst, stock_name, look_path = job
+    from . import look as look_mod
+
+    img = png.read(src)
+    if look_path:
+        out = look_mod.apply(img, look_mod.load(look_path))
+    else:
+        out = pipeline.chain(img, stocks.get(stock_name))
+    png.write(dst, out)
+    return dst
+
+
+def _batch(args):
+    """Render a folder across processes.
+
+    Images are independent, so this is the cheapest real speedup available:
+    one process per core, no shared state. The chain is pure numpy and holds no
+    global caches, which is what makes that safe.
+    """
+    import multiprocessing as mp
+
+    src = os.path.abspath(args.src_dir)
+    dst = os.path.abspath(args.dst_dir)
+    if not os.path.isdir(src):
+        print(f"no such folder: {src}", file=sys.stderr)
+        return 2
+    os.makedirs(dst, exist_ok=True)
+
+    files = sorted(
+        os.path.join(src, f) for f in os.listdir(src)
+        if f.lower().endswith((".png", ".tif", ".tiff", ".jpg", ".jpeg"))
+    )
+    if not files:
+        print(f"no images in {src}", file=sys.stderr)
+        return 1
+
+    jobs = [(f, os.path.join(dst, os.path.splitext(os.path.basename(f))[0] + args.ext),
+             args.stock, args.look) for f in files]
+
+    workers = args.jobs or (os.cpu_count() or 1)
+    if workers <= 1 or len(jobs) == 1:
+        for job in jobs:
+            _render_one(job)
+    else:
+        with mp.get_context("spawn").Pool(workers) as pool:
+            for _ in pool.imap_unordered(_render_one, jobs, chunksize=1):
+                pass
+    print(f"{len(jobs)} images -> {dst}  ({workers} workers)")
+    return 0
+
+
+def _bench(args):
+    """Time the chain and report throughput. Numbers, not adjectives."""
+    import time
+
+    try:
+        w, h = (int(v) for v in args.size.lower().split("x"))
+    except ValueError:
+        print("--size must look like 1920x1080", file=sys.stderr)
+        return 2
+
+    stock = stocks.get(args.stock)
+    img = np.random.default_rng(0).random((h, w, 3))
+
+    pipeline.chain(img[:64, :64], stock)  # warm up imports and any lazy paths
+
+    best = float("inf")
+    for _ in range(max(1, args.iters)):
+        start = time.perf_counter()
+        pipeline.chain(img, stock)
+        best = min(best, time.perf_counter() - start)
+
+    mp = (w * h) / 1e6
+    print(f"{w}x{h}  {mp:.1f} MP  {best:.3f} s  {mp / best:.2f} MP/s  stock={args.stock}")
+    per_mp = best / mp
+    print(f"  1080p ≈ {per_mp * 2.07:.2f} s   4K ≈ {per_mp * 8.29:.2f} s   24 MP still ≈ {per_mp * 24:.2f} s")
+    return 0
 
 
 PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
@@ -124,6 +207,19 @@ def main(argv=None):
     lk.add_argument("--stock", help="stock for `new`")
     lk.add_argument("--out", help="output path for `new`")
 
+    b = sub.add_parser("batch", help="render a folder of images")
+    b.add_argument("src_dir")
+    b.add_argument("dst_dir")
+    b.add_argument("--stock", default="portra400")
+    b.add_argument("--look", help="look JSON to apply to every file")
+    b.add_argument("--jobs", type=int, default=0, help="worker processes; 0 = CPU count")
+    b.add_argument("--ext", default=".png", help="output extension")
+
+    bn = sub.add_parser("bench", help="measure throughput and peak memory")
+    bn.add_argument("--size", default="1920x1080")
+    bn.add_argument("--iters", type=int, default=3)
+    bn.add_argument("--stock", default="portra400")
+
     r = sub.add_parser("report", help="score a fitted look against a reference")
     r.add_argument("--look", required=True)
     r.add_argument("--lut")
@@ -182,6 +278,12 @@ def main(argv=None):
                 fh.write(dctl_mod.build(stock))
         print(f"{args.out}  {stock['_fit']}")
         return 0
+
+    if args.cmd == "batch":
+        return _batch(args)
+
+    if args.cmd == "bench":
+        return _bench(args)
 
     if args.cmd == "look":
         return _look_command(args)

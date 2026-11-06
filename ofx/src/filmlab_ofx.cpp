@@ -309,6 +309,17 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     for (int i = 0; i < kStockCount; ++i) stocks.push_back(kStocks[i].label);
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
     defineChoice(set, P_STOCK, "Negative / print", (int)stocks.size(), stocks.data());
+    {
+        int defaultStock = 0;
+        for (int i = 0; i < kStockCount; ++i)
+            if (std::strcmp(kStocks[i].label, "Kodak Vision3 500T / Kodak 2383") == 0) defaultStock = i;
+        OfxParamHandle sp = getParam(set, P_STOCK);
+        if (sp) {
+            OfxPropertySetHandle spp = nullptr;
+            if (gParam->paramGetPropertySet(sp, &spp) == kOfxStatOK && spp)
+                gProp->propSetInt(spp, kOfxParamPropDefault, 0, defaultStock);
+        }
+    }
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
 
     // --- Light stops here
