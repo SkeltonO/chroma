@@ -6,6 +6,7 @@ divergence between ofx/src/filmlab_core.h and filmlab/pipeline.py shows up here.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +18,7 @@ from filmlab import pipeline, stocks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "ofx", "src")
+SRC_DIR = SRC
 
 PROBES = np.array([
     [0.00, 0.00, 0.00], [0.05, 0.05, 0.05], [0.18, 0.18, 0.18],
@@ -219,6 +221,88 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPluginPages(unittest.TestCase):
+    """Every control a depth defines must reach a page.
+
+    A defined parameter that no page names is invisible in the host, which is how
+    print contrast and the printer lights shipped unreachable until 3.2.2: the
+    page list for them was built and then never handed to addPage(). This reads
+    the page assembly in the source, because the plugin cannot be described
+    without a host.
+    """
+
+    SRC = os.path.join(SRC_DIR, "filmlab_ofx.cpp")
+
+    @staticmethod
+    def _vector(body, name):
+        names = []
+        # a declaration and a plain assignment (`devPage = {...}` in the Lab
+        # branch) must each be counted once, so one pattern covers both forms
+        pattern = r'(?:std::vector<const char \*>\s*)?%s\s*=\s*\{(.*?)\};' % name
+        for m in re.finditer(pattern, body, re.S):
+            names += re.findall(r"P_\w+", m.group(1))
+        for m in re.finditer(r'%s\.insert\(%s\.end\(\), \{([^}]*)\}\)' % (name, name), body):
+            names += re.findall(r"P_\w+", m.group(1))
+        return names
+
+    def test_every_control_reaches_a_page(self):
+        src = open(self.SRC).read()
+        body = src[src.index("static OfxStatus describeInContext"):
+                   src.index("// ---------------------------------------------------------------- texture sync")]
+        define = r'define(?:Double|Bool|Int|Choice)\(set, (P_\w+)'
+        base = set(re.findall(define, body[:body.index("// --- Light stops here")]))
+        light_blk = body[body.index("// --- Light stops here"):
+                         body.index("    // --- Studio and Lab")]
+        studio_blk = body[body.index("    // --- Studio and Lab"):
+                          body.index("    std::vector<const char *> printPage")]
+        lab_blk = body[body.index("if (gDepth == 2) {"):body.index("// Pages follow")]
+        depths = {
+            "Light": base | set(re.findall(define, light_blk)),
+            "Studio": base | set(re.findall(define, studio_blk)),
+            "Lab": base | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
+        }
+
+        # Light builds its pages from literal children; Studio and Lab from vectors
+        light_pages = []
+        for m in re.finditer(r'addPage\(set, "page\w+", "[^"]+",\s*\{([^}]*)\}', light_blk):
+            light_pages += re.findall(r"P_\w+", m.group(1))
+        quick = self._vector(body, "quick")
+        io = self._vector(body, "io")
+        tex = self._vector(body, "texPage")
+        neg_page = self._vector(body, "negPage")
+        print_page = self._vector(body, "printPage")
+        dev_page = self._vector(body, "devPage")
+        dev = self._vector(body, "dev") + neg_page
+        if dev_page:                      # C++ drops devPage[0]: PUSH is already there
+            dev += dev_page[1:]
+        dev += ["P_BLEACH", "P_BBR", "P_BBG", "P_BBB"]
+        seen, dev_unique = set(), []
+        for c in dev:
+            if c not in seen:
+                seen.add(c)
+                dev_unique.append(c)
+
+        # only vectors actually handed to addPage() are reachable: an orphaned
+        # list is exactly the bug, so it must not count as showing its controls
+        used = set(re.findall(r'addPage\(set, "page\w+", "[^"]+",\s*(\w+)\)', body))
+        studio_pages = []
+        for name, names in (("quick", quick), ("io", io), ("printPage", print_page),
+                            ("texPage", tex)):
+            if name in used:
+                studio_pages += names
+        if "dev" in used:
+            studio_pages += dev_unique
+
+        self.assertIn("quick", used, "the page assembly moved; update this audit")
+        for depth, defined in depths.items():
+            pages = light_pages if depth == "Light" else studio_pages
+            missing = sorted(defined - set(pages))
+            self.assertEqual(missing, [], f"{depth}: defined but on no page: {missing}")
+            if depth != "Light":
+                twice = sorted({c for c in pages if pages.count(c) > 1})
+                self.assertEqual(twice, [], f"{depth}: control on two pages: {twice}")
 
 
 class TestOfxBundle(unittest.TestCase):

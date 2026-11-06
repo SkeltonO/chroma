@@ -195,13 +195,12 @@ to their defaults.
 
 | Page | Controls |
 | --- | --- |
-| **Film** | Preset, pairing, look amount, interlayer coupling |
-| **Input** | Scene range, stock range, rescale pivot |
-| **Negative** | Exposure |
-| **Develop** | Push/pull |
-| **Print** | Printer power, print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
+| **Film** | Preset, pairing, look amount |
+| **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
+| **Input / Output** | Processing mode, camera filter, scene and stock range, rescale pivot, test pattern, input is scene-linear |
+| **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
+| **Print** | Print contrast, printer lights R/G/B |
 | **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |
-| **Output** | Input is scene-linear |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12
 stop**, and because more light means more print exposure, *lower prints
@@ -212,8 +211,7 @@ costs you nothing.
 
 | Page | Added in Lab |
 | --- | --- |
-| **Develop** | Developer fog, layer speed R/G/B |
-| **Negative** | Layer gamma R/G/B, layer density ceiling R/G/B |
+| **Film Development** | Developer fog, layer speed R/G/B, layer gamma R/G/B, layer density ceiling R/G/B |
 | **Print** | Print aim trim, silver tone |
 | **Textures** | Bleed weight R/G/B and grain density response, per stage |
 

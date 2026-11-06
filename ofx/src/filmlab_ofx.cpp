@@ -164,13 +164,26 @@ static void setIfExists(OfxParamSetHandle set, const char *name, double v) {
     if (h) gParam->paramSetValue(h, v);
 }
 
+// A page may only name controls this depth actually defines. Lab-only names
+// used to sit in Studio's page lists as dead entries, and a control missing
+// from every page is simply invisible - the bug that hid print contrast and the
+// printer lights until 3.2.2.
+static std::vector<const char *> onlyDefined(OfxParamSetHandle set,
+                                             const std::vector<const char *> &names) {
+    std::vector<const char *> out;
+    for (const char *n : names)
+        if (getParam(set, n)) out.push_back(n);
+    return out;
+}
+
 static void addPage(OfxParamSetHandle set, const char *name, const char *label,
                     const std::vector<const char *> &children) {
     OfxPropertySetHandle p = nullptr;
     gParam->paramDefine(set, kOfxParamTypePage, name, &p);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
-    for (size_t i = 0; i < children.size(); ++i)
-        gProp->propSetString(p, kOfxParamPropPageChild, (int)i, children[i]);
+    const std::vector<const char *> shown = onlyDefined(set, children);
+    for (size_t i = 0; i < shown.size(); ++i)
+        gProp->propSetString(p, kOfxParamPropPageChild, (int)i, shown[i]);
 }
 
 static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
@@ -545,9 +558,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
 
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
-    std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
-                                        P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN,
-                                        P_HIGHSOFT, P_BLEACH, P_BBR, P_BBG, P_BBB, P_GANG};
+    // Print: the print exposure and contrast. Everything printer-points- or
+    // calibration-shaped already lives on Quick Processing, so it is not
+    // repeated here - a control belongs to exactly one page.
+    std::vector<const char *> printPage = {P_CONTRAST, P_PR_R, P_PR_G, P_PR_B};
     std::vector<const char *> texPage = {
         P_TEX_SYNC,
         // block 1: the negative
@@ -586,7 +600,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
 
         devPage = {P_PUSH, P_DEVFOG, P_LS_R, P_LS_G, P_LS_B};
         negPage.insert(negPage.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
-        prtPage.insert(prtPage.end(), {P_PDTRIM, P_SILVERTONE});
+        printPage.insert(printPage.end(), {P_PDTRIM, P_SILVERTONE});
         texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS,
                                        P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_DENS});
     }
@@ -606,7 +620,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> dev = {P_EXPOSURE, P_PUSH, P_DEVFOG};
     dev.insert(dev.end(), negPage.begin(), negPage.end());
     if (!devPage.empty()) dev.insert(dev.end(), devPage.begin() + 1, devPage.end());
-    dev.insert(dev.end(), {P_BLEACH, P_SILVERTONE, P_BBR, P_BBG, P_BBB});
+    dev.insert(dev.end(), {P_BLEACH, P_BBR, P_BBG, P_BBB});
     // dedupe while keeping order, so a control never appears twice
     {
         std::vector<const char *> seen, uniq;
@@ -621,6 +635,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     addPage(set, "pageQuick", "Quick Processing", quick);
     addPage(set, "pageIO", "Input / Output", io);
     addPage(set, "pageDevelop", "Film Development", dev);
+    addPage(set, "pagePrint", "Print", printPage);
     addPage(set, "pageTextures", "Textures", texPage);
 
     applyHints(set);
