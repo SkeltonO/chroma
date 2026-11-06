@@ -198,16 +198,19 @@ def main(argv=None):
     a.add_argument("src")
     a.add_argument("dst")
     a.add_argument("--stock", default="portra400")
-    a.add_argument("--look", help="fitted look JSON; overrides --stock")
-    a.add_argument("--exposure", type=float, default=0.0)
-    a.add_argument("--contrast", type=float, default=1.0)
-    a.add_argument("--printer", type=_triple, default=(0.0, 0.0, 0.0))
-    a.add_argument("--wb", type=_triple, default=(1.0, 1.0, 1.0))
+    a.add_argument("--look", help="a filmlab.look document, or a fitted stock "
+                                  "from `filmlab fit`; overrides --stock")
+    # None means "not given", so a look document and the per-stage flags cannot
+    # be passed together by accident; the fitted-stock path fills the defaults
+    a.add_argument("--exposure", type=float, default=None)
+    a.add_argument("--contrast", type=float, default=None)
+    a.add_argument("--printer", type=_triple, default=None)
+    a.add_argument("--wb", type=_triple, default=None)
     a.add_argument("--saturation", type=float, default=None)
     a.add_argument("--halation", type=float, default=None)
-    a.add_argument("--halation-radius", type=float, default=9.0)
+    a.add_argument("--halation-radius", type=float, default=None)
     a.add_argument("--grain", type=float, default=None)
-    a.add_argument("--seed", type=int, default=0)
+    a.add_argument("--seed", type=int, default=None)
 
     sub.add_parser("list", help="show the stock list")
 
@@ -344,20 +347,41 @@ def main(argv=None):
         print(fit_mod.report(ref, stock))
         return 0
 
-    stock = fit_mod.load(args.look) if args.look else stocks.get(args.stock)
     img = png.read(args.src)
+
+    if args.look:
+        with open(args.look) as fh:
+            doc = json.load(fh)
+        if isinstance(doc, dict) and str(doc.get("format", "")).startswith("filmlab.look/"):
+            # a portable look is the whole chain: stages and textures both
+            given = [name for name, value in (
+                ("--exposure", args.exposure), ("--contrast", args.contrast),
+                ("--printer", args.printer), ("--wb", args.wb),
+                ("--saturation", args.saturation), ("--halation", args.halation),
+                ("--halation-radius", args.halation_radius),
+                ("--grain", args.grain), ("--seed", args.seed),
+            ) if value is not None]
+            if given:
+                p.error(f"{args.look} is a look document and carries its own stages; "
+                        f"drop {', '.join(given)} or edit the look")
+            png.write(args.dst, look_mod.apply(img, doc))
+            return 0
+        stock = fit_mod.load(args.look)
+    else:
+        stock = stocks.get(args.stock)
+
     out = pipeline.chain(
         img,
         stock,
-        exposure=args.exposure,
-        contrast=args.contrast,
-        printer=args.printer,
-        wb=args.wb,
+        exposure=0.0 if args.exposure is None else args.exposure,
+        contrast=1.0 if args.contrast is None else args.contrast,
+        printer=(0.0, 0.0, 0.0) if args.printer is None else args.printer,
+        wb=(1.0, 1.0, 1.0) if args.wb is None else args.wb,
         saturation=args.saturation,
         halation_amount=args.halation,
-        halation_radius=args.halation_radius,
+        halation_radius=9.0 if args.halation_radius is None else args.halation_radius,
         grain_amount=args.grain,
-        seed=args.seed,
+        seed=0 if args.seed is None else args.seed,
     )
     png.write(args.dst, out)
     return 0

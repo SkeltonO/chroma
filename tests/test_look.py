@@ -8,8 +8,9 @@ import unittest
 
 import numpy as np
 
+from filmlab import cli
 from filmlab import look as look_mod
-from filmlab import pipeline, stocks
+from filmlab import pipeline, png, stocks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -144,6 +145,45 @@ class TestPresetLibrary(unittest.TestCase):
         keys = [look_mod.stock_name(look_mod.load(p)) for p in paths]
         self.assertTrue(any("@" in k for k in keys), "no cinema pairing in the library")
         self.assertTrue(any("@" not in k for k in keys), "no still film in the library")
+
+
+class TestCommandLine(unittest.TestCase):
+    """The CLI is a documented path, so it gets a test, not a claim."""
+
+    def _scene(self, d):
+        src = os.path.join(d, "in.png")
+        ramp = np.linspace(0, 1, 16)[None, :, None].repeat(4, 0).repeat(3, 2)
+        png.write(src, (ramp * 65535).astype(np.uint16))
+        return src
+
+    def test_apply_renders_a_look_document(self):
+        """`filmlab apply in.png out.png --look presets/x.json`, as the README says."""
+        look_path = os.path.join(ROOT, "presets", "portra-400.json")
+        with tempfile.TemporaryDirectory() as d:
+            src = self._scene(d)
+            dst = os.path.join(d, "out.png")
+            self.assertEqual(cli.main(["apply", src, dst, "--look", look_path]), 0)
+            got = png.read(dst)
+            want = look_mod.apply(png.read(src), look_mod.load(look_path))
+            self.assertLess(float(np.abs(got - want).max()), 1e-3)
+
+    def test_apply_still_takes_a_fitted_stock_and_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = self._scene(d)
+            dst = os.path.join(d, "out.png")
+            self.assertEqual(cli.main(["apply", src, dst, "--stock", "portra400",
+                                       "--grain", "0.4", "--exposure", "0.5"]), 0)
+            want = pipeline.chain(png.read(src), stocks.get("portra400"),
+                                  grain_amount=0.4, exposure=0.5)
+            self.assertLess(float(np.abs(png.read(dst) - want).max()), 1e-3)
+
+    def test_apply_refuses_to_mix_a_look_with_stage_flags(self):
+        look_path = os.path.join(ROOT, "presets", "portra-400.json")
+        with tempfile.TemporaryDirectory() as d:
+            src = self._scene(d)
+            dst = os.path.join(d, "out.png")
+            with self.assertRaises(SystemExit):
+                cli.main(["apply", src, dst, "--look", look_path, "--grain", "0.4"])
 
 
 class TestGeneratedTables(unittest.TestCase):
