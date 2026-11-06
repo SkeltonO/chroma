@@ -21,7 +21,8 @@ LOG2_10 = 3.321928094887362
 
 def srgb_to_linear(v):
     v = np.asarray(v, dtype=np.float64)
-    return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    # the base is clamped so np.where does not evaluate a negative power
+    return np.where(v <= 0.04045, v / 12.92, np.power(np.maximum(v + 0.055, 0.0) / 1.055, 2.4))
 
 
 def linear_to_srgb(v):
@@ -31,18 +32,27 @@ def linear_to_srgb(v):
 
 # ---------------------------------------------------------------- halation
 
-def _gauss_blur(img, radius):
-    """Separable Gaussian via FFT. radius in pixels, sigma = radius / 2."""
+def _gauss_blur(img, radius, mode="edge"):
+    """Separable Gaussian via FFT. radius in pixels, sigma = radius / 2.
+
+    Padded before the transform: an FFT convolution is circular, so an
+    unpadded bright window at one edge would bloom onto the opposite edge.
+    """
     if radius <= 0:
         return img
     h, w = img.shape[:2]
     sigma = max(radius / 2.0, 1e-3)
-    fy = np.fft.fftfreq(h)
-    fx = np.fft.rfftfreq(w)
+    pad = int(np.ceil(3.0 * sigma))
+    hp, wp = h + 2 * pad, w + 2 * pad
+    padding = ((pad, pad), (pad, pad)) + ((0, 0),) * (img.ndim - 2)
+    p = np.pad(img, padding, mode=mode)
+    fy = np.fft.fftfreq(hp)
+    fx = np.fft.rfftfreq(wp)
     ky = np.exp(-2.0 * (np.pi * fy * sigma) ** 2)[:, None, None]
     kx = np.exp(-2.0 * (np.pi * fx * sigma) ** 2)[None, :, None]
-    f = np.fft.rfft2(img, axes=(0, 1))
-    return np.fft.irfft2(f * ky * kx, s=(h, w), axes=(0, 1))
+    f = np.fft.rfft2(p, axes=(0, 1))
+    out = np.fft.irfft2(f * ky * kx, s=(hp, wp), axes=(0, 1))
+    return out[pad:pad + h, pad:pad + w]
 
 
 def halation(img_linear, amount, threshold=0.55, radius=9.0, weights=(1.0, 0.55, 0.25)):
@@ -53,7 +63,7 @@ def halation(img_linear, amount, threshold=0.55, radius=9.0, weights=(1.0, 0.55,
     if amount <= 0:
         return img_linear
     excess = np.clip(img_linear - threshold, 0.0, None)
-    bloom = _gauss_blur(excess, radius)
+    bloom = _gauss_blur(excess, radius, mode="edge")
     return img_linear + amount * bloom * np.asarray(weights, dtype=np.float64)
 
 
@@ -66,21 +76,70 @@ def _grain(h, w, amount, size, cols, rng):
     per = rng.standard_normal((h, w, cols))
     n = 0.65 * common[..., None] + 0.35 * per
     if size > 0:
-        n = _gauss_blur(n, size)
-        n /= max(n.std(), 1e-6)
+        n = _gauss_blur(n, size, mode="wrap")
+    # normalise whatever came out, including the unblurred case
+    n = n / max(float(n.std()), 1e-6)
     return n * amount
 
 
 # ---------------------------------------------------------------- calibration
 
+def crosstalk_matrix(stock, saturation=1.0):
+    """Row-normalised dye crosstalk.
+
+    Rows must sum to one. A matrix that sums above one invents density out of
+    nothing, so mid-grey can never be calibrated and the error changes with
+    every stock. Normalising makes the matrix redistribute density, which is
+    what a mixed dye set does.
+    """
+    m = np.asarray(stock["crosstalk"], dtype=np.float64)
+    m = m / m.sum(axis=1, keepdims=True)
+    if saturation != 1.0:
+        m = np.eye(3) + (m - np.eye(3)) * saturation
+    return m
+
+
+def _x_for_density(prt, target, speed):
+    """Print exposure x such that the print curve returns target density."""
+    lo, hi = -24.0, 24.0
+    d_lo = C.curve(lo, **{**prt, "speed": speed})
+    d_hi = C.curve(hi, **{**prt, "speed": speed})
+    if not (d_lo < target < d_hi):
+        raise ValueError(
+            f"print_density {target:.3f} unreachable with this print curve "
+            f"(range {d_lo:.3f}..{d_hi:.3f}); adjust prt.dmin / prt.dmax"
+        )
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if C.curve(mid, **{**prt, "speed": speed}) > target:
+            hi = mid
+        else:
+            lo = mid
+    return (lo + hi) / 2
+
+
 def _calibrate(stock, contrast):
-    """Print speed and linear gain so mid-grey sits on the stock's print density."""
+    """Solve the print so mid-grey lands on the stock's print density.
+
+    Returns (neg, prt, speed, gain, balance). `balance` is the per-channel
+    printer offset that nulls the dye crosstalk: without it the three channels
+    land at three different densities and a neutral goes coloured. Creative
+    `print_balance` is applied by the caller on top.
+    """
     neg = {**stock["neg"], "gamma": stock["neg"]["gamma"] * contrast}
     prt = stock["prt"]
-    speed = C.calibrate_speed(neg, prt, stock["print_density"])
-    transmittance = 10.0 ** -stock["print_density"]
-    gain = 0.18 / transmittance
-    return neg, prt, speed, gain
+    target = float(stock["print_density"])
+
+    # the printer nulls the film's own layer imbalance as well as the dye
+    # crosstalk, so both are measured at mid-grey and cancelled by `balance`
+    x_mid = np.asarray(stock["speed_balance"], dtype=np.float64)
+    d_mid = C.curve(x_mid, **neg) @ crosstalk_matrix(stock).T
+    speed = C.calibrate_speed(float(d_mid[1]), prt, target)
+    x_target = _x_for_density(prt, target, speed)
+    balance = x_target + LOG2_10 * d_mid
+
+    gain = 0.18 / (10.0 ** -target)
+    return neg, prt, speed, gain, balance
 
 
 # ---------------------------------------------------------------- the chain
@@ -117,6 +176,8 @@ def chain(
     rgb = np.asarray(rgb, dtype=np.float64)
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError("expected HxWx3 RGB")
+    if not np.all(np.isfinite(rgb)):
+        raise ValueError("input contains NaN or infinity")
 
     lin = rgb if input_is_linear else srgb_to_linear(rgb)
 
@@ -132,18 +193,12 @@ def chain(
     lin = halation(lin, halation_amount, radius=halation_radius, weights=weights)
     lin = np.clip(lin, 1e-8, None)
 
-    neg, prt, speed, gain = _calibrate(stock, contrast)
+    neg, prt, speed, gain, balance = _calibrate(stock, contrast)
 
     speed_balance = stock["speed_balance"]
     x = np.log2(lin / 0.18) + np.asarray(speed_balance)
     d_neg = C.curve(x, **neg)
-
-    if saturation is not None and saturation != 1.0:
-        m = np.asarray(stock["crosstalk"])
-        m = np.eye(3) + (m - np.eye(3)) * saturation
-    else:
-        m = np.asarray(stock["crosstalk"])
-    d_neg = d_neg @ m.T
+    d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
 
     if grain_amount is None:
         grain_amount = stock["grain"]
@@ -153,11 +208,15 @@ def chain(
     t = np.clip((d_neg - neg["dmin"]) / max(neg["dmax"] - neg["dmin"], 1e-6), 0, 1)
     d_neg = d_neg + n * (0.06 * 4.0 * t * (1.0 - t))
 
-    x_print = -LOG2_10 * d_neg + np.asarray(printer)
+    x_print = (
+        -LOG2_10 * d_neg
+        + np.asarray(printer, dtype=np.float64)
+        + balance
+        + np.asarray(stock.get("print_balance", (0.0, 0.0, 0.0)), dtype=np.float64)
+    )
     d_print = C.curve(x_print, **{**prt, "speed": speed})
 
-    out = C.density_to_linear(d_print) * gain
-    out = np.clip(out, 0.0, None)
+    out = np.clip(C.density_to_linear(d_print) * gain, 0.0, 1.0)
 
     return linear_to_srgb(out) if display else out
 

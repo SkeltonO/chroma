@@ -11,6 +11,7 @@ constant has derivative w * f' >= 0.
 import numpy as np
 
 LN2 = 0.6931471805599453
+LOG2_10 = 3.321928094887362
 
 
 def _softmin(a, b, t):
@@ -44,19 +45,35 @@ def curve_slope_max(*, gamma, dmin, dmax, toe, shoulder):
     return gamma
 
 
-def calibrate_speed(neg, prt, target_density, x_probe=0.0):
-    """Solve the print speed so mid-grey lands on target_density.
+def _scalar_gamma(prt):
+    g = prt["gamma"]
+    return float(g[1]) if hasattr(g, "__len__") else float(g)
 
-    Bisection on the print speed. Two parts: where mid-grey sits in the
-    negative, then what print speed puts that density at target.
+
+def calibrate_speed(d_neg, prt, target_density):
+    """Solve the print speed that puts negative density d_neg at target_density.
+
+    Density falls as print speed rises, so the bisection walks upward on "too
+    dense". The bracket is checked: an unreachable target is a bad stock
+    definition, and returning a plausible-looking speed for it would silently
+    wreck every render.
     """
-    d_neg = curve(x_probe, **neg)
-    x_print = -3.321928094887362 * d_neg  # log2 transmittance
-    # density falls as print speed rises, so the bisection walks upward on "too dense"
+    x_print = -LOG2_10 * float(d_neg)
+    prt = {**prt, "gamma": _scalar_gamma(prt)}
+
     lo, hi = -12.0, 12.0
+    d_lo = float(curve(x_print, **{**prt, "speed": lo}))
+    d_hi = float(curve(x_print, **{**prt, "speed": hi}))
+    if not (d_hi < target_density < d_lo):
+        raise ValueError(
+            f"target density {target_density:.4f} is outside the print curve's "
+            f"reachable range {d_hi:.4f}..{d_lo:.4f} at this negative density; "
+            f"adjust print_density or prt.dmin / prt.dmax"
+        )
+
     for _ in range(60):
         mid = (lo + hi) / 2
-        if curve(x_print, **{**prt, "speed": mid}) > target_density:
+        if float(curve(x_print, **{**prt, "speed": mid})) > target_density:
             lo = mid
         else:
             hi = mid

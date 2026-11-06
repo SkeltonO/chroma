@@ -2,9 +2,15 @@
 
 Why hand-rolled: image IO needs to work on a clean machine with no pip install.
 Covers the only formats this pipeline needs: 8/16-bit RGB and RGBA, non
-interlaced. Anything else is out of scope.
-shortcut: 8/16-bit RGB(A) non-interlaced only, upgrade by shelling out to
+interlaced. Anything else is refused with a message that names the problem.
+
+shortcut: 8/16-bit gray/RGB/RGBA non-interlaced only; palette and 1/2/4-bit
+files are refused rather than guessed at. Upgrade by shelling out to
 ImageMagick when someone brings a CMYK or interlaced file.
+
+Filters 1 (Sub) and 2 (Up) decode with numpy. Filters 3 (Average) and 4
+(Paeth) are a sequential prediction along each row and stay in Python; that is
+the slow path, roughly 4-5 s for a 24 MP frame.
 """
 
 import struct
@@ -25,19 +31,23 @@ def _chunk(tag, data):
 
 
 def write(path, rgb):
-    """rgb: HxWx3 or HxWx4, float 0..1 or uint8."""
+    """rgb: HxWx3 or HxWx4. Float 0..1 becomes 16-bit; uint8 is written as 8-bit;
+    uint16 and other integers are written at their own depth without rescaling."""
     a = np.asarray(rgb)
-    if a.dtype != np.uint8:
-        a = np.clip(a, 0, 1)
-    sixteen = a.dtype != np.uint8 and not np.issubdtype(a.dtype, np.integer)
+    if a.ndim != 3 or a.shape[2] not in (3, 4):
+        raise ValueError("expected HxWx3 or HxWx4")
+
     if a.dtype == np.uint8:
-        data = a
-        depth = 8
-    elif sixteen:
-        data = np.round(a * 65535).astype(">u2")
-        depth = 16
+        data, depth = a, 8
+    elif a.dtype == np.uint16:
+        data, depth = a.astype(">u2"), 16
+    elif np.issubdtype(a.dtype, np.integer):
+        raise ValueError(
+            f"cannot write {a.dtype} without guessing its range; "
+            "pass float 0..1, uint8, or uint16"
+        )
     else:
-        data = a.astype(">u2")
+        data = np.round(np.clip(a.astype(np.float64), 0.0, 1.0) * 65535).astype(">u2")
         depth = 16
 
     h, w, c = data.shape
@@ -48,43 +58,67 @@ def write(path, rgb):
         f.write(SIG + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 6)) + _chunk(b"IEND", b""))
 
 
+def _sub(row, stride, bpp):
+    a = np.frombuffer(row, dtype=np.uint8, count=stride).reshape(-1, bpp)
+    return (np.cumsum(a, axis=0, dtype=np.uint32) & 0xFF).astype(np.uint8).tobytes()
+
+
+def _up(row, prev, stride):
+    a = np.frombuffer(row, dtype=np.uint8, count=stride)
+    b = np.frombuffer(prev, dtype=np.uint8)
+    return ((a.astype(np.uint16) + b) & 0xFF).astype(np.uint8).tobytes()
+
+
+def _average(row, prev, stride, bpp):
+    cur = bytearray(row[:stride])
+    for i in range(stride):
+        left = cur[i - bpp] if i >= bpp else 0
+        cur[i] = (cur[i] + ((left + prev[i]) >> 1)) & 0xFF
+    return bytes(cur)
+
+
+def _paeth(row, prev, stride, bpp):
+    cur = bytearray(row[:stride])
+    for i in range(stride):
+        if i >= bpp:
+            a = cur[i - bpp]
+            c = prev[i - bpp]
+        else:
+            a = c = 0
+        b = prev[i]
+        p = a + b - c
+        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+        cur[i] = (cur[i] + (a if (pa <= pb and pa <= pc) else (b if pb <= pc else c))) & 0xFF
+    return bytes(cur)
+
+
 def _unfilter(raw, h, w, bpp):
     stride = w * bpp
-    out = np.zeros((h, stride), dtype=np.uint8)
-    prev = np.zeros(stride, dtype=np.uint8)
-    pos = 0
+    need = h * (stride + 1)
+    if len(raw) < need:
+        raise ValueError(f"PNG data truncated: expected {need} bytes, got {len(raw)}")
+
+    out = bytearray(h * stride)
+    prev = bytes(stride)
     for y in range(h):
+        pos = y * (stride + 1)
         f = raw[pos]
-        line = np.frombuffer(raw[pos + 1 : pos + 1 + stride], dtype=np.uint8).copy()
-        pos += 1 + stride
+        row = raw[pos + 1 : pos + 1 + stride]
         if f == 0:
-            cur = line
+            cur = row
         elif f == 1:
-            cur = line
-            for i in range(bpp, stride):
-                cur[i] = (int(cur[i]) + int(cur[i - bpp])) & 0xFF
+            cur = _sub(row, stride, bpp)
         elif f == 2:
-            cur = (line.astype(np.int32) + prev.astype(np.int32)).astype(np.uint8)
+            cur = _up(row, prev, stride)
         elif f == 3:
-            cur = line
-            for i in range(stride):
-                left = int(cur[i - bpp]) if i >= bpp else 0
-                cur[i] = (int(cur[i]) + ((left + int(prev[i])) >> 1)) & 0xFF
+            cur = _average(row, prev, stride, bpp)
         elif f == 4:
-            cur = line
-            for i in range(stride):
-                a = int(cur[i - bpp]) if i >= bpp else 0
-                b = int(prev[i])
-                c = int(prev[i - bpp]) if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                cur[i] = (int(cur[i]) + pred) & 0xFF
+            cur = _paeth(row, prev, stride, bpp)
         else:
-            raise ValueError(f"bad PNG filter {f}")
-        out[y] = cur
+            raise ValueError(f"bad PNG filter type {f} on row {y}")
+        out[y * stride : (y + 1) * stride] = cur
         prev = cur
-    return out
+    return np.frombuffer(bytes(out), dtype=np.uint8).reshape(h, stride)
 
 
 def read(path):
@@ -93,30 +127,62 @@ def read(path):
         blob = f.read()
     if blob[:8] != SIG:
         raise ValueError("not a PNG")
+
     pos = 8
     idat = []
     w = h = depth = colour_type = None
-    while pos < len(blob):
+    while pos + 8 <= len(blob):
         n = struct.unpack(">I", blob[pos : pos + 4])[0]
         tag = blob[pos + 4 : pos + 8]
         data = blob[pos + 8 : pos + 8 + n]
-        pos += 12 + n
+        crc_at = pos + 8 + n
+        if crc_at + 4 > len(blob):
+            raise ValueError(f"PNG truncated inside the {tag!r} chunk")
+        stored = struct.unpack(">I", blob[crc_at : crc_at + 4])[0]
+        if zlib.crc32(tag + data) & 0xFFFFFFFF != stored:
+            raise ValueError(f"PNG chunk {tag!r} is corrupt (CRC mismatch)")
+        pos = crc_at + 4
         if tag == b"IHDR":
             w, h, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", data)
             if interlace:
-                raise ValueError("interlaced PNG unsupported")
+                raise ValueError("interlaced PNG unsupported; re-save without interlacing")
         elif tag == b"IDAT":
             idat.append(data)
         elif tag == b"IEND":
             break
+
+    if colour_type not in (0, 2, 4, 6):
+        raise ValueError(
+            f"unsupported PNG colour type {colour_type}; "
+            "only gray, RGB, gray+alpha and RGBA are supported"
+        )
+    if depth not in (8, 16):
+        raise ValueError(f"unsupported PNG bit depth {depth}; only 8 and 16 are supported")
+    if not idat:
+        raise ValueError("PNG has no image data")
+
     channels = {0: 1, 2: 3, 4: 2, 6: 4}[colour_type]
     bpp = channels * depth // 8
-    raw = zlib.decompress(b"".join(idat))
+    if not (0 < w <= 200_000 and 0 < h <= 200_000):
+        raise ValueError(f"implausible PNG dimensions {w}x{h}")
+
+    # decompress with a hard ceiling: a few-KB PNG can otherwise inflate to
+    # gigabytes and take the machine down before any pixel is looked at
+    need = h * (w * bpp + 1)
+    engine = zlib.decompressobj()
+    raw = engine.decompress(b"".join(idat), need + 1)
+    if len(raw) > need:
+        raise ValueError(f"PNG inflates past its declared size ({need} bytes)")
+    if not engine.eof:
+        raise ValueError("PNG image data is truncated")
+
     flat = _unfilter(raw, h, w, bpp)
+
     if depth == 16:
         arr = flat.view(">u2").reshape(h, w, channels).astype(np.float32) / 65535.0
     else:
         arr = flat.reshape(h, w, channels).astype(np.float32) / 255.0
+
     if channels == 1:
         arr = np.repeat(arr, 3, axis=2)
     elif channels == 2:

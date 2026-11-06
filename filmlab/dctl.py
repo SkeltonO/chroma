@@ -2,7 +2,14 @@
 
 One file per stock, constants baked, live sliders for the things you actually
 grade with. The formulas are the engine's formulas, so a DCTL render and an
-engine render agree pixel for pixel apart from grain seeding.
+engine render agree apart from grain seeding (the engine and the shader use
+different random-number generators with matched statistics).
+
+There is no Contrast slider on purpose. Scaling the negative's gamma changes
+where mid-grey lands, and the engine re-solves the print speed and printer
+balance for every contrast value. A shader cannot do that solve per pixel, so
+offering the slider would silently move mid-grey by a third of a stop. Use the
+Resolve exposure/contrast controls upstream instead, where they belong.
 """
 
 from string import Template
@@ -21,6 +28,8 @@ TEMPLATE = Template(
 // Halation is not in this file: a DCTL cannot read neighbouring pixels.
 // Node recipe is in README.md ("Halation in Resolve").
 
+#define MONO $mono
+
 #define NEG_GAMMA   ${neg_gamma}f
 #define NEG_DMIN    ${neg_dmin}f
 #define NEG_DMAX    ${neg_dmax}f
@@ -38,6 +47,9 @@ TEMPLATE = Template(
 #define PRT_SHOULDER ${prt_shoulder}f
 #define PRT_SPEED   ${prt_speed}f
 #define GAIN        ${gain}f
+#define PB0 ${pb0}f
+#define PB1 ${pb1}f
+#define PB2 ${pb2}f
 
 #define M00 ${m00}f
 #define M01 ${m01}f
@@ -50,7 +62,6 @@ TEMPLATE = Template(
 #define M22 ${m22}f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
-DEFINE_UI_PARAMS(CONTRAST, Contrast, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
@@ -82,12 +93,17 @@ __DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, f
     return softmax(softmin(straight, dmax, shoulder), dmin, toe);
 }
 
+// uniform on [0,1]; scaled to unit sigma by the caller
 __DEVICE__ float hash2(int x, int y, int s)
 {
     unsigned int h = (unsigned int)x * 374761393u ^ (unsigned int)y * 668265263u ^ (unsigned int)s * 1442695041u;
     h = (h ^ (h >> 13)) * 1274126177u;
     return (float)(h ^ (h >> 16)) / 4294967295.0f;
 }
+
+// a uniform deviate has sigma 1/sqrt(12), so multiply by sqrt(12) to match the
+// engine's standard-normal grain
+#define NOISE_SCALE 3.4641016f
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
@@ -97,16 +113,22 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     lin.y = _fmaxf(lin.y, 1e-8f);
     lin.z = _fmaxf(lin.z, 1e-8f);
 
+#if MONO
+    float y = lin.x * 0.2126f + lin.y * 0.7152f + lin.z * 0.0722f;
+    lin.x = y;
+    lin.y = y;
+    lin.z = y;
+#endif
+
     float3 x;
     x.x = _log2f(lin.x / 0.18f) + NEG_SB_R;
     x.y = _log2f(lin.y / 0.18f) + NEG_SB_G;
     x.z = _log2f(lin.z / 0.18f) + NEG_SB_B;
 
-    float gamma = NEG_GAMMA * CONTRAST;
     float3 d;
-    d.x = hd(x.x, NEG_SPEED, gamma, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
-    d.y = hd(x.y, NEG_SPEED, gamma, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
-    d.z = hd(x.z, NEG_SPEED, gamma, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
+    d.x = hd(x.x, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
+    d.y = hd(x.y, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
+    d.z = hd(x.z, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
 
     float i00 = 1.0f + (M00 - 1.0f) * SATURATION, i01 = M01 * SATURATION, i02 = M02 * SATURATION;
     float i10 = M10 * SATURATION, i11 = 1.0f + (M11 - 1.0f) * SATURATION, i12 = M12 * SATURATION;
@@ -117,22 +139,22 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     float d2 = d.x * i20 + d.y * i21 + d.z * i22;
 
     if (GRAIN > 0.0f) {
-        float n0 = hash2(p_X, p_Y, SEED) - 0.5f;
-        float n1 = hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f;
-        float n2 = hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f;
-        float common = 0.65f * (n0 + n1 + n2) / 3.0f;
+        float n0 = (hash2(p_X, p_Y, SEED) - 0.5f) * NOISE_SCALE;
+        float n1 = (hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f) * NOISE_SCALE;
+        float n2 = (hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f) * NOISE_SCALE;
+        float nc = (hash2(p_X + 49979687, p_Y + 67867967, SEED) - 0.5f) * NOISE_SCALE;
         float t0 = _fminf(_fmaxf((d0 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
         float t1 = _fminf(_fmaxf((d1 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
         float t2 = _fminf(_fmaxf((d2 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
-        d0 = d0 + GRAIN * (0.06f * 4.0f * t0 * (1.0f - t0)) * (0.65f * common + 0.35f * n0);
-        d1 = d1 + GRAIN * (0.06f * 4.0f * t1 * (1.0f - t1)) * (0.65f * common + 0.35f * n1);
-        d2 = d2 + GRAIN * (0.06f * 4.0f * t2 * (1.0f - t2)) * (0.65f * common + 0.35f * n2);
+        d0 = d0 + GRAIN * (0.06f * 4.0f * t0 * (1.0f - t0)) * (0.65f * nc + 0.35f * n0);
+        d1 = d1 + GRAIN * (0.06f * 4.0f * t1 * (1.0f - t1)) * (0.65f * nc + 0.35f * n1);
+        d2 = d2 + GRAIN * (0.06f * 4.0f * t2 * (1.0f - t2)) * (0.65f * nc + 0.35f * n2);
     }
 
     float3 xp;
-    xp.x = -3.321928094887362f * d0 + PRINTER_R;
-    xp.y = -3.321928094887362f * d1 + PRINTER_G;
-    xp.z = -3.321928094887362f * d2 + PRINTER_B;
+    xp.x = -3.321928094887362f * d0 + PRINTER_R + PB0;
+    xp.y = -3.321928094887362f * d1 + PRINTER_G + PB1;
+    xp.z = -3.321928094887362f * d2 + PRINTER_B + PB2;
 
     float3 dp;
     dp.x = hd(xp.x, PRT_SPEED, PRT_GAMMA, PRT_DMIN, PRT_DMAX, PRT_TOE, PRT_SHOULDER);
@@ -150,38 +172,49 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 
 
 def build(stock_name):
-    stock = S.get(stock_name)
-    neg, prt, speed, gain = _calibrate(stock)
-    m = stock["crosstalk"]
+    stock = S.get(stock_name) if isinstance(stock_name, str) else stock_name
+    neg, prt, speed, gain, balance = _calibrate(stock)
+    m = _crosstalk(stock)
     sb = stock["speed_balance"]
+    creative = stock.get("print_balance", (0.0, 0.0, 0.0))
+    pb = [balance[i] + creative[i] for i in range(3)]
     return TEMPLATE.substitute(
         label=stock["label"],
-        neg_gamma=f"{neg['gamma']:.5f}",
-        neg_dmin=f"{neg['dmin']:.5f}",
-        neg_dmax=f"{neg['dmax']:.5f}",
-        neg_toe=f"{neg['toe']:.5f}",
-        neg_shoulder=f"{neg['shoulder']:.5f}",
-        neg_speed=f"{neg['speed']:.5f}",
-        sb0=f"{sb[0]:.5f}",
-        sb1=f"{sb[1]:.5f}",
-        sb2=f"{sb[2]:.5f}",
-        prt_gamma=f"{prt['gamma']:.5f}",
-        prt_dmin=f"{prt['dmin']:.5f}",
-        prt_dmax=f"{prt['dmax']:.5f}",
-        prt_toe=f"{prt['toe']:.5f}",
-        prt_shoulder=f"{prt['shoulder']:.5f}",
+        mono="1" if stock.get("monochrome") else "0",
+        neg_gamma=f"{neg['gamma']:.7f}",
+        neg_dmin=f"{neg['dmin']:.7f}",
+        neg_dmax=f"{neg['dmax']:.7f}",
+        neg_toe=f"{neg['toe']:.7f}",
+        neg_shoulder=f"{neg['shoulder']:.7f}",
+        neg_speed=f"{neg['speed']:.7f}",
+        sb0=f"{sb[0]:.7f}",
+        sb1=f"{sb[1]:.7f}",
+        sb2=f"{sb[2]:.7f}",
+        prt_gamma=f"{C._scalar_gamma(prt):.7f}",
+        prt_dmin=f"{prt['dmin']:.7f}",
+        prt_dmax=f"{prt['dmax']:.7f}",
+        prt_toe=f"{prt['toe']:.7f}",
+        prt_shoulder=f"{prt['shoulder']:.7f}",
         prt_speed=f"{speed:.6f}",
         gain=f"{gain:.6f}",
-        m00=f"{m[0][0]:.5f}", m01=f"{m[0][1]:.5f}", m02=f"{m[0][2]:.5f}",
-        m10=f"{m[1][0]:.5f}", m11=f"{m[1][1]:.5f}", m12=f"{m[1][2]:.5f}",
-        m20=f"{m[2][0]:.5f}", m21=f"{m[2][1]:.5f}", m22=f"{m[2][2]:.5f}",
+        m00=f"{m[0][0]:.7f}", m01=f"{m[0][1]:.7f}", m02=f"{m[0][2]:.7f}",
+        m10=f"{m[1][0]:.7f}", m11=f"{m[1][1]:.7f}", m12=f"{m[1][2]:.7f}",
+        m20=f"{m[2][0]:.7f}", m21=f"{m[2][1]:.7f}", m22=f"{m[2][2]:.7f}",
         grain=f"{stock['grain']:.3f}",
+        pb0=f"{pb[0]:.7f}",
+        pb1=f"{pb[1]:.7f}",
+        pb2=f"{pb[2]:.7f}",
     )
 
 
 def _calibrate(stock):
     from .pipeline import _calibrate as cal
     return cal(stock, 1.0)
+
+
+def _crosstalk(stock):
+    from .pipeline import crosstalk_matrix
+    return crosstalk_matrix(stock)
 
 
 def write(stock_name, path):

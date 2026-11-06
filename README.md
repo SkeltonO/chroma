@@ -39,7 +39,26 @@ python3 -m filmlab dctl portra400 build/dctl/
 python3 examples/chart.py          # contact sheet of every stock
 ```
 
-Dependencies: numpy. Nothing else — the PNG codec is stdlib.
+Dependencies: numpy. Nothing else — the PNG codec and the PDF reader are stdlib.
+
+## Where the numbers come from
+
+`reference/SOURCES.md` maps every calibrated value to the manufacturer document
+it came from. Nine datasheets are in play: Kodak E-4050 / E-4051 / E-4046 for
+the stills stocks, the Vision3 5203 / 5213 / 5207 / 5219 technical information
+sheets, the 2383 print film sheet, and Fujifilm's Pro 400H datasheet.
+
+Two numbers in particular are measured, not tasted:
+
+- **Stills** print on paper, so mid-grey is a paper density of **0.82**. Kodak
+  states the grey card reads 0.77–0.87.
+- **Cinema** prints on film for projection, so mid-grey is a print density of
+  about **1.06**. The LAD patch prints to a neutral 1.0 visual density.
+
+That difference is why a Vision3 look does not resemble a Portra look even
+before any colour work. The PDFs are copyrighted and are not in the repo; run
+`reference/fetch-datasheets.sh` to download them, and
+`python3 -m filmlab.pdftext <file>.pdf` to read them yourself.
 
 ## The controls
 
@@ -58,34 +77,75 @@ Python API, same knobs by name:
 
 ```python
 from filmlab import pipeline, stocks
-out = pipeline.chain(img, stocks.get("vision3_500t"), exposure=0.3, printer=(0, 0, 0.15))
+out = pipeline.chain(img, stocks.get("vision3_500t@fuji_3510"), exposure=0.3)
 ```
 
 ## Stocks
 
-`portra400`, `portra160`, `ektar100`, `gold200`, `pro400h`, `superia400`,
-`vision3_250d`, `vision3_500t`, `hp5`.
+**Stills** — a film and the minilab that printed it, as one fixed look:
+
+```
+portra400  portra160  ektar100  gold200  pro400h  superia400  hp5
+```
+
+**Cinema** — the camera negative and the print stock are separate decisions:
+
+```
+negatives:   vision3_50d  vision3_200t  vision3_250d  vision3_500t
+             eterna_250d  eterna_500t   eterna_vivid_250d
+print stocks: kodak_2383  kodak_2393  fuji_3510  fuji_3513di  kodak_2302
+```
+
+Pick a pair with `@`:
+
+```bash
+python3 -m filmlab apply shot.png out.png --stock vision3_500t@fuji_3510
+python3 -m filmlab dctl vision3_250d@kodak_2393 build/dctl/
+```
+
+Bare `vision3_500t` uses its default print. Any negative on any print is legal —
+that is the point of splitting them.
 
 These are modelled from published characteristic curves and printer points, not
 fitted to your scans. Changing them is data, not code: every number in
-`filmlab/stocks.py` is read by the pipeline. To fit a stock to your own scans,
-solve for `gamma`, `dmin`, `dmax`, `toe`, `shoulder` and the crosstalk matrix
-against a shot of a grey ramp plus colour patches.
+`filmlab/stocks.py` is read by the pipeline. The `gamma` / `dmin` / `dmax` /
+`toe` / `shoulder` values per stock are still modelled — the datasheet curves are
+vector paths inside the PDFs and have not been digitised here yet. `filmlab.fit`
+will overwrite them from a real scan or a reference cube.
 
 ## DaVinci Resolve
 
 `python3 -m filmlab dctl <stock> build/dctl/` writes a DCTL with the stock baked
-in and live sliders for exposure, contrast, printer lights, dye saturation,
-grain and seed. Input and output are scene-linear, so it replaces your display
-transform mid-chain — put your display transform after it.
+in and live sliders for exposure, printer lights, dye saturation, grain and seed.
+Input and output are scene-linear, so it replaces your display transform
+mid-chain — put your display transform after it.
 
 Point Resolve at the folder: Preferences → System → General → DCTL, or drop the
 files in `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/DCTL/`.
+
+**There is no Contrast slider, deliberately.** Scaling the negative's gamma
+moves where mid-grey lands, and the engine re-solves the print speed and printer
+balance for every contrast value. A shader cannot do that solve per pixel, so a
+contrast slider would silently drag mid-grey by a third of a stop. Use Resolve's
+own exposure and contrast upstream instead.
+
+`tests/test_dctl_agreement.py` re-evaluates the generated shader in numpy from
+the constants baked into the file and checks it against the engine to within
+2e-5 — which is the five-decimal rounding of those constants, about 0.02 of one
+code value in 10-bit.
 
 **Halation in Resolve.** A DCTL cannot read neighbouring pixels, so bleed is a
 node, not a shader: duplicate the plate, subtract 0.55 with a Levels clip,
 blur it 8–12 px, tint it toward red (gain 1.0 / 0.55 / 0.25), add at ~35% under
 the DCTL node. The engine does this exactly; the node is the GPU approximation.
+
+## Security
+
+See `SECURITY.md`. Short version: the plugin is a text shader with no file,
+network, or process access — it cannot do anything but compute a pixel. The
+Python tooling has no network calls, no telemetry, no auto-update, no shell-outs
+and no dynamic code, and its PNG reader validates CRCs, bounds and decompressed
+size.
 
 ## What is not built yet
 
@@ -109,6 +169,19 @@ platform limit, not a shortcut taken here.
 python3 -m unittest discover -s tests
 ```
 
-Covers curve monotonicity, neutral-in/neutral-out, tone monotonicity, bounded
-and finite output, grain determinism, monochrome purity, PNG roundtrip at 8 and
-16 bit, and that every stock builds a DCTL.
+50 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
+monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
+pins the failures a review found in the first build: halation must not wrap round
+the frame, crosstalk rows must sum to one so mid-grey actually lands on the
+stock's print density, the PNG writer must not mangle 16-bit input, the reader
+must reject corrupt and bomb-shaped files, and no knob may have its sensible
+value at its worst setting.
+
+## Known limits
+
+- The PNG reader decodes filters 1 and 2 with numpy, but filters 3 (Average) and
+  4 (Paeth) are a sequential prediction along each row and stay in Python. A
+  24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
+- Premier Pro is unbuilt, as above.
+- Halation in the DCTL is a node recipe, not code.
+- The per-stock curve shape is modelled until the datasheet curves are digitised.
