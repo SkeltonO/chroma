@@ -196,17 +196,18 @@ to their defaults.
 
 | Page | Controls |
 | --- | --- |
-| **Film** | Preset, pairing, look amount |
-| **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
-| **Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
-| **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode (including Digital Look), camera filter, test pattern |
-| **Diffusion** | Optical mist: a wide neutral blur mixed in — lifts blacks, softens local contrast |
-| **Stock Lab** | Toe and shoulder softness and base density, per stage: shape the fitted stock |
-| **Digital Look** | Digital contrast and its pivot — the digital path's own curve |
-| **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
-| **Print** | Print contrast, printer lights R/G/B, print bleach bypass |
+Pages are numbered in the order light travels through the lab, so the panel and the plugin read the same way from top to bottom. The plugin's pages are:
+
+| **1 · Quick Processing** | Preset, pairing, look amount, interlayer coupling, developer competition, printer power, printer points, calibration, lamp ceiling and softness, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
+| **2 · Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
+| **3 · Film Development** | Exposure, push/pull, developer fog, layer speed/gamma/dmax, bleach, retained silver |
+| **4 · Print** | Print contrast, printer lights R/G/B, print bleach, print aim trim, silver tone |
+| **5 · Textures** | Texture format, MTF pressure, sync neg/print, negative halation/gauge/light wrap/grain/MTF/anti-halation, print halation/gauge/grain/MTF |
+| **6 · Diffusion** | Optical mist amount and radius |
+| **7 · Stock Lab** | Toe, shoulder and base density per stage |
+| **8 · Digital Look** | Digital contrast and pivot |
+| **9 · Input / Output** | Input transfer, processing mode, camera filter, test pattern |
 | **Printer calibration** (Quick Processing) | Calibration R/G/B, lamp ceiling, ceiling softness |
-| **Textures** | Texture format (65/35/16, seeds all three), MTF pressure, sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's halation, gauge, grain, bleach bypass and MTF |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12
 stop**, and because more light means more print exposure, *lower prints

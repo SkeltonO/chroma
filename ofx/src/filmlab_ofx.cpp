@@ -486,6 +486,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
                      (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
         defineDouble(set, P_GR_AMT, "Grain strength", 0.2, 0.0, 1.0, 0.01);
         defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
+        defineDouble(set, P_DIFF_AMT, "Diffusion", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
@@ -495,6 +497,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
                 {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
                  P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
         addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
+        addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
         applyHints(set);
         return kOfxStatOK;
     }
@@ -578,9 +581,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_SCREEN, "Screen base density", 0.0, 0.0, 0.3, 0.005);
 
     // film MTF
-    defineDouble(set, P_MTF_A, "MTF acutance", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_MTF_S, "MTF softness", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_MTF_R, "MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+    defineDouble(set, P_MTF_A, "Neg MTF acutance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_S, "Neg MTF softness", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_R, "Neg MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
     defineDouble(set, P_MTF_PRESSURE, "MTF pressure", 1.0, 0.0, 3.0, 0.01);
     defineDouble(set, P_SAT_AWARE, "Saturation awareness", 1.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_NEG_TOE, "Neg toe softness", 1.0, 0.2, 3.0, 0.01);
@@ -597,8 +600,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
                  (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
                                   "Digital Look"});
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
-    defineDouble(set, P_ANTIHAL, "Anti-halation", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_GRAINCOL, "Grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
     defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
     // a filter in front of the film: the thing you actually screw onto the lens
@@ -693,17 +696,17 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         dev.swap(uniq);
     }
 
-    addPage(set, "pageQuick", "Quick Processing", quick);
-    addPage(set, "pageCondition", "Input Condition", condition);
-    addPage(set, "pageIO", "Input / Output", io);
-    addPage(set, "pageDevelop", "Film Development", dev);
-    addPage(set, "pagePrint", "Print", printPage);
-    addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
-    addPage(set, "pageStockLab", "Stock Lab",
+    addPage(set, "pageQuick", "1 · Quick Processing", quick);
+    addPage(set, "pageCondition", "2 · Input Condition", condition);
+    addPage(set, "pageDevelop", "3 · Film Development", dev);
+    addPage(set, "pagePrint", "4 · Print", printPage);
+    addPage(set, "pageTextures", "5 · Textures", texPage);
+    addPage(set, "pageDiffusion", "6 · Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
+    addPage(set, "pageStockLab", "7 · Stock Lab",
             {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE,
              P_PRT_TOE, P_PRT_SHOULDER, P_PRT_BASE});
-    addPage(set, "pageDigital", "Digital Look", {P_DIG_CONTRAST, P_DIG_PIVOT});
-    addPage(set, "pageTextures", "Textures", texPage);
+    addPage(set, "pageDigital", "8 · Digital Look", {P_DIG_CONTRAST, P_DIG_PIVOT});
+    addPage(set, "pageIO", "9 · Input / Output", io);
 
     applyHints(set);
     return kOfxStatOK;
@@ -1215,9 +1218,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 8, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 8, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 8, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 9, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 9, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 9, setHost, entryLab},
 };
 
 extern "C" {

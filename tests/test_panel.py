@@ -86,6 +86,37 @@ class TestPanelModel(unittest.TestCase):
         self.assertEqual(look_mod.stock_name(model.look), "hp5")
         self.assertEqual(model.look["stages"]["negative"]["push"], 0.0)
 
+    def test_curves_come_from_the_engine(self):
+        """The plot is the render's own curve: more push must bend it."""
+        gentle = panel.PanelModel("portra400")
+        pushed = panel.PanelModel("portra400")
+        pushed.set("stages.negative.push", 2.0)
+        a, b = gentle.curves()["neg"], pushed.curves()["neg"]
+        self.assertEqual(len(a), len(b))
+        self.assertNotEqual([round(v[1], 4) for v in a], [round(v[1], 4) for v in b])
+        # density rises with exposure, and never goes backwards
+        ys = [v[1] for v in a]
+        self.assertEqual(ys, sorted(ys), "the HD curve must be monotone")
+
+    def test_preset_library_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            model = panel.PanelModel("portra400", presets_dir=d)
+            model.set("stages.negative.push", 1.0)
+            model.preset("save", "my-look")
+            self.assertEqual([p["name"] for p in model.presets()], ["my-look"])
+            model.set("stages.negative.push", 0.0)
+            model.preset("load", "my-look")
+            self.assertEqual(model.look["stages"]["negative"]["push"], 1.0)
+            model.preset("delete", "my-look")
+            self.assertEqual(model.presets(), [])
+
+    def test_preset_names_cannot_escape_the_library(self):
+        with tempfile.TemporaryDirectory() as d:
+            model = panel.PanelModel("portra400", presets_dir=d)
+            for bad in ("../evil", "", ".hidden"):
+                with self.assertRaises(ValueError):
+                    model.preset("save", bad)
+
     def test_thumbnail_is_a_png(self):
         import base64
 
@@ -148,6 +179,32 @@ class TestPanelServer(unittest.TestCase):
         after = json.loads(self._get("/api/state")[1])
         self.assertEqual([c["value"] for c in before["controls"]],
                          [c["value"] for c in after["controls"]])
+
+    def test_curves_and_presets_are_in_the_state(self):
+        status, body = self._get("/api/state")
+        state = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertIn("neg", state["curves"])
+        self.assertIn("print", state["curves"])
+        self.assertIsInstance(state["presets"], list)
+
+    def test_preset_endpoint_saves_and_lists(self):
+        with tempfile.TemporaryDirectory() as d:
+            httpd, thread = panel.serve(port=0, stock="portra400",
+                                        model=panel.PanelModel("portra400", presets_dir=d))
+            base = f"http://127.0.0.1:{httpd.server_address[1]}"
+            try:
+                body = json.dumps({"action": "save", "name": "web-look"}).encode()
+                req = urllib.request.Request(base + "/api/preset", data=body,
+                                             headers={"content-type": "application/json"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    out = json.loads(r.read())
+                self.assertEqual([p["name"] for p in out["presets"]], ["web-look"])
+                self.assertTrue(out["thumbnail"])
+                self.assertTrue(out["curves"]["neg"])
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
 
     def test_save_writes_a_valid_look(self):
         with tempfile.TemporaryDirectory() as d:

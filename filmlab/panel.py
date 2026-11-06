@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 from . import look as look_mod
+from . import curve as C
 from . import pipeline, png, stocks
 
 # (page, path into the look document, label, kind, min, max, step)
@@ -61,6 +62,7 @@ CONTROLS = [
 ]
 
 THUMB_WIDTH = 360
+PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
 
 
 def chart(width=THUMB_WIDTH, height=None):
@@ -96,6 +98,39 @@ def _set(doc, path, value):
     node[keys[-1]] = value
 
 
+def curve_points(look, n=64):
+    """The negative and print HD curves, sampled from the engine's own maths.
+
+    This is what the Film Stock Editor draws: density against log exposure, per
+    layer. It is computed with the same `_calibrate` the render uses, so what the
+    panel plots is what the panel renders.
+    """
+    kw = look_mod.chain_kwargs(look)
+    stock = stocks.get(look_mod.stock_name(look))
+    neg, prt, speed, _, _ = pipeline._calibrate(
+        stock, kw["contrast"], kw["push"], 0.0, 0.0,
+        (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (0.0, 0.0, 0.0),
+        kw["neg_toe_scale"], kw["neg_shoulder_scale"], kw["neg_dmin_offset"],
+        kw["prt_toe_scale"], kw["prt_shoulder_scale"], kw["prt_dmin_offset"])
+    def sample(params, xs):
+        """Per-layer curves: the stock parameters are three-element vectors."""
+        out = np.zeros((xs.size, 3))
+        for c in range(3):
+            one = {k: (float(np.asarray(v).ravel()[c]) if np.ndim(v) else float(v))
+                   for k, v in params.items()}
+            out[:, c] = C.curve(xs, **one)
+        return out
+
+    xs = np.linspace(-6.0, 6.0, n)
+    neg_d = sample(neg, xs)
+    xp = np.linspace(-3.0, 3.0, n)
+    prt_d = sample({**prt, "speed": speed}, xp)
+    return {
+        "neg": [[float(xs[i])] + [float(neg_d[i][c]) for c in range(3)] for i in range(n)],
+        "print": [[float(xp[i])] + [float(prt_d[i][c]) for c in range(3)] for i in range(n)],
+    }
+
+
 class PanelModel:
     """The look being edited, and the rules about changing it.
 
@@ -104,9 +139,10 @@ class PanelModel:
     visible as an accepted one.
     """
 
-    def __init__(self, stock_name="vision3_500t@kodak_2383", image=None):
+    def __init__(self, stock_name="vision3_500t@kodak_2383", image=None, presets_dir=None):
         self.look = look_mod.from_stock(stock_name)
         self.image = chart() if image is None else self._load_image(image)
+        self.presets_dir = presets_dir or PRESET_DIR
         self.log = []
         self._render = None
 
@@ -139,6 +175,48 @@ class PanelModel:
             self._render = np.clip(pipeline.chain(self.image, stocks.get(look_mod.stock_name(self.look)),
                                                   **look_mod.chain_kwargs(self.look)), 0.0, 1.0)
         return self._render
+
+    def curves(self):
+        return curve_points(self.look)
+
+    def presets(self):
+        if not os.path.isdir(self.presets_dir):
+            return []
+        out = []
+        for name in sorted(os.listdir(self.presets_dir)):
+            if not name.endswith(".json"):
+                continue
+            path = os.path.join(self.presets_dir, name)
+            try:
+                doc = look_mod.load(path)
+            except (OSError, ValueError, KeyError):
+                continue
+            out.append({"name": name[:-5], "label": doc["name"],
+                        "stock": look_mod.stock_name(doc)})
+        return out
+
+    def preset(self, action, name):
+        """Load, save or delete a look in the preset library the plugin builds from."""
+        safe = str(name)
+        # a preset is one file inside the library: reject anything that is not a
+        # plain name rather than silently rewriting it
+        if not safe or safe != os.path.basename(safe) or safe.startswith("."):
+            raise ValueError("preset name must be a plain file name")
+        path = os.path.join(self.presets_dir, safe + ".json")
+        if action == "load":
+            self.look = look_mod.load(path)
+            self._render = None
+            return f"loaded {safe}"
+        if action == "save":
+            os.makedirs(self.presets_dir, exist_ok=True)
+            doc = json.loads(json.dumps(self.look))
+            doc["name"] = safe
+            look_mod.save(doc, path)
+            return f"saved {safe}"
+        if action == "delete":
+            os.remove(path)
+            return f"deleted {safe}"
+        raise ValueError(f"unknown preset action {action!r}")
 
     def thumbnail(self):
         with tempfile.TemporaryDirectory() as d:
@@ -194,10 +272,21 @@ PAGE = """<!doctype html>
  input[type=number]{width:46px;background:#222;color:#eee;border:1px solid #444}
  select{width:100%;background:#222;color:#eee;border:1px solid #444}
  #msg{position:fixed;bottom:0;left:0;right:0;padding:4px 8px;background:#1b1b1b;color:#9ad;font-size:12px}
+ .cap{font-size:11px;color:#8a8a8a;margin:2px 0 4px}
+ canvas{background:#0b0b0b;border:1px solid #2a2a2a}
+ .prow{display:flex;gap:4px;margin:3px 0}
+ .prow select{flex:1}
+ button{background:#2a2a2a;color:#ddd;border:1px solid #444;padding:3px 7px;font-size:12px}
  .bad{color:#e88}
 </style>
 %SIDEBAR%
-<div id="main"><img id="preview" src="data:image/png;base64,%THUMB%"></div>
+<div id="main" style="flex-direction:column;gap:10px">
+ <img id="preview" src="data:image/png;base64,%THUMB%">
+ <div style="display:flex;gap:16px">
+   <div><div class="cap">Negative HD curve</div><canvas id="neg" width="300" height="150"></canvas></div>
+   <div><div class="cap">Print HD curve</div><canvas id="prt" width="300" height="150"></canvas></div>
+ </div>
+</div>
 <div id="msg">&nbsp;</div>
 <script>
 const preview = document.getElementById('preview');
@@ -218,6 +307,7 @@ document.querySelectorAll('[data-path]').forEach(el => {
     if (status !== 200) { say(body.message || 'rejected', true); return; }
     if (num) num.value = Number(body.value).toFixed(3);
     preview.src = 'data:image/png;base64,' + body.thumbnail;
+    drawCurves(body.curves);
     say(path + ' = ' + body.value);
   };
   if (kind === 'bool') el.onchange = () => send(el.checked);
@@ -229,6 +319,49 @@ document.querySelectorAll('[data-path]').forEach(el => {
     if (num) num.onchange = () => { el.value = num.value; send(parseFloat(num.value)); };
   }
 });
+function drawPlot(cv, pts, xr, yr){
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, pad = 6;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad, H/2); ctx.lineTo(W-pad, H/2); ctx.stroke();
+  const X = v => pad + (v - xr[0]) / (xr[1] - xr[0]) * (W - 2*pad);
+  const Y = v => H - pad - (v - yr[0]) / (yr[1] - yr[0]) * (H - 2*pad);
+  const colours = ['#ff6b6b', '#6bff8f', '#6b9bff'];
+  for (let c = 0; c < 3; c++) {
+    ctx.beginPath();
+    pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[c+1]);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = colours[c]; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+function drawCurves(curves){
+  if (!curves) return;
+  drawPlot(document.getElementById('neg'), curves.neg, [-6, 6], [0, 3]);
+  drawPlot(document.getElementById('prt'), curves.print, [-3, 3], [0, 3]);
+}
+drawCurves(%CURVES%);
+async function preset(action){
+  const name = action === 'save' ? document.getElementById('pname').value
+                                 : document.getElementById('preset').value;
+  if (!name) { say('pick or type a name first', true); return; }
+  const [status, body] = await post('/api/preset', {action, name});
+  if (status !== 200) { say(body.message, true); return; }
+  say(body.message);
+  if (action === 'load') { location.reload(); return; }
+  refreshPresets(body.presets);
+}
+function refreshPresets(list){
+  const sel = document.getElementById('preset');
+  const keep = sel.value;
+  sel.innerHTML = '';
+  list.forEach(p => { const o = document.createElement('option');
+                      o.value = p.name; o.textContent = p.label; sel.appendChild(o); });
+  if (keep) sel.value = keep;
+}
+document.getElementById('pload').onclick = () => preset('load');
+document.getElementById('psave').onclick = () => preset('save');
+document.getElementById('pdel').onclick = () => preset('delete');
 document.getElementById('save').onclick = async () => {
   const [status, body] = await post('/api/save', {path: document.getElementById('path').value});
   say(status === 200 ? 'saved ' + body.path : body.message, status !== 200);
@@ -259,6 +392,15 @@ def _sidebar(model):
                 f'value="{c["value"]}" data-path="{c["path"]}" data-kind="float">'
                 f'<input type="number" step="{c["step"]}" value="{float(c["value"]):.3f}" '
                 f'data-num="{c["path"]}"></div>')
+    opts = "".join(f'<option value="{p["name"]}">{p["label"]}</option>'
+                   for p in model.presets())
+    rows.append('<h2>Presets</h2>'
+                f'<div class="prow"><select id="preset">{opts}</select></div>'
+                '<div class="prow"><button id="pload">Load</button>'
+                '<button id="pdel">Delete</button></div>'
+                '<div class="prow"><input id="pname" placeholder="new preset name" '
+                'style="flex:1;background:#222;color:#eee;border:1px solid #444">'
+                '<button id="psave">Save</button></div>')
     rows.append('<h2>Save</h2><div class="row">'
                 '<input id="path" value="panel-look.json" style="grid-column:1/3;background:#222;'
                 'color:#eee;border:1px solid #444"><button id="save">Save look</button></div>')
@@ -282,10 +424,13 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             page = (PAGE.replace("%SIDEBAR%", _sidebar(self.model))
-                        .replace("%THUMB%", self.model.thumbnail()))
+                        .replace("%THUMB%", self.model.thumbnail())
+                        .replace("%CURVES%", json.dumps(self.model.curves())))
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/state":
             self._send(200, json.dumps({"controls": self.model.controls(),
+                                        "curves": self.model.curves(),
+                                        "presets": self.model.presets(),
                                         "log": self.model.log}))
         else:
             self._send(404, json.dumps({"message": "no such route"}))
@@ -303,7 +448,17 @@ class _Handler(BaseHTTPRequestHandler):
             if not ok:
                 return self._send(400, json.dumps({"message": message}))
             return self._send(200, json.dumps({"value": value, "message": message,
-                                               "thumbnail": self.model.thumbnail()}))
+                                               "thumbnail": self.model.thumbnail(),
+                                               "curves": self.model.curves()}))
+        if self.path == "/api/preset":
+            try:
+                message = self.model.preset(body.get("action"), body.get("name") or "")
+            except (OSError, ValueError, KeyError) as exc:
+                return self._send(400, json.dumps({"message": str(exc)}))
+            return self._send(200, json.dumps({"message": message,
+                                               "presets": self.model.presets(),
+                                               "thumbnail": self.model.thumbnail(),
+                                               "curves": self.model.curves()}))
         if self.path == "/api/save":
             path = body.get("path") or "panel-look.json"
             try:
