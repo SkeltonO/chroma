@@ -1,9 +1,9 @@
 """One look file that every host understands.
 
 A look is the whole chain, not a single slider: which negative, which print,
-how it was developed, how much halation, how much grain, and how much of the
-result to blend over the source. Storing that as one JSON document is what lets
-the same look move from the CLI to Resolve to Premiere without being
+how it was developed, how much texture on each side of the film, and how much
+of the result to blend over the source. Storing that as one JSON document is
+what lets the same look move from the CLI to Resolve to Premiere without being
 re-authored, and it is what a preset picker in a plugin actually stores.
 
 The file is deliberately flat and boring: no pointers, no expressions, no
@@ -11,32 +11,65 @@ version-specific tricks. A host that cannot parse it should reject it rather
 than half-apply it, so `validate` is strict.
 
     {
-      "format": "filmlab.look/1",
+      "format": "filmlab.look/2",
       "name": "Vision3 500T on 3510",
       "stock": {"negative": "vision3_500t", "print": "fuji_3510"},
       "stages": {
         "negative": {"enabled": true, "exposure": 0.0, "push": 0.0},
-        "print":    {"enabled": true, "contrast": 1.0, "printer": [0,0,0]},
-        "halation": {"enabled": true, "amount": 0.26, "radius": 9.0, "threshold": 0.55},
-        "grain":    {"enabled": true, "amount": 0.2, "size": 0.8, "seed": 0}
+        "print":    {"enabled": true, "contrast": 1.0, "printer": [0,0,0]}
+      },
+      "textures": {
+        "sync": true,
+        "negative": {
+          "halation": {"enabled": true, "amount": 0.26, "radius": 9.0, "threshold": 0.55},
+          "grain":    {"enabled": true, "amount": 0.2, "size": 0.8, "seed": 0}
+        },
+        "print": {
+          "halation": {"enabled": true, "amount": 0.26, "radius": 9.0, "threshold": 0.55},
+          "grain":    {"enabled": true, "amount": 0.2, "size": 0.8, "seed": 1}
+        }
       },
       "bleach": 0.0,
       "saturation": 1.0,
       "amount": 1.0,
       "input": "srgb"
     }
+
+`filmlab.look/1` files still load: their one halation and grain stage is read
+as the negative's, and the print's starts as a copy of it with Sync on, which
+is the render they always described.
 """
 
 import json
 
 from . import pipeline, stocks
 
-FORMAT = "filmlab.look/1"
-STAGES = ("negative", "print", "halation", "grain")
+FORMAT = "filmlab.look/2"
+LEGACY_FORMAT = "filmlab.look/1"
+STAGES = ("negative", "print")
+TEXTURES = ("halation", "grain")
 
 
 def _num(v, lo, hi):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= float(v) <= hi
+
+
+def _texture_block(stock, seed):
+    """The stock's own texture as one stage's block."""
+    return {
+        "halation": {
+            "enabled": True,
+            "amount": float(stock["halation"]),
+            "radius": 9.0,
+            "threshold": 0.55,
+        },
+        "grain": {
+            "enabled": True,
+            "amount": float(stock["grain"]),
+            "size": 0.8,
+            "seed": int(seed),
+        },
+    }
 
 
 def from_stock(stock_name, name=None):
@@ -55,18 +88,13 @@ def from_stock(stock_name, name=None):
         "stages": {
             "negative": {"enabled": True, "exposure": 0.0, "push": 0.0},
             "print": {"enabled": True, "contrast": 1.0, "printer": [0.0, 0.0, 0.0]},
-            "halation": {
-                "enabled": True,
-                "amount": float(stock["halation"]),
-                "radius": 9.0,
-                "threshold": 0.55,
-            },
-            "grain": {
-                "enabled": True,
-                "amount": float(stock["grain"]),
-                "size": 0.8,
-                "seed": 0,
-            },
+        },
+        "textures": {
+            "sync": True,
+            "negative": _texture_block(stock, 0),
+            # the print's starts as a copy with its own seed, so un-ticking Sync
+            # gives a second texture rather than the same one twice
+            "print": _texture_block(stock, 1),
         },
         "bleach": 0.0,
         "saturation": 1.0,
@@ -83,8 +111,58 @@ def stock_name(look):
     return f"{stock['negative']}@{stock['print']}"
 
 
+def _upgrade(look):
+    """Read a filmlab.look/1 document as /2.
+
+    Version 1 had one halation and one grain stage. They were applied in the
+    negative, so that is where they belong; the print's block starts as a copy
+    with Sync on, which is exactly what a v1 render did.
+    """
+    if not isinstance(look, dict) or look.get("format") != LEGACY_FORMAT:
+        return look
+    out = json.loads(json.dumps(look))
+    stages = out["stages"]
+    neg = {"halation": stages.pop("halation"), "grain": stages.pop("grain")}
+    prt = json.loads(json.dumps(neg))
+    if isinstance(prt["grain"].get("seed"), int):
+        prt["grain"]["seed"] = int(neg["grain"]["seed"]) + 1
+    out["format"] = FORMAT
+    out["textures"] = {"sync": True, "negative": neg, "print": prt}
+    return out
+
+
+def _check_halation(hal, where):
+    if not isinstance(hal, dict):
+        raise ValueError(f"{where} must be an object")
+    if not isinstance(hal.get("enabled"), bool):
+        raise ValueError(f"{where}.enabled must be true or false")
+    if not _num(hal.get("amount"), 0, 3):
+        raise ValueError(f"{where}.amount must be between 0 and 3")
+    if not _num(hal.get("radius"), 0, 200):
+        raise ValueError(f"{where}.radius must be between 0 and 200 pixels")
+    if not _num(hal.get("threshold"), 0, 4):
+        raise ValueError(f"{where}.threshold must be between 0 and 4")
+
+
+def _check_grain(gr, where):
+    if not isinstance(gr, dict):
+        raise ValueError(f"{where} must be an object")
+    if not isinstance(gr.get("enabled"), bool):
+        raise ValueError(f"{where}.enabled must be true or false")
+    if not _num(gr.get("amount"), 0, 3):
+        raise ValueError(f"{where}.amount must be between 0 and 3")
+    if not _num(gr.get("size"), 0, 20):
+        raise ValueError(f"{where}.size must be between 0 and 20")
+    if not isinstance(gr.get("seed"), int):
+        raise ValueError(f"{where}.seed must be an integer")
+
+
 def validate(look):
-    """Raise ValueError with a specific reason if the look cannot be applied."""
+    """Raise ValueError with a specific reason if the look cannot be applied.
+
+    A filmlab.look/1 document is accepted and returned upgraded to /2.
+    """
+    look = _upgrade(look)
     if not isinstance(look, dict):
         raise ValueError("look must be an object")
     if look.get("format") != FORMAT:
@@ -124,21 +202,17 @@ def validate(look):
     if not (isinstance(printer, list) and len(printer) == 3 and all(_num(v, -4, 4) for v in printer)):
         raise ValueError("stages.print.printer must be three numbers between -4 and 4")
 
-    hal = stages["halation"]
-    if not _num(hal.get("amount"), 0, 3):
-        raise ValueError("stages.halation.amount must be between 0 and 3")
-    if not _num(hal.get("radius"), 0, 200):
-        raise ValueError("stages.halation.radius must be between 0 and 200 pixels")
-    if not _num(hal.get("threshold"), 0, 4):
-        raise ValueError("stages.halation.threshold must be between 0 and 4")
-
-    gr = stages["grain"]
-    if not _num(gr.get("amount"), 0, 3):
-        raise ValueError("stages.grain.amount must be between 0 and 3")
-    if not _num(gr.get("size"), 0, 20):
-        raise ValueError("stages.grain.size must be between 0 and 20")
-    if not isinstance(gr.get("seed"), int):
-        raise ValueError("stages.grain.seed must be an integer")
+    textures = look.get("textures")
+    if not isinstance(textures, dict):
+        raise ValueError("look.textures must be an object")
+    if not isinstance(textures.get("sync"), bool):
+        raise ValueError("textures.sync must be true or false")
+    for side in STAGES:
+        block = textures.get(side)
+        if not isinstance(block, dict):
+            raise ValueError(f"look.textures.{side} must be an object")
+        _check_halation(block.get("halation"), f"textures.{side}.halation")
+        _check_grain(block.get("grain"), f"textures.{side}.grain")
 
     if not _num(look.get("bleach"), 0, 1):
         raise ValueError("bleach must be between 0 and 1")
@@ -153,19 +227,30 @@ def validate(look):
 
 def chain_kwargs(look):
     """The look, as keyword arguments for pipeline.chain."""
-    validate(look)
+    look = validate(look)
     s = look["stages"]
-    neg, prt, hal, gr = s["negative"], s["print"], s["halation"], s["grain"]
+    neg, prt = s["negative"], s["print"]
+    tex = look["textures"]
+    nh, ng = tex["negative"]["halation"], tex["negative"]["grain"]
+    ph, pg = tex["print"]["halation"], tex["print"]["grain"]
     return {
         "exposure": float(neg["exposure"]) if neg["enabled"] else 0.0,
         "contrast": float(prt["contrast"]) if prt["enabled"] else 1.0,
         "push": float(neg["push"]) if neg["enabled"] else 0.0,
         "printer": tuple(prt["printer"]) if prt["enabled"] else (0.0, 0.0, 0.0),
-        "halation_amount": float(hal["amount"]) if hal["enabled"] else 0.0,
-        "halation_radius": float(hal["radius"]),
-        "grain_amount": float(gr["amount"]) if gr["enabled"] else 0.0,
-        "grain_size": float(gr["size"]),
-        "seed": int(gr["seed"]),
+        "halation_amount": float(nh["amount"]) if nh["enabled"] else 0.0,
+        "halation_radius": float(nh["radius"]),
+        "halation_threshold": float(nh["threshold"]),
+        "grain_amount": float(ng["amount"]) if ng["enabled"] else 0.0,
+        "grain_size": float(ng["size"]),
+        "seed": int(ng["seed"]),
+        "texture_sync": bool(tex["sync"]),
+        "prt_halation_amount": float(ph["amount"]) if ph["enabled"] else 0.0,
+        "prt_halation_radius": float(ph["radius"]),
+        "prt_halation_threshold": float(ph["threshold"]),
+        "prt_grain_amount": float(pg["amount"]) if pg["enabled"] else 0.0,
+        "prt_grain_size": float(pg["size"]),
+        "prt_grain_seed": int(pg["seed"]),
         "bleach": float(look["bleach"]),
         "saturation": float(look["saturation"]),
         "amount": float(look["amount"]),
@@ -180,7 +265,8 @@ def apply(image, look):
 
 
 def save(look, path):
-    validate(look)
+    """Write a validated look. A filmlab.look/1 document is written as /2."""
+    look = validate(look)
     with open(path, "w") as f:
         json.dump(look, f, indent=2)
         f.write("\n")

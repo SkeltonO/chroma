@@ -1,5 +1,5 @@
 {
-  "format": "filmlab.look/1",
+  "format": "filmlab.look/2",
   "name": "vision3-250d-2393",
   "stock": {
     "negative": "vision3_250d",
@@ -19,18 +19,37 @@
         0.0,
         0.0
       ]
+    }
+  },
+  "textures": {
+    "sync": true,
+    "negative": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.22,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.14,
+        "size": 0.8,
+        "seed": 0
+      }
     },
-    "halation": {
-      "enabled": true,
-      "amount": 0.22,
-      "radius": 9.0,
-      "threshold": 0.55
-    },
-    "grain": {
-      "enabled": true,
-      "amount": 0.14,
-      "size": 0.8,
-      "seed": 0
+    "print": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.22,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.14,
+        "size": 0.8,
+        "seed": 0
+      }
     }
   },
   "bleach": 0.0,

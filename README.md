@@ -10,6 +10,7 @@ turn instead of a preset you accept.
 ```
 linear light
   ├─ neg halation    light scattered in the base, re-exposed, red-weighted
+  ├─ light wrap      a wider, tinted glow around an edge (off by default)
   ├─ log exposure    stops from 18% grey
   ├─ negative H&D    toe / straight line / shoulder, per layer speed
   ├─ neg grain       density-dependent, clumped, channel-correlated
@@ -181,7 +182,7 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | ~17 | Pick a stock, adjust, move on. Stock, exposure, halation, grain, amount. |
+| **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Shaped after Genesis v1.6.2. |
 | **FilmLab Studio** | ~58 | The chain as stages: negative, print, two texture blocks. |
 | **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
@@ -198,7 +199,7 @@ to their defaults.
 | **Negative** | Exposure |
 | **Develop** | Push/pull |
 | **Print** | Print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
-| **Textures** | Sync neg/print, then the negative's halation, grain, MTF and anti-halation, then the print's own halation and grain |
+| **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |
 | **Output** | Input is scene-linear |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12
@@ -213,7 +214,7 @@ costs you nothing.
 | **Develop** | Developer fog, layer speed R/G/B |
 | **Negative** | Layer gamma R/G/B, layer density ceiling R/G/B |
 | **Print** | Print aim trim, silver tone |
-| **Textures** | Print bleed weight R/G/B, print grain density response |
+| **Textures** | Bleed weight R/G/B and grain density response, per stage |
 
 Every trim is folded into the print calibration, so moving a layer gamma changes
 the colour without dragging mid-grey with it.

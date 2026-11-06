@@ -40,6 +40,7 @@ static void runDepth(int depth, int bytesPer, const std::vector<float> &scene,
                             filmlab::unpackChan(in, i + 1, depth),
                             filmlab::unpackChan(in, i + 2, depth)};
             filmlab::srgbToLinear(lin, lin, 3);
+            filmlab::foldMono(stock, lin);
             filmlab::renderPixel(stock, cal, params, lin[0], lin[1], lin[2], x, y,
                                  &frame[((size_t)y * W + x) * 3]);
         }

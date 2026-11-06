@@ -28,6 +28,8 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 0.7f, 0.0f, 1.0f, 1.0f, 0.0f},   // 8  display tail order
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 9  midtone expansion
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 10 print grain
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 11 print only
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 12 light wrap
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -65,6 +67,19 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             p.prtGrainSize = 0.0f;
             p.prtGrainDensity = 1.0f;
             p.prtGrainColour = 0.35f;
+            break;
+        case 11:
+            p.processingMode = 2;
+            break;
+        case 12:
+            // no exposure, filter or conditioning here: the wrap is applied to
+            // the buffer before those, so the scenario must not move them
+            p.lightWrapAmount = 1.2f;
+            p.lightWrapRadius = 20.0f;
+            p.lightWrapThreshold = 0.2f;
+            p.lightWrapColour[0] = 1.0f;
+            p.lightWrapColour[1] = 0.7f;
+            p.lightWrapColour[2] = 0.4f;
             break;
         default:
             break;
@@ -105,6 +120,18 @@ int main() {
             for (int i = 0; i < nProbes; ++i) {
                 float lin[3];
                 filmlab::srgbToLinear(probes[i], lin, 3);
+                filmlab::foldMono(st, lin);  // before any texture stage
+                if (p.lightWrapAmount > 0.0f) {
+                    // the wrap runs on the frame buffer, like the negative's own
+                    // halation; a probe is a 1x1 frame
+                    std::vector<float> plane(lin, lin + 3);
+                    filmlab::halation(plane, 1, 1, p.lightWrapAmount, p.lightWrapThreshold,
+                                      p.lightWrapRadius, st.monochrome != 0,
+                                      p.lightWrapColour);
+                    lin[0] = plane[0];
+                    lin[1] = plane[1];
+                    lin[2] = plane[2];
+                }
                 float out[3], src[3];
                 filmlab::renderPixel(st, cal, p, lin[0], lin[1], lin[2], i, 0, out, src);
                 // a probe is a 1x1 frame: the second pass has to run, because
@@ -198,6 +225,43 @@ int main() {
             near = std::max(near, (double)std::fabs(loud[beside] - quiet[beside]));
         }
         std::printf("edge,0,%.8f,%.8f\n", far, near);
+    }
+
+    // ---- shape: the print's MTF is a spatial response too, and a small kernel
+    // must not reach across the frame. Same bright patch, same columns.
+    {
+        const FilmStock &st = kStocks[0];
+        const int n = 48;
+        double far = 0.0, near = 0.0;
+        std::vector<float> quiet((size_t)n * n * 3), loud((size_t)n * n * 3);
+        for (int variant = 0; variant < 2; ++variant) {
+            filmlab::Params p = filmlab::defaultParams();
+            p.textureSync = 0;
+            p.prtMtfAcutance = variant ? 1.0f : 0.0f;
+            p.prtMtfSoftness = 0.0f;
+            p.prtMtfRadius = 2.0f;
+            const filmlab::Calibration cal = filmlab::calibrate(st, p.contrast, p.push);
+            std::vector<float> &dst = variant ? loud : quiet;
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x) {
+                    const bool lit = x >= 2 && x < 5 && y >= n / 2 - 1 && y < n / 2 + 2;
+                    const float v = lit ? 0.9f : 0.02f;
+                    float out[3];
+                    filmlab::renderPixel(st, cal, p, v, v, v, x, y, out);
+                    const size_t o = ((size_t)y * n + x) * 3;
+                    dst[o] = out[0];
+                    dst[o + 1] = out[1];
+                    dst[o + 2] = out[2];
+                }
+            filmlab::finishFrame(dst, n, n, p, st, nullptr, false);
+        }
+        for (int y = 0; y < n; ++y) {
+            const size_t right = ((size_t)y * n + (n - 1)) * 3;
+            const size_t beside = ((size_t)y * n + 6) * 3;
+            far = std::max(far, (double)std::fabs(loud[right] - quiet[right]));
+            near = std::max(near, (double)std::fabs(loud[beside] - quiet[beside]));
+        }
+        std::printf("edge_mtf,0,%.8f,%.8f\n", far, near);
     }
 
     return 0;

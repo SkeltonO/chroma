@@ -229,6 +229,16 @@ struct Params {
     float prtHalationRadius;
     float prtHalationThreshold;
     float prtHalationWeights[3];
+    // light wrap: a second, wider, tinted glow on scene light (Genesis's Light
+    // Wrap Halation). Applied by the caller with halation(), like the negative's
+    // own bleed, because it is the same maths with a colour instead of weights.
+    float lightWrapAmount;
+    float lightWrapRadius;
+    float lightWrapThreshold;
+    float lightWrapColour[3];
+    float prtMtfAcutance;         // the print's own modulation response
+    float prtMtfSoftness;
+    float prtMtfRadius;
     int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
@@ -273,6 +283,15 @@ inline Params defaultParams() {
     p.prtHalationWeights[0] = 1.0f;
     p.prtHalationWeights[1] = 0.55f;
     p.prtHalationWeights[2] = 0.25f;
+    p.lightWrapAmount = 0.0f;
+    p.lightWrapRadius = 28.0f;
+    p.lightWrapThreshold = 0.55f;
+    p.lightWrapColour[0] = 1.0f;
+    p.lightWrapColour[1] = 0.85f;
+    p.lightWrapColour[2] = 0.65f;
+    p.prtMtfAcutance = 0.0f;
+    p.prtMtfSoftness = 0.0f;
+    p.prtMtfRadius = 1.2f;
     p.textureSync = 1;
     return p;
 }
@@ -350,6 +369,16 @@ inline float conditionExposure(float v, float inputRange, float targetRange, flo
     return pivot * exp2f(x);
 }
 
+// A monochrome stock has one emulsion: fold the input to its luminance. This
+// belongs to the caller, not to renderPixel, because the texture passes run
+// between the fold and the curve and must see the folded value (a tinted light
+// wrap on a B&W frame would otherwise be folded away again).
+inline void foldMono(const FilmStock &s, float *rgb) {
+    if (!s.monochrome) return;
+    const float y = rgb[0] * 0.2126f + rgb[1] * 0.7152f + rgb[2] * 0.0722f;
+    rgb[0] = rgb[1] = rgb[2] = y;
+}
+
 // One pixel through negative -> crosstalk -> grain -> print.
 //
 // `out` is the finished *print linear*: transmittance after the print density,
@@ -359,12 +388,9 @@ inline float conditionExposure(float v, float inputRange, float targetRange, flo
 inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &p,
                         float linR, float linG, float linB, int px, int py,
                         float *out, float *sourceOut = nullptr) {
+    // a mono stock's input is folded by the caller, with foldMono(), so that
+    // the texture passes see the folded value
     float lin[3] = {linR, linG, linB};
-
-    if (s.monochrome) {
-        const float y = lin[0] * 0.2126f + lin[1] * 0.7152f + lin[2] * 0.0722f;
-        lin[0] = lin[1] = lin[2] = y;
-    }
 
     const float k = exp2f(p.exposure);
     for (int i = 0; i < 3; ++i) {
@@ -650,6 +676,11 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
     if (!p.textureSync && p.prtHalationAmount > 0.0f)
         halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
                  p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights);
+
+    // the print's own modulation response, in the same order the negative uses:
+    // bleed first, then the adjacency overshoot and roll-off
+    if (!p.textureSync)
+        applyMtf(rgb, h, w, p.prtMtfAcutance, p.prtMtfSoftness, p.prtMtfRadius);
 
     const bool blend = p.amount < 1.0f && source && source->size() == rgb.size();
 

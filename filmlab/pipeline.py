@@ -363,6 +363,9 @@ def finish_display(
     prt_halation_radius=9.0,
     prt_halation_threshold=0.55,
     prt_halation_weights=None,
+    prt_mtf_acutance=0.0,
+    prt_mtf_softness=0.0,
+    prt_mtf_radius=1.2,
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
     chroma_expansion=0.0,
@@ -378,7 +381,9 @@ def finish_display(
     `rgb_print` is print transmittance in linear light, before the lamp. The
     print's own halation happens here because it is the one stage that needs
     neighbours: scattering in the print base cannot be written per pixel, so
-    `chain()` hands the whole frame over instead of pretending otherwise.
+    `chain()` hands the whole frame over instead of pretending otherwise. The
+    print's MTF is here for the same reason — it is a spatial response, and it
+    comes after the bleed in the negative's order too.
 
     The rest is the display path that used to sit inline in `chain()`:
     projector, chroma expansion, blue-vs-yellow, black point, the soft
@@ -388,6 +393,7 @@ def finish_display(
     if prt_halation_amount > 0:
         out = halation(out, prt_halation_amount, threshold=prt_halation_threshold,
                        radius=prt_halation_radius, weights=prt_halation_weights)
+    out = apply_mtf(out, prt_mtf_acutance, prt_mtf_softness, prt_mtf_radius)
 
     out = projector(out, projector_power, projector_light)
 
@@ -409,7 +415,12 @@ def finish_display(
     out = black_point(out, output_black)
     out = soft_highlight(out, highlight_softness)
 
-    if amount != 1.0 and source is not None:
+    if amount != 1.0:
+        # the source is the scene light the chain started from; without it the
+        # blend cannot be done, and silently returning the full look would be a
+        # different picture than the caller asked for
+        if source is None:
+            raise ValueError("finish_display needs source when amount != 1.0")
         out = np.clip(source * (1.0 - amount) + out * amount, 0.0, 1.0)
 
     return linear_to_srgb(out) if display else out
@@ -465,6 +476,12 @@ def chain(
     neg_grain_density=None,
     neg_grain_colour=None,
     neg_grain_seed=None,
+    # ---- light wrap: a second, wider, tinted glow. Genesis calls it Light Wrap
+    # Halation; it is diffusion around an edge rather than bleed through the base
+    light_wrap_amount=0.0,
+    light_wrap_radius=28.0,
+    light_wrap_threshold=None,
+    light_wrap_colour=(1.0, 0.85, 0.65),
     # ---- print texture group
     prt_halation_amount=None,
     prt_halation_radius=None,
@@ -475,6 +492,9 @@ def chain(
     prt_grain_density=None,
     prt_grain_colour=None,
     prt_grain_seed=None,
+    prt_mtf_acutance=None,
+    prt_mtf_softness=None,
+    prt_mtf_radius=None,
     texture_sync=True,
     # ---- pre-3.0 names, aliases for the negative group
     halation_amount=None,
@@ -530,6 +550,9 @@ def chain(
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     neg_halation_amount/radius/threshold/weights
                    the negative's bleed, on scene light; amount 0 disables
+    light_wrap_amount/radius/threshold/colour
+                   a second, wider, tinted glow around highlights (Genesis's
+                   Light Wrap Halation); amount 0 disables
     neg_grain_amount/size/density/colour/seed
                    the negative's grain, in negative density
     prt_halation_amount/radius/threshold/weights
@@ -606,6 +629,11 @@ def chain(
         # negative's pattern unless the caller asks for it
         "seed": (neg_gr["seed"] + 1) if prt_grain_seed is None else prt_grain_seed,
     }
+    prt_mtf = {
+        "acutance": mtf_acutance if prt_mtf_acutance is None else prt_mtf_acutance,
+        "softness": mtf_softness if prt_mtf_softness is None else prt_mtf_softness,
+        "radius": mtf_radius if prt_mtf_radius is None else prt_mtf_radius,
+    }
 
     default_weights = ((1.0, 1.0, 1.0) if stock.get("monochrome")
                        else (1.0, 0.55, 0.25))
@@ -617,6 +645,17 @@ def chain(
     lin = halation(lin, neg_hal["amount"] * (1.0 - float(np.clip(anti_halation, 0.0, 1.0))),
                    threshold=neg_hal["threshold"], radius=neg_hal["radius"],
                    weights=neg_weights)
+    if light_wrap_amount > 0:
+        # the same bloom maths, a wider radius and a tint instead of per-channel
+        # weights: light wrapping around an edge, which is a lens and gate
+        # effect rather than scattering in the base
+        lin = halation(
+            lin, float(light_wrap_amount),
+            threshold=neg_hal["threshold"] if light_wrap_threshold is None
+            else float(light_wrap_threshold),
+            radius=float(light_wrap_radius),
+            weights=tuple(light_wrap_colour),
+        )
     lin = apply_mtf(lin, mtf_acutance, mtf_softness, mtf_radius)
     lin = np.clip(lin, 1e-8, None)
 
@@ -633,7 +672,9 @@ def chain(
                          + np.asarray(layer_speed, dtype=np.float64))
         x = np.log2(lin / 0.18) + speed_balance
         d_neg = C.curve(x, **neg)
-        _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
+    # the dye set is the film's, not the input's: a scanned negative has already
+    # been through it, and the C++ core applies it in every mode
+    _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
     _m = interimage(_m, developer_competition)
     d_neg = d_neg @ _m.T
     d_neg = bleach_bypass(d_neg, bleach, bleach_bias)
@@ -702,6 +743,9 @@ def chain(
         prt_halation_radius=prt_hal["radius"],
         prt_halation_threshold=prt_hal["threshold"],
         prt_halation_weights=prt_weights,
+        prt_mtf_acutance=0.0 if texture_sync else prt_mtf["acutance"],
+        prt_mtf_softness=0.0 if texture_sync else prt_mtf["softness"],
+        prt_mtf_radius=prt_mtf["radius"],
         projector_power=projector_power,
         projector_light=projector_light,
         chroma_expansion=chroma_expansion,

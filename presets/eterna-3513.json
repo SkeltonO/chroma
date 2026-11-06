@@ -1,5 +1,5 @@
 {
-  "format": "filmlab.look/1",
+  "format": "filmlab.look/2",
   "name": "eterna-3513",
   "stock": {
     "negative": "eterna_500t",
@@ -19,18 +19,37 @@
         0.0,
         0.0
       ]
+    }
+  },
+  "textures": {
+    "sync": true,
+    "negative": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.28,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.22,
+        "size": 0.8,
+        "seed": 0
+      }
     },
-    "halation": {
-      "enabled": true,
-      "amount": 0.28,
-      "radius": 9.0,
-      "threshold": 0.55
-    },
-    "grain": {
-      "enabled": true,
-      "amount": 0.22,
-      "size": 0.8,
-      "seed": 0
+    "print": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.28,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.22,
+        "size": 0.8,
+        "seed": 0
+      }
     }
   },
   "bleach": 0.0,

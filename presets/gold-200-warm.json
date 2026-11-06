@@ -1,5 +1,5 @@
 {
-  "format": "filmlab.look/1",
+  "format": "filmlab.look/2",
   "name": "gold-200-warm",
   "stock": {
     "still": "gold200"
@@ -18,18 +18,37 @@
         0.0,
         -0.05
       ]
+    }
+  },
+  "textures": {
+    "sync": true,
+    "negative": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.38,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.2,
+        "size": 0.8,
+        "seed": 0
+      }
     },
-    "halation": {
-      "enabled": true,
-      "amount": 0.38,
-      "radius": 9.0,
-      "threshold": 0.55
-    },
-    "grain": {
-      "enabled": true,
-      "amount": 0.2,
-      "size": 0.8,
-      "seed": 0
+    "print": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.38,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.2,
+        "size": 0.8,
+        "seed": 0
+      }
     }
   },
   "bleach": 0.0,

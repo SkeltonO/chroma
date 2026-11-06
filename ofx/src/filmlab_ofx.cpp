@@ -108,6 +108,13 @@ static const char *P_BBB = "bleachBiasB";
 
 // per-stage textures: the negative's block is the set above, under the names it
 // has always had; this is the print's, plus the toggle that gangs them
+static const char *P_WRAP_ON = "lightWrapOn";
+static const char *P_WRAP_AMT = "lightWrapAmount";
+static const char *P_WRAP_RAD = "lightWrapRadius";
+static const char *P_WRAP_R = "lightWrapColourR";
+static const char *P_WRAP_G = "lightWrapColourG";
+static const char *P_WRAP_B = "lightWrapColourB";
+static const char *P_HAL_GAUGE = "halationGauge";
 static const char *P_TEX_SYNC = "textureSync";
 static const char *P_PRH_ON = "prtHalationOn";
 static const char *P_PRH_AMT = "prtHalationAmount";
@@ -120,6 +127,10 @@ static const char *P_PRG_ON = "prtGrainOn";
 static const char *P_PRG_AMT = "prtGrainAmount";
 static const char *P_PRG_SIZE = "prtGrainSize";
 static const char *P_PRG_DENS = "prtGrainDensity";
+static const char *P_PRG_GAUGE = "prtGrainGauge";
+static const char *P_PMTF_A = "prtMtfAcutance";
+static const char *P_PMTF_S = "prtMtfSoftness";
+static const char *P_PMTF_R = "prtMtfRadius";
 static const char *P_PRG_COL = "prtGrainColour";
 static const char *P_PRG_SEED = "prtGrainSeed";
 
@@ -323,6 +334,17 @@ static const Hint kHints[] = {
     {P_PRG_DENS, "How much the print's grain follows print density."},
     {P_PRG_COL, "0 is shared monochrome print grain, 1 is independent per channel."},
     {P_PRG_SEED, "The print's own seed, so its grain is not the negative's pattern repeated."},
+    {P_PRG_GAUGE, "Print gauge sets its grain size and strength together, the way the negative's does. 65mm is fine and quiet, 16mm is coarse."},
+    {P_WRAP_ON, "A second, wider glow that reads as light wrapping an edge rather than bleeding through the base."},
+    {P_WRAP_AMT, "How much of the wrap is added back. It is deliberately separate from halation: different cause, different radius."},
+    {P_WRAP_RAD, "Wrap spread in pixels. Much wider than halation, because it travels further."},
+    {P_WRAP_R, "The wrap's tint, red channel. A warm wrap is what a lens and gate usually give."},
+    {P_WRAP_G, "Wrap tint, green."},
+    {P_WRAP_B, "Wrap tint, blue."},
+    {P_HAL_GAUGE, "Halation gauge scales radius and strength together, the same way the grain gauge does."},
+    {P_PMTF_A, "The print's adjacency overshoot. A print is a second emulsion, so it sharpens once more."},
+    {P_PMTF_S, "The print's resolving-power roll-off: a contact print loses the finest detail twice."},
+    {P_PMTF_R, "Radius of the print MTF kernel in pixels."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -399,8 +421,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_PP_B, "Blue printer points", 25.0, 0.0, 50.0, 1.0);
         defineBool(set, P_GANG, "Gang printer points", 0);
         defineBool(set, P_HAL_ON, "Enable halation", 1);
+        defineChoice(set, P_HAL_GAUGE, "Halation film gauge", 4,
+                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
         defineDouble(set, P_HAL_AMT, "Halation strength", 0.3, 0.0, 1.5, 0.01);
         defineDouble(set, P_HAL_RAD, "Halation radius (px)", 9.0, 0.0, 60.0, 0.5);
+        defineBool(set, P_WRAP_ON, "Enable light wrap", 0);
+        defineDouble(set, P_WRAP_AMT, "Light wrap strength", 0.25, 0.0, 1.5, 0.01);
+        defineDouble(set, P_WRAP_RAD, "Light wrap radius (px)", 28.0, 0.0, 120.0, 1.0);
+        defineDouble(set, P_WRAP_R, "Light wrap tint R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
+        defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
         defineBool(set, P_GR_ON, "Enable grain", 1);
         defineChoice(set, P_GAUGE, "Grain gauge", 4,
                      (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
@@ -411,7 +441,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         addPage(set, "pageDevelopment", "Development",
                 {P_EXPOSURE, P_PUSH, P_BLEACH, P_PP_R, P_PP_G, P_PP_B, P_GANG});
         addPage(set, "pageHalation", "Halation",
-                {P_HAL_ON, P_HAL_AMT, P_HAL_RAD});
+                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
+                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
         addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
         applyHints(set);
         return kOfxStatOK;
@@ -435,9 +466,17 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     // so the two blocks read as stages in a flat page.
     defineBool(set, P_TEX_SYNC, "Sync neg / print", 1);
     defineBool(set, P_HAL_ON, "Neg halation on", 1);
+    defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
     defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_HAL_THR, "Neg threshold", 0.55, 0.0, 2.0, 0.01);
+    defineBool(set, P_WRAP_ON, "Light wrap on", 0);
+    defineDouble(set, P_WRAP_AMT, "Light wrap amount", 0.25, 0.0, 1.5, 0.01);
+    defineDouble(set, P_WRAP_RAD, "Light wrap radius (px)", 28.0, 0.0, 120.0, 1.0);
+    defineDouble(set, P_WRAP_R, "Light wrap tint R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
+    defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
     defineBool(set, P_GR_ON, "Neg grain on", 1);
     defineChoice(set, P_GAUGE, "Neg grain gauge", 4,
                  (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
@@ -453,10 +492,15 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);
     defineBool(set, P_PRG_ON, "Print grain on", 1);
+    defineChoice(set, P_PRG_GAUGE, "Print grain gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
     defineDouble(set, P_PRG_AMT, "Print grain amount", 0.2, 0.0, 1.0, 0.01);
     defineDouble(set, P_PRG_SIZE, "Print grain size", 0.8, 0.0, 8.0, 0.1);
     defineDouble(set, P_PRG_COL, "Print grain colour", 0.35, 0.0, 1.0, 0.01);
     defineInt(set, P_PRG_SEED, "Print seed", 1, 0, 999);
+    defineDouble(set, P_PMTF_A, "Print MTF acutance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PMTF_S, "Print MTF softness", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
     defineBool(set, P_LINEAR, "Input is scene-linear", 0);
 
     // PhotoChemist's Input Condition: squeeze the scene into the stock's window
@@ -503,12 +547,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> texPage = {
         P_TEX_SYNC,
         // block 1: the negative
-        P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+        P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+        P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B,
         P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
         P_MTF_A, P_MTF_S, P_MTF_R, P_ANTIHAL,
         // block 2: the print
         P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
-        P_PRG_ON, P_PRG_AMT, P_PRG_SIZE, P_PRG_COL, P_PRG_SEED,
+        P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_COL, P_PRG_SEED,
+        P_PMTF_A, P_PMTF_S, P_PMTF_R,
     };
 
     if (gDepth == 2) {
@@ -602,6 +648,10 @@ static const TexturePair kTexturePairs[] = {
     {P_GR_DENS, P_PRG_DENS},
     {P_GRAINCOL, P_PRG_COL},
     {P_SEED, P_PRG_SEED},
+    {P_GAUGE, P_PRG_GAUGE},
+    {P_MTF_A, P_PMTF_A},
+    {P_MTF_S, P_PMTF_S},
+    {P_MTF_R, P_PMTF_R},
 };
 
 static void mirrorTextures(OfxParamSetHandle set) {
@@ -640,6 +690,15 @@ static void applyPreset(OfxParamSetHandle set, int index) {
     setIfExists(set, P_GR_AMT, pr.grainAmount);
     setIfExists(set, P_GR_SIZE, pr.grainSize);
     setIfExists(set, P_SEED, pr.seed);
+    setIfExists(set, P_TEX_SYNC, pr.textureSync);
+    setIfExists(set, P_PRH_ON, pr.prtHalationOn);
+    setIfExists(set, P_PRH_AMT, pr.prtHalationAmount);
+    setIfExists(set, P_PRH_RAD, pr.prtHalationRadius);
+    setIfExists(set, P_PRH_THR, pr.prtHalationThreshold);
+    setIfExists(set, P_PRG_ON, pr.prtGrainOn);
+    setIfExists(set, P_PRG_AMT, pr.prtGrainAmount);
+    setIfExists(set, P_PRG_SIZE, pr.prtGrainSize);
+    setIfExists(set, P_PRG_SEED, pr.prtSeed);
     setIfExists(set, P_BLEACH, pr.bleach);
     setIfExists(set, P_SATURATION, pr.saturation);
     setIfExists(set, P_AMOUNT, pr.amount);
@@ -700,8 +759,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.layerDmax[2] = valueOf(set, P_LD_B, 1.0f);
     p.halationWeights[0] = valueOf(set, P_HAL_WR, 1.0f);
     p.halationWeights[1] = valueOf(set, P_HAL_WG, 0.55f);
-    p.halationWeights[2] = valueOf(set, P_HAL_WB, 0.25f);
-    p.printerPoints[0] = valueOf(set, P_PP_R, 25.0f);
+    p.halationWeights[2] = valueOf(set, P_HAL_WB, 0.25f);    p.printerPoints[0] = valueOf(set, P_PP_R, 25.0f);
     p.printerPoints[1] = valueOf(set, P_PP_G, 25.0f);
     p.printerPoints[2] = valueOf(set, P_PP_B, 25.0f);
     p.printerCal[0] = valueOf(set, P_CAL_R, 25.0f);
@@ -759,6 +817,27 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.prtGrainDensity = valueOf(set, P_PRG_DENS, 1.0f);
     p.prtGrainColour = valueOf(set, P_PRG_COL, 0.35f);
     p.prtSeed = intOf(set, P_PRG_SEED, 1);
+    p.prtMtfAcutance = valueOf(set, P_PMTF_A, 0.0f);
+    p.prtMtfSoftness = valueOf(set, P_PMTF_S, 0.0f);
+    p.prtMtfRadius = valueOf(set, P_PMTF_R, 1.2f);
+
+    const int wrapOn = intOf(set, P_WRAP_ON, 0);
+    p.lightWrapAmount = wrapOn ? valueOf(set, P_WRAP_AMT, 0.25f) : 0.0f;
+    p.lightWrapRadius = valueOf(set, P_WRAP_RAD, 28.0f);
+    p.lightWrapThreshold = valueOf(set, P_HAL_THR, 0.55f);
+    p.lightWrapColour[0] = valueOf(set, P_WRAP_R, 1.0f);
+    p.lightWrapColour[1] = valueOf(set, P_WRAP_G, 0.85f);
+    p.lightWrapColour[2] = valueOf(set, P_WRAP_B, 0.65f);
+
+    // A monochrome stock has one emulsion, so its bleed is neutral. The engine
+    // uses neutral weights there unless they are given, and the sliders would
+    // otherwise tint a B&W frame red through both stages.
+    if (stock.monochrome) {
+        for (int i = 0; i < 3; ++i) {
+            p.halationWeights[i] = 1.0f;
+            p.prtHalationWeights[i] = 1.0f;
+        }
+    }
 
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
@@ -824,6 +903,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
             } else if (!linear) {
                 filmlab::srgbToLinear(rgb, rgb, 3);
             }
+            // the engine folds a mono stock before any texture stage, so the
+            // spatial passes below see the folded value
+            filmlab::foldMono(stock, rgb);
             const size_t o = ((size_t)y * width + x) * 3;
             buf[o] = rgb[0];
             buf[o + 1] = rgb[1];
@@ -833,6 +915,11 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
                       stock.monochrome != 0, p.halationWeights);
+    // the wrap is the same bloom with a wider radius and a tint instead of
+    // weights, so it runs here rather than in the per-pixel pass
+    if (p.lightWrapAmount > 0.0f)
+        filmlab::halation(buf, height, width, p.lightWrapAmount, p.lightWrapThreshold,
+                          p.lightWrapRadius, stock.monochrome != 0, p.lightWrapColour);
     filmlab::applyMtf(buf, height, width, p.mtfAcutance, p.mtfSoftness, p.mtfRadius);
 
     unsigned hw = std::thread::hardware_concurrency();
@@ -932,6 +1019,26 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         setIfExists(set, P_GR_AMT, amounts[gauge]);
                         setIfExists(set, P_GR_ON, 1);
                     }
+                } else if (std::strcmp(name, P_HAL_GAUGE) == 0) {
+                    // radius and strength move together, as they do on real stock
+                    const int gauge = intOf(set, P_HAL_GAUGE, 0);
+                    const double radii[4] = {9.0, 5.0, 9.0, 16.0};
+                    const double amounts[4] = {0.30, 0.15, 0.30, 0.55};
+                    if (gauge > 0) {
+                        setIfExists(set, P_HAL_RAD, radii[gauge]);
+                        setIfExists(set, P_HAL_AMT, amounts[gauge]);
+                        setIfExists(set, P_HAL_ON, 1);
+                    }
+                } else if (std::strcmp(name, P_PRG_GAUGE) == 0) {
+                    // the print's Format: same gauge argument as the negative's
+                    const int gauge = intOf(set, P_PRG_GAUGE, 0);
+                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
+                    if (gauge > 0) {
+                        setIfExists(set, P_PRG_SIZE, sizes[gauge]);
+                        setIfExists(set, P_PRG_AMT, amounts[gauge]);
+                        setIfExists(set, P_PRG_ON, 1);
+                    }
                 } else if (std::strcmp(name, P_GANG) == 0 && intOf(set, P_GANG, 0)) {
                     const double r = valueOf(set, P_PP_R, 25.0f);
                     setIfExists(set, P_PP_G, r);
@@ -972,9 +1079,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 0, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 0, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 0, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 1, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 1, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 1, setHost, entryLab},
 };
 
 extern "C" {

@@ -146,6 +146,63 @@ class TestPrintStageTexture(unittest.TestCase):
         self.assertLess(float(np.abs(on[:, -1] - off[:, -1]).max()), 1e-6)
         self.assertGreater(float(np.abs(on[:, 9] - off[:, 9]).max()), 1e-3)
 
+    def test_print_mtf_does_not_reach_across_the_frame(self):
+        img = self._scene()
+        kw = dict(input_is_linear=True, halation_amount=0, grain_amount=0,
+                  mtf_acutance=0.0, mtf_softness=0.0, display=False,
+                  texture_sync=False, prt_halation_amount=0.0)
+        off = pipeline.chain(img, _stock("portra400"), prt_mtf_acutance=0.0, **kw)
+        on = pipeline.chain(img, _stock("portra400"), prt_mtf_acutance=1.0,
+                            prt_mtf_softness=0.0, prt_mtf_radius=2.0, **kw)
+        # 1e-4 is 0.026 of one 8-bit code, and it is the FFT blur's numeric tail,
+        # not a physical reach: the kernel's value 43 px out is 1.6e-4 of its
+        # peak. The core's truncated kernel reads exactly zero there.
+        self.assertLess(float(np.abs(on[:, -1] - off[:, -1]).max()), 1e-4)
+        self.assertGreater(float(np.abs(on[:, 6] - off[:, 6]).max()), 1e-4)
+
+    def test_light_wrap_is_wider_and_tinted(self):
+        """Genesis's Light Wrap Halation: a second glow, further out, coloured."""
+        img = np.zeros((64, 64, 3))
+        img[28:36, 4:8] = 0.95
+        kw = dict(input_is_linear=True, grain_amount=0,
+                  mtf_acutance=0.0, mtf_softness=0.0)
+        base = pipeline.chain(img, _stock("portra400"), halation_amount=0.0, **kw)
+        tight = pipeline.chain(img, _stock("portra400"), halation_amount=0.3,
+                               halation_radius=8.0, **kw)
+        wrap = pipeline.chain(img, _stock("portra400"), halation_amount=0.0,
+                              light_wrap_amount=0.6, light_wrap_radius=30.0,
+                              light_wrap_threshold=0.2, **kw)
+        # 16 px out the tight bleed is gone and the wrap is still there
+        self.assertLess(float(np.abs(tight[32, 20] - base[32, 20]).max()), 1e-4)
+        self.assertGreater(float((wrap[32, 20] - base[32, 20]).max()), 1e-4)
+        # 40 px out, nothing reaches
+        self.assertLess(float(np.abs(wrap[32, 44] - base[32, 44]).max()), 1e-4)
+        # the tint moves off neutral, unlike the halation weights
+        inc = wrap[32, 20] - base[32, 20]
+        self.assertGreater(float(inc[0] - inc[2]), 1e-4, "wrap is not tinted")
+
+    def test_light_wrap_off_is_a_passthrough(self):
+        img = np.random.default_rng(15).random((12, 12, 3))
+        a = pipeline.chain(img, _stock("portra400"), halation_amount=0)
+        b = pipeline.chain(img, _stock("portra400"), halation_amount=0,
+                           light_wrap_amount=0.0, light_wrap_radius=40.0)
+        self.assertTrue(np.array_equal(a, b))
+
+    def test_print_only_mode_renders(self):
+        """Processing mode 2 used to raise: the crosstalk matrix was only built
+        on the scene path, while the C++ core applies it in every mode."""
+        img = np.full((6, 6, 3), 0.3)
+        for stock in stocks.STOCKS:
+            out = pipeline.chain(img, _stock(stock), processing_mode=2,
+                                 halation_amount=0, grain_amount=0)
+            self.assertTrue(np.all(np.isfinite(out)), stock)
+
+    def test_finish_display_refuses_to_skip_the_blend(self):
+        img = np.random.default_rng(14).random((4, 4, 3))
+        mid = pipeline.chain(img, _stock("portra400"), stop_after="print_linear")
+        with self.assertRaises(ValueError):
+            pipeline.finish_display(mid, amount=0.5)
+
     def test_sync_is_one_texture_stage(self):
         img = np.random.default_rng(11).random((32, 32, 3))
         stock = _stock("portra400")

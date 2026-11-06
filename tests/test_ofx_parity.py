@@ -65,6 +65,11 @@ SCENARIOS = [
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # print grain
          texture_sync=False, prt_grain_amount=0.5, prt_grain_size=0.0,
          prt_grain_density=1.0, prt_grain_colour=0.35),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # print only
+         processing_mode=2),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # light wrap
+         light_wrap_amount=1.2, light_wrap_radius=20.0,
+         light_wrap_threshold=0.2, light_wrap_colour=(1.0, 0.7, 0.4)),
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so
@@ -74,7 +79,7 @@ STOCHASTIC = {10}
 
 
 def _parse(text):
-    rows, frames, edges = [], [], []
+    rows, frames, edges, edges_mtf = [], [], [], []
     for line in text.strip().splitlines():
         if line.startswith("stock,") or line.startswith("frame,stock,"):
             continue
@@ -82,22 +87,23 @@ def _parse(text):
             _, sidx, level, sd = line.split(",")
             frames.append((int(sidx), int(level), float(sd)))
             continue
-        if line.startswith("edge,"):
-            _, sidx, far, near = line.split(",")
-            edges.append((int(sidx), float(far), float(near)))
+        if line.startswith("edge,") or line.startswith("edge_mtf,"):
+            tag, sidx, far, near = line.split(",")
+            (edges if tag == "edge" else edges_mtf).append(
+                (int(sidx), float(far), float(near)))
             continue
         parts = line.split(",")
         rows.append((
             int(parts[0]), int(parts[1]), int(parts[2]),
             np.array([float(parts[3]), float(parts[4]), float(parts[5])]),
         ))
-    return rows, frames, edges
+    return rows, frames, edges, edges_mtf
 
 
 class TestOfxCoreMatchesEngine(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows, cls.frames, cls.edges = _parse(_build_and_run())
+        cls.rows, cls.frames, cls.edges, cls.edges_mtf = _parse(_build_and_run())
         cls.names = list(stocks.all_stocks())
 
     def test_every_stock_and_control_matches(self):
@@ -155,17 +161,30 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
             kw = SCENARIOS[scenario]
             # bleach greys the frame on purpose, print halation tints it red by
             # design, blue-vs-yellow is a tint control, and grain is noise: none
-            # of them is expected to stay neutral. Midtone expansion is applied
-            # in density, where it amplifies the float32 calibration residual
-            # past this budget; the parity gate above still bounds it against
-            # the engine, so it is checked there.
+            # of them is expected to stay neutral. Print Only treats the input as
+            # a scanned negative, so the printer's balance no longer aims at
+            # mid-grey. Midtone expansion is applied in density, where it
+            # amplifies the float32 calibration residual past this budget; the
+            # parity gate above still bounds both against the engine.
             if (probe_i != 9 or kw.get("bleach") or kw.get("prt_halation_amount")
                     or kw.get("blue_yellow_amount") or kw.get("midtone_expansion")
-                    or scenario in STOCHASTIC):
+                    or kw.get("processing_mode") or scenario in STOCHASTIC):
                 continue
             # same float32 budget as the parity gate above
             spread = float(got.max() - got.min())
             self.assertLess(spread, 5e-4, f"{self.names[idx]} scenario {scenario}: {spread:.2e}")
+
+    def test_print_mtf_does_not_reach_across_the_frame(self):
+        """The print's MTF is spatial: a small kernel, no frame-wide mixing.
+
+        Same patch and columns as the halation check. The kernel is 3 px wide,
+        so a column 43 px away must be bit-identical and the one 4 px away must
+        have moved.
+        """
+        self.assertTrue(self.edges_mtf, "the harness printed no MTF edge section")
+        idx, far, near = self.edges_mtf[0]
+        self.assertLess(far, 1e-6, f"{self.names[idx]}: print MTF reached the far edge")
+        self.assertGreater(near, 1e-4, f"{self.names[idx]}: print MTF did nothing")
 
     def test_print_halation_does_not_wrap_at_the_frame_edge(self):
         """The shape of the print's bleed, in the core.

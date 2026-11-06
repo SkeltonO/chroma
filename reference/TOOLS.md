@@ -151,10 +151,29 @@ Halation Edge Blur   Halation Edge Blur Edge Radius
 Light Wrap Halation   Light Wrap Radius   Light Wrap Color
 ```
 
-**Light wrap is the one we do not have at all**: a second, wider, colour-tinted
-glow distinct from halation. It reads as the highlight bleeding around an edge
-rather than blooming through the base, and it is a different control with its
-own radius and colour.
+**Light wrap**, re-read from the same bundle on 2026-11-06: a second, wider,
+colour-tinted glow distinct from halation, with `Light Wrap Halation`,
+`Light Wrap Radius`, `Light Wrap Colour`, `Light Wrap Sensitivity` and
+`Light Wrap Aspect`. It reads as the highlight bleeding around an edge rather
+than blooming through the base.
+
+**Adopted in 3.1.0**: `light_wrap_amount/radius/threshold/colour` in the engine
+and `Light wrap on/amount/radius/tint R/G/B` in Light, Studio and Lab. It is the
+same bloom maths as halation with a wider radius and a tint instead of
+per-channel weights. `Aspect` (an elliptical wrap) is not implemented: our blur
+is isotropic. The threshold stands in for `Sensitivity`.
+
+**Also read, not adopted**: `Halation Mode`, `Halation Edge Blur` with its own
+radius and sensitivity, `Halation Film Gauge` (adopted as the halation gauge —
+radius and strength together), `Grain Input Space`, `Grain Saturation`,
+`Grain Film Gauge` (adopted), `Exposure Compensation`, `HDR Preserve Color` and
+`HDR Peak Luminance` (our soft highlight covers the idea; peak luminance is a
+mastering control, not a film one), and the per-module `Enable ...` toggles
+(already our pattern).
+
+**Stock list, re-read**: the binary names 42 negative and print stocks,
+including Eastman 538x, Fuji Eterna-CP 3513D/3523XD and Reala 8592. We model what
+`filmlab/provenance.py` records; the rest stay candidates, not gaps to invent.
 
 **Print stocks named in the binary**
 

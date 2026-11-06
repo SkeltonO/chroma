@@ -57,8 +57,8 @@ BLOCKS = [
           "think about."),
     ("mono", [
         "FilmLab Light     6 controls   pick a stock and go",
-        "FilmLab Studio   20 controls   the chain as stages",
-        "FilmLab Lab      40 controls   the process itself",
+        "FilmLab Studio   ~58 controls  the chain as stages",
+        "FilmLab Lab      ~78 controls  the process itself",
     ]),
     ("h2", "Light"),
     ("p", "Stock, exposure, halation, grain, look amount. Everything that changes the picture at a "
@@ -74,7 +74,9 @@ BLOCKS = [
         "            highlight softness, bleach",
         "Projection  projector power and per-channel tint, black point,",
         "            blue vs yellow",
-        "Textures    halation, grain, MTF",
+        "Textures    sync neg/print; then the negative's halation, grain,",
+        "            gauge, MTF and anti-halation; then the print's own",
+        "            halation, gauge, grain and MTF",
         "Output      input is scene-linear",
     ]),
     ("h2", "Lab adds"),
@@ -82,7 +84,7 @@ BLOCKS = [
         "Develop    developer fog, layer speed R/G/B",
         "Negative   layer gamma R/G/B, layer density ceiling R/G/B",
         "Print      print aim trim, silver tone",
-        "Textures   bleed weight R/G/B, grain density response",
+        "Textures   bleed weight R/G/B and grain density response, per stage",
     ]),
     ("p", "Every trim is folded into the print calibration, so moving a layer gamma changes colour "
           "without dragging mid-grey with it."),
@@ -101,10 +103,19 @@ BLOCKS = [
     ("h2", "Bleach bypass"),
     ("p", "Retained silver replaces dye, so the three layers pull toward a common density and the "
           "image goes neutral and firm. Silver tone tints that retained silver warm or cool."),
-    ("h2", "Halation"),
+    ("h2", "Halation, on each side of the film"),
     ("p", "Light scatters in the base and re-exposes the emulsion around a highlight. Red carries "
           "furthest because it penetrates deepest. The weights let you change that balance; the "
           "threshold keeps small speculars clean."),
+    ("p", "The negative and the print each carry their own bleed, grain and MTF, because a print is "
+          "a second emulsion: it blurs, it grains, and it blooms once more. Sync neg/print gangs "
+          "them, so one texture set is applied in the negative and the print block mirrors it. Turn "
+          "Sync off to give the print its own, which is what doubles the texture the way a real "
+          "negative-plus-print does."),
+    ("h2", "Light wrap"),
+    ("p", "A second, wider glow with its own tint, separate from halation: it reads as light wrapping "
+          "around an edge rather than bleeding through the base. Off by default, because it is a lens "
+          "and gate effect, not something every look wants."),
     ("h2", "MTF"),
     ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
           "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
@@ -161,7 +172,9 @@ BLOCKS = [
     ("p", "That is a working chain, not a calibrated one. For an exact render that matches the "
           "engine, use a by-stock DCTL or the OFX plugin."),
     ("p", "There is no halation DCTL on purpose. A shader reads one pixel and cannot see its "
-          "neighbours, so a halation shader would have to fake the spread."),
+          "neighbours, so a halation shader would have to fake the spread. For the same reason the "
+          "DCTLs carry the negative's texture only: the print's bleed and MTF need a whole frame, "
+          "which is what the OFX plugin's second pass is for."),
     ("rule", None),
 
     ("h1", "Troubleshooting"),

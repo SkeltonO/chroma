@@ -27,12 +27,12 @@ class TestLookDocument(unittest.TestCase):
     def test_look_and_direct_chain_agree(self):
         img = np.array([[[0.4623, 0.4623, 0.4623], [0.8, 0.2, 0.1]]])
         look = look_mod.from_stock("portra400")
-        a = look_mod.apply(img, look)
         b = pipeline.chain(img, stocks.get("portra400"), halation_amount=0, grain_amount=0)
         # the look carries the stock's own halation and grain, so compare with
         # those switched off in both
-        look["stages"]["halation"]["enabled"] = False
-        look["stages"]["grain"]["enabled"] = False
+        for side in ("negative", "print"):
+            look["textures"][side]["halation"]["enabled"] = False
+            look["textures"][side]["grain"]["enabled"] = False
         a = look_mod.apply(img, look)
         self.assertLess(float(np.abs(a - b).max()), 1e-12)
 
@@ -52,10 +52,10 @@ class TestLookDocument(unittest.TestCase):
 
     def test_rejects_missing_stage(self):
         look = look_mod.from_stock("portra400")
-        del look["stages"]["halation"]
+        del look["textures"]["print"]["halation"]
         with self.assertRaises(ValueError) as ctx:
             look_mod.validate(look)
-        self.assertIn("halation", str(ctx.exception))
+        self.assertIn("textures.print.halation", str(ctx.exception))
 
     def test_rejects_unknown_stock(self):
         look = look_mod.from_stock("portra400")
@@ -65,10 +65,54 @@ class TestLookDocument(unittest.TestCase):
 
     def test_disabled_stage_does_nothing(self):
         look = look_mod.from_stock("portra400")
-        look["stages"]["grain"]["enabled"] = False
-        look["stages"]["grain"]["amount"] = 0.9
+        look["textures"]["negative"]["grain"]["enabled"] = False
+        look["textures"]["negative"]["grain"]["amount"] = 0.9
         kwargs = look_mod.chain_kwargs(look)
         self.assertEqual(kwargs["grain_amount"], 0.0)
+
+    def test_two_texture_stages_reach_the_chain(self):
+        look = look_mod.from_stock("portra400")
+        look["textures"]["sync"] = False
+        look["textures"]["print"]["grain"]["amount"] = 0.55
+        look["textures"]["print"]["halation"]["amount"] = 0.9
+        look["textures"]["print"]["grain"]["seed"] = 7
+        kw = look_mod.chain_kwargs(look)
+        self.assertFalse(kw["texture_sync"])
+        self.assertEqual(kw["prt_grain_amount"], 0.55)
+        self.assertEqual(kw["prt_halation_amount"], 0.9)
+        self.assertEqual(kw["prt_grain_seed"], 7)
+        one = look_mod.apply(np.full((4, 4, 3), 0.3), look)
+        look["textures"]["sync"] = True
+        two = look_mod.apply(np.full((4, 4, 3), 0.3), look)
+        self.assertFalse(np.allclose(one, two), "sync off must change the render")
+
+    def test_version_one_look_still_loads_and_renders_the_same(self):
+        """A /1 file had one texture stage, applied in the negative."""
+        v1 = {
+            "format": "filmlab.look/1",
+            "name": "old",
+            "stock": {"still": "portra400"},
+            "stages": {
+                "negative": {"enabled": True, "exposure": 0.0, "push": 0.0},
+                "print": {"enabled": True, "contrast": 1.0, "printer": [0, 0, 0]},
+                "halation": {"enabled": True, "amount": 0.26, "radius": 9.0,
+                             "threshold": 0.55},
+                "grain": {"enabled": True, "amount": 0.2, "size": 0.8, "seed": 0},
+            },
+            "bleach": 0.0,
+            "saturation": 1.0,
+            "amount": 1.0,
+            "input": "srgb",
+        }
+        up = look_mod.validate(v1)
+        self.assertEqual(up["format"], look_mod.FORMAT)
+        self.assertTrue(up["textures"]["sync"])
+        self.assertEqual(up["textures"]["negative"]["grain"]["amount"], 0.2)
+        img = np.full((6, 6, 3), 0.42)
+        self.assertTrue(np.array_equal(
+            look_mod.apply(img, v1),
+            pipeline.chain(img, stocks.get("portra400"),
+                           halation_amount=0.26, grain_amount=0.2, seed=0)))
 
     def test_bleach_and_amount_reach_the_chain(self):
         img = np.array([[[0.8, 0.2, 0.1]]])

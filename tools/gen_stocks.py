@@ -64,6 +64,13 @@ struct FilmPreset {
     int grainOn;
     float grainAmount, grainSize;
     int seed;
+    // the print's own texture, and the toggle that gangs it to the negative
+    int textureSync;
+    int prtHalationOn;
+    float prtHalationAmount, prtHalationRadius, prtHalationThreshold;
+    int prtGrainOn;
+    float prtGrainAmount, prtGrainSize;
+    int prtSeed;
     float bleach, saturation, amount;
     int linearInput;
 };
@@ -98,13 +105,17 @@ def _presets_block(root):
     names = list(stocks.all_stocks())
     index = {stocks._key(n): i for i, n in enumerate(names)}
     out = [PRESET_HEADER]
-    out.append('    {"Custom", -1, 0,0,1, 0,0,0, 1, 0,9,0.55, 1, 0.2f,0.8f, 0, 0,1,1, 0},\n')
+    out.append('    {"Custom", -1, 0,0,1, 0,0,0, 1, 0,9,0.55, 1, 0.2f,0.8f, 0, '
+               '1, 1, 0,9,0.55, 1, 0.2f,0.8f, 1, 0,1,1, 0},\n')
     for path in sorted(glob.glob(os.path.join(root, "presets", "*.json"))):
         with open(path) as f:
             lk = json.load(f)
-        look_mod.validate(lk)
+        lk = look_mod.validate(lk)  # a filmlab.look/1 preset is read as /2
         st = lk["stages"]
-        neg, prt, hal, gr = st["negative"], st["print"], st["halation"], st["grain"]
+        tex = lk["textures"]
+        neg, prt = st["negative"], st["print"]
+        hal, gr = tex["negative"]["halation"], tex["negative"]["grain"]
+        phal, pgr = tex["print"]["halation"], tex["print"]["grain"]
         key = stocks._key(look_mod.stock_name(lk))
         if key not in index:
             raise SystemExit(f"preset {lk['name']!r} refers to unknown stock {look_mod.stock_name(lk)!r}")
@@ -112,12 +123,16 @@ def _presets_block(root):
         label = lk["name"].replace('"', "")
         out.append(
             '    {"%s", %d, %.4ff,%.4ff,%.4ff, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, '
-            '%d, %.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, %d},\n'
+            '%d, %.4ff,%.4ff, %d, %d, %d, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff, %d, '
+            '%.4ff,%.4ff,%.4ff, %d},\n'
             % (label, idx,
                neg["exposure"], neg["push"], prt["contrast"],
                prt["printer"][0], prt["printer"][1], prt["printer"][2],
                1 if hal["enabled"] else 0, hal["amount"], hal["radius"], hal["threshold"],
                1 if gr["enabled"] else 0, gr["amount"], gr["size"], int(gr["seed"]),
+               1 if tex["sync"] else 0,
+               1 if phal["enabled"] else 0, phal["amount"], phal["radius"], phal["threshold"],
+               1 if pgr["enabled"] else 0, pgr["amount"], pgr["size"], int(pgr["seed"]),
                lk["bleach"], lk["saturation"], lk["amount"],
                1 if lk["input"] == "linear" else 0)
         )
