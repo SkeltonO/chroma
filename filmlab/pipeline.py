@@ -232,7 +232,7 @@ def printer_stops(points):
     The direction feels backwards until you remember what the printer does:
     more light means more print exposure, so a *higher* number prints *darker*.
     """
-    return np.asarray([(25.0 - float(p)) / 12.0 for p in points], dtype=np.float64)
+    return np.asarray([(float(p) - 25.0) / 12.0 for p in points], dtype=np.float64)
 
 
 def condition_exposure(lin, input_range, target_range, pivot=0.18):
@@ -488,6 +488,8 @@ def chain(
     print_density_trim=0.0,
     printer_points=None,
     printer_cal=None,
+    lamp_ceiling=50.0,
+    ceiling_softness=0.5,
     screen_base=None,
     input_range=None,
     target_range=None,
@@ -577,6 +579,10 @@ def chain(
     print_density_trim  shifts the aim print density, exposing the print up/down
     printer_points lab printer points per channel, 25 = neutral, 1 point = 1/12 stop
     printer_cal    calibration offsets riding on top, same units and convention
+    lamp_ceiling   how far one printer valve can open before the light rolls back
+                   toward white, in printer points (50 = full open, 25 = pinned at
+                   neutral). One lamp split three ways, as a real printer is
+    ceiling_softness  how gently the light rolls into that ceiling; 0 is a hard clip
     screen_base    print base density floor; raises the black point
     input_range, target_range, condition_pivot
                    compress the scene's stops into the stock's window
@@ -758,6 +764,19 @@ def chain(
         lights = lights + printer_stops(printer_points)
     if printer_cal is not None:
         lights = lights + printer_stops(printer_cal)
+
+    # One white lamp split into three valves: a channel that runs past the lamp
+    # ceiling spills its excess into the other two, which is why a pinched light
+    # rolls toward white instead of clipping to a colour. Total light is
+    # conserved, so this is an exposure *shape*, not a brightness change.
+    ceiling_stops = (float(lamp_ceiling) - 25.0) / 12.0
+    softness = float(np.clip(ceiling_softness, 0.0, 0.9))
+    if softness <= 0.0:
+        clipped = np.minimum(lights, ceiling_stops)
+    else:
+        clipped = -softness * np.log(np.exp(-lights / softness)
+                                     + np.exp(-ceiling_stops / softness))
+    lights = clipped + (lights - clipped).sum(axis=-1, keepdims=True) / 3.0
 
     prt_eff = prt
     if screen_base:

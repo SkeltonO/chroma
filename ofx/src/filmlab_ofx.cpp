@@ -79,6 +79,8 @@ static const char *P_PP_B = "printerPointsB";
 static const char *P_CAL_R = "printerCalR";
 static const char *P_CAL_G = "printerCalG";
 static const char *P_CAL_B = "printerCalB";
+static const char *P_LAMP_CEIL = "lampCeiling";
+static const char *P_CEIL_SOFT = "ceilingSoftness";
 static const char *P_SCREEN = "screenBase";
 static const char *P_IN_RANGE = "inputRange";
 static const char *P_TG_RANGE = "targetRange";
@@ -305,6 +307,8 @@ static const Hint kHints[] = {
     {P_PP_R, "Printer points, red. 25 is neutral and one point is 1/12 stop; lower prints brighter."},
     {P_PP_G, "Printer points, green."},
     {P_PP_B, "Printer points, blue."},
+    {P_LAMP_CEIL, "How far one printer valve can open before the light rolls back toward white. One white lamp split three ways: a valve pinned at the ceiling spills into the other two, so a hard trim goes pale instead of clipping to a colour. 50 is full open, 25 pins the valve at neutral."},
+    {P_CEIL_SOFT, "How gently the light rolls into the lamp ceiling. 0 is a hard clip; higher rolls earlier and softer."},
     {P_CAL_R, "Calibration offset for red. Sits outside your grading lights, so balancing a stock costs nothing."},
     {P_CAL_G, "Calibration offset for green."},
     {P_CAL_B, "Calibration offset for blue."},
@@ -534,6 +538,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_CAL_R, "Calibration R", 25.0, 0.0, 50.0, 1.0);
     defineDouble(set, P_CAL_G, "Calibration G", 25.0, 0.0, 50.0, 1.0);
     defineDouble(set, P_CAL_B, "Calibration B", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_LAMP_CEIL, "Lamp ceiling", 50.0, 20.0, 80.0, 1.0);
+    defineDouble(set, P_CEIL_SOFT, "Ceiling softness", 0.5, 0.0, 0.9, 0.01);
     defineDouble(set, P_SCREEN, "Screen base density", 0.0, 0.0, 0.3, 0.005);
 
     // film MTF
@@ -612,7 +618,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     // looking at the picture, everything else holds the things you set once.
     std::vector<const char *> quick = {
         P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP,
-        P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B, P_GANG,
+        P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
+        P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
         P_SCREEN, P_HIGHSOFT, P_MIDEXP, P_CHREXP,
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
@@ -788,6 +795,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.printerCal[0] = valueOf(set, P_CAL_R, 25.0f);
     p.printerCal[1] = valueOf(set, P_CAL_G, 25.0f);
     p.printerCal[2] = valueOf(set, P_CAL_B, 25.0f);
+    p.lampCeiling = valueOf(set, P_LAMP_CEIL, 50.0f);
+    p.ceilingSoftness = valueOf(set, P_CEIL_SOFT, 0.5f);
     p.screenBase = valueOf(set, P_SCREEN, 0.0f);
     p.inputRange = valueOf(set, P_IN_RANGE, 0.0f);
     p.targetRange = valueOf(set, P_TG_RANGE, 0.0f);

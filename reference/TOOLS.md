@@ -405,3 +405,83 @@ provenance instead, and `filmlab/provenance.py` states what each one is.
 - **HD curves.** Theirs is one curve set shared by negative and print today,
   with per-stage control planned. Ours has been per-stage since 2.5.0.
 - **168 parameters** in 1.01, by his count. Our Lab is ~78.
+
+## PhotoChemist — the publisher's own documentation (read 2026-11-06)
+
+Two pages from Dec 18 Studios, the author's own reference, fetched in full:
+`tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/` and
+`.../Workflows/`. This is the authoritative statement of the control set, where
+the earlier notes here came from a demo binary and two video transcripts.
+
+### What it confirms about our own work
+
+- **Printer lights**: "25 = neutral and ±1 point ≈ 1/12 stop... more light = more
+  print exposure = a denser (darker) print, so you **lower** a printer light to
+  print **brighter**." That is exactly the convention 3.3.1 restored after the
+  engine had the sign inverted.
+- **Processing modes** are the three we implement: Neg to Print, Neg Scan, Print
+  Only.
+- **Input Mode** is DaVinci Intermediate / Linear. We offer those two plus sRGB
+  and ACEScct, which is a superset rather than a difference.
+- Halation and MTF act on both stages, in density/transmission space, which is
+  the 3.0 restructure.
+
+### The chain, in their words (17+ stages)
+
+Exposure → latent image (`P = 1 − exp(−k·H)`) → **grain before the curve, in
+density** → H&D per layer → dye formation, Beer-Lambert → developer competition
+→ **negative halation, in density** → scan → print (own grain, H&D, interimage,
+halation) → projection against print Dmin. Printer lights ride between the
+negative and the print; MTF rides in exposure space on both stages.
+
+Ours differs in two structural ways, both deliberate and documented: we do not
+carry 43 bands, and our negative halation runs on scene light rather than in
+density (theirs is after dye formation). If the spectral engine is ever built,
+the halation space has to move with it.
+
+### Controls they have and we do not — the gap register
+
+Ordered by how much they change a look, not by how easy they are:
+
+1. **View Mode, nine stages** (Scanned Negative, Final Print, Negative/Print
+   Developed Density as 2×2 splits, Negative/Print Dye Absorption and
+   Transmission, Halation Brightness Map) plus a separate **Diagnostic Mode**
+   overlay. Ours has processing modes only.
+2. **Printer Link input + a second factory** (PhotoChemist Printer Lights): a
+   feeder node whose output is decoded as printer points (0.5 = neutral, one
+   stop = +12 points), so windows and qualifiers become local printer lights.
+3. **Print-side development**: push/pull, bleach, developer competition, dye
+   inhibition, midtone/chroma expansion, retained-silver bias, per print stage.
+   We have print *texture* but print development is still negative-only.
+4. **Dye Inhibition**, **Weak Channel Protection**, **Spectral Sharpening**,
+   **Saturation Awareness**, **Exposure Offset** in Input Condition.
+5. **Lamp Ceiling and Ceiling Softness** (Printer Calibration) — one white lamp
+   split into R/G/B valves, so a pinned valve rolls toward white. *Adopted in
+   3.3.1.*
+6. **Grain**: ISO 100..3200, per-layer mix/falloff, shadow lift and reach, crystal
+   size variance, speed bias, layer correlation, crystal shape. Ours is
+   amount/size/density/colour/seed.
+7. **MTF**: per-channel resolving power in lp/mm, ISO coupling, per-channel
+   acutance, bump width, fine crispness, a master Pressure; print side gentler
+   than negative at the same value. Ours is scalar acutance/softness/radius.
+8. **Textures master Format** (Off/65/35/16) that seeds grain, halation and MTF
+   together, plus per-subsystem Format. We have per-subsystem gauges.
+9. **Preset families** (Silver Sensitivity, Dye Formation, HD Curves, Full, Neg
+   and Print Sensitivity, Neg and Print Dye) and the **Film Stock Editor** with
+   9-point spline drawing per channel.
+10. **Film Breath and Gate Weave** — temporal, and explicitly out of scope for a
+    single-frame filter.
+11. **LUT Export with Make LUT-Ready** — we have `export-lut`; the guide confirms
+    textures cannot survive a cube, which is how ours works already.
+
+### Their defaults worth matching where we can
+
+Bleach Bypass 0.10, Developer Competition 0.1, Dye Inhibition 0.05, halation
+threshold 0.85 with red/green/blue boosts 1.2/0.6/0.2, per-channel halo spread
+0.88/1.0/1.18, print halation radius 5.0 vs negative 7.0, MTF acutance 0.9 with
+warnings not to lower it, grain amount 0.5 with a useful range of 0..2, print
+base (Theater Screen Sim) 0.040.
+
+Ours start elsewhere on purpose (halation threshold 0.55, boosts 1/0.55/0.25),
+because they are set against our stock table rather than theirs. Adopting their
+numbers wholesale would be copying a look, not a model.

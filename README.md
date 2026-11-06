@@ -201,6 +201,7 @@ to their defaults.
 | **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode, camera filter, scene and stock range, rescale pivot, test pattern |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
 | **Print** | Print contrast, printer lights R/G/B |
+| **Printer calibration** (Quick Processing) | Calibration R/G/B, lamp ceiling, ceiling softness |
 | **Textures** | Sync neg/print, then the negative's halation, gauge, light wrap, grain and MTF, then the print's own halation, gauge, grain and MTF |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12

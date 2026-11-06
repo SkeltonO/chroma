@@ -201,6 +201,8 @@ struct Params {
     float halationWeights[3];   // negative halation weights
     float printerPoints[3];   // 25 = neutral, 1 point = 1/12 stop
     float printerCal[3];
+    float lampCeiling;       // how far one printer valve opens, in points
+    float ceilingSoftness;
     float screenBase;         // print base density floor
     float inputRange, targetRange, conditionPivot;
     float mtfAcutance, mtfSoftness, mtfRadius;
@@ -257,6 +259,8 @@ inline Params defaultParams() {
     p.wb[0] = p.wb[1] = p.wb[2] = 1.0f;
     p.printerPoints[0] = p.printerPoints[1] = p.printerPoints[2] = 25.0f;
     p.printerCal[0] = p.printerCal[1] = p.printerCal[2] = 25.0f;
+    p.lampCeiling = 50.0f;
+    p.ceilingSoftness = 0.5f;
     p.conditionPivot = 0.18f;
     p.mtfRadius = 1.2f;
     p.highlightSoftness = 0.35f;
@@ -391,8 +395,9 @@ inline void packChan(char *row, int i, int depth, float v) {
     }
 }
 
-// Lab printer points -> stops. More light prints darker, so the sign is inverted.
-inline float printerStops(float points) { return (25.0f - points) / 12.0f; }
+// Lab printer points -> stops of print exposure. A higher point is more light,
+// which prints denser and darker: the direction the README and the guide state.
+inline float printerStops(float points) { return (points - 25.0f) / 12.0f; }
 
 // Map the scene's stops into the stock's window before exposure.
 inline float conditionExposure(float v, float inputRange, float targetRange, float pivot) {
@@ -537,10 +542,26 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         return;
     }
 
+    // one white lamp split into three valves: excess past the ceiling spills
+    // into the other two channels, so a pinched light rolls toward white
+    float lights3[3];
+    const float ceilingStops = (p.lampCeiling - 25.0f) / 12.0f;
+    const float soft = p.ceilingSoftness < 0.0f ? 0.0f : (p.ceilingSoftness > 0.9f ? 0.9f : p.ceilingSoftness);
+    float spill = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        const float raw = p.printer[i] + p.printerPower
+                          + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
+        const float clipped = soft <= 0.0f
+            ? (raw < ceilingStops ? raw : ceilingStops)
+            : -soft * logaddT(-raw / soft, -ceilingStops / soft);
+        lights3[i] = clipped;
+        spill += raw - clipped;
+    }
+    spill /= 3.0f;
+
     float dp[3];
     for (int i = 0; i < 3; ++i) {
-        const float lights = p.printer[i] + p.printerPower
-                             + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
+        const float lights = lights3[i] + spill;
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
         dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);

@@ -32,6 +32,8 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 12 light wrap
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 13 printer power
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 14 ACEScct input
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 15 printer points
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 16 lamp ceiling
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -72,6 +74,20 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             break;
         case 11:
             p.processingMode = 2;
+            break;
+        case 16:
+            // a hard trim with the lamp pinned: the spill must match the engine
+            p.printerPoints[0] = 33.0f;
+            p.printerPoints[1] = 25.0f;
+            p.printerPoints[2] = 17.0f;
+            p.lampCeiling = 32.0f;
+            p.ceilingSoftness = 0.4f;
+            break;
+        case 15:
+            // a higher point is more light: the sign the docs promise
+            p.printerPoints[0] = 28.0f;
+            p.printerPoints[1] = 25.0f;
+            p.printerPoints[2] = 22.0f;
             break;
         case 13:
             p.printerPower = 0.8f;

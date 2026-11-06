@@ -76,6 +76,11 @@ SCENARIOS = [
          printer_power=0.8),
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # ACEScct input
          input_transfer="acescct"),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # printer points
+         printer_points=(28.0, 25.0, 22.0)),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # lamp ceiling
+         printer_points=(33.0, 25.0, 17.0), lamp_ceiling=32.0,
+         ceiling_softness=0.4),
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so
@@ -172,9 +177,12 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
             # mid-grey. Midtone expansion is applied in density, where it
             # amplifies the float32 calibration residual past this budget; the
             # parity gate above still bounds both against the engine.
+            tinted = (kw.get("printer_points") not in (None, (25.0, 25.0, 25.0))
+                      or kw.get("printer_power") or kw.get("lamp_ceiling", 50.0) != 50.0)
             if (probe_i != 9 or kw.get("bleach") or kw.get("prt_halation_amount")
                     or kw.get("blue_yellow_amount") or kw.get("midtone_expansion")
-                    or kw.get("processing_mode") or scenario in STOCHASTIC):
+                    or kw.get("processing_mode") or tinted
+                    or scenario in STOCHASTIC):
                 continue
             # same float32 budget as the parity gate above
             spread = float(got.max() - got.min())

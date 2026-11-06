@@ -133,7 +133,11 @@ BLOCKS = [
     ("p", "The camera filter sits in front of the film, before exposure, because that is "
           "where a real filter sits. Drop a tungsten stock into daylight and pick 85; "
           "there is no need to rebalance in a second node."),
-    ("h2", "Printer calibration"),
+    ("h2", "Printer calibration and the lamp ceiling"),
+    ("p", "One white lamp is split into three valves. The ceiling is how far a valve can open before "
+          "its light rolls back toward white: a hard trim with the lamp pinned goes pale instead of "
+          "clipping to a colour, and the softness sets how early that roll starts. 50 points is full "
+          "open, 25 pins the valve at neutral."),
     ("p", "Turn on the mid-grey test pattern, read the centre band on a waveform, and move "
           "the R/G/B calibration until it is neutral. Calibration rides outside your "
           "grading printer points, so balancing a stock costs you nothing."),
