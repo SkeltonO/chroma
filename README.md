@@ -200,6 +200,7 @@ to their defaults.
 | **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
 | **Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
 | **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode (including Digital Look), camera filter, test pattern |
+| **Diffusion** | Optical mist: a wide neutral blur mixed in — lifts blacks, softens local contrast |
 | **Stock Lab** | Toe and shoulder softness and base density, per stage: shape the fitted stock |
 | **Digital Look** | Digital contrast and its pivot — the digital path's own curve |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
@@ -229,6 +230,22 @@ one texture set is applied in the negative and the print block mirrors it; off,
 the print runs its own, in print density and on print transmittance. Negative and
 print do not switch off, because a print stock is defined against a negative's
 density — "print off" has no meaning.
+
+## The panel
+
+A plugin cannot draw its own window, so the look-dev surface ships beside it:
+
+```
+python3 -m filmlab panel                # http://127.0.0.1:8765
+python3 -m filmlab panel --image plate.png --port 9000
+```
+
+It mirrors the plugin's pages — Film, Development, Print, Textures — renders
+through the same engine at thumbnail size, and saves the same look document the
+presets are built from. Every edit goes through the look validator before it
+touches the render, and the panel keeps a change log: accepted edits move the
+picture, refused ones are reported with the validator's own message and leave
+the image alone. Standard library only, loopback only, no dependency.
 
 ## DaVinci Resolve — two builds
 

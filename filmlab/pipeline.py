@@ -315,6 +315,21 @@ def digital_contrast_curve(rgb, contrast=1.0, pivot=0.18):
     return p * np.power(2.0, x)
 
 
+def diffusion(rgb, amount, radius):
+    """Veiling diffusion: a wide, neutral blur mixed back over the frame.
+
+    This is not halation. Halation is light scattered in the film base, weighted
+    toward red and driven by bright areas; diffusion is optics - a mist filter or
+    a soft lens - so it mixes the whole frame evenly, lifts the blacks and drops
+    local contrast without inventing colour.
+    """
+    a = float(np.clip(amount, 0.0, 1.0))
+    if a <= 0.0 or radius <= 0:
+        return rgb
+    return np.clip(rgb * (1.0 - a) + _gauss_blur(rgb, float(radius), mode="edge") * a,
+                   0.0, 1.0)
+
+
 def projector(rgb, power, light):
     """The lamp through the print. Power is overall, light is per channel tint."""
     p = float(power)
@@ -448,6 +463,8 @@ def finish_display(
     prt_mtf_radius=1.2,
     digital_contrast=1.0,
     digital_pivot=0.18,
+    diffusion_amount=0.0,
+    diffusion_radius=40.0,
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
     chroma_expansion=0.0,
@@ -472,6 +489,9 @@ def finish_display(
     highlight roll-off, the blend over the source, and the encode.
     """
     out = digital_contrast_curve(rgb_print, digital_contrast, digital_pivot)
+    if diffusion_amount > 0:
+        out = diffusion(out, diffusion_amount, diffusion_radius)
+
     if prt_halation_amount > 0:
         out = halation(out, prt_halation_amount, threshold=prt_halation_threshold,
                        radius=prt_halation_radius, weights=prt_halation_weights)
@@ -561,6 +581,8 @@ def chain(
     mtf_pressure=1.0,
     digital_contrast=1.0,
     digital_pivot=0.18,
+    diffusion_amount=0.0,
+    diffusion_radius=40.0,
     saturation=None,
     # ---- negative texture group
     neg_halation_amount=None,
@@ -654,6 +676,9 @@ def chain(
                    3 digital: skip the film and grade the light directly
     digital_contrast, digital_pivot
                    the digital path's own contrast about a pivot; inert at 1.0
+    diffusion_amount, diffusion_radius
+                   optical diffusion (mist): a wide neutral blur mixed back in.
+                   Lifts blacks and softens local contrast; 0 disables
     test_pattern   replace the frame with -1 / 0 / +1 stop patches for calibration
     anti_halation  0..1 anti-halation backing; 1 suppresses the bleed
     highlight_softness  roll saturated highlights toward white instead of clipping
@@ -730,6 +755,8 @@ def chain(
             look,
             digital_contrast=digital_contrast,
             digital_pivot=digital_pivot,
+            diffusion_amount=diffusion_amount,
+            diffusion_radius=diffusion_radius,
             projector_power=projector_power,
             projector_light=projector_light,
             chroma_expansion=chroma_expansion,
@@ -910,6 +937,8 @@ def chain(
         prt_mtf_acutance=0.0 if texture_sync else prt_mtf["acutance"],
         prt_mtf_softness=0.0 if texture_sync else prt_mtf["softness"],
         prt_mtf_radius=prt_mtf["radius"],
+        diffusion_amount=diffusion_amount,
+        diffusion_radius=diffusion_radius,
         projector_power=projector_power,
         projector_light=projector_light,
         chroma_expansion=chroma_expansion,

@@ -127,6 +127,22 @@ BLOCKS = [
     ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
           "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
           "softness is the roll-off. Both act on luminance, so they cannot invent colour."),
+    ("h2", "Diffusion"),
+    ("p", "Optical diffusion is a mist filter, not emulsion: a wide neutral blur mixed back over the "
+          "frame. It lifts the blacks and softens local contrast evenly, and it is the stage to reach "
+          "for when a print feels too crisp. Halation is the other one, and they are not the same "
+          "thing: halation is light scattered in the base, weighted toward red and driven by bright "
+          "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
+          "digital path too, because a mist filter exists whether or not there is film."),
+    ("h2", "The panel"),
+    ("mono", [
+        "python3 -m filmlab panel          look-dev surface in a browser",
+        "python3 -m filmlab panel --image  render a plate instead of the chart",
+    ]),
+    ("p", "The panel mirrors these pages, renders through the same engine and saves the same look "
+          "document, so a look you build there is the look the plugin loads. Every change is validated "
+          "before it is applied and logged either way, so a rejected edit says why instead of quietly "
+          "doing something else."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
           "was built from: toe softness, shoulder softness and base density, once for the negative and "

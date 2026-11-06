@@ -12,6 +12,7 @@ import os
 import sys
 
 import json
+import time
 
 import numpy as np
 
@@ -216,6 +217,12 @@ def main(argv=None):
     a.add_argument("--grain", type=float, default=None)
     a.add_argument("--seed", type=int, default=None)
 
+    pn = sub.add_parser("panel", help="open the look-dev panel in a browser")
+    pn.add_argument("--port", type=int, default=8765)
+    pn.add_argument("--stock", default="vision3_500t@kodak_2383")
+    pn.add_argument("--image", help="a plate to render instead of the built-in chart")
+    pn.add_argument("--no-browser", action="store_true")
+
     sub.add_parser("list", help="show the stock list")
 
     d = sub.add_parser("dctl", help="emit a Resolve DCTL")
@@ -337,6 +344,22 @@ def main(argv=None):
 
     if args.cmd == "look":
         return _look_command(args)
+
+    if args.cmd == "panel":
+        from . import panel
+
+        httpd, _ = panel.serve(port=args.port, stock=args.stock, image=args.image)
+        url = f"http://127.0.0.1:{args.port}/"
+        print(f"FilmLab panel on {url}  (ctrl-c to stop)")
+        if not args.no_browser:
+            import webbrowser
+            webbrowser.open(url)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            httpd.shutdown()
+        return 0
 
     if args.cmd == "report":
         if bool(args.lut) == bool(args.preset):

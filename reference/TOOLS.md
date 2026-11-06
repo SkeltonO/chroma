@@ -39,8 +39,11 @@ the rest).
   direction: `soft_highlight()` rolls saturated highlights toward their own
   luminance instead of clipping, because a hard clip shifts hue.
 - *The dispatch by function* — lens, diffusion and motion are separate physical
-  effects, not one slider. We have diffusion-shaped control (halation) but not
-  lens character or motion.
+  effects, not one slider. We had halation but not diffusion proper: 3.8.0 adds
+  **optical diffusion** (a wide neutral blur mixed back in, which lifts the
+  blacks and softens local contrast, with no colour of its own), on the film
+  path and the digital path alike. Lens character and motion are still absent,
+  and motion is temporal anyway.
 
 **What we do not take**
 

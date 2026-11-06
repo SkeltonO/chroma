@@ -96,6 +96,8 @@ static const char *P_NEG_BASE = "negDminOffset";
 static const char *P_PRT_TOE = "prtToeScale";
 static const char *P_PRT_SHOULDER = "prtShoulderScale";
 static const char *P_PRT_BASE = "prtDminOffset";
+static const char *P_DIFF_AMT = "diffusionAmount";
+static const char *P_DIFF_RAD = "diffusionRadius";
 static const char *P_DIG_CONTRAST = "digitalContrast";
 static const char *P_DIG_PIVOT = "digitalPivot";
 static const char *P_MODE = "processingMode";
@@ -339,6 +341,8 @@ static const Hint kHints[] = {
     {P_PRT_TOE, "Stock Lab: the print's toe softness against the datasheet fit."},
     {P_PRT_SHOULDER, "Stock Lab: the print's shoulder softness. A print usually shoulders harder than a negative; this is where you change that."},
     {P_PRT_BASE, "Stock Lab: the print's base density, the floor of the printed image."},
+    {P_DIFF_AMT, "Optical diffusion: a wide, neutral blur mixed back over the frame, the way a mist filter or a soft lens does. It lifts the blacks and softens local contrast without touching colour. Different from halation, which is light scattered in the film base."},
+    {P_DIFF_RAD, "Diffusion spread in pixels. Wide by nature: 20 to 120 is the useful range; a tight radius is just softening."},
     {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
     {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
     {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
@@ -585,6 +589,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PRT_TOE, "Print toe softness", 1.0, 0.2, 3.0, 0.01);
     defineDouble(set, P_PRT_SHOULDER, "Print shoulder softness", 1.0, 0.2, 3.0, 0.01);
     defineDouble(set, P_PRT_BASE, "Print base density", 0.0, -0.1, 0.2, 0.005);
+    defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
     defineDouble(set, P_DIG_CONTRAST, "Digital contrast", 1.0, 0.2, 3.0, 0.01);
     defineDouble(set, P_DIG_PIVOT, "Digital pivot", 0.18, 0.01, 1.0, 0.01);
     defineChoice(set, P_MODE, "Processing mode", 4,
@@ -692,6 +698,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     addPage(set, "pageIO", "Input / Output", io);
     addPage(set, "pageDevelop", "Film Development", dev);
     addPage(set, "pagePrint", "Print", printPage);
+    addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
     addPage(set, "pageStockLab", "Stock Lab",
             {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE,
              P_PRT_TOE, P_PRT_SHOULDER, P_PRT_BASE});
@@ -860,6 +867,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.prtToeScale = valueOf(set, P_PRT_TOE, 1.0f);
     p.prtShoulderScale = valueOf(set, P_PRT_SHOULDER, 1.0f);
     p.prtDminOffset = valueOf(set, P_PRT_BASE, 0.0f);
+    p.diffusionAmount = valueOf(set, P_DIFF_AMT, 0.0f);
+    p.diffusionRadius = valueOf(set, P_DIFF_RAD, 40.0f);
     p.digitalContrast = valueOf(set, P_DIG_CONTRAST, 1.0f);
     p.digitalPivot = valueOf(set, P_DIG_PIVOT, 0.18f);
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
@@ -1206,9 +1215,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 7, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 7, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 7, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 8, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 8, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 8, setHost, entryLab},
 };
 
 extern "C" {

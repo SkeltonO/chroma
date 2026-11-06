@@ -225,6 +225,8 @@ struct Params {
     float prtToeScale;
     float prtShoulderScale;
     float prtDminOffset;
+    float diffusionAmount;    // optical diffusion: a wide neutral blur mixed in
+    float diffusionRadius;
     float digitalContrast;    // the digital path's own contrast
     float digitalPivot;
     int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
@@ -293,6 +295,8 @@ inline Params defaultParams() {
     p.prtToeScale = 1.0f;
     p.prtShoulderScale = 1.0f;
     p.prtDminOffset = 0.0f;
+    p.diffusionAmount = 0.0f;
+    p.diffusionRadius = 40.0f;
     p.digitalContrast = 1.0f;
     p.digitalPivot = 0.18f;
     p.highlightSoftness = 0.35f;
@@ -798,6 +802,22 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
         const float piv = p.digitalPivot > 1e-6f ? p.digitalPivot : 1e-6f;
         for (size_t i = 0; i < rgb.size(); ++i)
             rgb[i] = piv * exp2f(log2f(fmaxf(rgb[i], 1e-8f) / piv) * p.digitalContrast);
+    }
+
+    // optical diffusion: a wide neutral blur, mixed back in. Optics, not
+    // emulsion, so it runs last of the spatial stages and on the digital path too.
+    if (p.diffusionAmount > 0.0f && p.diffusionRadius > 0.0f) {
+        std::vector<float> low = rgb;
+        const float sigma = fmaxf(p.diffusionRadius / 2.0f, 1e-3f);
+        for (int c = 0; c < 3; ++c) {
+            std::vector<float> plane((size_t)h * w);
+            for (size_t i = 0; i < plane.size(); ++i) plane[i] = rgb[i * 3 + c];
+            blurPlane(plane, h, w, sigma);
+            for (size_t i = 0; i < plane.size(); ++i) low[i * 3 + c] = plane[i];
+        }
+        const float a = p.diffusionAmount < 0.0f ? 0.0f : (p.diffusionAmount > 1.0f ? 1.0f : p.diffusionAmount);
+        for (size_t i = 0; i < rgb.size(); ++i)
+            rgb[i] = rgb[i] * (1.0f - a) + low[i] * a;
     }
 
     if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f)

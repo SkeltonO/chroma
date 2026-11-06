@@ -92,6 +92,17 @@ class TestLookDocument(unittest.TestCase):
             look_mod.validate(look)
         self.assertIn("input must be one of", str(ctx.exception))
 
+    def test_diffusion_travels_in_the_look(self):
+        look = look_mod.from_stock("portra400")
+        look["diffusion"] = {"amount": 0.4, "radius": 70.0}
+        kw = look_mod.chain_kwargs(look)
+        self.assertAlmostEqual(kw["diffusion_amount"], 0.4)
+        self.assertAlmostEqual(kw["diffusion_radius"], 70.0)
+        look["diffusion"]["radius"] = 999
+        with self.assertRaises(ValueError) as ctx:
+            look_mod.validate(look)
+        self.assertIn("diffusion.radius", str(ctx.exception))
+
     def test_stock_lab_trims_travel_in_the_look(self):
         look = look_mod.from_stock("portra400")
         look["stages"]["negative"]["toe_scale"] = 1.6

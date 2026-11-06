@@ -30,6 +30,7 @@ than half-apply it, so `validate` is strict.
         }
       },
       "bleach": 0.0,
+      "diffusion": {"amount": 0.0, "radius": 40.0},
       "saturation": 1.0,
       "amount": 1.0,
       "input": "srgb"
@@ -100,6 +101,7 @@ def from_stock(stock_name, name=None):
             "print": _texture_block(stock, 1),
         },
         "bleach": 0.0,
+        "diffusion": {"amount": 0.0, "radius": 40.0},
         "saturation": 1.0,
         "amount": 1.0,
         "input": "srgb",
@@ -234,6 +236,15 @@ def validate(look):
 
     if not _num(look.get("bleach"), 0, 1):
         raise ValueError("bleach must be between 0 and 1")
+    # optional: looks written before the optical diffusion existed have none
+    if "diffusion" in look:
+        dif = look["diffusion"]
+        if not isinstance(dif, dict):
+            raise ValueError("diffusion must be an object")
+        if not _num(dif.get("amount", 0.0), 0, 1):
+            raise ValueError("diffusion.amount must be between 0 and 1")
+        if not _num(dif.get("radius", 40.0), 0, 200):
+            raise ValueError("diffusion.radius must be between 0 and 200 pixels")
     if not _num(look.get("saturation"), 0, 3):
         raise ValueError("saturation must be between 0 and 3")
     if not _num(look.get("amount"), 0, 1):
@@ -278,6 +289,8 @@ def chain_kwargs(look):
         "prt_grain_size": float(pg["size"]),
         "prt_grain_seed": int(pg["seed"]),
         "bleach": float(look["bleach"]),
+        "diffusion_amount": float(look.get("diffusion", {}).get("amount", 0.0)),
+        "diffusion_radius": float(look.get("diffusion", {}).get("radius", 40.0)),
         "saturation": float(look["saturation"]),
         "amount": float(look["amount"]),
         "input_transfer": look["input"],

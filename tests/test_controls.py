@@ -100,6 +100,9 @@ class TestEveryControlMovesThePicture(unittest.TestCase):
         ("anti-halation", dict(halation_amount=1.0, anti_halation=0.0),
          dict(halation_amount=1.0, anti_halation=0.9)),
         ("light wrap", dict(light_wrap_amount=0.0), dict(light_wrap_amount=0.6)),
+        ("diffusion amount", dict(diffusion_amount=0.0), dict(diffusion_amount=0.5)),
+        ("diffusion radius", dict(diffusion_amount=0.5, diffusion_radius=8.0),
+         dict(diffusion_amount=0.5, diffusion_radius=60.0)),
         ("grain amount", dict(grain_amount=0.0), dict(grain_amount=0.4)),
         ("grain size", dict(grain_amount=0.4, grain_size=0.0),
          dict(grain_amount=0.4, grain_size=4.0)),
@@ -234,6 +237,31 @@ class TestDocumentedDirections(unittest.TestCase):
         """Retained silver in the print, not the negative: the picture loses dye
         separation the same way, which is why Genesis offers it on both stages."""
         self.assertLess(_chroma(_render(prt_bleach=0.8)), _chroma(_render(prt_bleach=0.0)))
+
+    def test_diffusion_is_optical_not_emulsive(self):
+        """A mist filter lifts the blacks and drops local contrast evenly, and
+        it must not tint: unlike halation, there is no red weighting."""
+        base = _render(diffusion_amount=0.0)
+        mist = _render(diffusion_amount=0.6, diffusion_radius=40.0)
+        self.assertGreater(float(mist[0, 0].mean()), float(base[0, 0].mean()),
+                           "diffusion must lift the blacks")
+        span_base = float(_luma(base[20:24]).mean() - _luma(base[0:2]).mean())
+        span_mist = float(_luma(mist[20:24]).mean() - _luma(mist[0:2]).mean())
+        self.assertLess(span_mist, span_base, "diffusion must soften local contrast")
+        # no tint of its own: a neutral mix of a neutral field stays neutral, so
+        # the effect is checked directly rather than through the film's own
+        # small drift away from its calibrated mid-grey
+        grey = np.full((16, 16, 3), 0.2)
+        grey[8:] = 0.7
+        mixed = pipeline.diffusion(grey, 0.5, 20.0)
+        self.assertLess(float(np.abs(mixed[..., 0] - mixed[..., 2]).max()), 1e-12,
+                        "diffusion must not invent colour")
+        self.assertGreater(float(mixed[0, 0, 0]), 0.2, "diffusion must lift the dark field")
+
+    def test_diffusion_off_is_inert(self):
+        base = _render(diffusion_amount=0.0)
+        self.assertTrue(np.array_equal(base, _render(diffusion_amount=0.0,
+                                                     diffusion_radius=120.0)))
 
     def test_bleach_desaturates(self):
         self.assertLess(_chroma(_render(bleach=0.8)), _chroma(_render(bleach=0.0)))

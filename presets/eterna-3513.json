@@ -61,6 +61,10 @@
     }
   },
   "bleach": 0.0,
+  "diffusion": {
+    "amount": 0.0,
+    "radius": 40.0
+  },
   "saturation": 1.0,
   "amount": 1.0,
   "input": "srgb"
