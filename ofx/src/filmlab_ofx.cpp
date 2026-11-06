@@ -357,10 +357,27 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     // --- Light stops here
     if (gDepth == 0) {
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-        defineDouble(set, P_HAL_AMT, "Halation", 0.3, 0.0, 1.5, 0.01);
-        defineDouble(set, P_GR_AMT, "Grain", 0.2, 0.0, 1.0, 0.01);
+        defineDouble(set, P_PUSH, "Development push / pull", 0.0, -3.0, 3.0, 0.1);
+        defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_PP_R, "Red printer points", 25.0, 0.0, 50.0, 1.0);
+        defineDouble(set, P_PP_G, "Green printer points", 25.0, 0.0, 50.0, 1.0);
+        defineDouble(set, P_PP_B, "Blue printer points", 25.0, 0.0, 50.0, 1.0);
+        defineBool(set, P_GANG, "Gang printer points", 0);
+        defineBool(set, P_HAL_ON, "Enable halation", 1);
+        defineDouble(set, P_HAL_AMT, "Halation strength", 0.3, 0.0, 1.5, 0.01);
+        defineDouble(set, P_HAL_RAD, "Halation radius (px)", 9.0, 0.0, 60.0, 0.5);
+        defineBool(set, P_GR_ON, "Enable grain", 1);
+        defineChoice(set, P_GAUGE, "Grain gauge", 4,
+                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+        defineDouble(set, P_GR_AMT, "Grain strength", 0.2, 0.0, 1.0, 0.01);
+        defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
         addPage(set, "pageFilm", "Film",
-                {P_PRESET, P_STOCK, P_EXPOSURE, P_HAL_AMT, P_GR_AMT, P_AMOUNT});
+                {P_PRESET, P_STOCK, P_AMOUNT});
+        addPage(set, "pageDevelopment", "Development",
+                {P_EXPOSURE, P_PUSH, P_BLEACH, P_PP_R, P_PP_G, P_PP_B, P_GANG});
+        addPage(set, "pageHalation", "Halation",
+                {P_HAL_ON, P_HAL_AMT, P_HAL_RAD});
+        addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
         applyHints(set);
         return kOfxStatOK;
     }
@@ -460,16 +477,37 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS});
     }
 
-    addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP});
-    addPage(set, "pageInput", "Input", {P_MODE, P_FILTER, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT});
-    addPage(set, "pageNegative", "Negative", negPage);
-    if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
-    else addPage(set, "pageDevelop", "Develop", {P_PUSH});
-    addPage(set, "pagePrint", "Print", prtPage);
-    addPage(set, "pageProjection", "Projection",
-            {P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL});
+    // Pages follow PhotoChemist's own grouping, because that is the model the
+    // user asked to match: Quick Processing holds the things you nudge while
+    // looking at the picture, everything else holds the things you set once.
+    std::vector<const char *> quick = {
+        P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP,
+        P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B, P_GANG,
+        P_SCREEN, P_HIGHSOFT,
+        P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
+    };
+    std::vector<const char *> io = {
+        P_MODE, P_FILTER, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT, P_LINEAR,
+    };
+    std::vector<const char *> dev = {P_EXPOSURE, P_PUSH, P_DEVFOG};
+    dev.insert(dev.end(), negPage.begin(), negPage.end());
+    if (!devPage.empty()) dev.insert(dev.end(), devPage.begin() + 1, devPage.end());
+    dev.insert(dev.end(), {P_BLEACH, P_SILVERTONE, P_BBR, P_BBG, P_BBB});
+    // dedupe while keeping order, so a control never appears twice
+    {
+        std::vector<const char *> seen, uniq;
+        for (const char *c : dev) {
+            bool dup = false;
+            for (const char *u : seen) if (std::strcmp(u, c) == 0) { dup = true; break; }
+            if (!dup) { seen.push_back(c); uniq.push_back(c); }
+        }
+        dev.swap(uniq);
+    }
+
+    addPage(set, "pageQuick", "Quick Processing", quick);
+    addPage(set, "pageIO", "Input / Output", io);
+    addPage(set, "pageDevelop", "Film Development", dev);
     addPage(set, "pageTextures", "Textures", texPage);
-    addPage(set, "pageOutput", "Output", {P_LINEAR});
 
     applyHints(set);
     return kOfxStatOK;
