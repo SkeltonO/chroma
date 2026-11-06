@@ -127,6 +127,14 @@ BLOCKS = [
     ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
           "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
           "softness is the roll-off. Both act on luminance, so they cannot invent colour."),
+    ("h2", "The Stock Lab"),
+    ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
+          "was built from: toe softness, shoulder softness and base density, once for the negative and "
+          "once for the print. The fit is 1.0 and 0.0; higher toe holds shadow detail longer, higher "
+          "shoulder holds highlights before the ceiling, and base density moves the floor the image is "
+          "printed from. The calibration re-solves with them, so mid-grey stays where the stock put it."),
+    ("p", "This is the shape half of a film stock editor. Redrawing the spectral sensitivity and dye "
+          "curves themselves needs the 43-band engine, which this build does not have."),
     ("h2", "Two paths: photochemical and digital"),
     ("p", "Neg to Print runs the film chain. Digital Look skips it entirely: exposure, white balance, "
           "camera filter and input conditioning still apply, then a digital contrast about a pivot, "

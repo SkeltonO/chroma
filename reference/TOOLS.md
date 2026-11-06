@@ -466,7 +466,11 @@ Ordered by how much they change a look, not by how easy they are:
    than negative at the same value. Ours is scalar acutance/softness/radius.
 8. **Textures master Format** (Off/65/35/16) that seeds grain, halation and MTF
    together, plus per-subsystem Format. We have per-subsystem gauges.
-9. **Preset families** (Silver Sensitivity, Dye Formation, HD Curves, Full, Neg
+9. **The Film Stock Editor** draws sensitivity and dye curves as 9-point
+   splines per channel. Our **Stock Lab** (3.7.0) is the shape half of it: toe,
+   shoulder and base density per stage. The spectral half needs the 43-band
+   engine.
+10. **Preset families** (Silver Sensitivity, Dye Formation, HD Curves, Full, Neg
    and Print Sensitivity, Neg and Print Dye) and the **Film Stock Editor** with
    9-point spline drawing per channel.
 10. **Film Breath and Gate Weave** — temporal, and explicitly out of scope for a

@@ -125,9 +125,19 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
                              const float layerGamma[3] = nullptr,
                              const float layerDmax[3] = nullptr,
                              const float layerSpeed[3] = nullptr,
-                             float competition = 0.0f) {
+                             float competition = 0.0f,
+                             float negToeScale = 1.0f, float negShoulderScale = 1.0f,
+                             float negDminOffset = 0.0f,
+                             float prtToeScale = 1.0f, float prtShoulderScale = 1.0f,
+                             float prtDminOffset = 0.0f) {
     Calibration c{};
     const Development dev = development(push);
+    // the Stock Lab trims the fitted shape; the print copy keeps the solver and
+    // the render agreeing on what the print stock now is
+    FilmStock ps = s;
+    ps.prtToe = s.prtToe * prtToeScale;
+    ps.prtShoulder = s.prtShoulder * prtShoulderScale;
+    ps.prtDmin = s.prtDmin + prtDminOffset;
 
     double dNeg[3];
     for (int i = 0; i < 3; ++i) {
@@ -139,11 +149,12 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
         const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b)
                          * contrast * dev.gammaScale * trimGamma;
         const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b)
-                            + dev.dminLift + devFog;
+                            + dev.dminLift + devFog + negDminOffset;
         const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b)
                             * dev.dmaxScale * trimDmax;
-        const double toe = (i == 0 ? s.negToe.r : i == 1 ? s.negToe.g : s.negToe.b);
-        const double sh = (i == 0 ? s.negShoulder.r : i == 1 ? s.negShoulder.g : s.negShoulder.b);
+        const double toe = (i == 0 ? s.negToe.r : i == 1 ? s.negToe.g : s.negToe.b) * negToeScale;
+        const double sh = (i == 0 ? s.negShoulder.r : i == 1 ? s.negShoulder.g
+                                                             : s.negShoulder.b) * negShoulderScale;
         dNeg[i] = curveT(x, (double)s.negSpeed, g, dmin, dmax, toe, sh);
     }
 
@@ -156,8 +167,8 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
     dMid[2] = dNeg[0] * mm[2][0] + dNeg[1] * mm[2][1] + dNeg[2] * mm[2][2];
 
     const double target = (double)s.printDensity + densityTrim;
-    c.speed = (float)calibrate_speed(dMid[1], s, target);
-    const double xTarget = x_for_density(target, s, c.speed);
+    c.speed = (float)calibrate_speed(dMid[1], ps, target);
+    const double xTarget = x_for_density(target, ps, c.speed);
     for (int i = 0; i < 3; ++i) c.balance[i] = (float)(xTarget + 3.321928094887362 * dMid[i]);
     c.gain = (float)(0.18 / std::pow(10.0, -target));
     return c;
@@ -208,6 +219,12 @@ struct Params {
     float saturationAware;    // 0 rescales per layer, 1 rescales luminance
     float mtfAcutance, mtfSoftness, mtfRadius;
     float mtfPressure;        // master strength for both MTF stages
+    float negToeScale;        // Stock Lab: shape trims against the datasheet fit
+    float negShoulderScale;
+    float negDminOffset;
+    float prtToeScale;
+    float prtShoulderScale;
+    float prtDminOffset;
     float digitalContrast;    // the digital path's own contrast
     float digitalPivot;
     int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
@@ -270,6 +287,12 @@ inline Params defaultParams() {
     p.saturationAware = 1.0f;
     p.mtfRadius = 1.2f;
     p.mtfPressure = 1.0f;
+    p.negToeScale = 1.0f;
+    p.negShoulderScale = 1.0f;
+    p.negDminOffset = 0.0f;
+    p.prtToeScale = 1.0f;
+    p.prtShoulderScale = 1.0f;
+    p.prtDminOffset = 0.0f;
     p.digitalContrast = 1.0f;
     p.digitalPivot = 0.18f;
     p.highlightSoftness = 0.35f;
@@ -487,7 +510,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     const float gammaScale = 1.0f + 0.15f * p.push;
     const float dmaxScale = 1.0f + 0.05f * p.push;
-    const float dminLift = 0.02f * p.push + p.devFog;
+    const float dminLift = 0.02f * p.push + p.devFog + p.negDminOffset;
 
     float d[3];
     for (int i = 0; i < 3; ++i) {
@@ -502,7 +525,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
                          ng[i] * p.contrast * gammaScale * p.layerGamma[i],
                          ndn[i] + dminLift,
                          ndx[i] * dmaxScale * p.layerDmax[i],
-                         nt[i], ns[i]);
+                         nt[i] * p.negToeScale, ns[i] * p.negShoulderScale);
         }
     }
 
@@ -593,8 +616,9 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     for (int i = 0; i < 3; ++i) {
         const float lights = lights3[i] + spill;
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
-        const float dminEff = s.prtDmin + p.screenBase;
-        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
+        const float dminEff = s.prtDmin + p.screenBase + p.prtDminOffset;
+        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax,
+                      s.prtToe * p.prtToeScale, s.prtShoulder * p.prtShoulderScale);
     }
 
     // retained silver in the print, before grain: it replaces dye with a

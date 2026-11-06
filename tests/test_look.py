@@ -92,6 +92,21 @@ class TestLookDocument(unittest.TestCase):
             look_mod.validate(look)
         self.assertIn("input must be one of", str(ctx.exception))
 
+    def test_stock_lab_trims_travel_in_the_look(self):
+        look = look_mod.from_stock("portra400")
+        look["stages"]["negative"]["toe_scale"] = 1.6
+        look["stages"]["print"]["base_density"] = 0.02
+        kw = look_mod.chain_kwargs(look)
+        self.assertEqual(kw["neg_toe_scale"], 1.6)
+        self.assertAlmostEqual(kw["prt_dmin_offset"], 0.02)
+        # a look written before the Stock Lab fields existed still loads
+        del look["stages"]["negative"]["toe_scale"]
+        self.assertEqual(look_mod.chain_kwargs(look)["neg_toe_scale"], 1.0)
+        look["stages"]["print"]["shoulder_scale"] = 9
+        with self.assertRaises(ValueError) as ctx:
+            look_mod.validate(look)
+        self.assertIn("stages.print.shoulder_scale", str(ctx.exception))
+
     def test_printer_power_travels_in_the_print_stage(self):
         look = look_mod.from_stock("portra400")
         look["stages"]["print"]["power"] = 0.6

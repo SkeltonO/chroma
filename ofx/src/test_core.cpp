@@ -37,6 +37,7 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 17 print bleach
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 18 input condition
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 19 digital look
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 20 stock lab
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -77,6 +78,14 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
             break;
         case 11:
             p.processingMode = 2;
+            break;
+        case 20:
+            p.negToeScale = 1.8f;
+            p.negShoulderScale = 1.4f;
+            p.negDminOffset = 0.04f;
+            p.prtToeScale = 1.3f;
+            p.prtShoulderScale = 0.7f;
+            p.prtDminOffset = 0.03f;
             break;
         case 19:
             p.processingMode = 3;
@@ -155,7 +164,9 @@ int main() {
 
             const filmlab::Calibration cal = filmlab::calibrate(
                 st, p.contrast, p.push, p.devFog, p.printDensityTrim,
-                p.layerGamma, p.layerDmax, p.layerSpeed);
+                p.layerGamma, p.layerDmax, p.layerSpeed, p.developerCompetition,
+                p.negToeScale, p.negShoulderScale, p.negDminOffset,
+                p.prtToeScale, p.prtShoulderScale, p.prtDminOffset);
 
             for (int i = 0; i < nProbes; ++i) {
                 float lin[3];

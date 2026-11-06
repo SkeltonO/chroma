@@ -200,6 +200,7 @@ to their defaults.
 | **Quick Processing** | Interlayer coupling, developer competition, printer power, printer points R/G/B, calibration R/G/B, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
 | **Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
 | **Input / Output** | Input transfer (sRGB, scene-linear, ACEScct, DaVinci Intermediate), processing mode (including Digital Look), camera filter, test pattern |
+| **Stock Lab** | Toe and shoulder softness and base density, per stage: shape the fitted stock |
 | **Digital Look** | Digital contrast and its pivot — the digital path's own curve |
 | **Film Development** | Exposure, push/pull, bleach, retained silver R/G/B |
 | **Print** | Print contrast, printer lights R/G/B, print bleach bypass |

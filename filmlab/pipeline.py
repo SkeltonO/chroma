@@ -382,7 +382,9 @@ def bleach_bypass(d_neg, amount, bias=(1.0, 1.0, 1.0)):
 
 def _calibrate(stock, contrast, push=0.0, dev_fog=0.0, density_trim=0.0,
                layer_gamma=(1.0, 1.0, 1.0), layer_dmax=(1.0, 1.0, 1.0),
-               layer_speed=(0.0, 0.0, 0.0)):
+               layer_speed=(0.0, 0.0, 0.0),
+               neg_toe_scale=1.0, neg_shoulder_scale=1.0, neg_dmin_offset=0.0,
+               prt_toe_scale=1.0, prt_shoulder_scale=1.0, prt_dmin_offset=0.0):
     """Solve the print so mid-grey lands on the stock's print density.
 
     Returns (neg, prt, speed, gain, balance). `balance` is the per-channel
@@ -391,14 +393,23 @@ def _calibrate(stock, contrast, push=0.0, dev_fog=0.0, density_trim=0.0,
     `print_balance` is applied by the caller on top.
     """
     base = developed_negative(neg_vectors(stock), push)
+    # The Stock Lab trims the fitted curve's shape: toe and shoulder softness
+    # scale, and the base density moves, per stage. Scales of 1 and offsets of 0
+    # are the datasheet fit, untouched.
     neg = {
         **base,
         "gamma": base["gamma"] * contrast * np.asarray(layer_gamma, dtype=np.float64),
         "dmax": base["dmax"] * np.asarray(layer_dmax, dtype=np.float64),
+        "toe": base["toe"] * float(neg_toe_scale),
+        "shoulder": base["shoulder"] * float(neg_shoulder_scale),
+        "dmin": base["dmin"] + dev_fog + float(neg_dmin_offset),
     }
-    if dev_fog:
-        neg = {**neg, "dmin": neg["dmin"] + dev_fog}
-    prt = stock["prt"]
+    prt = {
+        **stock["prt"],
+        "toe": np.asarray(stock["prt"]["toe"], dtype=np.float64) * float(prt_toe_scale),
+        "shoulder": np.asarray(stock["prt"]["shoulder"], dtype=np.float64) * float(prt_shoulder_scale),
+        "dmin": np.asarray(stock["prt"]["dmin"], dtype=np.float64) + float(prt_dmin_offset),
+    }
     target = float(stock["print_density"]) + density_trim
 
     # the printer nulls the film's own layer imbalance as well as the dye
@@ -514,6 +525,12 @@ def chain(
     layer_speed=(0.0, 0.0, 0.0),
     layer_gamma=(1.0, 1.0, 1.0),
     layer_dmax=(1.0, 1.0, 1.0),
+    neg_toe_scale=1.0,
+    neg_shoulder_scale=1.0,
+    neg_dmin_offset=0.0,
+    prt_toe_scale=1.0,
+    prt_shoulder_scale=1.0,
+    prt_dmin_offset=0.0,
     print_density_trim=0.0,
     printer_points=None,
     printer_cal=None,
@@ -610,6 +627,11 @@ def chain(
     layer_speed    per-layer exposure trim in stops, R/G/B
     layer_gamma    per-layer contrast multiplier
     layer_dmax     per-layer density ceiling multiplier
+    neg_toe_scale, neg_shoulder_scale, neg_dmin_offset
+                   Stock Lab: how soft the negative's toe and shoulder roll, and
+                   where its base density sits, against the fitted datasheet
+    prt_toe_scale, prt_shoulder_scale, prt_dmin_offset
+                   the same three for the print stock
     print_density_trim  shifts the aim print density, exposing the print up/down
     printer_points lab printer points per channel, 25 = neutral, 1 point = 1/12 stop
     printer_cal    calibration offsets riding on top, same units and convention
@@ -784,6 +806,8 @@ def chain(
     neg, prt, speed, gain, balance = _calibrate(
         stock, contrast, push, dev_fog, print_density_trim,
         layer_gamma, layer_dmax, layer_speed,
+        neg_toe_scale, neg_shoulder_scale, neg_dmin_offset,
+        prt_toe_scale, prt_shoulder_scale, prt_dmin_offset,
     )
 
     if processing_mode == 2:

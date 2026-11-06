@@ -140,6 +140,12 @@ class TestEveryControlMovesThePicture(unittest.TestCase):
         ("highlight softness", dict(highlight_softness=0.0), dict(highlight_softness=0.6)),
         ("look amount", dict(amount=1.0), dict(amount=0.5)),
         ("print bleach", dict(prt_bleach=0.0), dict(prt_bleach=0.7)),
+        ("stock lab neg toe", dict(neg_toe_scale=1.0), dict(neg_toe_scale=2.0)),
+        ("stock lab neg shoulder", dict(neg_shoulder_scale=1.0), dict(neg_shoulder_scale=2.0)),
+        ("stock lab neg base", dict(neg_dmin_offset=0.0), dict(neg_dmin_offset=0.08)),
+        ("stock lab print toe", dict(prt_toe_scale=1.0), dict(prt_toe_scale=2.0)),
+        ("stock lab print shoulder", dict(prt_shoulder_scale=1.0), dict(prt_shoulder_scale=2.0)),
+        ("stock lab print base", dict(prt_dmin_offset=0.0), dict(prt_dmin_offset=0.08)),
         ("print grain", dict(texture_sync=False, prt_grain_amount=0.0),
          dict(texture_sync=False, prt_grain_amount=0.5)),
         ("print halation", dict(texture_sync=False, prt_halation_amount=0.0),
@@ -275,6 +281,18 @@ class TestDocumentedDirections(unittest.TestCase):
                              halation_amount=0, grain_amount=0,
                              mtf_acutance=0.0, mtf_softness=0.0)
         self.assertLess(float(np.abs(out - img).max()), 1e-9)
+
+    def test_stock_lab_base_density_raises_the_floor(self):
+        """A higher negative base prints from a denser floor, which lifts the
+        blacks - the control a stock designer reaches for first."""
+        base = _render()
+        raised = _render(neg_dmin_offset=0.1)
+        self.assertGreater(float(_luma(raised).min()), float(_luma(base).min()))
+
+    def test_stock_lab_print_base_prints_darker(self):
+        base = _render()
+        denser = _render(prt_dmin_offset=0.08)
+        self.assertLess(_mean(denser), _mean(base))
 
     def test_digital_path_is_the_light_itself(self):
         """No negative, no print, no textures: with the finishing controls at

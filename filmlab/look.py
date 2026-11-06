@@ -86,9 +86,11 @@ def from_stock(stock_name, name=None):
         "name": name or stock["label"],
         "stock": pair,
         "stages": {
-            "negative": {"enabled": True, "exposure": 0.0, "push": 0.0},
+            "negative": {"enabled": True, "exposure": 0.0, "push": 0.0,
+                         "toe_scale": 1.0, "shoulder_scale": 1.0, "base_density": 0.0},
             "print": {"enabled": True, "contrast": 1.0,
-                      "printer": [0.0, 0.0, 0.0], "power": 0.0, "bleach": 0.0},
+                      "printer": [0.0, 0.0, 0.0], "power": 0.0, "bleach": 0.0,
+                      "toe_scale": 1.0, "shoulder_scale": 1.0, "base_density": 0.0},
         },
         "textures": {
             "sync": True,
@@ -130,6 +132,14 @@ def _upgrade(look):
     out["format"] = FORMAT
     out["textures"] = {"sync": True, "negative": neg, "print": prt}
     return out
+
+
+def _check_lab(stage, where):
+    """Stock Lab shape trims, all optional so a look written before them loads."""
+    for key, lo, hi in (("toe_scale", 0.2, 3.0), ("shoulder_scale", 0.2, 3.0),
+                        ("base_density", -0.1, 0.2)):
+        if key in stage and not _num(stage[key], lo, hi):
+            raise ValueError(f"{where}.{key} must be between {lo} and {hi}")
 
 
 def _check_halation(hal, where):
@@ -195,6 +205,7 @@ def validate(look):
         raise ValueError("stages.negative.exposure must be between -8 and 8 stops")
     if not _num(neg.get("push"), -4, 4):
         raise ValueError("stages.negative.push must be between -4 and 4 stops")
+    _check_lab(neg, "stages.negative")
 
     prt = stages["print"]
     if not _num(prt.get("contrast"), 0.2, 3.0):
@@ -207,6 +218,7 @@ def validate(look):
         raise ValueError("stages.print.power must be between -2 and 2 stops")
     if "bleach" in prt and not _num(prt["bleach"], 0, 1):
         raise ValueError("stages.print.bleach must be between 0 and 1")
+    _check_lab(prt, "stages.print")
 
     textures = look.get("textures")
     if not isinstance(textures, dict):
@@ -243,6 +255,12 @@ def chain_kwargs(look):
         "exposure": float(neg["exposure"]) if neg["enabled"] else 0.0,
         "contrast": float(prt["contrast"]) if prt["enabled"] else 1.0,
         "push": float(neg["push"]) if neg["enabled"] else 0.0,
+        "neg_toe_scale": float(neg.get("toe_scale", 1.0)) if neg["enabled"] else 1.0,
+        "neg_shoulder_scale": float(neg.get("shoulder_scale", 1.0)) if neg["enabled"] else 1.0,
+        "neg_dmin_offset": float(neg.get("base_density", 0.0)) if neg["enabled"] else 0.0,
+        "prt_toe_scale": float(prt.get("toe_scale", 1.0)) if prt["enabled"] else 1.0,
+        "prt_shoulder_scale": float(prt.get("shoulder_scale", 1.0)) if prt["enabled"] else 1.0,
+        "prt_dmin_offset": float(prt.get("base_density", 0.0)) if prt["enabled"] else 0.0,
         "printer": tuple(prt["printer"]) if prt["enabled"] else (0.0, 0.0, 0.0),
         "printer_power": (float(prt.get("power", 0.0)) if prt["enabled"] else 0.0),
         "prt_bleach": float(prt.get("bleach", 0.0)) if prt["enabled"] else 0.0,

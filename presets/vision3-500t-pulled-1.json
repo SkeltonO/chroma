@@ -9,7 +9,10 @@
     "negative": {
       "enabled": true,
       "exposure": 0.0,
-      "push": -1.0
+      "push": -1.0,
+      "toe_scale": 1.0,
+      "shoulder_scale": 1.0,
+      "base_density": 0.0
     },
     "print": {
       "enabled": true,
@@ -20,7 +23,10 @@
         0.0
       ],
       "power": 0.0,
-      "bleach": 0.0
+      "bleach": 0.0,
+      "toe_scale": 1.0,
+      "shoulder_scale": 1.0,
+      "base_density": 0.0
     }
   },
   "textures": {
