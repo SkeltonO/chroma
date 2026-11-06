@@ -24,7 +24,7 @@ rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 
 echo "compiling $BIN"
-$CC -std=c++17 -O2 -fPIC -bundle \
+$CC -std=c++17 -O2 -fPIC -bundle -arch arm64 -arch x86_64 \
     -I ofx/include -I ofx/src \
     -o "$BIN" \
     ofx/src/filmlab_ofx.cpp
