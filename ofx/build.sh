@@ -1,0 +1,57 @@
+#!/bin/sh
+# Build the FilmLab OFX bundle.
+#
+# Output: build/ofx/FilmLab.ofx.bundle
+# Install: copy it into /Library/OFX/Plugins/ (or ~/Library/OFX/Plugins/) and
+# restart Resolve.
+#
+# Needs only the C++ compiler that ships with the Xcode command line tools.
+# Nothing here downloads anything at build time.
+
+set -e
+cd "$(dirname "$0")/.."
+
+CC="${CXX:-clang++}"
+OUT="build/ofx"
+BUNDLE="$OUT/FilmLab.ofx.bundle"
+BIN="$BUNDLE/Contents/MacOS/FilmLab.ofx"
+
+# the stock table is generated from filmlab/stocks.py so the two plugins can
+# never disagree about what a stock is
+python3 tools/gen_stocks.py
+
+rm -rf "$BUNDLE"
+mkdir -p "$BUNDLE/Contents/MacOS"
+
+echo "compiling $BIN"
+$CC -std=c++17 -O2 -fPIC -dynamiclib \
+    -I ofx/include -I ofx/src \
+    -install_name "@rpath/FilmLab.ofx" \
+    -o "$BIN" \
+    ofx/src/filmlab_ofx.cpp
+
+cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>            <string>FilmLab.ofx</string>
+    <key>CFBundleIdentifier</key>            <string>com.filmlab.ofx</string>
+    <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
+    <key>CFBundleName</key>                  <string>FilmLab</string>
+    <key>CFBundlePackageType</key>           <string>BNDL</string>
+    <key>CFBundleShortVersionString</key>    <string>1.0</string>
+    <key>CFBundleVersion</key>               <string>1.0</string>
+    <key>CFBundleSignature</key>             <string>????</string>
+    <key>NSPrincipalClass</key>              <string></string>
+</dict>
+</plist>
+PLIST
+
+# smoke test: does the bundle export the OFX entry points and describe itself
+$CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
+"$OUT/test_load" "$BIN"
+
+echo
+echo "built $BUNDLE"
+echo "install with:  sudo cp -R $BUNDLE /Library/OFX/Plugins/"

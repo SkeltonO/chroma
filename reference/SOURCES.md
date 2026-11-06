@@ -37,6 +37,41 @@ before any colour work: the print stage is being asked for a different density
 range. It is stored as `print_density` and it is a measured value, not a taste
 knob.
 
+## What is now measured rather than modelled
+
+Four stills stocks have their negative curve fitted directly to the sheet:
+
+| Stock | Layer | Density RMSE |
+| --- | --- | --- |
+| Portra 400 | green (reference) | 0.0020 |
+| Portra 160 | green | 0.0028 |
+| Ektar 100 | green | 0.0023 |
+| Gold 200 | green | 0.0050 |
+
+Three thousandths of a density unit, solved by Levenberg-Marquardt against the
+plotted curve. The layer speed offsets in `speed_balance` are measured from
+where each layer's normalised curve crosses 55% of its density range, not
+guessed.
+
+The per-layer curves are fitted too, and the code supports them end to end, but
+the shipped stocks use one shared curve plus measured layer speeds. Baking three
+different negative curves into a model whose print stage is a single curve
+produces a 0.03 crossover cast in shadows — the print cannot compensate for a
+difference the negative introduces. Per-layer negatives need per-layer print
+curves before they are worth turning on.
+
+## Curve extraction
+
+`filmlab/specdig.py` reads the characteristic curves straight out of the PDF:
+it finds the plot frame, calibrates both axes from the tick marks, and takes the
+three monotone polylines as B, G and R. Calibration is cross-checked against the
+frame corners and refused if it does not land.
+
+This works on the 2025 Kodak sheets (E-4050, E-4046) because those draw the
+curves as vector paths. The Vision3 and 2383 revisions draw them as raster
+images, so those stocks use a documented third-party digitisation (in
+`curves/`, gitignored) until an image tracer exists.
+
 ## Not yet extracted
 
 The characteristic *curves* are vector paths inside the PDFs, not text. The

@@ -30,11 +30,21 @@ TEMPLATE = Template(
 
 #define MONO $mono
 
-#define NEG_GAMMA   ${neg_gamma}f
-#define NEG_DMIN    ${neg_dmin}f
-#define NEG_DMAX    ${neg_dmax}f
-#define NEG_TOE     ${neg_toe}f
-#define NEG_SHOULDER ${neg_shoulder}f
+#define NEG_GAMMA_R ${ngr}f
+#define NEG_GAMMA_G ${ngg}f
+#define NEG_GAMMA_B ${ngb}f
+#define NEG_DMIN_R  ${ndr}f
+#define NEG_DMIN_G  ${ndg}f
+#define NEG_DMIN_B  ${ndb}f
+#define NEG_DMAX_R  ${nxr}f
+#define NEG_DMAX_G  ${nxg}f
+#define NEG_DMAX_B  ${nxb}f
+#define NEG_TOE_R   ${ntr}f
+#define NEG_TOE_G   ${ntg}f
+#define NEG_TOE_B   ${ntb}f
+#define NEG_SH_R    ${nsr}f
+#define NEG_SH_G    ${nsg}f
+#define NEG_SH_B    ${nsb}f
 #define NEG_SPEED   ${neg_speed}f
 #define NEG_SB_R    ${sb0}f
 #define NEG_SB_G    ${sb1}f
@@ -126,9 +136,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     x.z = _log2f(lin.z / 0.18f) + NEG_SB_B;
 
     float3 d;
-    d.x = hd(x.x, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
-    d.y = hd(x.y, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
-    d.z = hd(x.z, NEG_SPEED, NEG_GAMMA, NEG_DMIN, NEG_DMAX, NEG_TOE, NEG_SHOULDER);
+    d.x = hd(x.x, NEG_SPEED, NEG_GAMMA_R, NEG_DMIN_R, NEG_DMAX_R, NEG_TOE_R, NEG_SH_R);
+    d.y = hd(x.y, NEG_SPEED, NEG_GAMMA_G, NEG_DMIN_G, NEG_DMAX_G, NEG_TOE_G, NEG_SH_G);
+    d.z = hd(x.z, NEG_SPEED, NEG_GAMMA_B, NEG_DMIN_B, NEG_DMAX_B, NEG_TOE_B, NEG_SH_B);
 
     float i00 = 1.0f + (M00 - 1.0f) * SATURATION, i01 = M01 * SATURATION, i02 = M02 * SATURATION;
     float i10 = M10 * SATURATION, i11 = 1.0f + (M11 - 1.0f) * SATURATION, i12 = M12 * SATURATION;
@@ -143,9 +153,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         float n1 = (hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f) * NOISE_SCALE;
         float n2 = (hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f) * NOISE_SCALE;
         float nc = (hash2(p_X + 49979687, p_Y + 67867967, SEED) - 0.5f) * NOISE_SCALE;
-        float t0 = _fminf(_fmaxf((d0 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
-        float t1 = _fminf(_fmaxf((d1 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
-        float t2 = _fminf(_fmaxf((d2 - NEG_DMIN) / (NEG_DMAX - NEG_DMIN), 0.0f), 1.0f);
+        float t0 = _fminf(_fmaxf((d0 - NEG_DMIN_R) / (NEG_DMAX_R - NEG_DMIN_R), 0.0f), 1.0f);
+        float t1 = _fminf(_fmaxf((d1 - NEG_DMIN_G) / (NEG_DMAX_G - NEG_DMIN_G), 0.0f), 1.0f);
+        float t2 = _fminf(_fmaxf((d2 - NEG_DMIN_B) / (NEG_DMAX_B - NEG_DMIN_B), 0.0f), 1.0f);
         d0 = d0 + GRAIN * (0.06f * 4.0f * t0 * (1.0f - t0)) * (0.65f * nc + 0.35f * n0);
         d1 = d1 + GRAIN * (0.06f * 4.0f * t1 * (1.0f - t1)) * (0.65f * nc + 0.35f * n1);
         d2 = d2 + GRAIN * (0.06f * 4.0f * t2 * (1.0f - t2)) * (0.65f * nc + 0.35f * n2);
@@ -181,12 +191,12 @@ def build(stock_name):
     return TEMPLATE.substitute(
         label=stock["label"],
         mono="1" if stock.get("monochrome") else "0",
-        neg_gamma=f"{neg['gamma']:.7f}",
-        neg_dmin=f"{neg['dmin']:.7f}",
-        neg_dmax=f"{neg['dmax']:.7f}",
-        neg_toe=f"{neg['toe']:.7f}",
-        neg_shoulder=f"{neg['shoulder']:.7f}",
         neg_speed=f"{neg['speed']:.7f}",
+        ngr=f"{neg['gamma'][0]:.7f}", ngg=f"{neg['gamma'][1]:.7f}", ngb=f"{neg['gamma'][2]:.7f}",
+        ndr=f"{neg['dmin'][0]:.7f}", ndg=f"{neg['dmin'][1]:.7f}", ndb=f"{neg['dmin'][2]:.7f}",
+        nxr=f"{neg['dmax'][0]:.7f}", nxg=f"{neg['dmax'][1]:.7f}", nxb=f"{neg['dmax'][2]:.7f}",
+        ntr=f"{neg['toe'][0]:.7f}", ntg=f"{neg['toe'][1]:.7f}", ntb=f"{neg['toe'][2]:.7f}",
+        nsr=f"{neg['shoulder'][0]:.7f}", nsg=f"{neg['shoulder'][1]:.7f}", nsb=f"{neg['shoulder'][2]:.7f}",
         sb0=f"{sb[0]:.7f}",
         sb1=f"{sb[1]:.7f}",
         sb2=f"{sb[2]:.7f}",

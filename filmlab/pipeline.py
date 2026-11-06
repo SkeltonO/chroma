@@ -84,6 +84,27 @@ def _grain(h, w, amount, size, cols, rng):
 
 # ---------------------------------------------------------------- calibration
 
+def _bcast(v):
+    """A scalar or a 3-tuple, as an array of three layer values."""
+    a = np.asarray(v, dtype=np.float64)
+    return np.full(3, float(a)) if a.ndim == 0 else a
+
+
+def neg_vectors(stock):
+    """The negative curve with every parameter spread over the three layers.
+
+    Real film layers do not share a curve: the blue layer reaches a higher
+    density than the red one and each has its own base density. Allowing a
+    per-layer value is what lets the model match a measured datasheet instead
+    of averaging three curves into a compromise.
+    """
+    neg = stock["neg"]
+    out = {k: _bcast(neg[k]) for k in ("gamma", "dmin", "dmax", "toe", "shoulder")}
+    speed = np.asarray(neg["speed"], dtype=np.float64).ravel()
+    out["speed"] = float(speed[0])
+    return out
+
+
 def crosstalk_matrix(stock, saturation=1.0):
     """Row-normalised dye crosstalk.
 
@@ -126,7 +147,8 @@ def _calibrate(stock, contrast):
     land at three different densities and a neutral goes coloured. Creative
     `print_balance` is applied by the caller on top.
     """
-    neg = {**stock["neg"], "gamma": stock["neg"]["gamma"] * contrast}
+    base = neg_vectors(stock)
+    neg = {**base, "gamma": base["gamma"] * contrast}
     prt = stock["prt"]
     target = float(stock["print_density"])
 
@@ -205,7 +227,8 @@ def chain(
     h, w = d_neg.shape[:2]
     rng = np.random.default_rng(seed)
     n = _grain(h, w, grain_amount, grain_size, 3, rng)
-    t = np.clip((d_neg - neg["dmin"]) / max(neg["dmax"] - neg["dmin"], 1e-6), 0, 1)
+    span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
+    t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
     d_neg = d_neg + n * (0.06 * 4.0 * t * (1.0 - t))
 
     x_print = (

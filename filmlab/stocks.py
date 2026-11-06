@@ -40,43 +40,55 @@ STILLS = {
     # --- colour negative ---
     "portra400": dict(
         label="Kodak Portra 400",
-        neg=_neg(gamma=0.17, dmax=2.45),
+        neg=_neg(
+            gamma=0.1688, dmin=0.651, dmax=3.937, toe=0.068, shoulder=0.523,
+            speed=-8.100,  # fitted to E-4050
+        ),
         prt=_prt(),
         print_density=0.82,  # E-4050: grey card reads 0.77-0.87
         crosstalk=DYE,
         halation=0.35,
         grain=0.22,
-        speed_balance=(0.02, 0.00, 0.06),
+        speed_balance=(-0.2630, 0.0, +0.0930),  # measured layer speeds
     ),
     "portra160": dict(
         label="Kodak Portra 160",
-        neg=_neg(gamma=0.185, dmax=2.50),
+        neg=_neg(
+            gamma=0.1649, dmin=0.618, dmax=2.706, toe=0.060, shoulder=0.200,
+            speed=-7.900,  # fitted to E-4051
+        ),
         prt=_prt(),
         print_density=0.82,  # E-4051 carries the same grey-card aim
         crosstalk=[[1.00, 0.05, 0.02], [0.04, 1.00, 0.04], [0.02, 0.05, 1.00]],
         halation=0.28,
         grain=0.13,
-        speed_balance=(0.02, 0.00, 0.05),
+        speed_balance=(+0.1730, 0.0, -0.0910),  # measured layer speeds
     ),
     "ektar100": dict(
         label="Kodak Ektar 100",
-        neg=_neg(gamma=0.21, dmax=2.70),
+        neg=_neg(
+            gamma=0.2018, dmin=0.635, dmax=3.429, toe=0.096, shoulder=1.000,
+            speed=-7.500,  # fitted to E-4046
+        ),
         prt=_prt(),
         print_density=0.80,
         crosstalk=[[1.00, 0.07, 0.03], [0.05, 1.00, 0.05], [0.03, 0.08, 1.00]],
         halation=0.30,
         grain=0.10,
-        speed_balance=(0.00, 0.00, 0.10),
+        speed_balance=(-0.0020, 0.0, -0.0770),  # measured layer speeds
     ),
     "gold200": dict(
         label="Kodak Gold 200",
-        neg=_neg(gamma=0.19, dmax=2.55),
+        neg=_neg(
+            gamma=0.1774, dmin=0.646, dmax=2.341, toe=0.129, shoulder=0.205,
+            speed=-7.820,  # fitted to E-7022
+        ),
         prt=_prt(),
         print_density=0.82,
         crosstalk=[[1.00, 0.08, 0.03], [0.06, 1.00, 0.06], [0.04, 0.09, 1.00]],
         halation=0.38,
         grain=0.20,
-        speed_balance=(0.03, 0.00, 0.10),
+        speed_balance=(-0.1860, 0.0, -0.1920),  # measured layer speeds
     ),
     "pro400h": dict(
         label="Fuji Pro 400H",

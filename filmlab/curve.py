@@ -15,15 +15,19 @@ LOG2_10 = 3.321928094887362
 
 
 def _softmin(a, b, t):
-    if t <= 0:
-        return np.minimum(a, b)
-    return -t * np.logaddexp(-a / t, -b / t)
+    """Smooth minimum. `t` may be a scalar or a per-layer array."""
+    t = np.asarray(t, dtype=np.float64)
+    safe = np.where(t > 0, t, 1.0)
+    soft = -safe * np.logaddexp(-a / safe, -b / safe)
+    return np.where(t > 0, soft, np.minimum(a, b))
 
 
 def _softmax(a, b, t):
-    if t <= 0:
-        return np.maximum(a, b)
-    return t * np.logaddexp(a / t, b / t)
+    """Smooth maximum. `t` may be a scalar or a per-layer array."""
+    t = np.asarray(t, dtype=np.float64)
+    safe = np.where(t > 0, t, 1.0)
+    soft = safe * np.logaddexp(a / safe, b / safe)
+    return np.where(t > 0, soft, np.maximum(a, b))
 
 
 def curve(x, *, speed, gamma, dmin, dmax, toe, shoulder):

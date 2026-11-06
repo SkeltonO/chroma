@@ -23,6 +23,36 @@ Generated files are:
 - no `#include`, no external symbols beyond Resolve's documented maths builtins
 - regenerable: `python3 -c "from filmlab import dctl, stocks; [dctl.write(n, f'build/dctl/{n}.dctl') for n in stocks.STOCKS]"`
 
+## The OFX plugin
+
+The OFX build is native code, so the argument is different from the DCTL and
+worth stating plainly rather than implying.
+
+What it does: reads two image buffers the host hands it, writes one, and calls
+the host only through the OFX suites (`OfxPropertySuite`, `OfxImageEffectSuite`,
+`OfxParameterSuite`). There is no `dlopen`, no `dlsym` at runtime, no socket, no
+`fopen`, no `system`, no environment access, and no thread that outlives the
+render call.
+
+What that means in practice:
+
+- It cannot read a file you did not give it, because it never opens one.
+- It cannot phone home, because there is no network call in the source.
+- It cannot persist anything between sessions, because it keeps no state.
+- The only input it trusts is the host: image pointers, row strides, bounds and
+  parameter values. Bounds are used to index, and the render window is clamped
+  by the host before it reaches the plugin.
+
+Residual risk, stated honestly: it is a native shared library loaded into
+Resolve's process, so a memory-safety bug in it is a crash or worse. That is why
+the maths is in a header with no allocation, why every buffer is a
+`std::vector` sized from the render window, and why C++ exceptions are caught
+before they can cross the C boundary back into the host.
+
+Builds are reproducible: `./ofx/build.sh` compiles `ofx/src/` with the system
+compiler and vendors nothing but the OFX headers, which are BSD-3 and checked
+in under `ofx/include/`.
+
 ## The Python tooling
 
 `filmlab/` is stdlib plus numpy. No other runtime dependency.

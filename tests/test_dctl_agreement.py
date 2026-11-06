@@ -20,17 +20,26 @@ def _constants(text):
     return {k: float(v) for k, v in _DEFINE.findall(text)}
 
 
+def _vec(c, prefix):
+    """The per-layer triple the codegen emits, e.g. NEG_GAMMA_R/G/B."""
+    return np.array([c[f"{prefix}_R"], c[f"{prefix}_G"], c[f"{prefix}_B"]])
+
+
 def _mono(text):
     m = re.search(r"^#define MONO (\d)$", text, re.M)
     return m is not None and m.group(1) == "1"
 
 
 def _softmin(a, b, t):
-    return -t * np.logaddexp(-a / t, -b / t) if t > 0 else np.minimum(a, b)
+    t = np.asarray(t, dtype=np.float64)
+    safe = np.where(t > 0, t, 1.0)
+    return np.where(t > 0, -safe * np.logaddexp(-a / safe, -b / safe), np.minimum(a, b))
 
 
 def _softmax(a, b, t):
-    return t * np.logaddexp(a / t, b / t) if t > 0 else np.maximum(a, b)
+    t = np.asarray(t, dtype=np.float64)
+    safe = np.where(t > 0, t, 1.0)
+    return np.where(t > 0, safe * np.logaddexp(a / safe, b / safe), np.maximum(a, b))
 
 
 def _hd(x, speed, gamma, dmin, dmax, toe, shoulder):
@@ -49,8 +58,8 @@ def shade(text, rgb_linear):
         lin = np.repeat(y[..., None], 3, axis=-1)
 
     x = np.log2(lin / 0.18) + np.array([c["NEG_SB_R"], c["NEG_SB_G"], c["NEG_SB_B"]])
-    d = _hd(x, c["NEG_SPEED"], c["NEG_GAMMA"], c["NEG_DMIN"], c["NEG_DMAX"],
-            c["NEG_TOE"], c["NEG_SHOULDER"])
+    d = _hd(x, c["NEG_SPEED"], _vec(c, "NEG_GAMMA"), _vec(c, "NEG_DMIN"),
+            _vec(c, "NEG_DMAX"), _vec(c, "NEG_TOE"), _vec(c, "NEG_SH"))
 
     m = np.array([
         [c["M00"], c["M01"], c["M02"]],
@@ -110,8 +119,8 @@ class TestShaderMatchesEngine(unittest.TestCase):
             c = _constants(text)
             x = np.log2(np.maximum(probes, 1e-8) / 0.18) + np.array(
                 [c["NEG_SB_R"], c["NEG_SB_G"], c["NEG_SB_B"]])
-            d = _hd(x, c["NEG_SPEED"], c["NEG_GAMMA"], c["NEG_DMIN"], c["NEG_DMAX"],
-                    c["NEG_TOE"], c["NEG_SHOULDER"]) @ m.T
+            d = _hd(x, c["NEG_SPEED"], _vec(c, "NEG_GAMMA"), _vec(c, "NEG_DMIN"),
+                    _vec(c, "NEG_DMAX"), _vec(c, "NEG_TOE"), _vec(c, "NEG_SH")) @ m.T
             xp = -3.321928094887362 * d + np.array([c["PB0"], c["PB1"], c["PB2"]])
             dp = _hd(xp, c["PRT_SPEED"], c["PRT_GAMMA"], c["PRT_DMIN"], c["PRT_DMAX"],
                      c["PRT_TOE"], c["PRT_SHOULDER"])

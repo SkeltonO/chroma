@@ -15,6 +15,7 @@ import json
 import numpy as np
 
 from . import lut as lut_mod
+from . import curve as C
 from . import pipeline
 
 # ---------------------------------------------------------------- optimiser
@@ -314,3 +315,193 @@ def load(path):
         d = json.load(f)
     d.pop("_fit", None)
     return d
+
+
+# ---------------------------------------------------------------- datasheet curves
+
+CHANNELS = ("red", "green", "blue")
+
+# parameter order: gamma, dmin, dmax, toe, shoulder, speed
+NEG_LO = np.array([0.04, -0.10, 1.00, 0.00, 0.00, -14.0])
+NEG_HI = np.array([0.90, 1.20, 5.00, 1.00, 1.00, 2.0])
+
+
+def read_curve_csv(path):
+    """(log exposure, density) arrays from a sensitometric CSV."""
+    xs, ys = [], []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            a, b = line.split(",")[:2]
+            xs.append(float(a))
+            ys.append(float(b))
+    return np.array(xs), np.array(ys)
+
+
+def spec_reference(curve_dir, logh_ref, name=None):
+    """Red/green/blue characteristic curves, converted to engine units.
+
+    The sheet plots Status M density against log10 exposure. The engine wants
+    density against stops from 18% grey, so the exposure axis is shifted by the
+    sheet's own Log H Ref and divided by log10(2).
+    """
+    import os
+
+    tone = {}
+    for ch in CHANNELS:
+        path = os.path.join(curve_dir, f"sensitometric-{ch}.csv")
+        logh, dens = read_curve_csv(path)
+        stops = (logh - logh_ref) / np.log10(2.0)
+        order = np.argsort(stops)
+        tone[ch] = (stops[order], dens[order])
+    return {
+        "name": name or os.path.basename(os.path.normpath(curve_dir)),
+        "source": curve_dir,
+        "logh_ref": logh_ref,
+        "tone": tone,
+    }
+
+
+def _neg_from(x):
+    return dict(gamma=x[0], dmin=x[1], dmax=x[2], toe=x[3], shoulder=x[4], speed=x[5])
+
+
+def _pack_neg(per_channel):
+    """Three single-channel fits -> one per-layer neg dict."""
+    keys = ("gamma", "dmin", "dmax", "toe", "shoulder")
+    out = {k: tuple(per_channel[ch][k] for ch in CHANNELS) for k in keys}
+    g = per_channel["green"]["speed"]
+    out["speed"] = float(g)
+    # an engine curve with one speed and a per-layer offset is the same thing
+    # as three curves with three speeds: sb_c = speed_green - speed_c
+    out["_speed_balance"] = tuple(g - per_channel[ch]["speed"] for ch in CHANNELS)
+    return out
+
+
+def fit_negative(ref, stock=None):
+    """Fit all three measured layer curves independently.
+
+    Six bounded parameters per layer, solved by Levenberg-Marquardt with random
+    restarts. The residual is density error in the units the sheet measured,
+    so a 0.003 answer means the modelled curve is within three thousandths of a
+    density unit of the manufacturer's plot.
+    """
+    from . import solver
+
+    per_channel, errors = {}, {}
+    for ch in CHANNELS:
+        x_meas, d_meas = ref["tone"][ch]
+        x0 = np.array([0.18, float(d_meas.min()), float(d_meas.max()), 0.15, 0.20, -5.0])
+
+        # bound the curve by what the sheet measured: an unconstrained dmax is
+        # never reached and the optimiser just walks to the wall
+        lo = NEG_LO.copy()
+        hi = NEG_HI.copy()
+        lo[1], hi[1] = d_meas.min() - 0.25, d_meas.min() + 0.25
+        lo[2], hi[2] = d_meas.max(), d_meas.max() * 1.6
+
+        def residual(p, x_meas=x_meas, d_meas=d_meas):
+            return C.curve(x_meas, **_neg_from(p)) - d_meas
+
+        best, cost = solver.multistart(residual, lo, hi, x0, starts=14, seed=7)
+        per_channel[ch] = _neg_from(best)
+        errors[ch] = float(np.sqrt(cost / x_meas.size))
+
+    packed = _pack_neg(per_channel)
+    return packed, per_channel, errors
+
+
+def report_curve(ref, neg):
+    """Per-layer shape error, in density units, on the measured curve."""
+    from . import pipeline as P
+
+    vec = P.neg_vectors({"neg": {k: v for k, v in neg.items() if not k.startswith("_")}})
+    out = {}
+    for ch in CHANNELS:
+        xs, ds = ref["tone"][ch]
+        idx = CHANNELS.index(ch)
+        one = {k: (float(v[idx]) if np.ndim(v) else float(v)) for k, v in vec.items()}
+        pred = C.curve(xs + neg.get("_speed_balance", (0, 0, 0))[idx], **one)
+        pred = pred - pred.min()
+        out[ch] = round(float(np.sqrt(np.mean((pred - (ds - ds.min())) ** 2))), 4)
+    return out
+
+
+def fit_spec(curve_dir, logh_ref, stock=None):
+    """Datasheet fit: per-layer negative curves plus the measured layer speeds."""
+    ref = spec_reference(curve_dir, logh_ref)
+    neg, per_channel, errors = fit_negative(ref, stock)
+    info = {
+        "layer_rmse": {k: round(v, 4) for k, v in errors.items()},
+        "worst_layer_rmse": round(max(errors.values()), 4),
+        "report": report_curve(ref, neg),
+    }
+    return ref, neg, info
+
+
+def apply_spec(stock, neg):
+    """A stock dict with the measured per-layer curve folded in."""
+    clean = {k: v for k, v in neg.items() if not k.startswith("_")}
+    return {**stock, "neg": clean, "speed_balance": tuple(neg.get("_speed_balance", (0, 0, 0)))}
+
+
+def save_neg(path, neg, extra=None):
+    """Write a per-layer curve as JSON, in the same shape stocks.py uses."""
+    import json
+
+    payload = {k: (list(v) if isinstance(v, tuple) else v) for k, v in neg.items() if not k.startswith("_")}
+    payload["speed_balance"] = list(neg.get("_speed_balance", (0, 0, 0)))
+    if extra:
+        payload["_fit"] = extra
+    with open(path, "w") as f:
+        json.dump(payload, f, indent=2)
+    return path
+
+
+def _crossing(xs, ds, level):
+    for i in range(1, len(ds)):
+        if (ds[i - 1] - level) * (ds[i] - level) <= 0 and ds[i] != ds[i - 1]:
+            t = (level - ds[i - 1]) / (ds[i] - ds[i - 1])
+            return xs[i - 1] + t * (xs[i] - xs[i - 1])
+    return None
+
+
+def fit_spec_shared(curve_dir, logh_ref, stock=None, channel="green", level_fraction=0.55):
+    """Fit one shared curve plus measured per-layer speeds.
+
+    The sheets give three curves, but the print stage in the engine is a single
+    curve plus a dye matrix. Baking three different negative curves into that
+    model produces a 0.03 crossover cast, because nothing downstream can
+    compensate for the difference. So the reference layer's shape is used for
+    all three, and the layers' speed differences — which the model *can*
+    represent, as `speed_balance` — are measured from the sheet rather than
+    guessed.
+
+    Per-layer curves are supported end to end (`fit_negative`); they need
+    per-layer print curves to be worth turning on.
+    """
+    ref = spec_reference(curve_dir, logh_ref)
+    _packed, per_channel, errors = fit_negative(ref, stock)
+
+    crossings = {}
+    for ch in CHANNELS:
+        xs, ds = ref["tone"][ch]
+        lo, hi = float(ds.min()), float(ds.max())
+        crossings[ch] = _crossing(xs, ds, lo + level_fraction * (hi - lo))
+
+    if any(v is None for v in crossings.values()):
+        speeds = (0.0, 0.0, 0.0)
+    else:
+        g = crossings["green"]
+        speeds = (g - crossings["red"], 0.0, g - crossings["blue"])
+
+    shared = dict(per_channel[channel])
+    shared["speed"] = float(per_channel[channel]["speed"])
+    info = {
+        "layer_rmse": {k: round(v, 4) for k, v in errors.items()},
+        "speeds": tuple(round(v, 4) for v in speeds),
+        "crossings": {k: (round(v, 4) if v is not None else None) for k, v in crossings.items()},
+    }
+    return ref, shared, speeds, info

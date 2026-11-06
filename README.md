@@ -113,7 +113,22 @@ fitted to your scans. Changing them is data, not code: every number in
 vector paths inside the PDFs and have not been digitised here yet. `filmlab.fit`
 will overwrite them from a real scan or a reference cube.
 
-## DaVinci Resolve
+## DaVinci Resolve — two builds
+
+Same maths, two delivery mechanisms, because they are good at different things.
+
+| | DCTL | OFX |
+| --- | --- | --- |
+| Runs | GPU, inside Resolve's OFX-free shader path | CPU, native plugin |
+| Halation | **no** — a shader cannot read neighbours | **yes**, computed from the whole frame |
+| Contrast | **no** — see below | **yes**, calibration re-solved per render |
+| Grain | hash noise, matched statistics | hash noise, identical formula |
+| Install | a text file in the DCTL folder | `.ofx.bundle` in `/Library/OFX/Plugins` |
+
+Use the OFX build when you want the actual film chain, halation included. Use
+the DCTL when you want it on the GPU on a machine with no compiler.
+
+### DCTL
 
 `python3 -m filmlab dctl <stock> build/dctl/` writes a DCTL with the stock baked
 in and live sliders for exposure, printer lights, dye saturation, grain and seed.
@@ -134,10 +149,37 @@ the constants baked into the file and checks it against the engine to within
 2e-5 — which is the five-decimal rounding of those constants, about 0.02 of one
 code value in 10-bit.
 
-**Halation in Resolve.** A DCTL cannot read neighbouring pixels, so bleed is a
-node, not a shader: duplicate the plate, subtract 0.55 with a Levels clip,
+**Halation in the DCTL.** A shader cannot read neighbouring pixels, so bleed is
+a node, not a shader: duplicate the plate, subtract 0.55 with a Levels clip,
 blur it 8–12 px, tint it toward red (gain 1.0 / 0.55 / 0.25), add at ~35% under
 the DCTL node. The engine does this exactly; the node is the GPU approximation.
+The OFX build does it properly.
+
+### OFX
+
+```bash
+./ofx/build.sh
+sudo cp -R build/ofx/FilmLab.ofx.bundle /Library/OFX/Plugins/
+```
+
+Then restart Resolve; the effect appears as **FilmLab** under the OpenFX
+filter category. It carries every stock in one menu and exposes Exposure,
+Contrast, Printer R/G/B, Dye saturation, Grain, Seed, Halation and Halation
+radius.
+
+Contrast is a real control here. Scaling the negative's gamma moves where
+mid-grey lands, so the plugin re-solves the print speed and the printer balance
+once per render, in double precision. A DCTL computes per pixel and cannot do
+that solve, which is why the DCTL build has no Contrast slider at all.
+
+The plugin has no file, network or process access: it talks to the host only
+through the OFX suites and touches only the two image buffers it is given. It
+is built from `ofx/src/` with nothing but the system C++ compiler; the OFX
+headers are vendored in `ofx/include/` under BSD-3.
+
+By default the plugin treats its input as sRGB-encoded and returns the same,
+which is what a plain Rec.709 timeline wants. On a scene-linear timeline,
+tick **Input is scene-linear**.
 
 ## Security
 
@@ -154,6 +196,7 @@ Honest status of "works with all my tools":
 | Host | Path | State |
 | --- | --- | --- |
 | Resolve Studio | DCTL, full chain minus halation | built, needs a render test in Resolve |
+| Resolve Studio | OFX, full chain including halation | built and load-tested, needs a render test in Resolve |
 | Lightroom Classic | ICC/DCP profile: curve + matrix only, no halation, no grain | not built |
 | Capture One | ICC profile, same limits | not built |
 | Premiere Pro | no pure-math pixel plugin without a C++ SDK build; roundtrip or engine pass | not built |
@@ -169,7 +212,7 @@ platform limit, not a shortcut taken here.
 python3 -m unittest discover -s tests
 ```
 
-50 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
+55 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
 monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
 pins the failures a review found in the first build: halation must not wrap round
 the frame, crosstalk rows must sum to one so mid-grey actually lands on the
@@ -183,5 +226,7 @@ value at its worst setting.
   4 (Paeth) are a sequential prediction along each row and stay in Python. A
   24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
 - Premier Pro is unbuilt, as above.
-- Halation in the DCTL is a node recipe, not code.
+- Halation in the DCTL is a node recipe; in the OFX build it is code.
+- The OFX plugin is CPU-only and single-machine tested. There is no GPU path,
+  and it has been load-tested but not yet rendered inside Resolve.
 - The per-stock curve shape is modelled until the datasheet curves are digitised.

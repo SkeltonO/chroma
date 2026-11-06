@@ -1,0 +1,294 @@
+// FilmLab core maths — the same formulas as filmlab/pipeline.py.
+//
+// Header-only and free of OFX, so the test harness can compile it on its own
+// and compare against the Python engine. If this file and pipeline.py disagree,
+// the plugin is wrong; there is no second implementation to hide behind.
+
+#pragma once
+
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+#include "stocks_generated.h"
+
+namespace filmlab {
+
+constexpr float kLog2_10 = 3.321928094887362f;
+
+// ------------------------------------------------------------------ curve
+
+template <typename T>
+inline T logaddT(T a, T b) {
+    const T m = a > b ? a : b;
+    return m + std::log(std::exp(a - m) + std::exp(b - m));
+}
+
+template <typename T>
+inline T softminT(T a, T b, T t) {
+    if (t <= T(0)) return a < b ? a : b;
+    return -t * logaddT(-a / t, -b / t);
+}
+
+template <typename T>
+inline T softmaxT(T a, T b, T t) {
+    if (t <= T(0)) return a > b ? a : b;
+    return t * logaddT(a / t, b / t);
+}
+
+// Density for log2 exposure x. Monotone by construction: both soft clips are
+// softmin/softmax of a rising line against a constant.
+// Templated so the per-frame calibration can run in double while the per-pixel
+// path stays in float.
+template <typename T>
+inline T curveT(T x, T speed, T gamma, T dmin, T dmax, T toe, T shoulder) {
+    const T straight = gamma * (x - speed);
+    return softmaxT(softminT(straight, dmax, shoulder), dmin, toe);
+}
+
+inline float curve(float x, float speed, float gamma, float dmin, float dmax,
+                   float toe, float shoulder) {
+    return curveT(x, speed, gamma, dmin, dmax, toe, shoulder);
+}
+
+// ------------------------------------------------------------------ calibration
+
+inline double x_for_density(double target, const FilmStock &s, double speed) {
+    double lo = -24.0, hi = 24.0;
+    const double g = s.prtGamma, a = s.prtDmin, b = s.prtDmax, toe = s.prtToe, sh = s.prtShoulder;
+    const double dLo = curveT(lo, speed, g, a, b, toe, sh);
+    const double dHi = curveT(hi, speed, g, a, b, toe, sh);
+    if (!(dLo < target && target < dHi)) return 0.0;
+    for (int i = 0; i < 80; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        if (curveT(mid, speed, g, a, b, toe, sh) > target)
+            hi = mid;
+        else
+            lo = mid;
+    }
+    return 0.5 * (lo + hi);
+}
+
+inline double calibrate_speed(double dNeg, const FilmStock &s, double target) {
+    const double xPrint = -3.321928094887362 * dNeg;
+    double lo = -12.0, hi = 12.0;
+    const double g = s.prtGamma, a = s.prtDmin, b = s.prtDmax, toe = s.prtToe, sh = s.prtShoulder;
+    for (int i = 0; i < 60; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        if (curveT(xPrint, mid, g, a, b, toe, sh) > target)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    return 0.5 * (lo + hi);
+}
+
+struct Calibration {
+    float speed;
+    float gain;
+    float balance[3];
+};
+
+// Re-solved every render. This is why the OFX plugin can offer Contrast and the
+// DCTL cannot: mid-grey depends on the contrast, and the solve is per frame,
+// not per pixel.
+inline Calibration calibrate(const FilmStock &s, float contrast) {
+    Calibration c{};
+
+    double dNeg[3];
+    for (int i = 0; i < 3; ++i) {
+        const double x = (i == 0 ? s.speedBalance.r : i == 1 ? s.speedBalance.g : s.speedBalance.b);
+        const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b) * contrast;
+        const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b);
+        const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b);
+        const double toe = (i == 0 ? s.negToe.r : i == 1 ? s.negToe.g : s.negToe.b);
+        const double sh = (i == 0 ? s.negShoulder.r : i == 1 ? s.negShoulder.g : s.negShoulder.b);
+        dNeg[i] = curveT(x, (double)s.negSpeed, g, dmin, dmax, toe, sh);
+    }
+
+    // dye crosstalk, rows already normalised by the codegen
+    double dMid[3];
+    dMid[0] = dNeg[0] * s.m00 + dNeg[1] * s.m01 + dNeg[2] * s.m02;
+    dMid[1] = dNeg[0] * s.m10 + dNeg[1] * s.m11 + dNeg[2] * s.m12;
+    dMid[2] = dNeg[0] * s.m20 + dNeg[1] * s.m21 + dNeg[2] * s.m22;
+
+    c.speed = (float)calibrate_speed(dMid[1], s, s.printDensity);
+    const double xTarget = x_for_density(s.printDensity, s, c.speed);
+    for (int i = 0; i < 3; ++i) c.balance[i] = (float)(xTarget + 3.321928094887362 * dMid[i]);
+    c.gain = (float)(0.18 / std::pow(10.0, -(double)s.printDensity));
+    return c;
+}
+
+// ------------------------------------------------------------------ grain
+
+inline float hash2(int x, int y, int s) {
+    unsigned int h = (unsigned int)x * 374761393u ^ (unsigned int)y * 668265263u ^
+                     (unsigned int)s * 1442695041u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (float)(h ^ (h >> 16)) / 4294967295.0f;
+}
+
+constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
+
+// ------------------------------------------------------------------ pixel
+
+struct Params {
+    float exposure;      // stops
+    float contrast;
+    float printer[3];
+    float saturation;
+    float grain;
+    int seed;
+    float wb[3];
+    float printBalance[3];
+};
+
+inline void srgbToLinear(const float *in, float *out, int n) {
+    for (int i = 0; i < n; ++i) {
+        const float v = in[i];
+        out[i] = v <= 0.04045f ? v / 12.92f : powf((fmaxf(v + 0.055f, 0.0f)) / 1.055f, 2.4f);
+    }
+}
+
+inline void linearToSrgb(const float *in, float *out, int n) {
+    for (int i = 0; i < n; ++i) {
+        float v = in[i];
+        if (v < 0.0f) v = 0.0f;
+        out[i] = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
+    }
+}
+
+// One pixel through negative -> crosstalk -> grain -> print.
+inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &p,
+                        float linR, float linG, float linB, int px, int py, float *out) {
+    float lin[3] = {linR, linG, linB};
+
+    if (s.monochrome) {
+        const float y = lin[0] * 0.2126f + lin[1] * 0.7152f + lin[2] * 0.0722f;
+        lin[0] = lin[1] = lin[2] = y;
+    }
+
+    const float k = exp2f(p.exposure);
+    for (int i = 0; i < 3; ++i) lin[i] = fmaxf(lin[i] * p.wb[i] * k, 1e-8f);
+
+    const float sb[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
+    const float ng[3] = {s.negGamma.r, s.negGamma.g, s.negGamma.b};
+    const float ndn[3] = {s.negDmin.r, s.negDmin.g, s.negDmin.b};
+    const float ndx[3] = {s.negDmax.r, s.negDmax.g, s.negDmax.b};
+    const float nt[3] = {s.negToe.r, s.negToe.g, s.negToe.b};
+    const float ns[3] = {s.negShoulder.r, s.negShoulder.g, s.negShoulder.b};
+
+    float d[3];
+    for (int i = 0; i < 3; ++i) {
+        const float x = log2f(lin[i] / 0.18f) + sb[i];
+        d[i] = curve(x, s.negSpeed, ng[i] * p.contrast, ndn[i], ndx[i], nt[i], ns[i]);
+    }
+
+    const float sat = p.saturation;
+    const float i00 = 1.0f + (s.m00 - 1.0f) * sat, i01 = s.m01 * sat, i02 = s.m02 * sat;
+    const float i10 = s.m10 * sat, i11 = 1.0f + (s.m11 - 1.0f) * sat, i12 = s.m12 * sat;
+    const float i20 = s.m20 * sat, i21 = s.m21 * sat, i22 = 1.0f + (s.m22 - 1.0f) * sat;
+
+    float dm[3];
+    dm[0] = d[0] * i00 + d[1] * i01 + d[2] * i02;
+    dm[1] = d[0] * i10 + d[1] * i11 + d[2] * i12;
+    dm[2] = d[0] * i20 + d[1] * i21 + d[2] * i22;
+
+    if (p.grain > 0.0f) {
+        const float n0 = (hash2(px, py, p.seed) - 0.5f) * kNoiseScale;
+        const float n1 = (hash2(px + 7919, py + 104729, p.seed) - 0.5f) * kNoiseScale;
+        const float n2 = (hash2(px + 15485863, py + 32452843, p.seed) - 0.5f) * kNoiseScale;
+        const float nc = (hash2(px + 49979687, py + 67867967, p.seed) - 0.5f) * kNoiseScale;
+        const float nn[3] = {n0, n1, n2};
+        for (int i = 0; i < 3; ++i) {
+            const float span = fmaxf(ndx[i] - ndn[i], 1e-6f);
+            float t = (dm[i] - ndn[i]) / span;
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            dm[i] += p.grain * (0.06f * 4.0f * t * (1.0f - t)) * (0.65f * nc + 0.35f * nn[i]);
+        }
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        const float xp = -kLog2_10 * dm[i] + p.printer[i] + c.balance[i] + p.printBalance[i];
+        const float dp = curve(xp, c.speed, s.prtGamma, s.prtDmin, s.prtDmax, s.prtToe, s.prtShoulder);
+        float v = powf(10.0f, -dp) * c.gain;
+        out[i] = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    }
+}
+
+// ------------------------------------------------------------------ halation
+
+// Separable blur over a float image. Padded so a bright edge cannot bloom onto
+// the opposite edge, which is the bug the unpadded FFT version had.
+inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
+    const int pad = (int)std::ceil(3.0f * sigma);
+    const int hp = h + 2 * pad, wp = w + 2 * pad;
+    std::vector<float> tmp((size_t)hp * wp, 0.0f);
+    std::vector<float> src((size_t)hp * wp, 0.0f);
+
+    for (int y = 0; y < hp; ++y) {
+        const int sy = y - pad < 0 ? 0 : (y - pad >= h ? h - 1 : y - pad);
+        for (int x = 0; x < wp; ++x) src[(size_t)y * wp + x] = buf[(size_t)sy * w + x];
+    }
+    // fill horizontal padding from the clamped source row
+    for (int y = 0; y < hp; ++y) {
+        const int sy = y - pad < 0 ? 0 : (y - pad >= h ? h - 1 : y - pad);
+        for (int x = 0; x < pad; ++x) src[(size_t)y * wp + x] = buf[(size_t)sy * w];
+        for (int x = 0; x < pad; ++x) src[(size_t)y * wp + (wp - 1 - x)] = buf[(size_t)sy * w + (w - 1)];
+    }
+
+    const int r = (int)std::ceil(3.0f * sigma);
+    std::vector<float> k(2 * r + 1);
+    float sum = 0.0f;
+    for (int i = -r; i <= r; ++i) {
+        const float v = expf(-0.5f * (float)(i * i) / (sigma * sigma));
+        k[i + r] = v;
+        sum += v;
+    }
+    for (float &v : k) v /= sum;
+
+    for (int y = 0; y < hp; ++y)
+        for (int x = 0; x < wp; ++x) {
+            float acc = 0.0f;
+            for (int i = -r; i <= r; ++i) {
+                int xx = x + i;
+                xx = xx < 0 ? 0 : (xx >= wp ? wp - 1 : xx);
+                acc += src[(size_t)y * wp + xx] * k[i + r];
+            }
+            tmp[(size_t)y * wp + x] = acc;
+        }
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            float acc = 0.0f;
+            for (int i = -r; i <= r; ++i) {
+                int yy = y + pad + i;
+                yy = yy < 0 ? 0 : (yy >= hp ? hp - 1 : yy);
+                acc += tmp[(size_t)yy * wp + (x + pad)] * k[i + r];
+            }
+            buf[(size_t)y * w + x] = acc;
+        }
+}
+
+// Adds the red-weighted bloom to an interleaved RGB float image in place.
+inline void halation(std::vector<float> &rgb, int h, int w, float amount, float threshold,
+                     float radius, bool mono) {
+    if (amount <= 0.0f || radius <= 0.0f) return;
+    const float sigma = fmaxf(radius / 2.0f, 1e-3f);
+    const float weight[3] = {1.0f, mono ? 1.0f : 0.55f, mono ? 1.0f : 0.25f};
+
+    for (int c = 0; c < 3; ++c) {
+        std::vector<float> plane((size_t)h * w);
+        bool any = false;
+        for (size_t i = 0; i < plane.size(); ++i) {
+            const float v = rgb[i * 3 + c] - threshold;
+            plane[i] = v > 0.0f ? v : 0.0f;
+            if (plane[i] > 0.0f) any = true;
+        }
+        if (!any) continue;
+        blurPlane(plane, h, w, sigma);
+        for (size_t i = 0; i < plane.size(); ++i) rgb[i * 3 + c] += amount * weight[c] * plane[i];
+    }
+}
+
+}  // namespace filmlab
