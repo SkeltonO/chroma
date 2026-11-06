@@ -228,6 +228,25 @@ def projector(rgb, power, light):
     return rgb * (p * np.asarray(light, dtype=np.float64))
 
 
+def black_point(rgb, amount):
+    """Lift or crush the floor. The control colourists reach for first."""
+    if amount == 0.0:
+        return rgb
+    a = float(amount)
+    if a > 0:                      # lift: add a floor, like a faded print
+        return rgb * (1.0 - a) + a
+    return np.clip((rgb + a) / max(1.0 + a, 1e-6), 0.0, 1.0)   # crush: scale from 0
+
+
+def blue_yellow(rgb, amount):
+    """One axis, blue against yellow. Positive cools, negative warms."""
+    if amount == 0.0:
+        return rgb
+    k = float(amount)
+    gain = np.array([1.0 - 0.6 * k, 1.0, 1.0 + 0.6 * k])
+    return rgb * gain
+
+
 def soft_highlight(rgb, softness=0.35):
     """Roll saturated highlights toward luminance instead of clipping them.
 
@@ -333,6 +352,8 @@ def chain(
     film_filter="none",
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
+    output_black=0.0,
+    blue_yellow_amount=0.0,
     mtf_acutance=0.0,
     mtf_softness=0.0,
     mtf_radius=1.2,
@@ -380,6 +401,8 @@ def chain(
     film_filter    a filter in front of the film (85, 80A, ...), applied pre-exposure
     projector_power, projector_light
                    the lamp through the print: overall gain and per-channel tint
+    output_black   lift (+) or crush (-) the floor
+    blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -474,6 +497,8 @@ def chain(
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
     out = projector(C.density_to_linear(d_print) * gain, projector_power, projector_light)
+    out = blue_yellow(out, blue_yellow_amount)
+    out = black_point(out, output_black)
     out = soft_highlight(out, highlight_softness)
 
     if processing_mode == 1:

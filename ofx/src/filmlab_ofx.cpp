@@ -95,6 +95,8 @@ static const char *P_PROJ_POWER = "projectorPower";
 static const char *P_PROJ_R = "projectorR";
 static const char *P_PROJ_G = "projectorG";
 static const char *P_PROJ_B = "projectorB";
+static const char *P_BLACK = "outputBlack";
+static const char *P_BLUYEL = "blueYellow";
 
 // ---------------------------------------------------------------- helpers
 
@@ -252,6 +254,8 @@ static const Hint kHints[] = {
     {P_PROJ_R, "Per-channel lamp tint, the projector's own colour balance."},
     {P_PROJ_G, "Per-channel lamp tint, green."},
     {P_PROJ_B, "Per-channel lamp tint, blue."},
+    {P_BLACK, "Lift or crush the floor. Positive fades the blacks, negative deepens them."},
+    {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -369,6 +373,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PROJ_R, "Projector R", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_PROJ_G, "Projector G", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_PROJ_B, "Projector B", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BLACK, "Black point", 0.0, -0.2, 0.2, 0.002);
+    defineDouble(set, P_BLUYEL, "Blue vs yellow", 0.0, -1.0, 1.0, 0.01);
 
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
@@ -410,7 +416,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
     else addPage(set, "pageDevelop", "Develop", {P_PUSH});
     addPage(set, "pagePrint", "Print", prtPage);
-    addPage(set, "pageProjection", "Projection", {P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B});
+    addPage(set, "pageProjection", "Projection",
+            {P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL});
     addPage(set, "pageTextures", "Textures", texPage);
     addPage(set, "pageOutput", "Output", {P_LINEAR});
 
@@ -528,6 +535,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.projectorLight[0] = valueOf(set, P_PROJ_R, 1.0f);
     p.projectorLight[1] = valueOf(set, P_PROJ_G, 1.0f);
     p.projectorLight[2] = valueOf(set, P_PROJ_B, 1.0f);
+    p.outputBlack = valueOf(set, P_BLACK, 0.0f);
+    p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
 
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
