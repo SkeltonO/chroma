@@ -223,3 +223,34 @@ class TestPanelServer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDoctorAndDatasheet(unittest.TestCase):
+    def test_doctor_reports_the_engine_and_a_verdict(self):
+        import contextlib
+        import io
+
+        from filmlab import cli
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli._doctor()
+        text = out.getvalue()
+        self.assertIn("engine", text)
+        self.assertIn("verdict", text)
+        self.assertIn(code, (0, 1))
+
+    def test_datasheet_fitter_admits_its_residual(self):
+        """The tool must keep reporting what it cannot do: it does not reproduce
+        the shipped library, and a silent fitter would hide that."""
+        import os
+        import subprocess
+        import sys
+
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        run = subprocess.run([sys.executable, os.path.join(root, "tools", "fit_datasheet.py"),
+                              "kodak-portra-400"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr[-500:])
+        self.assertIn("worst residual", run.stdout)
+        self.assertIn("Not the recipe", open(os.path.join(
+            root, "tools", "fit_datasheet.py")).read())

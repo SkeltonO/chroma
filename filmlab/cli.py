@@ -138,6 +138,69 @@ def _bench(args):
 PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
 
 
+def _doctor():
+    """Report what is installed on this machine, and whether the host has loaded it.
+
+    Written for the one question that is otherwise unanswerable from inside a
+    plugin: "I reinstalled, why does nothing look different?" A host reads the
+    plugin description at launch and keeps it, so the answer is usually a node
+    created before the install, or a host that has not been restarted since.
+    """
+    import glob
+    import hashlib
+    import subprocess
+
+    from . import __version__
+
+    ok = True
+    bundle = "/Library/OFX/Plugins/FilmLab.ofx.bundle"
+    plist = os.path.join(bundle, "Contents", "Info.plist")
+    print(f"engine      {__version__}")
+    if os.path.isdir(bundle):
+        ver = subprocess.run(["/usr/libexec/PlistBuddy", "-c",
+                              "Print :CFBundleShortVersionString", plist],
+                             capture_output=True, text=True).stdout.strip()
+        binary = os.path.join(bundle, "Contents", "MacOS", "FilmLab.ofx")
+        with open(binary, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()[:16]
+        print(f"plugin      {ver}  {digest}…")
+        if ver != __version__:
+            ok = False
+            print("            installed plugin and engine disagree; rerun ./build.sh --install")
+    else:
+        ok = False
+        print("plugin      NOT INSTALLED at /Library/OFX/Plugins")
+
+    shadow = os.path.expanduser("~/Library/OFX/Plugins/FilmLab.ofx.bundle")
+    if os.path.isdir(shadow):
+        ok = False
+        print(f"shadow      {shadow} exists and overrides the system copy")
+
+    lut = os.path.expanduser("~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT")
+    dctls = glob.glob(os.path.join(lut, "*.dctl"))
+    current = [p for p in dctls if f"FilmLab {__version__}" in open(p, encoding="utf-8", errors="ignore").read()]
+    print(f"DCTLs       {len(current)}/{len(dctls)} at {__version__}" if dctls else "DCTLs       none found")
+    if dctls and len(current) != len(dctls):
+        ok = False
+
+    log = os.path.expanduser(
+        "~/Library/Application Support/Blackmagic Design/DaVinci Resolve/logs/davinci_resolve.log")
+    if os.path.exists(log):
+        loads = [line for line in open(log, encoding="utf-8", errors="ignore")
+                 if "loading com.filmlab.ofx" in line]
+        if loads:
+            last = loads[-1].split("|")[3].strip()
+            print(f"host log    FilmLab loaded at {last}")
+            print("            a node created before that still shows the old panel;")
+            print("            add a fresh FilmLab node to see the current controls")
+        else:
+            print("host log    Resolve has not loaded FilmLab in the current log")
+    else:
+        print("host log    no Resolve log found")
+    print(f"verdict     {'consistent' if ok else 'something is stale - see above'}")
+    return 0 if ok else 1
+
+
 def _look_command(args):
     if args.action == "list":
         if not os.path.isdir(PRESET_DIR):
@@ -222,6 +285,8 @@ def main(argv=None):
     pn.add_argument("--stock", default="vision3_500t@kodak_2383")
     pn.add_argument("--image", help="a plate to render instead of the built-in chart")
     pn.add_argument("--no-browser", action="store_true")
+
+    sub.add_parser("doctor", help="what is actually installed, and what the host loaded")
 
     sub.add_parser("list", help="show the stock list")
 
@@ -341,6 +406,9 @@ def main(argv=None):
 
     if args.cmd == "bench":
         return _bench(args)
+
+    if args.cmd == "doctor":
+        return _doctor()
 
     if args.cmd == "look":
         return _look_command(args)

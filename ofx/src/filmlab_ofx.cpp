@@ -407,8 +407,15 @@ static void applyHints(OfxParamSetHandle set) {
 
 // ---------------------------------------------------------------- describe
 
+// The label carries the version, so the panel itself says which build the host
+// loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
+static const char *kVersion = "3.9.1";
+
 static const char *depthLabel() {
-    return gDepth == 0 ? "FilmLab Light" : (gDepth == 2 ? "FilmLab Lab" : "FilmLab Studio");
+    static const std::string light = std::string("FilmLab Light ") + kVersion;
+    static const std::string studio = std::string("FilmLab Studio ") + kVersion;
+    static const std::string lab = std::string("FilmLab Lab ") + kVersion;
+    return (gDepth == 0 ? light : (gDepth == 2 ? lab : studio)).c_str();
 }
 
 static OfxStatus describe(OfxImageEffectHandle instance) {
