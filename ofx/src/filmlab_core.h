@@ -184,8 +184,9 @@ struct Params {
     float amount;        // 0..1 blend of the look over the source
     float printer[3];
     float saturation;
+    // negative grain group
     float grain;
-    float grainSize;     // unused in the per-pixel path; kept for parity
+    float grainSize;
     float grainDensity;  // how much grain follows density
     int seed;
     float wb[3];
@@ -196,7 +197,7 @@ struct Params {
     float layerSpeed[3];
     float layerGamma[3];
     float layerDmax[3];
-    float halationWeights[3];
+    float halationWeights[3];   // negative halation weights
     float printerPoints[3];   // 25 = neutral, 1 point = 1/12 stop
     float printerCal[3];
     float screenBase;         // print base density floor
@@ -215,6 +216,20 @@ struct Params {
     float bleachBias[3];
     float midtoneExpansion;
     float chromaExpansion;
+
+    // ---- print texture group. The negative's set is the block above, under the
+    // names it has always had; the print gets its own, and `textureSync` (the
+    // default) means one texture set, applied in the negative.
+    float prtGrain;               // in print density
+    float prtGrainSize;           // unused per-pixel, like grainSize
+    float prtGrainDensity;
+    float prtGrainColour;
+    int prtSeed;
+    float prtHalationAmount;      // on print transmittance, in finishFrame
+    float prtHalationRadius;
+    float prtHalationThreshold;
+    float prtHalationWeights[3];
+    int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
 // A neutral parameter set. Zero-initialising Params is wrong: `amount` would be
@@ -245,6 +260,20 @@ inline Params defaultParams() {
     p.bleachBias[0] = p.bleachBias[1] = p.bleachBias[2] = 1.0f;
     p.midtoneExpansion = 0.0f;
     p.chromaExpansion = 0.0f;
+    // print texture off until asked for, so a caller that ignores the new fields
+    // renders exactly what it rendered before 3.0
+    p.prtGrain = 0.0f;
+    p.prtGrainSize = 0.8f;
+    p.prtGrainDensity = 1.0f;
+    p.prtGrainColour = 0.35f;
+    p.prtSeed = 1;
+    p.prtHalationAmount = 0.0f;
+    p.prtHalationRadius = 9.0f;
+    p.prtHalationThreshold = 0.55f;
+    p.prtHalationWeights[0] = 1.0f;
+    p.prtHalationWeights[1] = 0.55f;
+    p.prtHalationWeights[2] = 0.25f;
+    p.textureSync = 1;
     return p;
 }
 
@@ -263,7 +292,6 @@ inline void linearToSrgb(const float *in, float *out, int n) {
     }
 }
 
-// One pixel through negative -> crosstalk -> grain -> print.
 // Roll saturated highlights toward luminance instead of clipping them. A hard
 // clip shifts hue: the highest channel stays while the others are cut, so reds
 // drift orange and skin goes pink.
@@ -322,8 +350,15 @@ inline float conditionExposure(float v, float inputRange, float targetRange, flo
     return pivot * exp2f(x);
 }
 
+// One pixel through negative -> crosstalk -> grain -> print.
+//
+// `out` is the finished *print linear*: transmittance after the print density,
+// before the lamp and before the second, spatial texture pass. `finishFrame()`
+// picks it up from there. Pass `sourceOut` (3 floats) to receive the blend
+// source, which the caller needs when `amount < 1`.
 inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &p,
-                        float linR, float linG, float linB, int px, int py, float *out) {
+                        float linR, float linG, float linB, int px, int py,
+                        float *out, float *sourceOut = nullptr) {
     float lin[3] = {linR, linG, linB};
 
     if (s.monochrome) {
@@ -397,6 +432,13 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         }
     }
 
+    // Grain is normalised to unit sigma before the envelope: the shared and the
+    // per-channel components are mixed, and their sum is weaker than either
+    // alone. The Python engine divides by exactly this factor, so without it the
+    // two engines would agree in shape and disagree in strength by ~26%.
+    const float gc = p.grainColour < 0.0f ? 0.0f : (p.grainColour > 1.0f ? 1.0f : p.grainColour);
+    const float grainNorm = 1.0f / sqrtf((1.0f - gc) * (1.0f - gc) + gc * gc);
+
     if (p.grain > 0.0f) {
         const float n0 = (hash2(px, py, p.seed) - 0.5f) * kNoiseScale;
         const float n1 = (hash2(px + 7919, py + 104729, p.seed) - 0.5f) * kNoiseScale;
@@ -408,9 +450,25 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             float t = (dm[i] - (ndn[i] + dminLift)) / span;
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
             const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
-            const float c = p.grainColour < 0.0f ? 0.0f : (p.grainColour > 1.0f ? 1.0f : p.grainColour);
-            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - c) * nc + c * nn[i]);
+            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - gc) * nc + gc * nn[i]) * grainNorm;
         }
+    }
+
+    if (p.midtoneExpansion != 0.0f) {
+        // applied in density, in the middle of the range only, so the toe and
+        // shoulder the stock measured stay put. Before the print, as in the
+        // Python engine: it moves negative density, not the printed result.
+        for (int i = 0; i < 3; ++i) {
+            const float spanM = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            float tM = (dm[i] - (ndn[i] + dminLift)) / spanM;
+            tM = tM < 0.0f ? 0.0f : (tM > 1.0f ? 1.0f : tM);
+            dm[i] += p.midtoneExpansion * 0.25f * 4.0f * tM * (1.0f - tM);
+        }
+    }
+
+    if (sourceOut) {
+        for (int i = 0; i < 3; ++i)
+            sourceOut[i] = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
     }
 
     if (p.processingMode == 1) {
@@ -420,71 +478,38 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         return;
     }
 
+    float dp[3];
     for (int i = 0; i < 3; ++i) {
         const float lights = p.printer[i] + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
-        const float dp = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
-        out[i] = powf(10.0f, -dp) * c.gain * p.projectorPower * p.projectorLight[i];
+        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
     }
 
-    if (p.midtoneExpansion != 0.0f) {
-        // applied in density, in the grain envelope's window, so the toe and
-        // shoulder the stock measured stay put
+    // Print grain, in the print's own density, from its own seed. It belongs in
+    // this function because this is the only place that has the density; the
+    // second pass is for what needs neighbours, and grain does not. Sync means
+    // one texture set -- the negative's -- so the print stage stays off.
+    if (!p.textureSync && p.prtGrain > 0.0f) {
+        const float pc = p.prtGrainColour < 0.0f ? 0.0f
+                         : (p.prtGrainColour > 1.0f ? 1.0f : p.prtGrainColour);
+        const float pNorm = 1.0f / sqrtf((1.0f - pc) * (1.0f - pc) + pc * pc);
+        const float m0 = (hash2(px + 104729, py + 7919, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float m1 = (hash2(px + 32452843, py + 15485863, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float m2 = (hash2(px + 67867967, py + 49979687, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float mc = (hash2(px + 2971215073u, py + 433494437u, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float mm2[3] = {m0, m1, m2};
+        const float dminP = s.prtDmin + p.screenBase;
+        const float spanP = fmaxf(s.prtDmax - dminP, 1e-6f);
         for (int i = 0; i < 3; ++i) {
-            const float spanM = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
-            float tM = (dm[i] - (ndn[i] + dminLift)) / spanM;
-            tM = tM < 0.0f ? 0.0f : (tM > 1.0f ? 1.0f : tM);
-            dm[i] += p.midtoneExpansion * 0.25f * 4.0f * tM * (1.0f - tM);
+            float tp = (dp[i] - dminP) / spanP;
+            tp = tp < 0.0f ? 0.0f : (tp > 1.0f ? 1.0f : tp);
+            const float env = (1.0f - p.prtGrainDensity) + p.prtGrainDensity * 4.0f * tp * (1.0f - tp);
+            dp[i] += p.prtGrain * (0.06f * env) * ((1.0f - pc) * mc + pc * mm2[i]) * pNorm;
         }
     }
 
-    if (p.chromaExpansion != 0.0f) {
-        float yl = 0.2126f * dm[0] + 0.7152f * dm[1] + 0.0722f * dm[2];
-        (void)yl;
-    }
-
-    if (p.blueYellow != 0.0f) {
-        const float k = p.blueYellow;
-        out[0] *= 1.0f - 0.6f * k;
-        out[2] *= 1.0f + 0.6f * k;
-    }
-
-    if (p.chromaExpansion != 0.0f) {
-        const float yl = 0.2126f * out[0] + 0.7152f * out[1] + 0.0722f * out[2];
-        float room = 4.0f;
-        for (int i = 0; i < 3; ++i) {
-            const float off = out[i] - yl;
-            if (off < -1e-9f) {
-                const float lim = -yl / off;
-                if (lim < room) room = lim;
-            }
-        }
-        float head = room - 1.0f;
-        head = head < 0.0f ? 0.0f : (head > 3.0f ? 3.0f : head);
-        const float sc = 1.0f + p.chromaExpansion * head;
-        for (int i = 0; i < 3; ++i) {
-            out[i] = yl + (out[i] - yl) * sc;
-            out[i] = out[i] < 0.0f ? 0.0f : (out[i] > 1.0f ? 1.0f : out[i]);
-        }
-    }
-
-    if (p.outputBlack != 0.0f) {
-        const float a = p.outputBlack;
-        for (int i = 0; i < 3; ++i)
-            out[i] = a > 0.0f ? out[i] * (1.0f - a) + a
-                              : (out[i] + a) / fmaxf(1.0f + a, 1e-6f);
-    }
-
-    softHighlight(out, p.highlightSoftness);
-
-    if (p.amount < 1.0f) {
-        for (int i = 0; i < 3; ++i) {
-            const float src = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
-            out[i] = src * (1.0f - p.amount) + out[i] * p.amount;
-            out[i] = out[i] < 0.0f ? 0.0f : (out[i] > 1.0f ? 1.0f : out[i]);
-        }
-    }
+    for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dp[i]) * c.gain;
 }
 
 // ------------------------------------------------------------------ halation
@@ -500,15 +525,16 @@ inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
     std::vector<float> tmp((size_t)hp * wp, 0.0f);
     std::vector<float> src((size_t)hp * wp, 0.0f);
 
+    // Gather the padded source with the edge clamped on both axes. The column
+    // index must be clamped too: reading buf[sy*w + x] for x up to wp-1 shifts
+    // the image by `pad` pixels and runs off the end of the row, which is how a
+    // 1x1 frame came out as garbage.
     for (int y = 0; y < hp; ++y) {
         const int sy = y - pad < 0 ? 0 : (y - pad >= h ? h - 1 : y - pad);
-        for (int x = 0; x < wp; ++x) src[(size_t)y * wp + x] = buf[(size_t)sy * w + x];
-    }
-    // fill horizontal padding from the clamped source row
-    for (int y = 0; y < hp; ++y) {
-        const int sy = y - pad < 0 ? 0 : (y - pad >= h ? h - 1 : y - pad);
-        for (int x = 0; x < pad; ++x) src[(size_t)y * wp + x] = buf[(size_t)sy * w];
-        for (int x = 0; x < pad; ++x) src[(size_t)y * wp + (wp - 1 - x)] = buf[(size_t)sy * w + (w - 1)];
+        for (int x = 0; x < wp; ++x) {
+            const int sx = x - pad < 0 ? 0 : (x - pad >= w ? w - 1 : x - pad);
+            src[(size_t)y * wp + x] = buf[(size_t)sy * w + sx];
+        }
     }
 
     const int r = (int)std::ceil(3.0f * sigma);
@@ -587,6 +613,95 @@ inline void applyMtf(std::vector<float> &rgb, int h, int w, float acutance, floa
         rgb[i * 3] *= gain;
         rgb[i * 3 + 1] *= gain;
         rgb[i * 3 + 2] *= gain;
+    }
+}
+
+// ---------------------------------------------------------------- second pass
+
+// The print stage's spatial work, plus the display tail.
+//
+// renderPixel() sees one pixel and cannot blur. So it hands over print
+// transmittance, and this runs once per frame:
+//
+//   prt halation (scattering in the print base: it needs neighbours)
+//   -> projector -> chroma expansion -> blue vs yellow -> black point
+//   -> soft highlight -> blend over the source -> display encode
+//
+// `source` is the blend source from renderPixel(): pass it whenever
+// `amount < 1`, otherwise the blend cannot happen and is skipped. `display`
+// false leaves the frame in linear light, which is what the parity harness and
+// a scene-linear timeline both want.
+//
+// Sync means one texture set, applied in the negative, so the print's halation
+// is off in that mode. processingMode 1 already returned a negative view per
+// pixel, so nothing here applies to it.
+inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
+                        const FilmStock &s,
+                        const std::vector<float> *source = nullptr,
+                        bool display = true) {
+    if (p.processingMode == 1) {
+        // the per-pixel path already left a developed-negative view; only the
+        // encode is missing, and the engine returns before this pass too
+        if (display)
+            for (size_t i = 0; i + 2 < rgb.size(); i += 3) linearToSrgb(&rgb[i], &rgb[i], 3);
+        return;
+    }
+
+    if (!p.textureSync && p.prtHalationAmount > 0.0f)
+        halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
+                 p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights);
+
+    const bool blend = p.amount < 1.0f && source && source->size() == rgb.size();
+
+    for (size_t i = 0; i + 2 < rgb.size(); i += 3) {
+        float *q = &rgb[i];
+
+        q[0] *= p.projectorPower * p.projectorLight[0];
+        q[1] *= p.projectorPower * p.projectorLight[1];
+        q[2] *= p.projectorPower * p.projectorLight[2];
+
+        if (p.chromaExpansion != 0.0f) {
+            const float yl = 0.2126f * q[0] + 0.7152f * q[1] + 0.0722f * q[2];
+            float room = 4.0f;
+            for (int c = 0; c < 3; ++c) {
+                const float off = q[c] - yl;
+                if (off < -1e-9f) {
+                    const float lim = -yl / off;
+                    if (lim < room) room = lim;
+                }
+            }
+            float head = room - 1.0f;
+            head = head < 0.0f ? 0.0f : (head > 3.0f ? 3.0f : head);
+            const float sc = 1.0f + p.chromaExpansion * head;
+            for (int c = 0; c < 3; ++c) {
+                q[c] = yl + (q[c] - yl) * sc;
+                q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+            }
+        }
+
+        if (p.blueYellow != 0.0f) {
+            const float k = p.blueYellow;
+            q[0] *= 1.0f - 0.6f * k;
+            q[2] *= 1.0f + 0.6f * k;
+        }
+
+        if (p.outputBlack != 0.0f) {
+            const float a = p.outputBlack;
+            for (int c = 0; c < 3; ++c)
+                q[c] = a > 0.0f ? q[c] * (1.0f - a) + a
+                                : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
+        }
+
+        softHighlight(q, p.highlightSoftness);
+
+        if (blend) {
+            for (int c = 0; c < 3; ++c) {
+                q[c] = (*source)[i + c] * (1.0f - p.amount) + q[c] * p.amount;
+                q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+            }
+        }
+
+        if (display) linearToSrgb(q, q, 3);
     }
 }
 

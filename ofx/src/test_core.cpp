@@ -2,11 +2,74 @@
 // be compared against it. Built and run by tools/test_ofx_parity.py.
 //
 // Deliberately has no OFX dependency: this exercises the maths only.
+//
+// Two sections, because the engines can be compared two ways:
+//   stock,scenario,probe,r,g,b   per-sample values, the gate
+//   frame,stock,level,sd         grain amplitude, which is stochastic and can
+//                                only be compared as a distribution
 
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "filmlab_core.h"
+
+// contrast, push, bleach, amount, devFog, layerGammaR, layerDmaxB, printDensityTrim
+static const float kScenarios[][8] = {
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
+    {1.3f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
+    {1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
+    {1.0f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.08f, 1.0f, 1.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.25f, 0.9f, 0.1f},
+    // --- the per-stage texture model, 3.0
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 7  print halation
+    {1.0f, 0.0f, 0.0f, 0.7f, 0.0f, 1.0f, 1.0f, 0.0f},   // 8  display tail order
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 9  midtone expansion
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 10 print grain
+};
+
+// Scenario-specific controls. Everything else comes from defaultParams(), so a
+// new Params field can never be silently zero here.
+static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
+    switch (si) {
+        case 7:
+            p.textureSync = 0;
+            p.prtHalationAmount = 1.2f;
+            p.prtHalationRadius = 9.0f;
+            p.prtHalationThreshold = 0.25f;
+            // the engine's print weights follow the negative's, and a
+            // monochrome negative carries one neutral weight
+            if (st.monochrome) {
+                p.prtHalationWeights[0] = 1.0f;
+                p.prtHalationWeights[1] = 1.0f;
+                p.prtHalationWeights[2] = 1.0f;
+            }
+            break;
+        case 8:
+            p.projectorPower = 1.15f;
+            p.projectorLight[0] = 1.05f;
+            p.projectorLight[2] = 0.95f;
+            p.chromaExpansion = 0.4f;
+            p.blueYellow = 0.2f;
+            p.outputBlack = 0.03f;
+            p.highlightSoftness = 0.5f;
+            break;
+        case 9:
+            p.midtoneExpansion = 0.3f;
+            break;
+        case 10:
+            p.textureSync = 0;
+            p.prtGrain = 0.5f;
+            p.prtGrainSize = 0.0f;
+            p.prtGrainDensity = 1.0f;
+            p.prtGrainColour = 0.35f;
+            break;
+        default:
+            break;
+    }
+}
 
 int main() {
     const float probes[][3] = {
@@ -15,18 +78,7 @@ int main() {
         {0.1f, 0.3f, 0.7f}, {0.35f, 0.62f, 0.24f}, {0.92f, 0.86f, 0.71f}, {0.4623f, 0.4623f, 0.4623f},
     };
     const int nProbes = (int)(sizeof(probes) / sizeof(probes[0]));
-
-    // contrast, push, bleach, amount, devFog, layerGammaR, layerDmaxB, printDensityTrim
-    const float scenarios[][8] = {
-        {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {1.3f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {1.0f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {1.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 0.0f},
-        {1.0f, 0.0f, 0.0f, 1.0f, 0.08f, 1.0f, 1.0f, 0.0f},
-        {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.25f, 0.9f, 0.1f},
-    };
-    const int nScenarios = (int)(sizeof(scenarios) / sizeof(scenarios[0]));
+    const int nScenarios = (int)(sizeof(kScenarios) / sizeof(kScenarios[0]));
 
     std::printf("stock,scenario,probe,r,g,b\n");
     for (int s = 0; s < kStockCount; ++s) {
@@ -36,14 +88,15 @@ int main() {
             // Params field would otherwise be silently 0 here and the harness
             // would diverge from the engine without failing anything obvious
             filmlab::Params p = filmlab::defaultParams();
-            p.contrast = scenarios[si][0];
-            p.push = scenarios[si][1];
-            p.bleach = scenarios[si][2];
-            p.amount = scenarios[si][3];
-            p.devFog = scenarios[si][4];
-            p.layerGamma[0] = scenarios[si][5];
-            p.layerDmax[2] = scenarios[si][6];
-            p.printDensityTrim = scenarios[si][7];
+            p.contrast = kScenarios[si][0];
+            p.push = kScenarios[si][1];
+            p.bleach = kScenarios[si][2];
+            p.amount = kScenarios[si][3];
+            p.devFog = kScenarios[si][4];
+            p.layerGamma[0] = kScenarios[si][5];
+            p.layerDmax[2] = kScenarios[si][6];
+            p.printDensityTrim = kScenarios[si][7];
+            applyExtras(p, st, si);
 
             const filmlab::Calibration cal = filmlab::calibrate(
                 st, p.contrast, p.push, p.devFog, p.printDensityTrim,
@@ -52,11 +105,100 @@ int main() {
             for (int i = 0; i < nProbes; ++i) {
                 float lin[3];
                 filmlab::srgbToLinear(probes[i], lin, 3);
-                float out[3];
-                filmlab::renderPixel(st, cal, p, lin[0], lin[1], lin[2], i, 0, out);
-                std::printf("%d,%d,%d,%.8f,%.8f,%.8f\n", s, si, i, out[0], out[1], out[2]);
+                float out[3], src[3];
+                filmlab::renderPixel(st, cal, p, lin[0], lin[1], lin[2], i, 0, out, src);
+                // a probe is a 1x1 frame: the second pass has to run, because
+                // the display tail moved there
+                std::vector<float> frame(out, out + 3);
+                std::vector<float> source(src, src + 3);
+                filmlab::finishFrame(frame, 1, 1, p, st, &source, false);
+                std::printf("%d,%d,%d,%.8f,%.8f,%.8f\n", s, si, i,
+                            frame[0], frame[1], frame[2]);
             }
         }
     }
+
+    // ---- grain amplitude, per stock and per density level
+    std::printf("frame,stock,level,sd\n");
+    const int n = 64;  // a 32x32 window sits on a low-variance patch of the
+                       // hash field and reads 3% low
+    const float levels[2] = {0.18f, 0.02f};
+    for (int s = 0; s < kStockCount; ++s) {
+        const FilmStock &st = kStocks[s];
+        for (int li = 0; li < 2; ++li) {
+            const float level = levels[li];
+            std::vector<float> quiet((size_t)n * n * 3), loud((size_t)n * n * 3);
+            for (int variant = 0; variant < 2; ++variant) {
+                filmlab::Params p = filmlab::defaultParams();
+                p.textureSync = 0;
+                p.prtGrain = variant ? 0.5f : 0.0f;
+                p.prtGrainSize = 0.0f;
+                const filmlab::Calibration cal = filmlab::calibrate(st, p.contrast, p.push);
+                std::vector<float> &dst = variant ? loud : quiet;
+                for (int y = 0; y < n; ++y)
+                    for (int x = 0; x < n; ++x) {
+                        float out[3];
+                        filmlab::renderPixel(st, cal, p, level, level, level, x, y, out);
+                        const size_t o = ((size_t)y * n + x) * 3;
+                        dst[o] = out[0];
+                        dst[o + 1] = out[1];
+                        dst[o + 2] = out[2];
+                    }
+                filmlab::finishFrame(dst, n, n, p, st, nullptr, false);
+            }
+            double sum = 0.0, sum2 = 0.0;
+            const size_t total = quiet.size() / 3;
+            for (size_t i = 0; i < total; ++i) {
+                const double d = (double)(loud[i * 3] - quiet[i * 3]);
+                sum += d;
+                sum2 += d * d;
+            }
+            const double mean = sum / (double)total;
+            const double var = sum2 / (double)total - mean * mean;
+            std::printf("frame,%d,%d,%.8f\n", s, li, std::sqrt(var > 0.0 ? var : 0.0));
+        }
+    }
+    // ---- shape: the print's halation must not wrap at the frame edge
+    //
+    // A bright patch sits against the left edge. With a real (padded) blur it
+    // can only reach 3 sigma away, so the right column must be untouched; an
+    // unpadded transform would wrap the glow onto it. This is the same bug
+    // class the negative's FFT had, and it is checked per engine rather than
+    // across them: the two kernel shapes differ, the property does not.
+    {
+        const FilmStock &st = kStocks[0];
+        const int n = 48;
+        double far = 0.0, near = 0.0;
+        std::vector<float> quiet((size_t)n * n * 3), loud((size_t)n * n * 3);
+        for (int variant = 0; variant < 2; ++variant) {
+            filmlab::Params p = filmlab::defaultParams();
+            p.textureSync = 0;
+            p.prtHalationAmount = variant ? 1.5f : 0.0f;
+            p.prtHalationRadius = 8.0f;
+            p.prtHalationThreshold = 0.05f;
+            const filmlab::Calibration cal = filmlab::calibrate(st, p.contrast, p.push);
+            std::vector<float> &dst = variant ? loud : quiet;
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x) {
+                    const bool lit = x >= 2 && x < 5 && y >= n / 2 - 1 && y < n / 2 + 2;
+                    const float v = lit ? 0.9f : 0.02f;
+                    float out[3];
+                    filmlab::renderPixel(st, cal, p, v, v, v, x, y, out);
+                    const size_t o = ((size_t)y * n + x) * 3;
+                    dst[o] = out[0];
+                    dst[o + 1] = out[1];
+                    dst[o + 2] = out[2];
+                }
+            filmlab::finishFrame(dst, n, n, p, st, nullptr, false);
+        }
+        for (int y = 0; y < n; ++y) {
+            const size_t right = ((size_t)y * n + (n - 1)) * 3;
+            const size_t beside = ((size_t)y * n + 9) * 3;
+            far = std::max(far, (double)std::fabs(loud[right] - quiet[right]));
+            near = std::max(near, (double)std::fabs(loud[beside] - quiet[beside]));
+        }
+        std::printf("edge,0,%.8f,%.8f\n", far, near);
+    }
+
     return 0;
 }

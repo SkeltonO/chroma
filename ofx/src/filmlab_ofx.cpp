@@ -106,6 +106,23 @@ static const char *P_BBR = "bleachBiasR";
 static const char *P_BBG = "bleachBiasG";
 static const char *P_BBB = "bleachBiasB";
 
+// per-stage textures: the negative's block is the set above, under the names it
+// has always had; this is the print's, plus the toggle that gangs them
+static const char *P_TEX_SYNC = "textureSync";
+static const char *P_PRH_ON = "prtHalationOn";
+static const char *P_PRH_AMT = "prtHalationAmount";
+static const char *P_PRH_RAD = "prtHalationRadius";
+static const char *P_PRH_THR = "prtHalationThreshold";
+static const char *P_PRH_WR = "prtHalationWeightR";
+static const char *P_PRH_WG = "prtHalationWeightG";
+static const char *P_PRH_WB = "prtHalationWeightB";
+static const char *P_PRG_ON = "prtGrainOn";
+static const char *P_PRG_AMT = "prtGrainAmount";
+static const char *P_PRG_SIZE = "prtGrainSize";
+static const char *P_PRG_DENS = "prtGrainDensity";
+static const char *P_PRG_COL = "prtGrainColour";
+static const char *P_PRG_SEED = "prtGrainSeed";
+
 // ---------------------------------------------------------------- helpers
 
 static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
@@ -292,6 +309,20 @@ static const Hint kHints[] = {
     {P_BBG, "Retained-silver weight, green layer."},
     {P_BBB, "Retained-silver weight, blue layer."},
     {P_GANG, "Link the three printer points so a neutral trim moves them together. Turn off to trim one channel."},
+    {P_TEX_SYNC, "Keep the negative's and the print's textures moving together. On: one texture set, in the negative, which is how film is usually judged. Off: the print carries its own grain and halation too, so the texture doubles as it does on a real print."},
+    {P_PRH_ON, "The print's own bleeds, on the light that reaches the paper."},
+    {P_PRH_AMT, "Print halation strength. Real print stock bleeds far less than a camera negative."},
+    {P_PRH_RAD, "Print bleed spread in pixels."},
+    {P_PRH_THR, "Print transmittance where the print's bleed starts."},
+    {P_PRH_WR, "Print bleed weight, red."},
+    {P_PRH_WG, "Print bleed weight, green."},
+    {P_PRH_WB, "Print bleed weight, blue."},
+    {P_PRG_ON, "Grain in the print, laid on after the print curve."},
+    {P_PRG_AMT, "Print grain strength at mid density."},
+    {P_PRG_SIZE, "Print grain clump size."},
+    {P_PRG_DENS, "How much the print's grain follows print density."},
+    {P_PRG_COL, "0 is shared monochrome print grain, 1 is independent per channel."},
+    {P_PRG_SEED, "The print's own seed, so its grain is not the negative's pattern repeated."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -400,17 +431,32 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
-    defineBool(set, P_HAL_ON, "Halation on", 1);
-    defineDouble(set, P_HAL_AMT, "Halation amount", 0.3, 0.0, 1.5, 0.01);
-    defineDouble(set, P_HAL_RAD, "Radius (px)", 9.0, 0.0, 60.0, 0.5);
-    defineDouble(set, P_HAL_THR, "Threshold", 0.55, 0.0, 2.0, 0.01);
-    defineBool(set, P_GR_ON, "Grain on", 1);
-    defineChoice(set, P_GAUGE, "Grain gauge", 4,
+    // --- Textures, block 1: the negative. The older labels are prefixed "Neg"
+    // so the two blocks read as stages in a flat page.
+    defineBool(set, P_TEX_SYNC, "Sync neg / print", 1);
+    defineBool(set, P_HAL_ON, "Neg halation on", 1);
+    defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
+    defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_HAL_THR, "Neg threshold", 0.55, 0.0, 2.0, 0.01);
+    defineBool(set, P_GR_ON, "Neg grain on", 1);
+    defineChoice(set, P_GAUGE, "Neg grain gauge", 4,
                  (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
     defineBool(set, P_GANG, "Gang printer points", 0);
-    defineDouble(set, P_GR_AMT, "Grain amount", 0.2, 0.0, 1.0, 0.01);
-    defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
-    defineInt(set, P_SEED, "Seed", 0, 0, 999);
+    defineDouble(set, P_GR_AMT, "Neg grain amount", 0.2, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
+    defineInt(set, P_SEED, "Neg seed", 0, 0, 999);
+
+    // --- Textures, block 2: the print. Same five shapes as the negative's,
+    // which is what makes Sync a straight copy.
+    defineBool(set, P_PRH_ON, "Print halation on", 1);
+    defineDouble(set, P_PRH_AMT, "Print halation amount", 0.3, 0.0, 1.5, 0.01);
+    defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);
+    defineBool(set, P_PRG_ON, "Print grain on", 1);
+    defineDouble(set, P_PRG_AMT, "Print grain amount", 0.2, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PRG_SIZE, "Print grain size", 0.8, 0.0, 8.0, 0.1);
+    defineDouble(set, P_PRG_COL, "Print grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineInt(set, P_PRG_SEED, "Print seed", 1, 0, 999);
     defineBool(set, P_LINEAR, "Input is scene-linear", 0);
 
     // PhotoChemist's Input Condition: squeeze the scene into the stock's window
@@ -454,9 +500,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
                                         P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN,
                                         P_HIGHSOFT, P_BLEACH, P_BBR, P_BBG, P_BBB, P_GANG};
-    std::vector<const char *> texPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
-                                        P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED,
-                                        P_MTF_A, P_MTF_S, P_MTF_R, P_GRAINCOL, P_ANTIHAL, P_GAUGE};
+    std::vector<const char *> texPage = {
+        P_TEX_SYNC,
+        // block 1: the negative
+        P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+        P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
+        P_MTF_A, P_MTF_S, P_MTF_R, P_ANTIHAL,
+        // block 2: the print
+        P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
+        P_PRG_ON, P_PRG_AMT, P_PRG_SIZE, P_PRG_COL, P_PRG_SEED,
+    };
 
     if (gDepth == 2) {
         // the process itself
@@ -472,15 +525,20 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_LD_R, "Layer dmax R", 1.0, 0.6, 1.2, 0.01);
         defineDouble(set, P_LD_G, "Layer dmax G", 1.0, 0.6, 1.2, 0.01);
         defineDouble(set, P_LD_B, "Layer dmax B", 1.0, 0.6, 1.2, 0.01);
-        defineDouble(set, P_HAL_WR, "Bleed weight R", 1.0, 0.0, 2.0, 0.01);
-        defineDouble(set, P_HAL_WG, "Bleed weight G", 0.55, 0.0, 2.0, 0.01);
-        defineDouble(set, P_HAL_WB, "Bleed weight B", 0.25, 0.0, 2.0, 0.01);
-        defineDouble(set, P_GR_DENS, "Grain density response", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_HAL_WR, "Neg bleed weight R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_HAL_WG, "Neg bleed weight G", 0.55, 0.0, 2.0, 0.01);
+        defineDouble(set, P_HAL_WB, "Neg bleed weight B", 0.25, 0.0, 2.0, 0.01);
+        defineDouble(set, P_GR_DENS, "Neg grain density response", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WR, "Print bleed weight R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WG, "Print bleed weight G", 0.55, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WB, "Print bleed weight B", 0.25, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRG_DENS, "Print grain density response", 1.0, 0.0, 2.0, 0.01);
 
         devPage = {P_PUSH, P_DEVFOG, P_LS_R, P_LS_G, P_LS_B};
         negPage.insert(negPage.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
         prtPage.insert(prtPage.end(), {P_PDTRIM, P_SILVERTONE});
-        texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS});
+        texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS,
+                                       P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_DENS});
     }
 
     // Pages follow PhotoChemist's own grouping, because that is the model the
@@ -519,6 +577,49 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     return kOfxStatOK;
 }
 
+// ---------------------------------------------------------------- texture sync
+
+// The negative's block and the print's block carry the same shapes, in the same
+// order, which is what makes Sync a straight copy: the same mechanism the gauge
+// and the printer ganging already use. The renderer reads both blocks; Sync on
+// also tells it to run one texture set, in the negative.
+struct TexturePair {
+    const char *neg;
+    const char *prt;
+};
+
+static const TexturePair kTexturePairs[] = {
+    {P_HAL_ON, P_PRH_ON},
+    {P_HAL_AMT, P_PRH_AMT},
+    {P_HAL_RAD, P_PRH_RAD},
+    {P_HAL_THR, P_PRH_THR},
+    {P_HAL_WR, P_PRH_WR},
+    {P_HAL_WG, P_PRH_WG},
+    {P_HAL_WB, P_PRH_WB},
+    {P_GR_ON, P_PRG_ON},
+    {P_GR_AMT, P_PRG_AMT},
+    {P_GR_SIZE, P_PRG_SIZE},
+    {P_GR_DENS, P_PRG_DENS},
+    {P_GRAINCOL, P_PRG_COL},
+    {P_SEED, P_PRG_SEED},
+};
+
+static void mirrorTextures(OfxParamSetHandle set) {
+    for (const TexturePair &t : kTexturePairs) {
+        OfxParamHandle src = getParam(set, t.neg);
+        if (!src) continue;
+        double v = 0.0;
+        if (gParam->paramGetValue(src, &v) != kOfxStatOK) continue;
+        setIfExists(set, t.prt, v);
+    }
+}
+
+static bool isNegTextureControl(const char *name) {
+    for (const TexturePair &t : kTexturePairs)
+        if (std::strcmp(name, t.neg) == 0) return true;
+    return false;
+}
+
 // ---------------------------------------------------------------- presets
 
 static void applyPreset(OfxParamSetHandle set, int index) {
@@ -543,6 +644,8 @@ static void applyPreset(OfxParamSetHandle set, int index) {
     setIfExists(set, P_SATURATION, pr.saturation);
     setIfExists(set, P_AMOUNT, pr.amount);
     setIfExists(set, P_LINEAR, pr.linearInput);
+    // a preset describes one texture, and the two blocks are ganged by default
+    if (intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
 }
 
 // ---------------------------------------------------------------- render
@@ -638,6 +741,25 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
     p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
 
+    // print-stage texture. Absent controls (FilmLab Light) read as off, and Sync
+    // defaults on, so a Light render is the same pixels it always was.
+    p.textureSync = intOf(set, P_TEX_SYNC, 1);
+    const int prtHalOn = intOf(set, P_PRH_ON, 0);
+    const int prtGrainOn = intOf(set, P_PRG_ON, 0);
+    p.prtHalationAmount = prtHalOn
+        ? valueOf(set, P_PRH_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
+        : 0.0f;
+    p.prtHalationRadius = valueOf(set, P_PRH_RAD, 9.0f);
+    p.prtHalationThreshold = valueOf(set, P_PRH_THR, 0.55f);
+    p.prtHalationWeights[0] = valueOf(set, P_PRH_WR, 1.0f);
+    p.prtHalationWeights[1] = valueOf(set, P_PRH_WG, 0.55f);
+    p.prtHalationWeights[2] = valueOf(set, P_PRH_WB, 0.25f);
+    p.prtGrain = prtGrainOn ? valueOf(set, P_PRG_AMT, 0.2f) : 0.0f;
+    p.prtGrainSize = valueOf(set, P_PRG_SIZE, 0.8f);
+    p.prtGrainDensity = valueOf(set, P_PRG_DENS, 1.0f);
+    p.prtGrainColour = valueOf(set, P_PRG_COL, 0.35f);
+    p.prtSeed = intOf(set, P_PRG_SEED, 1);
+
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
         : 0.0f;
@@ -685,6 +807,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     }
 
     std::vector<float> buf((size_t)width * height * 3);
+    // the look is blended against the source as it entered the chain, which only
+    // the per-pixel pass has, so it is carried to the second pass when needed
+    const bool blended = p.amount < 1.0f && p.processingMode != 1;
+    std::vector<float> blendSource(blended ? buf.size() : 0);
     for (int y = 0; y < height; ++y) {
         const char *row = (const char *)srcData + (size_t)(y + rw.y1 - bounds.y1) * srcRowBytes;
         for (int x = 0; x < width; ++x) {
@@ -715,24 +841,11 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     auto work = [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
-            char *outRow = (char *)dstData + (size_t)(y + rw.y1 - bounds.y1) * dstRowBytes;
             for (int x = 0; x < width; ++x) {
-                const float *q = &buf[((size_t)y * width + x) * 3];
-                float out[3];
-                filmlab::renderPixel(stock, cal, p, q[0], q[1], q[2], x + rw.x1, y + rw.y1, out);
-                const int i = (x + rw.x1 - bounds.x1) * dstBpp;
-                if (!linear) {
-                    float srgb[3];
-                    filmlab::linearToSrgb(out, srgb, 3);
-                    writeChan(outRow, i, dstDepth, srgb[0]);
-                    writeChan(outRow, i + 1, dstDepth, srgb[1]);
-                    writeChan(outRow, i + 2, dstDepth, srgb[2]);
-                } else {
-                    writeChan(outRow, i, dstDepth, out[0]);
-                    writeChan(outRow, i + 1, dstDepth, out[1]);
-                    writeChan(outRow, i + 2, dstDepth, out[2]);
-                }
-                if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, 1.0f);
+                const size_t o = ((size_t)y * width + x) * 3;
+                const float *q = &buf[o];
+                filmlab::renderPixel(stock, cal, p, q[0], q[1], q[2], x + rw.x1, y + rw.y1,
+                                     &buf[o], blended ? &blendSource[o] : nullptr);
             }
         }
     };
@@ -743,6 +856,34 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         const int y1 = height * (c + 1) / chunks;
         if (y0 >= y1) continue;
         pool.emplace_back(work, y0, y1);
+    }
+    for (auto &t : pool) t.join();
+
+    // second pass: the print's own halation needs neighbours, so it runs on the
+    // whole frame, and the display tail lives with it
+    filmlab::finishFrame(buf, height, width, p, stock,
+                         blended ? &blendSource : nullptr, !linear);
+
+    auto write = [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            char *outRow = (char *)dstData + (size_t)(y + rw.y1 - bounds.y1) * dstRowBytes;
+            for (int x = 0; x < width; ++x) {
+                const float *q = &buf[((size_t)y * width + x) * 3];
+                const int i = (x + rw.x1 - bounds.x1) * dstBpp;
+                writeChan(outRow, i, dstDepth, q[0]);
+                writeChan(outRow, i + 1, dstDepth, q[1]);
+                writeChan(outRow, i + 2, dstDepth, q[2]);
+                if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, 1.0f);
+            }
+        }
+    };
+
+    pool.clear();
+    for (int c = 0; c < chunks; ++c) {
+        const int y0 = height * c / chunks;
+        const int y1 = height * (c + 1) / chunks;
+        if (y0 >= y1) continue;
+        pool.emplace_back(write, y0, y1);
     }
     for (auto &t : pool) t.join();
 
@@ -799,6 +940,12 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     const double r = valueOf(set, P_PP_R, 25.0f);
                     setIfExists(set, P_PP_G, r);
                     setIfExists(set, P_PP_B, r);
+                } else if (std::strcmp(name, P_TEX_SYNC) == 0) {
+                    // switching Sync on pulls the print block onto the negative's
+                    // values, so the sliders show what is actually being applied
+                    if (intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
+                } else if (isNegTextureControl(name) && intOf(set, P_TEX_SYNC, 1)) {
+                    mirrorTextures(set);
                 }
             }
             return kOfxStatOK;
@@ -825,9 +972,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 1, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 1, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 1, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 0, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 0, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 0, setHost, entryLab},
 };
 
 extern "C" {

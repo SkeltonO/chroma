@@ -9,15 +9,23 @@ turn instead of a preset you accept.
 
 ```
 linear light
-  ├─ halation        light scattered in the base, re-exposed, red-weighted
+  ├─ neg halation    light scattered in the base, re-exposed, red-weighted
   ├─ log exposure    stops from 18% grey
   ├─ negative H&D    toe / straight line / shoulder, per layer speed
+  ├─ neg grain       density-dependent, clumped, channel-correlated
   ├─ crosstalk       dye layers bleeding into each other (3×3)
-  ├─ grain           density-dependent, clumped, channel-correlated
   ├─ printer lights  per-channel print exposure
   ├─ print H&D       the contrast and roll-off of the print stock
-  └─ transmittance   → display encode
+  ├─ prt grain       the print's own texture, in print density
+  ├─ prt halation    the print's own bleed, on print transmittance
+  └─ transmittance   projector, display controls, encode
 ```
+
+The negative and the print each carry their own texture — grain in density,
+halation on the light that reaches the emulsion — and `Sync Neg/Print` gangs
+them so one set does the work, as PhotoChemist's module structure does. The
+print's halation is spatial, so it runs as a second whole-frame pass rather than
+inside the per-pixel function.
 
 The H&D curve is a straight line soft-clipped at both ends:
 
@@ -173,9 +181,9 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | 6 | Pick a stock, adjust, move on. Stock, exposure, halation, grain, amount. |
-| **FilmLab Studio** | 17 | The chain as stages: negative, print, halation, grain. |
-| **FilmLab Lab** | 31 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
+| **FilmLab Light** | ~17 | Pick a stock, adjust, move on. Stock, exposure, halation, grain, amount. |
+| **FilmLab Studio** | ~58 | The chain as stages: negative, print, two texture blocks. |
+| **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
 A Light render and a Lab render of the same settings are the same pixels —
 Light simply does not expose the extra parameters and the render path falls back
@@ -190,7 +198,7 @@ to their defaults.
 | **Negative** | Exposure |
 | **Develop** | Push/pull |
 | **Print** | Print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
-| **Textures** | Halation, grain, MTF |
+| **Textures** | Sync neg/print, then the negative's halation, grain, MTF and anti-halation, then the print's own halation and grain |
 | **Output** | Input is scene-linear |
 
 Printer lights use the lab convention: **25 is neutral and one point is 1/12
@@ -205,13 +213,16 @@ costs you nothing.
 | **Develop** | Developer fog, layer speed R/G/B |
 | **Negative** | Layer gamma R/G/B, layer density ceiling R/G/B |
 | **Print** | Print aim trim, silver tone |
-| **Textures** | Bleed weight R/G/B, grain density response |
+| **Textures** | Print bleed weight R/G/B, print grain density response |
 
 Every trim is folded into the print calibration, so moving a layer gamma changes
 the colour without dragging mid-grey with it.
 
-Halation and grain switch off independently because they are additive stages.
-Negative and print do not, because a print stock is defined against a negative's
+Halation and grain switch off independently because they are additive stages, and
+now each side of the film has its own pair. **Sync neg / print** gangs them: on,
+one texture set is applied in the negative and the print block mirrors it; off,
+the print runs its own, in print density and on print transmittance. Negative and
+print do not switch off, because a print stock is defined against a negative's
 density — "print off" has no meaning.
 
 ## DaVinci Resolve — two builds

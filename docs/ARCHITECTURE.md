@@ -34,15 +34,23 @@ Five stages, in the order light actually takes them.
 
 | Stage | What it does | Where the numbers come from |
 | --- | --- | --- |
-| **Negative** | Scene light → log exposure → density through the H&D curve. Exposure, push/pull development. | Fitted to the manufacturer's plotted curve; 0.002–0.005 density RMSE |
-| **Print** | Negative density → transmittance → print density. Printer lights, contrast, bleach bypass. | Print-density aim from the datasheet (0.82 paper, 1.06 projected) |
-| **Halation** | Highlights scatter in the base and re-expose the emulsion. Red-weighted, edge-padded. | Modelled; amount and radius are controls |
-| **Grain** | Density-dependent, channel-correlated noise. | Modelled; amount and size are controls |
+| **Negative** | Scene light → log exposure → density through the H&D curve. Exposure, push/pull development, the negative's own halation and grain. | Fitted to the manufacturer's plotted curve; 0.002–0.005 density RMSE |
+| **Print** | Negative density → transmittance → print density. Printer lights, contrast, bleach bypass, then the print's own grain and halation. | Print-density aim from the datasheet (0.82 paper, 1.06 projected) |
+| **Halation** | Highlights scatter in the base and re-expose the emulsion. Red-weighted, edge-padded. Runs on the negative *and* on the print. | Modelled; amount and radius are controls |
+| **Grain** | Density-dependent, channel-correlated noise, in negative density and again in print density. | Modelled; amount and size are controls |
 | **Output** | Transmittance → linear or sRGB, blended against the source by `amount`. | — |
 
 Negative and print are one node and cannot be split apart in the plugins,
 because a print stock is defined against a negative's density. Halation and
-grain are additive and can be switched off independently.
+grain are additive and can be switched off independently, per stage.
+
+Each stage carries its own texture, as real stock does. `texture_sync` gangs
+the two so one set is applied — in the negative, which is where it is judged —
+and turning it off gives the print its own grain and halation as well. The
+print's halation is spatial, so it cannot live in the per-pixel function:
+`pipeline.chain(stop_after="print_linear")` hands out print transmittance and
+`pipeline.finish_display()` runs the second pass. The C++ core mirrors that with
+`renderPixel()` and `finishFrame()`.
 
 ## The look document
 

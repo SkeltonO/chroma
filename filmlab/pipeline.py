@@ -651,8 +651,9 @@ def chain(
 
     if midtone_expansion:
         # move density in the middle of the range only, so toe and shoulder
-        # stay where the stock put them
-        d_neg = d_neg + float(midtone_expansion) * 0.25 * envelope
+        # stay where the stock put them. Its own window, not the grain
+        # envelope: midtone expansion must not change with grain density.
+        d_neg = d_neg + float(midtone_expansion) * 0.25 * 4.0 * t * (1.0 - t)
 
     if processing_mode == 1:
         # show the developed negative: its transmittance, not the print

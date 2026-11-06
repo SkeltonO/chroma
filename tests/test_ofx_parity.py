@@ -51,29 +51,60 @@ SCENARIOS = [
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0, dev_fog=0.08),
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,
          layer_gamma=(1.25, 1.0, 1.0), layer_dmax=(1.0, 1.0, 0.9), print_density_trim=0.1),
+    # --- the per-stage texture model, 3.0. These four are the same order as
+    # kScenarios + applyExtras() in ofx/src/test_core.cpp; keep them in step.
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # print halation
+         texture_sync=False, prt_halation_amount=1.2,
+         prt_halation_radius=9.0, prt_halation_threshold=0.25),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=0.7,          # display tail
+         projector_power=1.15, projector_light=(1.05, 1.0, 0.95),
+         chroma_expansion=0.4, blue_yellow_amount=0.2,
+         output_black=0.03, highlight_softness=0.5),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # neg midtone
+         midtone_expansion=0.3),
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # print grain
+         texture_sync=False, prt_grain_amount=0.5, prt_grain_size=0.0,
+         prt_grain_density=1.0, prt_grain_colour=0.35),
 ]
+
+# Grain is sampled noise: two implementations never produce the same samples, so
+# the print-grain scenario is compared as an amplitude (see the frame section)
+# instead of per value.
+STOCHASTIC = {10}
 
 
 def _parse(text):
-    rows = []
-    for line in text.strip().splitlines()[1:]:
+    rows, frames, edges = [], [], []
+    for line in text.strip().splitlines():
+        if line.startswith("stock,") or line.startswith("frame,stock,"):
+            continue
+        if line.startswith("frame,"):
+            _, sidx, level, sd = line.split(",")
+            frames.append((int(sidx), int(level), float(sd)))
+            continue
+        if line.startswith("edge,"):
+            _, sidx, far, near = line.split(",")
+            edges.append((int(sidx), float(far), float(near)))
+            continue
         parts = line.split(",")
         rows.append((
             int(parts[0]), int(parts[1]), int(parts[2]),
             np.array([float(parts[3]), float(parts[4]), float(parts[5])]),
         ))
-    return rows
+    return rows, frames, edges
 
 
 class TestOfxCoreMatchesEngine(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows = _parse(_build_and_run())
+        cls.rows, cls.frames, cls.edges = _parse(_build_and_run())
         cls.names = list(stocks.all_stocks())
 
     def test_every_stock_and_control_matches(self):
         worst, worst_at = 0.0, None
         for idx, scenario, probe_i, got in self.rows:
+            if scenario in STOCHASTIC:
+                continue
             stock = stocks.get(self.names[idx])
             kw = SCENARIOS[scenario]
             want = pipeline.chain(
@@ -89,13 +120,65 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
         # third of one code value in 10-bit; the default scenarios sit at 1e-5.
         self.assertLess(worst, 5e-4, f"worst {worst:.2e} at {worst_at}")
 
+    def test_print_grain_amplitude_matches_engine(self):
+        """Grain samples cannot cross generators; its amplitude and density
+        envelope can, and those are what a wrong scale would move.
+
+        4096 samples per point, so the standard deviation itself is known to
+        about 1.1%; the gate is 5%, four times that. It is still far too narrow
+        to survive the 26% error a missing sigma normalisation makes, which is
+        the mistake it exists to catch.
+        """
+        self.assertTrue(self.frames, "the harness printed no frame section")
+        for idx, level_i, sd_cpp in self.frames:
+            stock = stocks.get(self.names[idx])
+            level = (0.18, 0.02)[level_i]
+            patch = np.full((64, 64, 3), level)
+            kw = dict(input_is_linear=True, halation_amount=0, grain_amount=0,
+                      mtf_acutance=0.0, mtf_softness=0.0, display=False,
+                      texture_sync=False)
+            quiet = pipeline.chain(patch, stock, prt_grain_amount=0.0, **kw)
+            loud = pipeline.chain(patch, stock, prt_grain_amount=0.5,
+                                  prt_grain_size=0.0, prt_grain_density=1.0,
+                                  prt_grain_colour=0.35, **kw)
+            sd_py = float((loud[..., 0] - quiet[..., 0]).std())
+            if sd_py < 1e-9 and sd_cpp < 1e-9:
+                continue
+            ratio = sd_cpp / max(sd_py, 1e-12)
+            self.assertLess(abs(ratio - 1.0), 0.05,
+                            f"{self.names[idx]} level {level}: C++ {sd_cpp:.4e} "
+                            f"vs engine {sd_py:.4e}")
+
+
     def test_mid_grey_is_neutral_in_both(self):
         for idx, scenario, probe_i, got in self.rows:
-            if probe_i != 9 or SCENARIOS[scenario]["bleach"]:
+            kw = SCENARIOS[scenario]
+            # bleach greys the frame on purpose, print halation tints it red by
+            # design, blue-vs-yellow is a tint control, and grain is noise: none
+            # of them is expected to stay neutral. Midtone expansion is applied
+            # in density, where it amplifies the float32 calibration residual
+            # past this budget; the parity gate above still bounds it against
+            # the engine, so it is checked there.
+            if (probe_i != 9 or kw.get("bleach") or kw.get("prt_halation_amount")
+                    or kw.get("blue_yellow_amount") or kw.get("midtone_expansion")
+                    or scenario in STOCHASTIC):
                 continue
             # same float32 budget as the parity gate above
             spread = float(got.max() - got.min())
             self.assertLess(spread, 5e-4, f"{self.names[idx]} scenario {scenario}: {spread:.2e}")
+
+    def test_print_halation_does_not_wrap_at_the_frame_edge(self):
+        """The shape of the print's bleed, in the core.
+
+        A bright patch sits against the left edge and the far column must stay
+        untouched: the padded blur cannot reach 45 px. The engine's half of this
+        is in tests/test_contracts.py -- the two kernels are shaped differently,
+        so the property is checked in each rather than across both.
+        """
+        self.assertTrue(self.edges, "the harness printed no edge section")
+        idx, far, near = self.edges[0]
+        self.assertLess(far, 1e-6, f"{self.names[idx]}: bloom wrapped to the far edge")
+        self.assertGreater(near, 1e-3, f"{self.names[idx]}: no bloom beside the patch")
 
     def test_contrast_actually_holds_mid_grey(self):
         """The reason the OFX plugin can expose Contrast and the DCTL cannot."""

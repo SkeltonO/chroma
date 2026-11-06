@@ -120,6 +120,83 @@ class TestGrainIsScaleInvariant(unittest.TestCase):
         self.assertLess(ratio, 1.25)
 
 
+class TestPrintStageTexture(unittest.TestCase):
+    """The negative and the print each carry texture; Sync gangs them.
+
+    The negative's grain and halation have always been here. What is new in 3.0
+    is that the print has its own, applied in print density and on print
+    transmittance, and that Sync keeps the pair behaving like the one stage this
+    engine used to have.
+    """
+
+    def _scene(self):
+        img = np.full((48, 48, 3), 0.02)
+        img[23:26, 2:5] = 0.9
+        return img
+
+    def test_print_halation_does_not_wrap_at_the_frame_edge(self):
+        img = self._scene()
+        kw = dict(input_is_linear=True, halation_amount=0, grain_amount=0,
+                  mtf_acutance=0.0, mtf_softness=0.0, display=False,
+                  texture_sync=False)
+        off = pipeline.chain(img, _stock("portra400"), prt_halation_amount=0.0, **kw)
+        on = pipeline.chain(img, _stock("portra400"), prt_halation_amount=1.5,
+                            prt_halation_radius=8.0, prt_halation_threshold=0.05, **kw)
+        # the patch is 43 px from the right edge, far outside 3 sigma of the blur
+        self.assertLess(float(np.abs(on[:, -1] - off[:, -1]).max()), 1e-6)
+        self.assertGreater(float(np.abs(on[:, 9] - off[:, 9]).max()), 1e-3)
+
+    def test_sync_is_one_texture_stage(self):
+        img = np.random.default_rng(11).random((32, 32, 3))
+        stock = _stock("portra400")
+        kw = dict(halation_amount=0.7, grain_amount=0.35, seed=5)
+        single = pipeline.chain(img, stock, **kw)
+
+        # Sync on: the print block may hold anything and is not applied, so the
+        # result must be the single-stage render exactly, not approximately
+        synced = pipeline.chain(
+            img, stock, texture_sync=True, prt_halation_amount=1.4,
+            prt_halation_radius=20.0, prt_grain_amount=0.9, prt_grain_seed=42, **kw)
+        self.assertTrue(np.array_equal(single, synced),
+                        "texture_sync on must ignore the print block")
+
+        # Sync off: the print's own grain and halation land, so the frame moves
+        split = pipeline.chain(
+            img, stock, texture_sync=False, prt_halation_amount=1.4,
+            prt_halation_radius=20.0, prt_grain_amount=0.9, prt_grain_seed=42, **kw)
+        self.assertFalse(np.allclose(single, split),
+                         "texture_sync off must run the print stage")
+
+    def test_stop_after_print_linear_is_where_chain_hands_over(self):
+        """chain() is chain(stop_after) + finish_display, to the last bit."""
+        img = np.random.default_rng(12).random((12, 10, 3))
+        stock = _stock("portra400")
+        tail = dict(projector_power=1.1, projector_light=(1.05, 1.0, 0.95),
+                    chroma_expansion=0.4, blue_yellow_amount=0.2,
+                    output_black=0.03, highlight_softness=0.5, amount=0.75,
+                    display=False)
+        # halation and MTF off, so the blend source is just the decoded input
+        flat = dict(halation_amount=0, grain_amount=0, mtf_acutance=0.0, mtf_softness=0.0)
+        whole = pipeline.chain(img, stock, **flat, **tail)
+        mid = pipeline.chain(img, stock, stop_after="print_linear", **flat, **tail)
+        source = np.clip(pipeline.srgb_to_linear(img), 0.0, 1.0)
+        rebuilt = pipeline.finish_display(mid, source=source, **tail)
+        self.assertTrue(np.allclose(whole, rebuilt, atol=1e-12),
+                        f"split differs by {float(np.abs(whole - rebuilt).max()):.2e}")
+
+    def test_old_parameter_names_are_the_negative_group(self):
+        """dctl.py, look.py and every pre-3.0 caller keep their meaning."""
+        img = np.random.default_rng(13).random((16, 16, 3))
+        stock = _stock("portra400")
+        old = pipeline.chain(img, stock, halation_amount=0.4, halation_radius=6.0,
+                             grain_amount=0.3, grain_size=1.1, grain_density=0.6,
+                             grain_colour=0.2, seed=9)
+        new = pipeline.chain(img, stock, neg_halation_amount=0.4, neg_halation_radius=6.0,
+                             neg_grain_amount=0.3, neg_grain_size=1.1,
+                             neg_grain_density=0.6, neg_grain_colour=0.2, neg_grain_seed=9)
+        self.assertTrue(np.array_equal(old, new))
+
+
 class TestPngWriter(unittest.TestCase):
     def test_uint16_survives_a_roundtrip(self):
         a = np.array([[[0, 32768, 65535], [1000, 2000, 3000]]], dtype=np.uint16)

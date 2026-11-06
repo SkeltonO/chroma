@@ -28,19 +28,30 @@ static void runDepth(int depth, int bytesPer, const std::vector<float> &scene,
                                   scene[((size_t)y * W + x) * 3 + c]);
     }
 
+    // read back at this depth, run the per-pixel maths, then the second pass on
+    // the whole frame: the display tail and its clamp live there now, and a
+    // byte buffer that skipped it would clip where float does not
+    std::vector<float> frame((size_t)W * H * 3);
     for (int y = 0; y < H; ++y) {
         const char *in = src.data() + (size_t)y * rowBytes;
-        char *outRow = dst.data() + (size_t)y * rowBytes;
         for (int x = 0; x < W; ++x) {
             const int i = x * bpp;
             float lin[3] = {filmlab::unpackChan(in, i, depth),
                             filmlab::unpackChan(in, i + 1, depth),
                             filmlab::unpackChan(in, i + 2, depth)};
             filmlab::srgbToLinear(lin, lin, 3);
-            float o[3];
-            filmlab::renderPixel(stock, cal, params, lin[0], lin[1], lin[2], x, y, o);
-            for (int c = 0; c < 3; ++c) filmlab::packChan(outRow, i + c, depth, o[c]);
+            filmlab::renderPixel(stock, cal, params, lin[0], lin[1], lin[2], x, y,
+                                 &frame[((size_t)y * W + x) * 3]);
         }
+    }
+    filmlab::finishFrame(frame, H, W, params, stock, nullptr, false);
+
+    for (int y = 0; y < H; ++y) {
+        char *outRow = dst.data() + (size_t)y * rowBytes;
+        for (int x = 0; x < W; ++x)
+            for (int c = 0; c < 3; ++c)
+                filmlab::packChan(outRow, x * bpp + c, depth,
+                                  frame[((size_t)y * W + x) * 3 + c]);
     }
 
     for (int y = 0; y < H; ++y) {
