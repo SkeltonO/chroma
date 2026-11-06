@@ -98,6 +98,8 @@ static const char *P_PROJ_B = "projectorB";
 static const char *P_BLACK = "outputBlack";
 static const char *P_BLUYEL = "blueYellow";
 static const char *P_DEVCOMP = "developerCompetition";
+static const char *P_GAUGE = "grainGauge";
+static const char *P_GANG = "gangPrinter";
 
 // ---------------------------------------------------------------- helpers
 
@@ -278,6 +280,8 @@ static const Hint kHints[] = {
     {P_BLACK, "Lift or crush the floor. Positive fades the blacks, negative deepens them."},
     {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
     {P_DEVCOMP, "Shared-developer coupling between the three layers. Higher makes the dyes talk more, which is what rich shadow colour comes from."},
+    {P_GAUGE, "Gauge sets grain size and strength together, because they move as a set in real stock. 65mm is fine and quiet, 16mm is coarse."},
+    {P_GANG, "Link the three printer points so a neutral trim moves them together. Turn off to trim one channel."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -369,6 +373,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_HAL_RAD, "Radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_HAL_THR, "Threshold", 0.55, 0.0, 2.0, 0.01);
     defineBool(set, P_GR_ON, "Grain on", 1);
+    defineChoice(set, P_GAUGE, "Grain gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineBool(set, P_GANG, "Gang printer points", 0);
     defineDouble(set, P_GR_AMT, "Grain amount", 0.2, 0.0, 1.0, 0.01);
     defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
     defineInt(set, P_SEED, "Seed", 0, 0, 999);
@@ -414,10 +421,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     std::vector<const char *> devPage;
     std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
                                         P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN,
-                                        P_HIGHSOFT, P_BLEACH};
+                                        P_HIGHSOFT, P_BLEACH, P_GANG};
     std::vector<const char *> texPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
                                         P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED,
-                                        P_MTF_A, P_MTF_S, P_MTF_R, P_GRAINCOL, P_ANTIHAL};
+                                        P_MTF_A, P_MTF_S, P_MTF_R, P_GRAINCOL, P_ANTIHAL, P_GAUGE};
 
     if (gDepth == 2) {
         // the process itself
@@ -709,11 +716,32 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs);
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
             char *name = nullptr;
-            if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name &&
-                std::strcmp(name, P_PRESET) == 0) {
+            if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
                 OfxParamSetHandle set = nullptr;
                 gEffect->getParamSet(instance, &set);
-                applyPreset(set, intOf(set, P_PRESET, 0));
+
+                if (std::strcmp(name, P_PRESET) == 0) {
+                    applyPreset(set, intOf(set, P_PRESET, 0));
+                } else if (std::strcmp(name, P_GAUGE) == 0) {
+                    // one gauge, not two independent sliders: size and strength
+                    // move together on real stock
+                    const int gauge = intOf(set, P_GAUGE, 0);
+                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
+                    if (gauge > 0) {
+                        setIfExists(set, P_GR_SIZE, sizes[gauge]);
+                        setIfExists(set, P_GR_AMT, amounts[gauge]);
+                        setIfExists(set, P_GR_ON, 1);
+                    }
+                } else if (std::strcmp(name, P_GANG) == 0 && intOf(set, P_GANG, 0)) {
+                    const double r = valueOf(set, P_PP_R, 25.0f);
+                    setIfExists(set, P_PP_G, r);
+                    setIfExists(set, P_PP_B, r);
+                } else if (std::strcmp(name, P_PP_R) == 0 && intOf(set, P_GANG, 0)) {
+                    const double r = valueOf(set, P_PP_R, 25.0f);
+                    setIfExists(set, P_PP_G, r);
+                    setIfExists(set, P_PP_B, r);
+                }
             }
             return kOfxStatOK;
         }
