@@ -175,3 +175,83 @@ is the pattern we already follow.
 **Not established by this:** what any control actually does numerically. Labels
 are names, not implementations. Everything adopted from here is a design choice
 informed by a control name, and is documented as such.
+
+## PhotoChemist Lite v3.2.3 (read from the shipped demo binary)
+
+Downloaded the public macOS demo bundle
+(`PhotoChemistDemo_macOS_universal_portable.zip`, `PhotoChemist3Beta.ofx`) and
+read its control strings. Observations, not decompilation.
+
+**The structural idea we are missing.** Every texture subsystem is a *module*,
+not a slider group. Each one carries the same five things:
+
+```
+Grain     : Model · Format · Presets · Intensity · Sync Neg/Print · On/Off per stage
+Halation  : Model · Format · Presets · Intensity · Spread · Sync Neg/Print · Test Chart
+MTF       : Model · Format · Presets · Pressure  · Sync Neg/Print · Test Chart
+```
+
+`Sync Neg/Print` is the important one: the negative and the print each get their
+own texture, and a toggle keeps them moving together. We have one texture stage
+applied to the finished image. That is the real difference here, not the slider
+count.
+
+**Development (confirmed present)**
+```
+Push/Pull · Bleach Bypass · Bleach Bypass adjustment per layer
+Developer Competition · Dye Inhibition
+Midtone Expansion · Chroma Expansion · Weak Channel Protection · Spectral Sharpening
+```
+
+**Grain, in full**
+```
+Grain Model · Grain Format · Grain Presets · Grain Intensity · Grain On/Off
+Density Falloff · ISO · Color/Mono · Seed · Grain Sync Neg/Print
+Chromatic Distribution: per-layer Amount, Falloff, Shadow Lift, Shadow Reach
+Crystal Structure: Size Variance, Speed Bias, Layer Correlation, Crystal Shape
+```
+
+**Halation, in full**
+```
+Halation Model · Format · Presets · Intensity · Spread · Sync · Test Chart
+per stage: Enable, Radius, Threshold, R/G/B Boost, R/G/B Spread, Remjet/anti-halation
+```
+
+**MTF, in full**
+```
+MTF Model · Format · Presets · Intensity · Pressure · Sync · Test Chart
+per stage: R/G/B Resolving Power, R/G/B Acutance, Bump Width, Fine Crispness, ISO Coupling
+```
+
+**Film Motion**
+```
+Film Breath: Global Strength, Frequency, Coherence, Enable Negative Mechanical,
+  Enable Print Mechanical, Enable Chemical Variations, Enable Emulsion Drift,
+  Developer Variation, Bleach-Fix Variation, Cyan/Magenta/Yellow peak drift
+Gate Weave: Horizontal, Vertical, Rotation, Scale Pump, Neg Gate Width (mm)
+```
+
+**Presets are seven families, not one list**
+```
+Full Preset · Neg Sensitivity · Print Sensitivity · Neg Dye · Print Dye
+Neg HD Curve · Print HD Curve
+```
+
+**Still missing from ours**
+
+| PhotoChemist | Ours |
+|---|---|
+| Per-stage textures with Sync Neg/Print | one texture stage, after the print |
+| Texture Format (gauge) per subsystem | grain gauge only |
+| Texture Presets per subsystem | none |
+| Crystal model, shadow lift/reach | amount, size, colour, density |
+| Halation Remjet + per-channel spread | anti-halation + per-channel boost only |
+| MTF per-channel resolving power / acutance | scalar acutance / softness / radius |
+| Film Breath, Gate Weave | absent (temporal) |
+| Seven preset families | one preset family |
+| Film Stock Editor, Textures Editor | absent |
+| Test charts per subsystem | one mid-grey pattern |
+
+The honest ordering: per-stage textures with Sync is the highest-value change
+because it is structural, and it is the one that makes the rest of the list
+possible. Sliders bolted onto a single texture stage would not get there.
