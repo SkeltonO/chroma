@@ -141,18 +141,43 @@ Drop your own file in `presets/`, run `python3 tools/make_presets.py` and
 Validation is strict: a bad field raises with its name and allowed range rather
 than half-applying.
 
-## The plugin UI
+## The plugin UI — three depths
 
-The inspector is laid out as the chain, the same way the reference tools do it:
+One bundle, three plugins, one render path. Pick the one that matches how much
+you want to think about the chemistry.
+
+| Plugin | Controls | For |
+| --- | --- | --- |
+| **FilmLab Light** | 6 | Pick a stock, adjust, move on. Stock, exposure, halation, grain, amount. |
+| **FilmLab Studio** | 17 | The chain as stages: negative, print, halation, grain. |
+| **FilmLab Lab** | 31 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
+
+A Light render and a Lab render of the same settings are the same pixels —
+Light simply does not expose the extra parameters and the render path falls back
+to their defaults.
+
+**Studio** is the chain:
 
 | Page | Controls |
 | --- | --- |
-| **Film** | Preset, negative/print pairing, look amount, dye saturation |
-| **Negative** | Exposure, push/pull development |
+| **Film** | Preset, pairing, look amount, interlayer coupling |
+| **Negative** | Exposure, push/pull |
 | **Print** | Print contrast, printer R/G/B, bleach bypass |
 | **Halation** | On, amount, radius, threshold |
 | **Grain** | On, amount, size, seed |
 | **Output** | Input is scene-linear |
+
+**Lab** adds, on the same pages:
+
+| Page | Added in Lab |
+| --- | --- |
+| **Negative** | Developer fog, layer speed R/G/B, layer gamma R/G/B, layer density ceiling R/G/B |
+| **Print** | Print aim trim, silver tone |
+| **Halation** | Bleed weight R/G/B |
+| **Grain** | Density response |
+
+Every trim is folded into the print calibration, so moving a layer gamma changes
+the colour without dragging mid-grey with it.
 
 Halation and grain switch off independently because they are additive stages.
 Negative and print do not, because a print stock is defined against a negative's

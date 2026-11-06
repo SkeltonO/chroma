@@ -32,23 +32,23 @@ int main(int argc, char **argv) {
     std::printf("plugins: %d\n", n);
     if (n < 1) return 1;
 
-    OfxPlugin *p = pluginFn(0);
-    if (!p) {
-        std::printf("FAIL OfxGetPlugin(0) returned null\n");
-        return 1;
-    }
-
-    std::printf("api:        %s v%d\n", p->pluginApi ? p->pluginApi : "(null)", p->apiVersion);
-    std::printf("identifier: %s\n", p->pluginIdentifier ? p->pluginIdentifier : "(null)");
-    std::printf("version:    %u.%u\n", p->pluginVersionMajor, p->pluginVersionMinor);
-
-    if (std::strcmp(p->pluginApi, kOfxImageEffectPluginApi) != 0) {
-        std::printf("FAIL not an image effect plugin\n");
-        return 1;
-    }
-    if (!p->setHost || !p->mainEntry) {
-        std::printf("FAIL missing setHost / mainEntry\n");
-        return 1;
+    for (int i = 0; i < n; ++i) {
+        OfxPlugin *p = pluginFn(i);
+        if (!p) {
+            std::printf("FAIL OfxGetPlugin(%d) returned null\n", i);
+            return 1;
+        }
+        std::printf("  [%d] %-28s %s v%d\n", i,
+                    p->pluginIdentifier ? p->pluginIdentifier : "(null)",
+                    p->pluginApi ? p->pluginApi : "(null)", p->apiVersion);
+        if (std::strcmp(p->pluginApi, kOfxImageEffectPluginApi) != 0) {
+            std::printf("FAIL not an image effect plugin\n");
+            return 1;
+        }
+        if (!p->setHost || !p->mainEntry) {
+            std::printf("FAIL missing setHost / mainEntry\n");
+            return 1;
+        }
     }
 
     // the stock table travels with the binary; make sure it is populated

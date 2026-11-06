@@ -171,7 +171,9 @@ def bleach_bypass(d_neg, amount):
     return luma + (d_neg - luma) * (1.0 - amount)
 
 
-def _calibrate(stock, contrast, push=0.0):
+def _calibrate(stock, contrast, push=0.0, dev_fog=0.0, density_trim=0.0,
+               layer_gamma=(1.0, 1.0, 1.0), layer_dmax=(1.0, 1.0, 1.0),
+               layer_speed=(0.0, 0.0, 0.0)):
     """Solve the print so mid-grey lands on the stock's print density.
 
     Returns (neg, prt, speed, gain, balance). `balance` is the per-channel
@@ -180,13 +182,20 @@ def _calibrate(stock, contrast, push=0.0):
     `print_balance` is applied by the caller on top.
     """
     base = developed_negative(neg_vectors(stock), push)
-    neg = {**base, "gamma": base["gamma"] * contrast}
+    neg = {
+        **base,
+        "gamma": base["gamma"] * contrast * np.asarray(layer_gamma, dtype=np.float64),
+        "dmax": base["dmax"] * np.asarray(layer_dmax, dtype=np.float64),
+    }
+    if dev_fog:
+        neg = {**neg, "dmin": neg["dmin"] + dev_fog}
     prt = stock["prt"]
-    target = float(stock["print_density"])
+    target = float(stock["print_density"]) + density_trim
 
     # the printer nulls the film's own layer imbalance as well as the dye
     # crosstalk, so both are measured at mid-grey and cancelled by `balance`
-    x_mid = np.asarray(stock["speed_balance"], dtype=np.float64)
+    x_mid = (np.asarray(stock["speed_balance"], dtype=np.float64)
+             + np.asarray(layer_speed, dtype=np.float64))
     d_mid = C.curve(x_mid, **neg) @ crosstalk_matrix(stock).T
     speed = C.calibrate_speed(float(d_mid[1]), prt, target)
     x_target = _x_for_density(prt, target, speed)
@@ -207,8 +216,17 @@ def chain(
     printer=(0.0, 0.0, 0.0),
     contrast=1.0,
     push=0.0,
+    dev_fog=0.0,
     bleach=0.0,
+    silver_tone=0.0,
     amount=1.0,
+    layer_speed=(0.0, 0.0, 0.0),
+    layer_gamma=(1.0, 1.0, 1.0),
+    layer_dmax=(1.0, 1.0, 1.0),
+    print_density_trim=0.0,
+    halation_threshold=0.55,
+    halation_weights=None,
+    grain_density=1.0,
     saturation=None,
     halation_amount=None,
     halation_radius=9.0,
@@ -227,8 +245,17 @@ def chain(
     printer        printer lights, per-channel stops of print exposure
     contrast       scales the negative's straight-line slope
     push           development in stops: +2 pushes two stops, -1 pulls one
+    dev_fog        extra base density from over-activity or heat
     bleach         bleach bypass, 0..1; 1 leaves a pure silver image
+    silver_tone    warms (+) or cools (-) the retained silver
     amount         0..1 blend of the developed look over the source
+    layer_speed    per-layer exposure trim in stops, R/G/B
+    layer_gamma    per-layer contrast multiplier
+    layer_dmax     per-layer density ceiling multiplier
+    print_density_trim  shifts the aim print density, exposing the print up/down
+    halation_threshold  scene-linear level where bleed starts
+    halation_weights    R/G/B bloom weights; defaults to the stock's dye bleed
+    grain_density  how much grain follows density; 0 is uniform, 1 is film-like
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -249,17 +276,29 @@ def chain(
 
     if halation_amount is None:
         halation_amount = stock["halation"]
-    weights = (1.0, 1.0, 1.0) if stock.get("monochrome") else (1.0, 0.55, 0.25)
-    lin = halation(lin, halation_amount, radius=halation_radius, weights=weights)
+    if halation_weights is not None:
+        weights = tuple(halation_weights)
+    elif stock.get("monochrome"):
+        weights = (1.0, 1.0, 1.0)
+    else:
+        weights = (1.0, 0.55, 0.25)
+    lin = halation(lin, halation_amount, threshold=halation_threshold,
+                   radius=halation_radius, weights=weights)
     lin = np.clip(lin, 1e-8, None)
 
-    neg, prt, speed, gain, balance = _calibrate(stock, contrast, push)
+    neg, prt, speed, gain, balance = _calibrate(
+        stock, contrast, push, dev_fog, print_density_trim,
+        layer_gamma, layer_dmax, layer_speed,
+    )
 
-    speed_balance = stock["speed_balance"]
-    x = np.log2(lin / 0.18) + np.asarray(speed_balance)
+    speed_balance = np.asarray(stock["speed_balance"], dtype=np.float64) + np.asarray(layer_speed, dtype=np.float64)
+    x = np.log2(lin / 0.18) + speed_balance
     d_neg = C.curve(x, **neg)
     d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
     d_neg = bleach_bypass(d_neg, bleach)
+    if bleach and silver_tone:
+        d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach
+                         * np.array([0.05, 0.0, -0.05]))
 
     if grain_amount is None:
         grain_amount = stock["grain"]
@@ -268,7 +307,8 @@ def chain(
     n = _grain(h, w, grain_amount, grain_size, 3, rng)
     span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
     t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
-    d_neg = d_neg + n * (0.06 * 4.0 * t * (1.0 - t))
+    envelope = (1.0 - grain_density) + grain_density * 4.0 * t * (1.0 - t)
+    d_neg = d_neg + n * (0.06 * envelope)
 
     x_print = (
         -LOG2_10 * d_neg

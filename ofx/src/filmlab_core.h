@@ -106,16 +106,27 @@ inline Development development(float push) {
     return d;
 }
 
-inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.0f) {
+inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.0f,
+                             float devFog = 0.0f, float densityTrim = 0.0f,
+                             const float layerGamma[3] = nullptr,
+                             const float layerDmax[3] = nullptr,
+                             const float layerSpeed[3] = nullptr) {
     Calibration c{};
     const Development dev = development(push);
 
     double dNeg[3];
     for (int i = 0; i < 3; ++i) {
-        const double x = (i == 0 ? s.speedBalance.r : i == 1 ? s.speedBalance.g : s.speedBalance.b);
-        const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b) * contrast * dev.gammaScale;
-        const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b) + dev.dminLift;
-        const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b) * dev.dmaxScale;
+        const double sb = (i == 0 ? s.speedBalance.r : i == 1 ? s.speedBalance.g : s.speedBalance.b);
+        const double trimSpeed = layerSpeed ? layerSpeed[i] : 0.0;
+        const double trimGamma = layerGamma ? layerGamma[i] : 1.0;
+        const double trimDmax = layerDmax ? layerDmax[i] : 1.0;
+        const double x = sb + trimSpeed;
+        const double g = (i == 0 ? s.negGamma.r : i == 1 ? s.negGamma.g : s.negGamma.b)
+                         * contrast * dev.gammaScale * trimGamma;
+        const double dmin = (i == 0 ? s.negDmin.r : i == 1 ? s.negDmin.g : s.negDmin.b)
+                            + dev.dminLift + devFog;
+        const double dmax = (i == 0 ? s.negDmax.r : i == 1 ? s.negDmax.g : s.negDmax.b)
+                            * dev.dmaxScale * trimDmax;
         const double toe = (i == 0 ? s.negToe.r : i == 1 ? s.negToe.g : s.negToe.b);
         const double sh = (i == 0 ? s.negShoulder.r : i == 1 ? s.negShoulder.g : s.negShoulder.b);
         dNeg[i] = curveT(x, (double)s.negSpeed, g, dmin, dmax, toe, sh);
@@ -127,10 +138,11 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
     dMid[1] = dNeg[0] * s.m10 + dNeg[1] * s.m11 + dNeg[2] * s.m12;
     dMid[2] = dNeg[0] * s.m20 + dNeg[1] * s.m21 + dNeg[2] * s.m22;
 
-    c.speed = (float)calibrate_speed(dMid[1], s, s.printDensity);
-    const double xTarget = x_for_density(s.printDensity, s, c.speed);
+    const double target = (double)s.printDensity + densityTrim;
+    c.speed = (float)calibrate_speed(dMid[1], s, target);
+    const double xTarget = x_for_density(target, s, c.speed);
     for (int i = 0; i < 3; ++i) c.balance[i] = (float)(xTarget + 3.321928094887362 * dMid[i]);
-    c.gain = (float)(0.18 / std::pow(10.0, -(double)s.printDensity));
+    c.gain = (float)(0.18 / std::pow(10.0, -target));
     return c;
 }
 
@@ -157,9 +169,17 @@ struct Params {
     float saturation;
     float grain;
     float grainSize;     // unused in the per-pixel path; kept for parity
+    float grainDensity;  // how much grain follows density
     int seed;
     float wb[3];
     float printBalance[3];
+    float devFog;
+    float printDensityTrim;
+    float silverTone;
+    float layerSpeed[3];
+    float layerGamma[3];
+    float layerDmax[3];
+    float halationWeights[3];
 };
 
 inline void srgbToLinear(const float *in, float *out, int n) {
@@ -203,13 +223,16 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     const float gammaScale = 1.0f + 0.15f * p.push;
     const float dmaxScale = 1.0f + 0.05f * p.push;
-    const float dminLift = 0.02f * p.push;
+    const float dminLift = 0.02f * p.push + p.devFog;
 
     float d[3];
     for (int i = 0; i < 3; ++i) {
-        const float x = log2f(lin[i] / 0.18f) + sb[i];
-        d[i] = curve(x, s.negSpeed, ng[i] * p.contrast * gammaScale,
-                     ndn[i] + dminLift, ndx[i] * dmaxScale, nt[i], ns[i]);
+        const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
+        d[i] = curve(x, s.negSpeed,
+                     ng[i] * p.contrast * gammaScale * p.layerGamma[i],
+                     ndn[i] + dminLift,
+                     ndx[i] * dmaxScale * p.layerDmax[i],
+                     nt[i], ns[i]);
     }
 
     const float sat = p.saturation;
@@ -225,6 +248,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     if (p.bleach > 0.0f) {
         const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;
         for (int i = 0; i < 3; ++i) dm[i] = luma + (dm[i] - luma) * (1.0f - p.bleach);
+        if (p.silverTone != 0.0f) {
+            const float tone[3] = {0.05f, 0.0f, -0.05f};
+            for (int i = 0; i < 3; ++i) dm[i] += p.silverTone * p.bleach * tone[i];
+        }
     }
 
     if (p.grain > 0.0f) {
@@ -237,7 +264,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             const float span = fmaxf(ndx[i] - ndn[i], 1e-6f);
             float t = (dm[i] - ndn[i]) / span;
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-            dm[i] += p.grain * (0.06f * 4.0f * t * (1.0f - t)) * (0.65f * nc + 0.35f * nn[i]);
+            const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
+            dm[i] += p.grain * (0.06f * envelope) * (0.65f * nc + 0.35f * nn[i]);
         }
     }
 
@@ -310,10 +338,11 @@ inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
 
 // Adds the red-weighted bloom to an interleaved RGB float image in place.
 inline void halation(std::vector<float> &rgb, int h, int w, float amount, float threshold,
-                     float radius, bool mono) {
+                     float radius, bool mono, const float *weights = nullptr) {
     if (amount <= 0.0f || radius <= 0.0f) return;
     const float sigma = fmaxf(radius / 2.0f, 1e-3f);
-    const float weight[3] = {1.0f, mono ? 1.0f : 0.55f, mono ? 1.0f : 0.25f};
+    const float defaultW[3] = {1.0f, mono ? 1.0f : 0.55f, mono ? 1.0f : 0.25f};
+    const float *weight = weights ? weights : defaultW;
 
     for (int c = 0; c < 3; ++c) {
         std::vector<float> plane((size_t)h * w);
