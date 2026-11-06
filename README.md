@@ -156,25 +156,31 @@ A Light render and a Lab render of the same settings are the same pixels —
 Light simply does not expose the extra parameters and the render path falls back
 to their defaults.
 
-**Studio** is the chain:
+**Studio** is the chain, laid out the way the photochemical plugins group it:
 
 | Page | Controls |
 | --- | --- |
 | **Film** | Preset, pairing, look amount, interlayer coupling |
-| **Negative** | Exposure, push/pull |
-| **Print** | Print contrast, printer R/G/B, bleach bypass |
-| **Halation** | On, amount, radius, threshold |
-| **Grain** | On, amount, size, seed |
+| **Input** | Scene range, stock range, rescale pivot |
+| **Negative** | Exposure |
+| **Develop** | Push/pull |
+| **Print** | Print contrast, printer points R/G/B, calibration R/G/B, screen base, bleach |
+| **Textures** | Halation, grain, MTF |
 | **Output** | Input is scene-linear |
+
+Printer lights use the lab convention: **25 is neutral and one point is 1/12
+stop**, and because more light means more print exposure, *lower prints
+brighter*. Calibration sits outside the grading lights so balancing a stock
+costs you nothing.
 
 **Lab** adds, on the same pages:
 
 | Page | Added in Lab |
 | --- | --- |
-| **Negative** | Developer fog, layer speed R/G/B, layer gamma R/G/B, layer density ceiling R/G/B |
+| **Develop** | Developer fog, layer speed R/G/B |
+| **Negative** | Layer gamma R/G/B, layer density ceiling R/G/B |
 | **Print** | Print aim trim, silver tone |
-| **Halation** | Bleed weight R/G/B |
-| **Grain** | Density response |
+| **Textures** | Bleed weight R/G/B, grain density response |
 
 Every trim is folded into the print calibration, so moving a layer gamma changes
 the colour without dragging mid-grey with it.

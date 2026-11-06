@@ -72,6 +72,19 @@ static const char *P_LG_B = "layerGammaB";
 static const char *P_LD_R = "layerDmaxR";
 static const char *P_LD_G = "layerDmaxG";
 static const char *P_LD_B = "layerDmaxB";
+static const char *P_PP_R = "printerPointsR";
+static const char *P_PP_G = "printerPointsG";
+static const char *P_PP_B = "printerPointsB";
+static const char *P_CAL_R = "printerCalR";
+static const char *P_CAL_G = "printerCalG";
+static const char *P_CAL_B = "printerCalB";
+static const char *P_SCREEN = "screenBase";
+static const char *P_IN_RANGE = "inputRange";
+static const char *P_TG_RANGE = "targetRange";
+static const char *P_PIVOT = "conditionPivot";
+static const char *P_MTF_A = "mtfAcutance";
+static const char *P_MTF_S = "mtfSoftness";
+static const char *P_MTF_R = "mtfRadius";
 
 // ---------------------------------------------------------------- helpers
 
@@ -206,6 +219,19 @@ static const Hint kHints[] = {
     {P_LD_R, "Scale the red layer's maximum density."},
     {P_LD_G, "Scale the green layer's maximum density."},
     {P_LD_B, "Scale the blue layer's maximum density."},
+    {P_PP_R, "Printer points, red. 25 is neutral and one point is 1/12 stop; lower prints brighter."},
+    {P_PP_G, "Printer points, green."},
+    {P_PP_B, "Printer points, blue."},
+    {P_CAL_R, "Calibration offset for red. Sits outside your grading lights, so balancing a stock costs nothing."},
+    {P_CAL_G, "Calibration offset for green."},
+    {P_CAL_B, "Calibration offset for blue."},
+    {P_SCREEN, "Print base density. Raises the black point: higher is milkier, lower is deeper."},
+    {P_IN_RANGE, "The scene's dynamic range in stops, before the stock sees it."},
+    {P_TG_RANGE, "The stock's usable window in stops. Compress a 16-stop capture into 6."},
+    {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
+    {P_MTF_A, "Film's adjacency overshoot: edges gain bite without a digital halo."},
+    {P_MTF_S, "Resolving-power roll-off. This is what makes a smaller gauge look softer."},
+    {P_MTF_R, "Radius of the MTF kernel in pixels."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -291,11 +317,32 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineInt(set, P_SEED, "Seed", 0, 0, 999);
     defineBool(set, P_LINEAR, "Input is scene-linear", 0);
 
+    // PhotoChemist's Input Condition: squeeze the scene into the stock's window
+    defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
+    defineDouble(set, P_TG_RANGE, "Stock range (stops)", 0.0, 0.0, 14.0, 0.5);
+    defineDouble(set, P_PIVOT, "Rescale pivot", 0.18, 0.01, 1.0, 0.01);
+
+    // lab printer points, the convention every colourist already has in their hands
+    defineDouble(set, P_PP_R, "Printer points R", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_PP_G, "Printer points G", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_PP_B, "Printer points B", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_R, "Calibration R", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_G, "Calibration G", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_B, "Calibration B", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_SCREEN, "Screen base density", 0.0, 0.0, 0.3, 0.005);
+
+    // film MTF
+    defineDouble(set, P_MTF_A, "MTF acutance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_S, "MTF softness", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_R, "MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
-    std::vector<const char *> prtPage = {P_CONTRAST, P_PR_R, P_PR_G, P_PR_B, P_BLEACH};
-    std::vector<const char *> halPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR};
-    std::vector<const char *> grnPage = {P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED};
+    std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
+                                        P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN, P_BLEACH};
+    std::vector<const char *> texPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+                                        P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED,
+                                        P_MTF_A, P_MTF_S, P_MTF_R};
 
     if (gDepth == 2) {
         // the process itself
@@ -319,17 +366,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         devPage = {P_PUSH, P_DEVFOG, P_LS_R, P_LS_G, P_LS_B};
         negPage.insert(negPage.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
         prtPage.insert(prtPage.end(), {P_PDTRIM, P_SILVERTONE});
-        halPage.insert(halPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB});
-        grnPage.insert(grnPage.end(), {P_GR_DENS});
+        texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS});
     }
 
     addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
+    addPage(set, "pageInput", "Input", {P_IN_RANGE, P_TG_RANGE, P_PIVOT});
     addPage(set, "pageNegative", "Negative", negPage);
     if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
     else addPage(set, "pageDevelop", "Develop", {P_PUSH});
     addPage(set, "pagePrint", "Print", prtPage);
-    addPage(set, "pageHalation", "Halation", halPage);
-    addPage(set, "pageGrain", "Grain", grnPage);
+    addPage(set, "pageTextures", "Textures", texPage);
     addPage(set, "pageOutput", "Output", {P_LINEAR});
 
     applyHints(set);
@@ -414,6 +460,19 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.halationWeights[0] = valueOf(set, P_HAL_WR, 1.0f);
     p.halationWeights[1] = valueOf(set, P_HAL_WG, 0.55f);
     p.halationWeights[2] = valueOf(set, P_HAL_WB, 0.25f);
+    p.printerPoints[0] = valueOf(set, P_PP_R, 25.0f);
+    p.printerPoints[1] = valueOf(set, P_PP_G, 25.0f);
+    p.printerPoints[2] = valueOf(set, P_PP_B, 25.0f);
+    p.printerCal[0] = valueOf(set, P_CAL_R, 25.0f);
+    p.printerCal[1] = valueOf(set, P_CAL_G, 25.0f);
+    p.printerCal[2] = valueOf(set, P_CAL_B, 25.0f);
+    p.screenBase = valueOf(set, P_SCREEN, 0.0f);
+    p.inputRange = valueOf(set, P_IN_RANGE, 0.0f);
+    p.targetRange = valueOf(set, P_TG_RANGE, 0.0f);
+    p.conditionPivot = valueOf(set, P_PIVOT, 0.18f);
+    p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
+    p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
+    p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
 
     const float halationAmount = halationOn ? valueOf(set, P_HAL_AMT, 0.3f) : 0.0f;
     const float halationRadius = valueOf(set, P_HAL_RAD, 9.0f);
@@ -474,6 +533,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
                       stock.monochrome != 0, p.halationWeights);
+    filmlab::applyMtf(buf, height, width, p.mtfAcutance, p.mtfSoftness, p.mtfRadius);
 
     unsigned hw = std::thread::hardware_concurrency();
     if (hw == 0) hw = 4;

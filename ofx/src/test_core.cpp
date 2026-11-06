@@ -49,6 +49,15 @@ int main() {
             p.halationWeights[0] = 1.0f;
             p.halationWeights[1] = 0.55f;
             p.halationWeights[2] = 0.25f;
+            p.printerPoints[0] = p.printerPoints[1] = p.printerPoints[2] = 25.0f;
+            p.printerCal[0] = p.printerCal[1] = p.printerCal[2] = 25.0f;
+            p.screenBase = 0.0f;
+            p.inputRange = 0.0f;
+            p.targetRange = 0.0f;
+            p.conditionPivot = 0.18f;
+            p.mtfAcutance = 0.0f;
+            p.mtfSoftness = 0.0f;
+            p.mtfRadius = 1.2f;
             p.devFog = scenarios[si][4];
             p.layerGamma[0] = scenarios[si][5];
             p.layerDmax[2] = scenarios[si][6];

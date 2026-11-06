@@ -157,6 +157,46 @@ def developed_negative(neg, push=0.0):
     }
 
 
+def printer_stops(points):
+    """Lab printer points -> stops. 25 is neutral and one point is 1/12 stop.
+
+    The direction feels backwards until you remember what the printer does:
+    more light means more print exposure, so a *higher* number prints *darker*.
+    """
+    return np.asarray([(25.0 - float(p)) / 12.0 for p in points], dtype=np.float64)
+
+
+def condition_exposure(lin, input_range, target_range, pivot=0.18):
+    """Map the scene's stops into the stock's usable window.
+
+    A 16-stop HDR capture throws away most of a negative's shoulder. Compressing
+    it into the stock's range before exposure is what a Technicolor-style
+    contrast control did in the lab, and it keeps highlights on the curve.
+    """
+    if not input_range or not target_range or input_range <= 0:
+        return lin
+    scale = float(target_range) / float(input_range)
+    x = np.log2(np.maximum(lin, 1e-8) / pivot) * scale
+    return pivot * np.power(2.0, x)
+
+
+def apply_mtf(lin, acutance, softness, radius):
+    """Film's modulation transfer: a soft roll-off plus an edge overshoot.
+
+    Real film MTF rises above 100% in the mid frequencies (the adjacency
+    effect) before it falls off at the top. Softness is the fall-off; acutance
+    is the overshoot. Both act on luminance so they cannot invent colour.
+    """
+    if acutance <= 0.0 and softness <= 0.0:
+        return lin
+    y = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
+    low = _gauss_blur(y[..., None], radius, mode="edge")[..., 0]
+    detail = y - low
+    shaped = y + acutance * detail - softness * detail
+    gain = shaped / np.maximum(y, 1e-6)
+    return lin * np.clip(gain, 0.0, 4.0)[..., None]
+
+
 def bleach_bypass(d_neg, amount):
     """Retained silver replaces dye, so the image goes neutral and contrasty.
 
@@ -227,6 +267,15 @@ def chain(
     halation_threshold=0.55,
     halation_weights=None,
     grain_density=1.0,
+    printer_points=None,
+    printer_cal=None,
+    screen_base=None,
+    input_range=None,
+    target_range=None,
+    condition_pivot=0.18,
+    mtf_acutance=0.0,
+    mtf_softness=0.0,
+    mtf_radius=1.2,
     saturation=None,
     halation_amount=None,
     halation_radius=9.0,
@@ -256,6 +305,13 @@ def chain(
     halation_threshold  scene-linear level where bleed starts
     halation_weights    R/G/B bloom weights; defaults to the stock's dye bleed
     grain_density  how much grain follows density; 0 is uniform, 1 is film-like
+    printer_points lab printer points per channel, 25 = neutral, 1 point = 1/12 stop
+    printer_cal    calibration offsets riding on top, same units and convention
+    screen_base    print base density floor; raises the black point
+    input_range, target_range, condition_pivot
+                   compress the scene's stops into the stock's window
+    mtf_acutance, mtf_softness, mtf_radius
+                   film MTF: edge overshoot and high-frequency roll-off
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -272,6 +328,9 @@ def chain(
         y = lin @ np.array([0.2126, 0.7152, 0.0722])
         lin = np.repeat(y[..., None], 3, axis=2)
 
+    if input_range and target_range:
+        lin = condition_exposure(lin, input_range, target_range, condition_pivot)
+
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
 
     if halation_amount is None:
@@ -284,6 +343,7 @@ def chain(
         weights = (1.0, 0.55, 0.25)
     lin = halation(lin, halation_amount, threshold=halation_threshold,
                    radius=halation_radius, weights=weights)
+    lin = apply_mtf(lin, mtf_acutance, mtf_softness, mtf_radius)
     lin = np.clip(lin, 1e-8, None)
 
     neg, prt, speed, gain, balance = _calibrate(
@@ -310,13 +370,23 @@ def chain(
     envelope = (1.0 - grain_density) + grain_density * 4.0 * t * (1.0 - t)
     d_neg = d_neg + n * (0.06 * envelope)
 
+    lights = np.asarray(printer, dtype=np.float64)
+    if printer_points is not None:
+        lights = lights + printer_stops(printer_points)
+    if printer_cal is not None:
+        lights = lights + printer_stops(printer_cal)
+
+    prt_eff = prt
+    if screen_base:
+        prt_eff = {**prt, "dmin": np.asarray(prt["dmin"]) + float(screen_base)}
+
     x_print = (
         -LOG2_10 * d_neg
-        + np.asarray(printer, dtype=np.float64)
+        + lights
         + balance
         + np.asarray(stock.get("print_balance", (0.0, 0.0, 0.0)), dtype=np.float64)
     )
-    d_print = C.curve(x_print, **{**prt, "speed": speed})
+    d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
     out = np.clip(C.density_to_linear(d_print) * gain, 0.0, 1.0)
 

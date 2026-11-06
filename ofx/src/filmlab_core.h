@@ -180,6 +180,11 @@ struct Params {
     float layerGamma[3];
     float layerDmax[3];
     float halationWeights[3];
+    float printerPoints[3];   // 25 = neutral, 1 point = 1/12 stop
+    float printerCal[3];
+    float screenBase;         // print base density floor
+    float inputRange, targetRange, conditionPivot;
+    float mtfAcutance, mtfSoftness, mtfRadius;
 };
 
 inline void srgbToLinear(const float *in, float *out, int n) {
@@ -198,6 +203,17 @@ inline void linearToSrgb(const float *in, float *out, int n) {
 }
 
 // One pixel through negative -> crosstalk -> grain -> print.
+// Lab printer points -> stops. More light prints darker, so the sign is inverted.
+inline float printerStops(float points) { return (25.0f - points) / 12.0f; }
+
+// Map the scene's stops into the stock's window before exposure.
+inline float conditionExposure(float v, float inputRange, float targetRange, float pivot) {
+    if (inputRange <= 0.0f || targetRange <= 0.0f) return v;
+    const float scale = targetRange / inputRange;
+    const float x = log2f(fmaxf(v, 1e-8f) / pivot) * scale;
+    return pivot * exp2f(x);
+}
+
 inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &p,
                         float linR, float linG, float linB, int px, int py, float *out) {
     float lin[3] = {linR, linG, linB};
@@ -208,7 +224,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
 
     const float k = exp2f(p.exposure);
-    for (int i = 0; i < 3; ++i) lin[i] = fmaxf(lin[i] * p.wb[i] * k, 1e-8f);
+    for (int i = 0; i < 3; ++i) {
+        float v = lin[i];
+        if (p.inputRange > 0.0f && p.targetRange > 0.0f)
+            v = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+        lin[i] = fmaxf(v * p.wb[i] * k, 1e-8f);
+    }
 
     // the source the look is blended against: after white balance and exposure,
     // which is what the Python engine uses too
@@ -261,8 +282,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         const float nc = (hash2(px + 49979687, py + 67867967, p.seed) - 0.5f) * kNoiseScale;
         const float nn[3] = {n0, n1, n2};
         for (int i = 0; i < 3; ++i) {
-            const float span = fmaxf(ndx[i] - ndn[i], 1e-6f);
-            float t = (dm[i] - ndn[i]) / span;
+            const float span = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            float t = (dm[i] - (ndn[i] + dminLift)) / span;
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
             const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
             dm[i] += p.grain * (0.06f * envelope) * (0.65f * nc + 0.35f * nn[i]);
@@ -270,8 +291,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
 
     for (int i = 0; i < 3; ++i) {
-        const float xp = -kLog2_10 * dm[i] + p.printer[i] + c.balance[i] + p.printBalance[i];
-        const float dp = curve(xp, c.speed, s.prtGamma, s.prtDmin, s.prtDmax, s.prtToe, s.prtShoulder);
+        const float lights = p.printer[i] + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
+        const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
+        const float dminEff = s.prtDmin + p.screenBase;
+        const float dp = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
         float v = powf(10.0f, -dp) * c.gain;
         v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
         if (p.amount < 1.0f) {
@@ -355,6 +378,30 @@ inline void halation(std::vector<float> &rgb, int h, int w, float amount, float 
         if (!any) continue;
         blurPlane(plane, h, w, sigma);
         for (size_t i = 0; i < plane.size(); ++i) rgb[i * 3 + c] += amount * weight[c] * plane[i];
+    }
+}
+
+// Film MTF: a soft high-frequency roll-off plus the adjacency overshoot.
+// Applied on luminance so it cannot invent colour.
+inline void applyMtf(std::vector<float> &rgb, int h, int w, float acutance, float softness,
+                     float radius) {
+    if ((acutance <= 0.0f && softness <= 0.0f) || radius <= 0.0f) return;
+
+    std::vector<float> luma((size_t)h * w);
+    for (size_t i = 0; i < luma.size(); ++i)
+        luma[i] = 0.2126f * rgb[i * 3] + 0.7152f * rgb[i * 3 + 1] + 0.0722f * rgb[i * 3 + 2];
+
+    std::vector<float> low = luma;
+    blurPlane(low, h, w, fmaxf(radius / 2.0f, 1e-3f));
+
+    for (size_t i = 0; i < luma.size(); ++i) {
+        const float detail = luma[i] - low[i];
+        const float shaped = luma[i] + acutance * detail - softness * detail;
+        float gain = shaped / fmaxf(luma[i], 1e-6f);
+        gain = gain < 0.0f ? 0.0f : (gain > 4.0f ? 4.0f : gain);
+        rgb[i * 3] *= gain;
+        rgb[i * 3 + 1] *= gain;
+        rgb[i * 3 + 2] *= gain;
     }
 }
 
