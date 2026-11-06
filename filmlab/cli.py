@@ -242,6 +242,12 @@ def main(argv=None):
 
     sub.add_parser("sources", help="show where every stock's numbers come from")
 
+    x = sub.add_parser("export-lut", help="write a .cube for hosts that cannot run the maths")
+    x.add_argument("stock")
+    x.add_argument("dst")
+    x.add_argument("--size", type=int, default=33, choices=(17, 33, 65))
+    x.add_argument("--look")
+
     bn = sub.add_parser("bench", help="measure throughput and peak memory")
     bn.add_argument("--size", default="1920x1080")
     bn.add_argument("--iters", type=int, default=3)
@@ -304,6 +310,13 @@ def main(argv=None):
             with open(args.dctl, "w") as fh:
                 fh.write(dctl_mod.build(stock))
         print(f"{args.out}  {stock['_fit']}")
+        return 0
+
+    if args.cmd == "export-lut":
+        from . import export_lut
+
+        look = look_mod.load(args.look) if args.look else None
+        print(export_lut.to_cube(args.stock, args.dst, args.size, look))
         return 0
 
     if args.cmd == "sources":
