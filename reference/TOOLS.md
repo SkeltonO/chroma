@@ -103,6 +103,10 @@ Everything else in the chain is in one plugin.
 
 ## Genesis (Cullen Kelly Color), v1.6.2
 
+Installed at `/Library/OFX/Plugins/Genesis.ofx.bundle` (v1.6.2, root:wheel,
+`codesign --verify --deep --strict` passes, and it loads as
+`com.cullenkellycolor.Genesis`).
+
 Read from the installer at `~/Downloads/Genesis_v1.6.2_win_mac`. The Windows
 PE is 63 MB and strings out as noise, so the macOS payload inside `Mac.pkg` was
 expanded instead (`pkgutil --expand-full`); its bundled `Genesis.ofx` carries
