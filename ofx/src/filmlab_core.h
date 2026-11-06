@@ -183,6 +183,7 @@ struct Params {
     float bleach;        // 0..1, retained silver
     float amount;        // 0..1 blend of the look over the source
     float printer[3];
+    float printerPower;  // the whole print light, added to every channel
     float saturation;
     // negative grain group
     float grain;
@@ -249,6 +250,7 @@ inline Params defaultParams() {
     p.contrast = 1.0f;
     p.amount = 1.0f;
     p.saturation = 1.0f;
+    p.printerPower = 0.0f;
     p.grainSize = 0.8f;
     p.grainDensity = 1.0f;
     p.grainColour = 0.35f;
@@ -506,7 +508,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     float dp[3];
     for (int i = 0; i < 3; ++i) {
-        const float lights = p.printer[i] + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
+        const float lights = p.printer[i] + p.printerPower
+                             + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
         dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);

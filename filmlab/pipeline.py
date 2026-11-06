@@ -433,6 +433,7 @@ def chain(
     exposure=0.0,
     wb=(1.0, 1.0, 1.0),
     printer=(0.0, 0.0, 0.0),
+    printer_power=0.0,
     contrast=1.0,
     push=0.0,
     dev_fog=0.0,
@@ -517,6 +518,8 @@ def chain(
     exposure       stops of scene exposure, the box-speed dial
     wb             per-channel gain applied in scene linear (white balance)
     printer        printer lights, per-channel stops of print exposure
+    printer_power  the whole print light, added to all three channels: PhotoChemist's
+                   Printer Power, the neutral offset the per-channel lights trim
     contrast       scales the negative's straight-line slope
     push           development in stops: +2 pushes two stops, -1 pulls one
     dev_fog        extra base density from over-activity or heat
@@ -701,7 +704,9 @@ def chain(
         neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
         return linear_to_srgb(neg_view) if display else neg_view
 
-    lights = np.asarray(printer, dtype=np.float64)
+    # printer power is the master print light; the per-channel lights are trims
+    # on it, so the two add in the same log-exposure space
+    lights = np.asarray(printer, dtype=np.float64) + float(printer_power)
     if printer_points is not None:
         lights = lights + printer_stops(printer_points)
     if printer_cal is not None:

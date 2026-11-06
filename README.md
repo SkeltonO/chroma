@@ -182,7 +182,7 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Shaped after Genesis v1.6.2. |
+| **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Shaped after Genesis v1.6.2, with PhotoChemist's printer power beside the printer lights. |
 | **FilmLab Studio** | ~58 | The chain as stages: negative, print, two texture blocks. |
 | **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 

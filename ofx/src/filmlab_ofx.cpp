@@ -44,6 +44,7 @@ static const char *P_EXPOSURE = "exposure";
 static const char *P_PUSH = "push";
 static const char *P_DEVFOG = "devFog";
 static const char *P_CONTRAST = "contrast";
+static const char *P_PRPOWER = "printerPower";
 static const char *P_PR_R = "printerR";
 static const char *P_PR_G = "printerG";
 static const char *P_PR_B = "printerB";
@@ -259,6 +260,7 @@ static const Hint kHints[] = {
     {P_PUSH, "Development time. +1 pushes a stop: steeper, denser, grainier."},
     {P_DEVFOG, "Base density from over-active developer or heat. Lifts the blacks."},
     {P_CONTRAST, "Print contrast. The engine re-solves mid-grey so it does not drift."},
+    {P_PRPOWER, "The whole print light. More power activates the print stock harder, so the image prints denser and darker; less gives a thinner, more faded print. The per-channel lights trim it."},
     {P_PR_R, "Printer light, red. Exposes the print up or down in that channel."},
     {P_PR_G, "Printer light, green."},
     {P_PR_B, "Printer light, blue."},
@@ -416,6 +418,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
         defineDouble(set, P_PUSH, "Development push / pull", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
         defineDouble(set, P_PP_R, "Red printer points", 25.0, 0.0, 50.0, 1.0);
         defineDouble(set, P_PP_G, "Green printer points", 25.0, 0.0, 50.0, 1.0);
         defineDouble(set, P_PP_B, "Blue printer points", 25.0, 0.0, 50.0, 1.0);
@@ -439,7 +442,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
-                {P_EXPOSURE, P_PUSH, P_BLEACH, P_PP_R, P_PP_G, P_PP_B, P_GANG});
+                {P_EXPOSURE, P_PUSH, P_BLEACH, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG});
         addPage(set, "pageHalation", "Halation",
                 {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
                  P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
@@ -453,6 +456,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
     defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
     defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+    defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_R, "Printer R", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
@@ -592,7 +596,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     // looking at the picture, everything else holds the things you set once.
     std::vector<const char *> quick = {
         P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP,
-        P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B, P_GANG,
+        P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B, P_GANG,
         P_SCREEN, P_HIGHSOFT, P_MIDEXP, P_CHREXP,
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
@@ -737,6 +741,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.bleach = valueOf(set, P_BLEACH, 0.0f);
     p.silverTone = valueOf(set, P_SILVERTONE, 0.0f);
     p.amount = valueOf(set, P_AMOUNT, 1.0f);
+    p.printerPower = valueOf(set, P_PRPOWER, 0.0f);
     p.printer[0] = valueOf(set, P_PR_R, 0.0f);
     p.printer[1] = valueOf(set, P_PR_G, 0.0f);
     p.printer[2] = valueOf(set, P_PR_B, 0.0f);
@@ -1079,9 +1084,9 @@ static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, 
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 1, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 1, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 1, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 2, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 2, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 2, setHost, entryLab},
 };
 
 extern "C" {

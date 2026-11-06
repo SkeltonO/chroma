@@ -274,3 +274,81 @@ Neg HD Curve · Print HD Curve
 The honest ordering: per-stage textures with Sync is the highest-value change
 because it is structural, and it is the one that makes the rest of the list
 possible. Sliders bolted onto a single texture stage would not get there.
+
+## PhotoChemist 2.3 beta — from the author's own walkthroughs
+
+Two videos by the author (Greg / Happy Little Node Trees) walk through the tool
+as shipped in the 2.3 beta. Spoken walkthrough, not a binary read: **what he
+says the tool does**, with no numbers recovered from the executable. Both were
+transcribed on 2026-11-06.
+
+- `youtube.com/watch?v=nc-QBcXVxN8` — "The Quick Processing Tools"
+- `youtube.com/watch?v=B_3JehJ40U0` — "Achieving Authentic Film Looks"
+
+### The chain, in his words
+
+He describes the model as "various colours stacked against each other", with a
+light that has a colour temperature and tint and a power factor, and asks how
+much of it is transmitted through the stacked emulsions. What survives is what
+you see. Then, in order:
+
+1. **Printer power** — the light through the negative that activates the print.
+   More power, more activation, denser print; less gives a thinner, more faded
+   image.
+2. **Printer lights** (R/G/B) — colour timing of that print light, "a linear
+   gaining system per colour", in the 25-point convention.
+3. **Projector power** — the final light through the print to the screen. More
+   power is brighter, the opposite direction from printer power. He targets the
+   brightest part of the image near the top, 1.2–1.4 on his 120-nit monitor.
+4. **Projector lights** (R/G/B) — the lamp's own tint, "triplet 1,1,1 is pure
+   white", set once as look development, not shot to shot.
+5. **Theater screen sim** — raises the black point evenly across channels: the
+   ambient spill you get from a big light on a reflective screen.
+
+That is our order. We already had 2–5; **printer power is the one control we
+did not have**, and 3.2.0 adds it as a scalar added to all three printer stops.
+
+### View modes he names
+
+Scan negative, final print, negative developed density, negative dye absorption,
+negative dye transmission, print transmission. Ours has three (neg→print,
+scanned negative, print only). The extra modes are diagnostics; each one would
+need identical maths in both engines to stay inside the parity contract, so it
+is a scoped job rather than a slider.
+
+### The 43-band spectral model — and a correction to our own notes
+
+We said in this file that a 43-band model was not attempted because "no per-dye
+spectral data exists". **That is no longer true as a statement of fact.** He
+describes exactly where his data comes from: public data sheets and spectral
+datasets on GitHub, "43 bands at 10 nanometres" across the visible spectrum,
+per-layer silver sensitivity and per-layer dye curves, now **asymmetric** left
+and right, peak-normalised, with the old simple Gaussian retained as a legacy
+fallback for stocks that have no 43-band data.
+
+So the honest position changes from *no data exists* to *data exists, and the
+job is a separate release*: spectral upsampling from RGB, sensitivity
+integration across 43 bands, dye-density curves, and a return to display RGB.
+It also breaks the current porting story — a DCTL cannot carry 43 bands — so it
+is an architecture change, not a feature.
+
+**What we take**: the two-stage grain he describes ("I always wanted it to be
+negative and positive print") is what 3.0.0 built, so the direction is
+corroborated by its author. The tungsten-stock behaviour he demonstrates (a
+500T stock is blue under daylight until an 85 filter is upstream) is what our
+`film_filter` already does, including the day-for-night route through the
+printer lights.
+
+**What we do not take**: the invented stock names (Seneca, Genesee, Sakura). He
+is explicit that they are *interpretations* of data sheets and that "anyone who
+tells you this is the definitive 2383 is wrong". Our stocks keep their measured
+provenance instead, and `filmlab/provenance.py` states what each one is.
+
+### Open questions this raises
+
+- **Printer point units.** He says printer points are "a quarter stop value";
+  the Kodak convention we implement is 1/12 stop per point. Spoken aside, not a
+  measurement. If it matters, it needs a binary read, not a transcript.
+- **HD curves.** Theirs is one curve set shared by negative and print today,
+  with per-stage control planned. Ours has been per-stage since 2.5.0.
+- **168 parameters** in 1.01, by his count. Our Lab is ~78.

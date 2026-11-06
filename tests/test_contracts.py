@@ -120,6 +120,32 @@ class TestGrainIsScaleInvariant(unittest.TestCase):
         self.assertLess(ratio, 1.25)
 
 
+class TestPrinterPower(unittest.TestCase):
+    """PhotoChemist's Printer Power: one master light, per-channel lights trim it."""
+
+    def test_it_is_the_neutral_offset_of_the_printer_lights(self):
+        img = np.random.default_rng(16).random((8, 8, 3))
+        stock = _stock("vision3_500t@kodak_2383")
+        a = pipeline.chain(img, stock, printer_power=0.75)
+        b = pipeline.chain(img, stock, printer=(0.75, 0.75, 0.75))
+        self.assertTrue(np.allclose(a, b, atol=1e-15))
+
+    def test_more_power_prints_denser(self):
+        img = np.random.default_rng(17).random((8, 8, 3))
+        stock = _stock("portra400")
+        quiet = pipeline.chain(img, stock, printer_power=-0.5, halation_amount=0, grain_amount=0)
+        loud = pipeline.chain(img, stock, printer_power=0.5, halation_amount=0, grain_amount=0)
+        self.assertGreater(float(loud.mean()), 0.0)
+        self.assertLess(float(loud.mean()), float(quiet.mean()),
+                        "more printer power must not come out brighter")
+
+    def test_zero_power_is_the_default_render(self):
+        img = np.random.default_rng(18).random((6, 6, 3))
+        a = pipeline.chain(img, _stock("portra400"))
+        b = pipeline.chain(img, _stock("portra400"), printer_power=0.0)
+        self.assertTrue(np.array_equal(a, b))
+
+
 class TestPrintStageTexture(unittest.TestCase):
     """The negative and the print each carry texture; Sync gangs them.
 

@@ -91,7 +91,11 @@ BLOCKS = [
     ("rule", None),
 
     ("h1", "The controls that matter"),
-    ("h2", "Printer points"),
+    ("h2", "Printer power and printer points"),
+    ("p", "Printer power is the whole print light: more power activates the print stock harder, so "
+          "the image prints denser and darker, and less gives a thinner, more faded print. The "
+          "per-channel printer points are trims on it, which is how a printer works: one lamp, three "
+          "timing lights."),
     ("p", "25 is neutral. One point is 1/12 of a stop. The direction feels backwards until you "
           "remember what the printer does: more light means more print exposure, so a HIGHER "
           "number prints DARKER. Lower a light to print brighter."),
