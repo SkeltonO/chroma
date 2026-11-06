@@ -69,12 +69,13 @@ def halation(img_linear, amount, threshold=0.55, radius=9.0, weights=(1.0, 0.55,
 
 # ---------------------------------------------------------------- grain
 
-def _grain(h, w, amount, size, cols, rng):
+def _grain(h, w, amount, size, cols, rng, colour=0.35):
     if amount <= 0:
         return np.zeros((h, w, cols))
     common = rng.standard_normal((h, w))
     per = rng.standard_normal((h, w, cols))
-    n = 0.65 * common[..., None] + 0.35 * per
+    c = float(np.clip(colour, 0.0, 1.0))
+    n = (1.0 - c) * common[..., None] + c * per
     if size > 0:
         n = _gauss_blur(n, size, mode="wrap")
     # normalise whatever came out, including the unblurred case
@@ -197,6 +198,27 @@ def apply_mtf(lin, acutance, softness, radius):
     return lin * np.clip(gain, 0.0, 4.0)[..., None]
 
 
+def soft_highlight(rgb, softness=0.35):
+    """Roll saturated highlights toward luminance instead of clipping them.
+
+    A hard clip at 1.0 does not just lose detail, it shifts hue: the channel
+    that is already highest stays there while the others are cut, so a red
+    highlight drifts orange and a skin highlight goes pink. Blending toward the
+    pixel's own luminance as it approaches white keeps the hue and keeps the
+    photo looking like a photo.
+    """
+    if softness <= 0.0:
+        return np.clip(rgb, 0.0, 1.0)
+
+    a = np.asarray(rgb, dtype=np.float64)
+    y = (0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2])[..., None]
+
+    start = 1.0 - 0.5 * float(softness)
+    over = np.clip((a.max(axis=-1, keepdims=True) - start) / max(1.0 - start, 1e-6), 0.0, 1.0)
+    blended = a + (y - a) * (over * float(softness))
+    return np.clip(blended, 0.0, 1.0)
+
+
 def bleach_bypass(d_neg, amount):
     """Retained silver replaces dye, so the image goes neutral and contrasty.
 
@@ -273,6 +295,11 @@ def chain(
     input_range=None,
     target_range=None,
     condition_pivot=0.18,
+    processing_mode=0,
+    test_pattern=False,
+    anti_halation=0.0,
+    grain_colour=0.35,
+    highlight_softness=0.35,
     mtf_acutance=0.0,
     mtf_softness=0.0,
     mtf_radius=1.2,
@@ -312,6 +339,11 @@ def chain(
                    compress the scene's stops into the stock's window
     mtf_acutance, mtf_softness, mtf_radius
                    film MTF: edge overshoot and high-frequency roll-off
+    processing_mode 0 neg->print, 1 scanned negative, 2 print only
+    test_pattern   replace the frame with -1 / 0 / +1 stop patches for calibration
+    anti_halation  0..1 anti-halation backing; 1 suppresses the bleed
+    grain_colour   0 is shared monochrome grain, 1 is independent per channel
+    highlight_softness  roll saturated highlights toward white instead of clipping
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
     halation_amount, grain_amount override the stock defaults; 0 disables
     display        True encodes to sRGB, False returns linear light
@@ -323,6 +355,16 @@ def chain(
         raise ValueError("input contains NaN or infinity")
 
     lin = rgb if input_is_linear else srgb_to_linear(rgb)
+
+    if test_pattern:
+        # three vertical bands: -1 stop, 18% grey, +1 stop
+        h, w = lin.shape[:2]
+        band = np.zeros((h, w, 3), dtype=np.float64)
+        third = max(1, w // 3)
+        band[:, :third] = 0.18 * 0.5
+        band[:, third:2 * third] = 0.18
+        band[:, 2 * third:] = 0.18 * 2.0
+        lin = band
 
     if stock.get("monochrome"):
         y = lin @ np.array([0.2126, 0.7152, 0.0722])
@@ -341,8 +383,8 @@ def chain(
         weights = (1.0, 1.0, 1.0)
     else:
         weights = (1.0, 0.55, 0.25)
-    lin = halation(lin, halation_amount, threshold=halation_threshold,
-                   radius=halation_radius, weights=weights)
+    lin = halation(lin, halation_amount * (1.0 - float(np.clip(anti_halation, 0.0, 1.0))),
+                   threshold=halation_threshold, radius=halation_radius, weights=weights)
     lin = apply_mtf(lin, mtf_acutance, mtf_softness, mtf_radius)
     lin = np.clip(lin, 1e-8, None)
 
@@ -351,10 +393,15 @@ def chain(
         layer_gamma, layer_dmax, layer_speed,
     )
 
-    speed_balance = np.asarray(stock["speed_balance"], dtype=np.float64) + np.asarray(layer_speed, dtype=np.float64)
-    x = np.log2(lin / 0.18) + speed_balance
-    d_neg = C.curve(x, **neg)
-    d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
+    if processing_mode == 2:
+        # input is an already-scanned negative, encoded as density / 4
+        d_neg = np.clip(lin, 0.0, 1.0) * 4.0
+    else:
+        speed_balance = (np.asarray(stock["speed_balance"], dtype=np.float64)
+                         + np.asarray(layer_speed, dtype=np.float64))
+        x = np.log2(lin / 0.18) + speed_balance
+        d_neg = C.curve(x, **neg)
+        d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
     d_neg = bleach_bypass(d_neg, bleach)
     if bleach and silver_tone:
         d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach
@@ -364,7 +411,7 @@ def chain(
         grain_amount = stock["grain"]
     h, w = d_neg.shape[:2]
     rng = np.random.default_rng(seed)
-    n = _grain(h, w, grain_amount, grain_size, 3, rng)
+    n = _grain(h, w, grain_amount, grain_size, 3, rng, colour=grain_colour)
     span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
     t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
     envelope = (1.0 - grain_density) + grain_density * 4.0 * t * (1.0 - t)
@@ -388,7 +435,12 @@ def chain(
     )
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
 
-    out = np.clip(C.density_to_linear(d_print) * gain, 0.0, 1.0)
+    out = soft_highlight(C.density_to_linear(d_print) * gain, highlight_softness)
+
+    if processing_mode == 1:
+        # show the developed negative: its transmittance, not the print
+        neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
+        return linear_to_srgb(neg_view) if display else neg_view
 
     if amount != 1.0:
         # blend in linear light against the source as it entered the chain

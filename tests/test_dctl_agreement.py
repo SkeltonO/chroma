@@ -72,7 +72,17 @@ def shade(text, rgb_linear):
     xp = -3.321928094887362 * d + np.array([c["PB0"], c["PB1"], c["PB2"]])
     dp = _hd(xp, c["PRT_SPEED"], c["PRT_GAMMA"], c["PRT_DMIN"], c["PRT_DMAX"],
              c["PRT_TOE"], c["PRT_SHOULDER"])
-    return np.power(10.0, -dp) * c["GAIN"]
+    out = np.power(10.0, -dp) * c["GAIN"]
+
+    # HIGHSOFT ships at its default of 0.35: roll saturated highlights toward
+    # luminance before clipping
+    soft = 0.35
+    y = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    start = 1.0 - 0.5 * soft
+    m = out.max(axis=-1)
+    over = np.clip((m - start) / max(1.0 - start, 1e-6), 0.0, 1.0)
+    out = out + (y[..., None] - out) * (over * soft)[..., None]
+    return np.clip(out, 0.0, 1.0)
 
 
 class TestShaderMatchesEngine(unittest.TestCase):

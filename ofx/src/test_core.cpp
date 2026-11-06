@@ -58,6 +58,10 @@ int main() {
             p.mtfAcutance = 0.0f;
             p.mtfSoftness = 0.0f;
             p.mtfRadius = 1.2f;
+            p.processingMode = 0;
+            p.antiHalation = 0.0f;
+            p.grainColour = 0.35f;
+            p.highlightSoftness = 0.35f;
             p.devFog = scenarios[si][4];
             p.layerGamma[0] = scenarios[si][5];
             p.layerDmax[2] = scenarios[si][6];

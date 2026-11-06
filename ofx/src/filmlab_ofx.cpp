@@ -85,6 +85,11 @@ static const char *P_PIVOT = "conditionPivot";
 static const char *P_MTF_A = "mtfAcutance";
 static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
+static const char *P_MODE = "processingMode";
+static const char *P_TESTPAT = "testPattern";
+static const char *P_ANTIHAL = "antiHalation";
+static const char *P_GRAINCOL = "grainColour";
+static const char *P_HIGHSOFT = "highlightSoftness";
 
 // ---------------------------------------------------------------- helpers
 
@@ -232,6 +237,11 @@ static const Hint kHints[] = {
     {P_MTF_A, "Film's adjacency overshoot: edges gain bite without a digital halo."},
     {P_MTF_S, "Resolving-power roll-off. This is what makes a smaller gauge look softer."},
     {P_MTF_R, "Radius of the MTF kernel in pixels."},
+    {P_MODE, "Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
+    {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
+    {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
+    {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
+    {P_HIGHSOFT, "Rolls saturated highlights toward white instead of clipping, so hue holds as it nears the top. 0 clips hard."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -335,14 +345,21 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_MTF_A, "MTF acutance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_MTF_S, "MTF softness", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_MTF_R, "MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+    defineChoice(set, P_MODE, "Processing mode", 3,
+                 (const char *[]){"Neg to Print", "Scanned Negative", "Print Only"});
+    defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
+    defineDouble(set, P_ANTIHAL, "Anti-halation", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GRAINCOL, "Grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
     std::vector<const char *> prtPage = {P_CONTRAST, P_PP_R, P_PP_G, P_PP_B,
-                                        P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN, P_BLEACH};
+                                        P_CAL_R, P_CAL_G, P_CAL_B, P_SCREEN,
+                                        P_HIGHSOFT, P_BLEACH};
     std::vector<const char *> texPage = {P_HAL_ON, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
                                         P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED,
-                                        P_MTF_A, P_MTF_S, P_MTF_R};
+                                        P_MTF_A, P_MTF_S, P_MTF_R, P_GRAINCOL, P_ANTIHAL};
 
     if (gDepth == 2) {
         // the process itself
@@ -370,7 +387,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     }
 
     addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
-    addPage(set, "pageInput", "Input", {P_IN_RANGE, P_TG_RANGE, P_PIVOT});
+    addPage(set, "pageInput", "Input", {P_MODE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT});
     addPage(set, "pageNegative", "Negative", negPage);
     if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
     else addPage(set, "pageDevelop", "Develop", {P_PUSH});
@@ -427,6 +444,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int halationOn = intOf(set, P_HAL_ON, gDepth == 0 ? 1 : 1);
     const int grainOn = intOf(set, P_GR_ON, gDepth == 0 ? 1 : 1);
     const int linear = intOf(set, P_LINEAR, 0);
+    const int testPattern = intOf(set, P_TESTPAT, 0);
 
     filmlab::Params p{};
     p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
@@ -473,8 +491,14 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
     p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
     p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
+    p.processingMode = intOf(set, P_MODE, 0);
+    p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
+    p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
+    p.highlightSoftness = valueOf(set, P_HIGHSOFT, 0.35f);
 
-    const float halationAmount = halationOn ? valueOf(set, P_HAL_AMT, 0.3f) : 0.0f;
+    const float halationAmount = halationOn
+        ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
+        : 0.0f;
     const float halationRadius = valueOf(set, P_HAL_RAD, 9.0f);
     const float halationThreshold = valueOf(set, P_HAL_THR, 0.55f);
 
@@ -523,7 +547,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         for (int x = 0; x < width; ++x) {
             const int i = (x + rw.x1 - bounds.x1) * srcBpp;
             float rgb[3] = {in[i], in[i + 1], in[i + 2]};
-            if (!linear) filmlab::srgbToLinear(rgb, rgb, 3);
+            if (testPattern) {
+                const float third = std::max(1.0f, width / 3.0f);
+                rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
+                                       : (x < 2.0f * third ? 0.18f : 0.36f);
+            } else if (!linear) {
+                filmlab::srgbToLinear(rgb, rgb, 3);
+            }
             const size_t o = ((size_t)y * width + x) * 3;
             buf[o] = rgb[0];
             buf[o + 1] = rgb[1];

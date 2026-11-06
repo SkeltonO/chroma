@@ -58,6 +58,7 @@ DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0
 DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.080f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
@@ -167,6 +168,18 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     outc.x = _powf(10.0f, -dp.x) * GAIN;
     outc.y = _powf(10.0f, -dp.y) * GAIN;
     outc.z = _powf(10.0f, -dp.z) * GAIN;
+    // roll saturated highlights toward white instead of clipping: a hard clip
+    // shifts hue as the frame approaches white
+    if (HIGHSOFT > 0.0f) {
+        float y = 0.2126f * outc.x + 0.7152f * outc.y + 0.0722f * outc.z;
+        float start = 1.0f - 0.5f * HIGHSOFT;
+        float m = _fmaxf(outc.x, _fmaxf(outc.y, outc.z));
+        float over = _fminf(_fmaxf((m - start) / _fmaxf(1.0f - start, 1e-6f), 0.0f), 1.0f);
+        float k = over * HIGHSOFT;
+        outc.x += (y - outc.x) * k;
+        outc.y += (y - outc.y) * k;
+        outc.z += (y - outc.z) * k;
+    }
     outc.x = _fminf(_fmaxf(outc.x, 0.0f), 1.0f);
     outc.y = _fminf(_fmaxf(outc.y, 0.0f), 1.0f);
     outc.z = _fminf(_fmaxf(outc.z, 0.0f), 1.0f);

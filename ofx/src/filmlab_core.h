@@ -185,6 +185,10 @@ struct Params {
     float screenBase;         // print base density floor
     float inputRange, targetRange, conditionPivot;
     float mtfAcutance, mtfSoftness, mtfRadius;
+    int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
+    float antiHalation;
+    float grainColour;
+    float highlightSoftness;
 };
 
 inline void srgbToLinear(const float *in, float *out, int n) {
@@ -203,6 +207,26 @@ inline void linearToSrgb(const float *in, float *out, int n) {
 }
 
 // One pixel through negative -> crosstalk -> grain -> print.
+// Roll saturated highlights toward luminance instead of clipping them. A hard
+// clip shifts hue: the highest channel stays while the others are cut, so reds
+// drift orange and skin goes pink.
+inline void softHighlight(float *rgb, float softness) {
+    if (softness <= 0.0f) {
+        for (int i = 0; i < 3; ++i) rgb[i] = rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]);
+        return;
+    }
+    const float y = 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2];
+    const float start = 1.0f - 0.5f * softness;
+    const float m = fmaxf(rgb[0], fmaxf(rgb[1], rgb[2]));
+    float over = (m - start) / fmaxf(1.0f - start, 1e-6f);
+    over = over < 0.0f ? 0.0f : (over > 1.0f ? 1.0f : over);
+    const float k = over * softness;
+    for (int i = 0; i < 3; ++i) {
+        rgb[i] += (y - rgb[i]) * k;
+        rgb[i] = rgb[i] < 0.0f ? 0.0f : (rgb[i] > 1.0f ? 1.0f : rgb[i]);
+    }
+}
+
 // Lab printer points -> stops. More light prints darker, so the sign is inverted.
 inline float printerStops(float points) { return (25.0f - points) / 12.0f; }
 
@@ -235,7 +259,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     // which is what the Python engine uses too
     const float source[3] = {lin[0], lin[1], lin[2]};
 
-    const float sb[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
+    const float sbReal[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
+    const float sb[3] = {sbReal[0], sbReal[1], sbReal[2]};
     const float ng[3] = {s.negGamma.r, s.negGamma.g, s.negGamma.b};
     const float ndn[3] = {s.negDmin.r, s.negDmin.g, s.negDmin.b};
     const float ndx[3] = {s.negDmax.r, s.negDmax.g, s.negDmax.b};
@@ -248,12 +273,19 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
     float d[3];
     for (int i = 0; i < 3; ++i) {
-        const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
-        d[i] = curve(x, s.negSpeed,
-                     ng[i] * p.contrast * gammaScale * p.layerGamma[i],
-                     ndn[i] + dminLift,
-                     ndx[i] * dmaxScale * p.layerDmax[i],
-                     nt[i], ns[i]);
+        if (p.processingMode == 2) {
+            // input is already a scanned negative, encoded as density / 4
+            float v = lin[i];
+            v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+            d[i] = v * 4.0f;
+        } else {
+            const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
+            d[i] = curve(x, s.negSpeed,
+                         ng[i] * p.contrast * gammaScale * p.layerGamma[i],
+                         ndn[i] + dminLift,
+                         ndx[i] * dmaxScale * p.layerDmax[i],
+                         nt[i], ns[i]);
+        }
     }
 
     const float sat = p.saturation;
@@ -286,8 +318,16 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             float t = (dm[i] - (ndn[i] + dminLift)) / span;
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
             const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
-            dm[i] += p.grain * (0.06f * envelope) * (0.65f * nc + 0.35f * nn[i]);
+            const float c = p.grainColour < 0.0f ? 0.0f : (p.grainColour > 1.0f ? 1.0f : p.grainColour);
+            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - c) * nc + c * nn[i]);
         }
+    }
+
+    if (p.processingMode == 1) {
+        // show the developed negative rather than the print
+        for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dm[i]);
+        softHighlight(out, p.highlightSoftness);
+        return;
     }
 
     for (int i = 0; i < 3; ++i) {
@@ -295,13 +335,17 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase;
         const float dp = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe, s.prtShoulder);
-        float v = powf(10.0f, -dp) * c.gain;
-        v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-        if (p.amount < 1.0f) {
+        out[i] = powf(10.0f, -dp) * c.gain;
+    }
+
+    softHighlight(out, p.highlightSoftness);
+
+    if (p.amount < 1.0f) {
+        for (int i = 0; i < 3; ++i) {
             const float src = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
-            v = src * (1.0f - p.amount) + v * p.amount;
+            out[i] = src * (1.0f - p.amount) + out[i] * p.amount;
+            out[i] = out[i] < 0.0f ? 0.0f : (out[i] > 1.0f ? 1.0f : out[i]);
         }
-        out[i] = v;
     }
 }
 
