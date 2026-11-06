@@ -28,6 +28,31 @@ def _triple(text):
     return tuple(parts)
 
 
+def _sources():
+    """Every stock, where it came from, and whether it was fitted to a sheet."""
+    from . import provenance
+
+    rows = []
+    for name in stocks.STILLS:
+        rows.append(("still", name, *provenance.source_for("still", name)))
+    for name in stocks.NEGATIVE:
+        rows.append(("negative", name, *provenance.source_for("negative", name)))
+    for name in stocks.PRINT:
+        rows.append(("print", name, *provenance.source_for("print", name)))
+
+    for kind, name, status, pub in rows:
+        ref = provenance.PUBLICATIONS.get(pub, "-") if pub else "no sheet digitised"
+        print(f"  {kind:9s} {name:20s} {status:9s} {ref}")
+
+    counts = provenance.summary()
+    print()
+    print(f"  {counts.get('measured', 0)} fitted to a published curve, "
+          f"{counts.get('modelled', 0)} modelled within a published family")
+    for key, (value, why) in provenance.CALIBRATION.items():
+        print(f"  {key} = {value}  ({why})")
+    return 0
+
+
 def _render_one(job):
     """Worker: render one file. Top-level so it can be pickled."""
     src, dst, stock_name, look_path = job
@@ -215,6 +240,8 @@ def main(argv=None):
     b.add_argument("--jobs", type=int, default=0, help="worker processes; 0 = CPU count")
     b.add_argument("--ext", default=".png", help="output extension")
 
+    sub.add_parser("sources", help="show where every stock's numbers come from")
+
     bn = sub.add_parser("bench", help="measure throughput and peak memory")
     bn.add_argument("--size", default="1920x1080")
     bn.add_argument("--iters", type=int, default=3)
@@ -278,6 +305,9 @@ def main(argv=None):
                 fh.write(dctl_mod.build(stock))
         print(f"{args.out}  {stock['_fit']}")
         return 0
+
+    if args.cmd == "sources":
+        return _sources()
 
     if args.cmd == "batch":
         return _batch(args)

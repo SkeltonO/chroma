@@ -180,9 +180,13 @@ BLOCKS = [
     ("rule", None),
 
     ("h1", "Where the numbers come from"),
-    ("p", "Each stock is modelled from the manufacturer's published characteristic curve and "
-          "printer points. The repository's reference/SOURCES.md maps every calibrated value to "
-          "the document it came from."),
+    ("p", "Every stock is built on a manufacturer datasheet. Three of them are FITTED to the "
+          "published characteristic curve - Portra 400, Portra 160 and Ektar 100, at 0.002 to "
+          "0.005 density RMSE. The rest are modelled within the published family, with the "
+          "publication named, because no curve was digitised for that exact stock."),
+    ("p", "Run `filmlab sources` to print the table, or read reference/SOURCES.md, which maps "
+          "every calibrated value to the document it came from. A test fails if a stock is "
+          "added without a source."),
     ("p", "Two numbers do most of the work. Stills print on paper, so mid-grey is a paper density "
           "of 0.82. Cinema prints on film for projection, so mid-grey is 1.06, because the LAD "
           "patch prints to a neutral 1.0 visual density. That single difference is why a Vision3 "

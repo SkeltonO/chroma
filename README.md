@@ -64,7 +64,12 @@ Dependencies: numpy. Nothing else — the PNG codec and the PDF reader are stdli
 ## Where the numbers come from
 
 `reference/SOURCES.md` maps every calibrated value to the manufacturer document
-it came from. Nine datasheets are in play: Kodak E-4050 / E-4051 / E-4046 for
+it came from, and `filmlab sources` prints the same table from the code. A test
+fails if a stock is added without a source, so the claim cannot quietly rot.
+
+Currently: **3 stocks fitted** to a published curve (Portra 400, Portra 160,
+Ektar 100 — 0.002 to 0.005 density RMSE) and **16 modelled** within a published
+family with the publication named. Nine datasheets are in play: Kodak E-4050 / E-4051 / E-4046 for
 the stills stocks, the Vision3 5203 / 5213 / 5207 / 5219 technical information
 sheets, the 2383 print film sheet, and Fujifilm's Pro 400H datasheet.
 
