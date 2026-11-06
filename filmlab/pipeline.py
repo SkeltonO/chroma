@@ -109,6 +109,21 @@ def neg_vectors(stock):
     return out
 
 
+def interimage(m, competition):
+    """Developer competition: shared developer makes the layers talk more.
+
+    Real development depletes the chemistry where one layer is active, so
+    neighbouring layers develop slightly less. That shows up as stronger
+    off-diagonal coupling, which is what this scales.
+    """
+    if competition <= 0.0:
+        return m
+    m = np.asarray(m, dtype=np.float64)
+    eye = np.eye(3)
+    boosted = eye + (m - eye) * (1.0 + float(competition))
+    return boosted / boosted.sum(axis=1, keepdims=True)
+
+
 def crosstalk_matrix(stock, saturation=1.0):
     """Row-normalised dye crosstalk.
 
@@ -355,6 +370,7 @@ def chain(
     film_filter="none",
     projector_power=1.0,
     projector_light=(1.0, 1.0, 1.0),
+    developer_competition=0.0,
     output_black=0.0,
     blue_yellow_amount=0.0,
     mtf_acutance=0.0,
@@ -404,6 +420,7 @@ def chain(
     film_filter    a filter in front of the film (85, 80A, ...), applied pre-exposure
     projector_power, projector_light
                    the lamp through the print: overall gain and per-channel tint
+    developer_competition  shared-developer coupling; makes the layers talk more
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
@@ -465,7 +482,9 @@ def chain(
                          + np.asarray(layer_speed, dtype=np.float64))
         x = np.log2(lin / 0.18) + speed_balance
         d_neg = C.curve(x, **neg)
-        d_neg = d_neg @ crosstalk_matrix(stock, 1.0 if saturation is None else saturation).T
+        _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
+    _m = interimage(_m, developer_competition)
+    d_neg = d_neg @ _m.T
     d_neg = bleach_bypass(d_neg, bleach)
     if bleach and silver_tone:
         d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach

@@ -100,3 +100,74 @@ What it cannot replace yet:
 | Contour | freehand curve sculpting and its diagnostics overlay |
 
 Everything else in the chain is in one plugin.
+
+## Genesis (Cullen Kelly Color), v1.6.2
+
+Read from the installer at `~/Downloads/Genesis_v1.6.2_win_mac`. The Windows
+PE is 63 MB and strings out as noise, so the macOS payload inside `Mac.pkg` was
+expanded instead (`pkgutil --expand-full`); its bundled `Genesis.ofx` carries
+readable labels. Observed strings, not a decompilation.
+
+**Printer points**
+
+```
+Enable Printer Points    Gang Printer Points
+Red / Green / Blue Printer Points
+```
+
+Ganging the three is the one piece of UI here worth copying outright: it links
+the channels so a neutral trim moves as one, without losing per-channel access.
+
+**Development**
+
+```
+Enable Development   Exposure   Exposure Compensation   Bleach Bypass
+```
+
+`Exposure Compensation` is separate from `Exposure` — one is the scene dial, the
+other re-exposes after development. We collapse both into `exposure`.
+
+**Grain**
+
+```
+Enable Grain   Grain Strength   Grain Size   Grain Film Gauge
+Grain Input Space   Grain Saturation   Grain Random Seed
+Always Randomize Seed   Generate Grain Seed
+```
+
+`Grain Film Gauge` is the good idea: a 65 / 35 / 16 mm selector that scales grain
+size and strength together, because those move as a set in real stock. Ours
+exposes size and amount independently.
+
+**Halation**
+
+```
+Enable Halation   Halation Strength   Halation Mode   Halation Film Gauge
+Halation Edge Blur   Halation Edge Blur Edge Radius
+Light Wrap Halation   Light Wrap Radius   Light Wrap Color
+```
+
+**Light wrap is the one we do not have at all**: a second, wider, colour-tinted
+glow distinct from halation. It reads as the highlight bleeding around an edge
+rather than blooming through the base, and it is a different control with its
+own radius and colour.
+
+**Print stocks named in the binary**
+
+```
+Eastman Color Print 5380 LC / 5381 (1950, 1972) / 5382 / 5383
+Eastman Color Print 5384 (1982, 1992) / 5385 (1962)
+Eastman EXR Color Print 5386
+Kodak Vision Color 2383   Kodak Vision Premier Color 2393
+Kodak B&W Print Film 2302   Fuji Color A 8518 250T
+```
+
+We ship 2383, 2393 and 2302. The Eastman 538x family and Fuji 8518 are print
+stocks we do not model — candidates, not gaps to invent.
+
+Also present: `HDR Preserve Color`, and an `Enable ...` toggle per module, which
+is the pattern we already follow.
+
+**Not established by this:** what any control actually does numerically. Labels
+are names, not implementations. Everything adopted from here is a design choice
+informed by a control name, and is documented as such.

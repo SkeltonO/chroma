@@ -106,11 +106,26 @@ inline Development development(float push) {
     return d;
 }
 
+inline void interimage(float m[3][3], float competition) {
+    if (competition <= 0.0f) return;
+    for (int r = 0; r < 3; ++r) {
+        float sum = 0.0f;
+        for (int c = 0; c < 3; ++c) {
+            const float eye = (r == c) ? 1.0f : 0.0f;
+            m[r][c] = eye + (m[r][c] - eye) * (1.0f + competition);
+            sum += m[r][c];
+        }
+        if (sum > 0.0f)
+            for (int c = 0; c < 3; ++c) m[r][c] /= sum;
+    }
+}
+
 inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.0f,
                              float devFog = 0.0f, float densityTrim = 0.0f,
                              const float layerGamma[3] = nullptr,
                              const float layerDmax[3] = nullptr,
-                             const float layerSpeed[3] = nullptr) {
+                             const float layerSpeed[3] = nullptr,
+                             float competition = 0.0f) {
     Calibration c{};
     const Development dev = development(push);
 
@@ -133,10 +148,12 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
     }
 
     // dye crosstalk, rows already normalised by the codegen
+    float mm[3][3] = {{s.m00, s.m01, s.m02}, {s.m10, s.m11, s.m12}, {s.m20, s.m21, s.m22}};
+    interimage(mm, competition);
     double dMid[3];
-    dMid[0] = dNeg[0] * s.m00 + dNeg[1] * s.m01 + dNeg[2] * s.m02;
-    dMid[1] = dNeg[0] * s.m10 + dNeg[1] * s.m11 + dNeg[2] * s.m12;
-    dMid[2] = dNeg[0] * s.m20 + dNeg[1] * s.m21 + dNeg[2] * s.m22;
+    dMid[0] = dNeg[0] * mm[0][0] + dNeg[1] * mm[0][1] + dNeg[2] * mm[0][2];
+    dMid[1] = dNeg[0] * mm[1][0] + dNeg[1] * mm[1][1] + dNeg[2] * mm[1][2];
+    dMid[2] = dNeg[0] * mm[2][0] + dNeg[1] * mm[2][1] + dNeg[2] * mm[2][2];
 
     const double target = (double)s.printDensity + densityTrim;
     c.speed = (float)calibrate_speed(dMid[1], s, target);
@@ -194,6 +211,7 @@ struct Params {
     float projectorLight[3];
     float outputBlack;
     float blueYellow;
+    float developerCompetition;
 };
 
 // A neutral parameter set. Zero-initialising Params is wrong: `amount` would be
@@ -220,6 +238,7 @@ inline Params defaultParams() {
     p.filmFilter[0] = p.filmFilter[1] = p.filmFilter[2] = 1.0f;
     p.projectorPower = 1.0f;
     p.projectorLight[0] = p.projectorLight[1] = p.projectorLight[2] = 1.0f;
+    p.developerCompetition = 0.0f;
     return p;
 }
 
@@ -348,9 +367,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
 
     const float sat = p.saturation;
-    const float i00 = 1.0f + (s.m00 - 1.0f) * sat, i01 = s.m01 * sat, i02 = s.m02 * sat;
-    const float i10 = s.m10 * sat, i11 = 1.0f + (s.m11 - 1.0f) * sat, i12 = s.m12 * sat;
-    const float i20 = s.m20 * sat, i21 = s.m21 * sat, i22 = 1.0f + (s.m22 - 1.0f) * sat;
+    float mm[3][3] = {{s.m00, s.m01, s.m02}, {s.m10, s.m11, s.m12}, {s.m20, s.m21, s.m22}};
+    interimage(mm, p.developerCompetition);
+    const float i00 = 1.0f + (mm[0][0] - 1.0f) * sat, i01 = mm[0][1] * sat, i02 = mm[0][2] * sat;
+    const float i10 = mm[1][0] * sat, i11 = 1.0f + (mm[1][1] - 1.0f) * sat, i12 = mm[1][2] * sat;
+    const float i20 = mm[2][0] * sat, i21 = mm[2][1] * sat, i22 = 1.0f + (mm[2][2] - 1.0f) * sat;
 
     float dm[3];
     dm[0] = d[0] * i00 + d[1] * i01 + d[2] * i02;

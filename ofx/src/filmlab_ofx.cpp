@@ -97,6 +97,7 @@ static const char *P_PROJ_G = "projectorG";
 static const char *P_PROJ_B = "projectorB";
 static const char *P_BLACK = "outputBlack";
 static const char *P_BLUYEL = "blueYellow";
+static const char *P_DEVCOMP = "developerCompetition";
 
 // ---------------------------------------------------------------- helpers
 
@@ -276,6 +277,7 @@ static const Hint kHints[] = {
     {P_PROJ_B, "Per-channel lamp tint, blue."},
     {P_BLACK, "Lift or crush the floor. Positive fades the blacks, negative deepens them."},
     {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
+    {P_DEVCOMP, "Shared-developer coupling between the three layers. Higher makes the dyes talk more, which is what rich shadow colour comes from."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -406,6 +408,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PROJ_B, "Projector B", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BLACK, "Black point", 0.0, -0.2, 0.2, 0.002);
     defineDouble(set, P_BLUYEL, "Blue vs yellow", 0.0, -1.0, 1.0, 0.01);
+    defineDouble(set, P_DEVCOMP, "Developer competition", 0.0, 0.0, 2.0, 0.01);
 
     std::vector<const char *> negPage = {P_EXPOSURE};
     std::vector<const char *> devPage;
@@ -441,7 +444,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS});
     }
 
-    addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION});
+    addPage(set, "pageFilm", "Film", {P_PRESET, P_STOCK, P_AMOUNT, P_SATURATION, P_DEVCOMP});
     addPage(set, "pageInput", "Input", {P_MODE, P_FILTER, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_TESTPAT});
     addPage(set, "pageNegative", "Negative", negPage);
     if (!devPage.empty()) addPage(set, "pageDevelop", "Develop", devPage);
@@ -568,6 +571,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.projectorLight[2] = valueOf(set, P_PROJ_B, 1.0f);
     p.outputBlack = valueOf(set, P_BLACK, 0.0f);
     p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
+    p.developerCompetition = valueOf(set, P_DEVCOMP, 0.0f);
 
     const float halationAmount = halationOn
         ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
@@ -577,7 +581,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     const filmlab::Calibration cal = filmlab::calibrate(
         stock, p.contrast, p.push, p.devFog, p.printDensityTrim,
-        p.layerGamma, p.layerDmax, p.layerSpeed);
+        p.layerGamma, p.layerDmax, p.layerSpeed, p.developerCompetition);
 
     OfxImageClipHandle srcClip = nullptr, dstClip = nullptr;
     gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &srcClip, nullptr);
