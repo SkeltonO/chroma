@@ -90,6 +90,9 @@ SCENARIOS = [
     dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0,          # stock lab
          neg_toe_scale=1.8, neg_shoulder_scale=1.4, neg_dmin_offset=0.04,
          prt_toe_scale=1.3, prt_shoulder_scale=0.7, prt_dmin_offset=0.03),
+] + [
+    dict(contrast=1.0, push=0.0, bleach=0.0, amount=1.0, input_transfer=space)
+    for space in ("aces", "davinci_wide", "logc3", "slog3", "redlog3g10")
 ]
 
 # Grain is sampled noise: two implementations never produce the same samples, so
@@ -146,6 +149,19 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
         # third of one code value in 10-bit; the default scenarios sit at 1e-5.
         self.assertLess(worst, 5e-4, f"worst {worst:.2e} at {worst_at}")
 
+    def test_camera_spaces_decode_middle_grey(self):
+        grey_codes = {
+            "aces": 0.4135884025,
+            "davinci_wide": 0.3360432724,
+            "logc3": 0.3910068320,
+            "slog3": 420.0 / 1023.0,
+            "redlog3g10": 1.0 / 3.0,
+        }
+        for space, code in grey_codes.items():
+            with self.subTest(space=space):
+                rgb = pipeline.decode_transfer(np.full(3, code), space)
+                np.testing.assert_allclose(rgb, 0.18, atol=2e-6, rtol=0)
+
     def test_print_grain_amplitude_matches_engine(self):
         """Grain samples cannot cross generators; its amplitude and density
         envelope can, and those are what a wrong scale would move.
@@ -188,6 +204,10 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
             # parity gate above still bounds both against the engine.
             tinted = (kw.get("printer_points") not in (None, (25.0, 25.0, 25.0))
                       or kw.get("printer_power") or kw.get("lamp_ceiling", 50.0) != 50.0)
+            # The fixed probe is the calibration grey for the legacy cases.
+            # Each camera log has its own code value for 18% grey.
+            if scenario >= 21:
+                continue
             if (probe_i != 9 or kw.get("bleach") or kw.get("prt_halation_amount")
                     or kw.get("blue_yellow_amount") or kw.get("midtone_expansion")
                     or kw.get("processing_mode") or tinted
@@ -335,7 +355,12 @@ class TestOfxBundle(unittest.TestCase):
         result = subprocess.run(["sh", script], capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0,
                          f"build failed:\n{(result.stderr or result.stdout)[-2000:]}")
-        self.assertIn("com.filmlab.ofx", result.stdout)
+        identifiers = set(re.findall(r"\[\d+\]\s+(com\.filmlab\.ofx[.a-z]*)", result.stdout))
+        self.assertEqual(identifiers, {
+            "com.filmlab.ofx", "com.filmlab.ofx.light", "com.filmlab.ofx.lab",
+            "com.filmlab.ofx.lens", "com.filmlab.ofx.lookdev",
+            "com.filmlab.ofx.negative", "com.filmlab.ofx.print",
+        })
         self.assertIn("OK", result.stdout)
 
     def test_generated_stock_table_is_current(self):

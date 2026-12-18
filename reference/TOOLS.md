@@ -541,3 +541,63 @@ favorite working color space - ACES, RCM, LogC, RED, S-Log3"; and a
 algorithms, and their stock models are their design intent. We read behaviour
 from shipped artifacts and implement our own maths; nothing from this page is
 code, and nothing from it was pasted into the engine.
+
+## LensNode 2.2.1 — Video Village guide
+
+The [individual controls guide](https://videovillage.com/learn/lensnode/full-guide/characteristics/overview)
+documents eight separately adjustable effects: distortion, coma, chromatic
+aberration, highlight fringing, shaped bokeh, bloom, vignetting and spatial
+colour cast. FilmLab currently has diffusion, halation and film MTF. The lens
+stage still needs its own controls and should operate on scene light before
+negative exposure, where optical effects can influence how the film develops.
+
+The [creative controls](https://videovillage.com/learn/lensnode/full-guide/settings-quality/creative)
+and [release notes](https://videovillage.com/lensnode/releasenotes) add an
+animatable optical centre, depth-driven or flat-input bokeh, brightness and
+swirl, and three bands of contrast response. The
+[full guide](https://videovillage.com/learn/lensnode/) also describes sensor
+size, f-stop sharpening, a master blend and per-characteristic profile
+selection. Matching named lenses requires measured distortion, falloff, cast
+and point-spread data across the frame.
+
+## Comparing the colour to Genesis and PhotoChemist
+
+Use separate Genesis and PhotoChemist targets. Their same-stock comparisons
+already show visibly different renders. Start with Vision3 250D to Kodak 2383
+and identical scene-linear inputs. Record the plugin versions, negative and
+print selections, input gamut, output transform, printer lights, development
+settings and any automatic exposure controls. Compare neutral ramps, exposure
+steps, skin and saturated patches with textures disabled, then compare textures
+on a chart and real footage. Repeat on held-out shots before treating a
+calibrated stock pair as matched.
+
+Use lossless exports with a shared output encoding. Measure the tone-curve
+residual on the neutral ramp and CIEDE2000 on corresponding patch interiors for
+SDR. Compare grain by variance and spatial spectrum, halation by channel and
+distance from the source, and lens effects with edge and point-source charts.
+FilmLab's Python/OFX parity test measures implementation agreement. There are
+currently no paired lossless reference exports for a numerical match.
+
+Dec. 18 Studios publishes a [same-source comparison and a reusable linear EXR
+chart](https://tools.dec18studios.com/color-grading-tools/film-looks/). The pack
+includes known patch values and positions and was verified locally. The
+published comparison is useful for visual triage. Use controlled lossless
+outputs to measure colour error against each tool.
+
+## Other current look-development tools
+
+- Scatter's scene-linear diffusion workflow adds filter profiles, highlight
+  recovery and frame-edge behavior. FilmLab Lens has an adjustable artistic
+  bloom and fringing stage. [Scatter guide](https://videovillage.com/learn/scatter/)
+- SpektraFilm separates lenses, diffusion and film. ARRI Film Lab adds multiple
+  gauges, grain detail and anamorphic texture, while Dehancer spans gate weave,
+  breath, dust and damage. These inform the remaining film texture work.
+  [SpektraFilm](https://spektrafilm.114c.de/)
+  [ARRI Film Lab 1.5](https://www.arri.com/en/company/press/press-releases-2026/new-arri-film-lab-1-5-update)
+  [Dehancer features](https://www.dehancer.com/features)
+- Contour's selective density and tonal controls inform the standalone FilmLab
+  Look Development node. Compass and Filmbox Pro define additional workflow
+  targets for print LUTs and scans, HDR, and working-space output.
+  [Contour](https://cullenkellycolor.com/contour)
+  [Compass](https://cullenkellycolor.com/compass)
+  [Filmbox Pro](https://videovillage.com/blog/2025/08/18/filmbox-pro)

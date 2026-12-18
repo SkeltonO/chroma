@@ -134,7 +134,7 @@ def _presets_block(root):
                1 if phal["enabled"] else 0, phal["amount"], phal["radius"], phal["threshold"],
                1 if pgr["enabled"] else 0, pgr["amount"], pgr["size"], int(pgr["seed"]),
                lk["bleach"], lk["saturation"], lk["amount"],
-               1 if lk["input"] == "linear" else 0)
+               pipeline.TRANSFERS.index(lk["input"]))
         )
     out.append(PRESET_FOOTER)
     return "".join(out)

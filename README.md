@@ -5,6 +5,10 @@ is evaluated against the physical chain — negative emulsion, dye crosstalk,
 printer lights, print stock, halation, grain — so every stage is a knob you can
 turn instead of a preset you accept.
 
+**Version 1.0.0** adds Metal acceleration on Apple Silicon for film color,
+grain and larger spatial blurs. The plugin falls back to CPU processing when
+Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
+
 ## What it does
 
 ```
@@ -41,10 +45,16 @@ curve is monotone by construction — no wiggles, no inversions, no fitted table
 
 ## Install from GitHub
 
-Every release attaches a zip. Download it, unzip, run the installer:
+Download the v1.0.0 ZIP for your operating system. Quit Resolve and back up
+the existing bundle before installing. Earlier numbered builds were betas.
+See [upgrade notes](CHANGELOG.md) before opening beta projects.
+
+- Windows x64 — copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins`.
+- Linux x86-64 — copy the bundle into `/usr/OFX/Plugins`.
+- macOS Apple Silicon or Intel — unzip the archive and run the installer below.
 
 ```bash
-cd FilmLab-v1.1.0
+cd FilmLab-v1.0.0
 ./install.sh            # OpenFX bundle (sudo) + DCTLs
 ./install.sh --user     # DCTLs only, no sudo
 ```
@@ -315,10 +325,33 @@ The OFX build does it properly.
 sudo cp -R build/ofx/FilmLab.ofx.bundle /Library/OFX/Plugins/
 ```
 
-Then restart Resolve; the effect appears as **FilmLab** under the OpenFX
-filter category. It carries every stock in one menu and exposes Exposure,
-Contrast, Printer R/G/B, Dye saturation, Grain, Seed, Halation and Halation
-radius.
+Restart Resolve and find the effects in the **FilmLab** OpenFX group.
+For a modular look, use these consecutive Color nodes:
+
+1. **FilmLab Lens** shapes the optical image before film exposure. Start with the
+   neutral controls and add distortion, lateral colour separation, vignetting,
+   edge cast, coma, bokeh, bloom, fringing, or optical contrast. Set its encoding to the incoming scene-linear
+   Rec.709 or sRGB signal. For camera log footage, use an upstream CST to linear
+   Rec.709 when the Lens effect is active.
+2. **FilmLab Look Development** is an optional grade before negative exposure.
+   It adjusts exposure, pivoted contrast, saturation, colour density, warmth and
+   tint, RGB shadow/midtone/highlight trims, and six hue-selective density bands.
+   It also works as a standalone digital look node.
+3. **FilmLab Negative** develops the image and applies the negative's grain,
+   halation, and MTF. Set its input to match the signal from Lens. Its output is
+   developed density carried in float RGB.
+4. **FilmLab Print** reads that density and applies stock, printer lights, print
+   texture, projection, and output controls. Select a pairing with the same negative
+   stock and copy any modified Negative Calibration settings from the Negative node.
+   Print defaults to using the upstream negative texture only. Disable **Use
+   negative texture only** to enable independent print texture. Enable **Linear
+   Rec.709 output** when a downstream transform expects linear light.
+
+Connect Negative directly to Print on a floating-point path. Put grading
+operations that expect an ordinary colour image before Negative or after Print.
+Use a combined effect for partial-strength presets that blend with the original scene.
+The existing FilmLab Light, Studio, and Lab effects remain available for saved grades
+and single-node workflows.
 
 Contrast is a real control here. Scaling the negative's gamma moves where
 mid-grey lands, so the plugin re-solves the print speed and the printer balance
@@ -330,9 +363,8 @@ through the OFX suites and touches only the two image buffers it is given. It
 is built from `ofx/src/` with nothing but the system C++ compiler; the OFX
 headers are vendored in `ofx/include/` under BSD-3.
 
-By default the plugin treats its input as sRGB-encoded and returns the same,
-which is what a plain Rec.709 timeline wants. On a scene-linear timeline,
-tick **Input is scene-linear**.
+The combined effects default to sRGB input and output. On a scene-linear
+Rec.709 timeline, choose **Scene-linear** under **Input colour space**.
 
 ## Security
 
@@ -386,3 +418,18 @@ value at its worst setting.
 - The OFX plugin is CPU-only and single-machine tested. There is no GPU path,
   and it has been load-tested but not yet rendered inside Resolve.
 - The per-stock curve shape is modelled until the datasheet curves are digitised.
+
+### Reference-inspired presets
+
+The FilmLab preset menus include original starting points based on the documented
+workflows of Genesis, PhotoChemist, SpektraFilm, ARRI Film Lab, Dehancer, Filmbox,
+Compass and FilmConvert Nitrate. Select the same preset in Negative and Print
+for a split film look. Lens has separate geometry and diffusion recipes inspired
+by LensNode, Scatter, SpektraFilm and Mirage. Look Development has selective
+density, split toning and timing recipes.
+
+The corresponding film `*-look.dctl` files are scene-linear variants with
+editable colour and grain amount controls. Use OFX for spatial optics,
+halation and independent print texture. The DCTL variants omit those effects
+and use their native grain model. Vendor look and lens-profile matching require
+paired reference renders or measured profiles.

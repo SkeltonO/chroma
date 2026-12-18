@@ -123,9 +123,14 @@ parameter, and every parameter stays editable afterwards.
 The engine works in **scene-linear light**, mid-grey at 0.18. That is the
 contract.
 
-- **Resolve, OFX**: tick *Input is scene-linear* on a linear timeline
-  (DaVinci Intermediate, ACES, log converted upstream). Leave it off on a plain
-  Rec.709 timeline, where the host hands over gamma-encoded pixels.
+- **Resolve, OFX**: select the encoding and primaries of the pixels entering
+  the node under *Input colour space*. The first four choices keep the historical
+  Rec.709-primary behavior. Five additional choices decode the camera or
+  working-space log and convert its primaries to FilmLab's linear Rec.709
+  working space. They are ACEScct/AP1, DaVinci Intermediate/Wide Gamut, ARRI
+  LogC3 EI 800/AWG3, Sony S-Log3/S-Gamut3.Cine, and RED Log3G10/REDWideGamutRGB.
+  Set **Output encoding** to linear Rec.709 or sRGB. The legacy option follows
+  the input choice as earlier builds did.
 - **DCTL**: always scene-linear in and out. It replaces the display transform
   mid-chain, so the display transform goes after it.
 - **CLI / stills**: images arrive sRGB-encoded; the engine converts on the way
@@ -134,6 +139,19 @@ contract.
 Getting this wrong is the single most common way a film emulation looks
 "washed out" or "crushed". It is a choice, not a bug, and it is exposed rather
 than guessed.
+
+### Serial OFX handoff
+
+Lens keeps its selected scene encoding. Negative writes developed density to
+the red, green and blue channels as raw float density without dividing by four,
+after negative grain,
+interimage and bleach. Print consumes those channels directly. It skips
+scene decoding and negative processing, then uses the selected stock and
+Negative Calibration values to compute printer speed and balance. An
+intermediate CST or integer image buffer would change the density values.
+Use matching negative stock and calibration settings for the same print response
+as the combined path. The native parity harness compares combined processing
+against the two stages for each stock combination.
 
 ## What each host can actually do
 

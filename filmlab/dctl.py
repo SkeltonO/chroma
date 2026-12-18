@@ -268,3 +268,24 @@ def write(stock_name, path):
     with open(path, "w") as f:
         f.write(text)
     return path
+
+
+def build_preset(look):
+    """Build a scene-linear DCTL with the preset controls supported by this shader."""
+    import re
+
+    from .look import stock_name
+
+    negative, print_stage = (look["stages"][key] for key in ("negative", "print"))
+    grain = look["textures"]["negative"]["grain"]
+    defaults = {
+        "EXPOSURE": negative["exposure"],
+        **dict(zip(("PRINTER_R", "PRINTER_G", "PRINTER_B"), print_stage["printer"])),
+        "SATURATION": look["saturation"], "BLEACH": look["bleach"], "AMOUNT": look["amount"],
+        "GRAIN": grain["amount"] if grain["enabled"] else 0.0,
+    }
+    text = build(stock_name(look))
+    for control, value in defaults.items():
+        text = re.sub(rf"(DEFINE_UI_PARAMS\({control}, [^,]+, DCTLUI_SLIDER_FLOAT, )[^,]+",
+                      lambda match: match[1] + f"{value:.6f}f", text, count=1)
+    return f"// Preset: {look['name']} (scene-linear; spatial effects use OFX)\n" + text

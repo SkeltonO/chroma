@@ -20,6 +20,7 @@ so the per-pixel maths never tries to blur.
 import numpy as np
 
 from . import curve as C
+from . import spaces as SP
 from . import stocks as S
 
 LOG2_10 = 3.321928094887362
@@ -57,15 +58,24 @@ DI_C = 0.07329248
 DI_M = 10.44426855
 DI_BREAK = 0.02740668
 
-TRANSFERS = ("srgb", "linear", "acescct", "davinci_intermediate")
+TRANSFERS = ("srgb", "linear", "acescct", "davinci_intermediate",
+             "aces", "davinci_wide", "logc3", "slog3", "redlog3g10")
+
+# The four original keys decode a transfer on Rec.709 primaries. The rest decode
+# a whole camera space: log or gamma encoding *and* its primaries, rotated into
+# the engine's Rec.709 scene light. A transfer alone is not a colour space, which
+# is why the old four could not honestly claim ACES or ARRI.
+_SPACE_TRANSFER = {
+    "aces": ("acescct", "aces_ap1"),
+    "davinci_wide": ("davinci_intermediate", "davinci_wide"),
+    "logc3": ("logc3", "arri_wide_gamut_3"),
+    "slog3": ("slog3", "s_gamut3_cine"),
+    "redlog3g10": ("log3g10", "red_wide_gamut"),
+}
 
 
-def decode_transfer(v, transfer="srgb"):
-    """Scene linear light from the transfer the source was encoded with."""
-    if transfer == "linear":
-        return np.asarray(v, dtype=np.float64)
-    if transfer == "srgb":
-        return srgb_to_linear(v)
+def _decode_log(v, transfer):
+    """The log/gamma inverse alone, primaries untouched."""
     x = np.maximum(np.asarray(v, dtype=np.float64), 0.0)
     if transfer == "acescct":
         with np.errstate(invalid="ignore"):
@@ -77,7 +87,30 @@ def decode_transfer(v, transfer="srgb"):
             log_branch = np.power(2.0, x / DI_C - DI_B) - DI_A
             lin_branch = x / DI_M
         return np.where(x > DI_BREAK, log_branch, lin_branch)
-    raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
+    if transfer == "logc3":
+        return SP.logc3_to_linear(x)
+    if transfer == "slog3":
+        return SP.slog3_to_linear(x)
+    if transfer == "log3g10":
+        return SP.log3g10_to_linear(x)
+    raise ValueError(f"unknown log transfer {transfer!r}")
+
+
+def decode_transfer(v, transfer="srgb"):
+    """Scene linear light from the space the source was encoded with."""
+    if transfer == "linear":
+        return np.asarray(v, dtype=np.float64)
+    if transfer == "srgb":
+        return srgb_to_linear(v)
+    if transfer == "acescct" or transfer == "davinci_intermediate":
+        return _decode_log(v, transfer)
+    space = _SPACE_TRANSFER.get(transfer)
+    if space is None:
+        raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
+    log, primaries = space
+    lin = np.maximum(_decode_log(v, log), 0.0)
+    return np.maximum(SP.to_rec709(lin, primaries), 0.0)
+
 
 
 # ---------------------------------------------------------------- halation
@@ -122,7 +155,45 @@ def halation(img_linear, amount, threshold=0.55, radius=9.0, weights=(1.0, 0.55,
 
 # ---------------------------------------------------------------- grain
 
-def _grain(h, w, amount, size, cols, rng, colour=0.35):
+def _gauss_blur_xy(img, rx, ry, mode="edge"):
+    """Anisotropic separable Gaussian (FFT), radii in pixels."""
+    if rx <= 0 and ry <= 0:
+        return img
+    h, w = img.shape[:2]
+    sx = max(rx / 2.0, 1e-3)
+    sy = max(ry / 2.0, 1e-3)
+    pad = int(np.ceil(3.0 * max(sx, sy)))
+    pad = min(pad, max(h, w))
+    hp, wp = h + 2 * pad, w + 2 * pad
+    padding = ((pad, pad), (pad, pad)) + ((0, 0),) * (img.ndim - 2)
+    p = np.pad(img, padding, mode=mode)
+    fy = np.fft.fftfreq(hp)
+    fx = np.fft.rfftfreq(wp)
+    ky = np.exp(-2.0 * (np.pi * fy * sy) ** 2)[:, None, None]
+    kx = np.exp(-2.0 * (np.pi * fx * sx) ** 2)[None, :, None]
+    f = np.fft.rfft2(p, axes=(0, 1))
+    out = np.fft.irfft2(f * ky * kx, s=(hp, wp), axes=(0, 1))
+    return out[pad:pad + h, pad:pad + w]
+
+
+def _grain(h, w, amount, size, cols, rng, colour=0.35, iso=400.0,
+           shadow_lift=0.0, shadow_reach=0.2, size_variance=0.0,
+           speed_bias=(1.0, 1.0, 1.0), shape=0.0):
+    """Density noise with the knobs a real grain model needs.
+
+    amount    strength at mid density
+    size      clump size in pixels
+    colour    0 is one shared field (perfectly correlated layers), 1 is three
+              independent ones; PhotoChemist calls the inverse layer correlation
+    iso       film speed: a faster stock is grainier, by sqrt(ISO/100)/2
+    shadow_lift / shadow_reach
+              extra grain in the shadows, because the smallest exposure is the
+              most starved of photons. Reach sets how far up the range it fades
+    size_variance
+              a second, larger clump size mixed in, so clumps are not one size
+    speed_bias per-channel strength, R/G/B
+    shape     anisotropic clumps: 0 round, 1 horizontally stretched
+    """
     if amount <= 0:
         return np.zeros((h, w, cols))
     common = rng.standard_normal((h, w))
@@ -130,10 +201,33 @@ def _grain(h, w, amount, size, cols, rng, colour=0.35):
     c = float(np.clip(colour, 0.0, 1.0))
     n = (1.0 - c) * common[..., None] + c * per
     if size > 0:
-        n = _gauss_blur(n, size, mode="wrap")
-    # normalise whatever came out, including the unblurred case
+        if size_variance > 0.0:
+            # two clump populations, mixed: the variance is in the *size*, which
+            # is what stops a grain field reading as Gaussian noise
+            big = size * (1.0 + 2.0 * float(np.clip(size_variance, 0.0, 1.0)))
+            a = _gauss_blur_xy(n, size * (1.0 + shape), size * (1.0 - 0.5 * shape), mode="wrap")
+            b = _gauss_blur_xy(n, big * (1.0 + shape), big * (1.0 - 0.5 * shape), mode="wrap")
+            n = 0.65 * a + 0.35 * b
+        else:
+            n = _gauss_blur_xy(n, size * (1.0 + shape), size * (1.0 - 0.5 * shape), mode="wrap")
     n = n / max(float(n.std()), 1e-6)
-    return n * amount
+    amp = amount * np.sqrt(max(float(iso), 1.0) / 100.0) / 2.0
+    n = n * amp * np.asarray(speed_bias, dtype=np.float64)
+    if shadow_lift > 0.0:
+        # a shadow-weighted copy, blended in: the same field, different envelope
+        n = n * (1.0 + float(shadow_lift))
+    return n
+
+
+def grain_envelope(t, density=1.0, shadow_lift=0.0, shadow_reach=0.2):
+    """How strongly grain rides this density: a mid-tone hump plus a shadow toe."""
+    hump = 4.0 * t * (1.0 - t)
+    env = (1.0 - density) + density * hump
+    if shadow_lift > 0.0:
+        reach = max(float(shadow_reach), 1e-3)
+        toe = np.clip((reach - t) / reach, 0.0, 1.0) ** 2
+        env = env + float(shadow_lift) * toe
+    return env
 
 
 # ---------------------------------------------------------------- calibration
@@ -187,6 +281,99 @@ def crosstalk_matrix(stock, saturation=1.0):
     if saturation != 1.0:
         m = np.eye(3) + (m - np.eye(3)) * saturation
     return m
+
+
+def developed_print(prt, push=0.0):
+    """The print after push or pull development, in stops.
+
+    A print is developed to completion, so it moves less than a camera negative
+    does: a stop of print push firms the curve by about a tenth, not a sixth,
+    and lifts the base far less. Values may be per-layer arrays, so the same
+    arithmetic works on the fit.
+    """
+    if push == 0.0:
+        return prt
+    return {
+        **prt,
+        "gamma": np.asarray(prt["gamma"], dtype=np.float64) * (1.0 + 0.10 * push),
+        "dmax": np.asarray(prt["dmax"], dtype=np.float64) * (1.0 + 0.04 * push),
+        "dmin": np.asarray(prt["dmin"], dtype=np.float64) + 0.015 * push,
+    }
+
+
+def couple_density(d, m, competition=0.0, inhibition=0.0,
+                   weak_protection=0.0, dmin=None, dmax=None):
+    """Dye coupling with per-pixel inhibition and weak-channel protection.
+
+    `inhibition` is the real effect PhotoChemist exposes: as one layer develops
+    densely it starves its neighbours, so the off-diagonal coupling is strongest
+    in the shadows and fades in the highlights. `weak_protection` keeps the
+    least-exposed channel from being lifted by the others, which is what holds
+    a neutral shadow neutral instead of drifting magenta.
+
+    `m` is already row-normalised. `dmin`/`dmax` set the normalising window; the
+    caller passes the stage's own.
+    """
+    m = interimage(np.asarray(m, dtype=np.float64), competition)
+    d = np.asarray(d, dtype=np.float64)
+    if inhibition > 0.0 and dmin is not None and dmax is not None:
+        span = np.maximum(np.asarray(dmax, np.float64) - np.asarray(dmin, np.float64), 1e-6)
+        t = np.clip((d - np.asarray(dmin, np.float64)) / span, 0.0, 1.0).mean(axis=-1)
+        k = np.clip(float(inhibition), 0.0, 1.0) * t[..., None, None]
+        eye = np.eye(3)
+        mp = eye + (m - eye) * (1.0 - k)
+        out = np.einsum("...ij,...j->...i", mp, d)
+    else:
+        out = d @ m.T
+    if weak_protection > 0.0:
+        # the coupled lift added to the weakest layer is given back to it
+        added = out - d
+        idx = np.argmin(d, axis=-1)[..., None]
+        mask = np.zeros_like(d)
+        np.put_along_axis(mask, idx, 1.0, axis=-1)
+        out = out - np.clip(float(weak_protection), 0.0, 1.0) * added * mask
+    return out
+
+
+def spectral_sharpening(lin, m, amount):
+    """Partially invert the dye set's own mixing before exposure.
+
+    Spectral sharpening is not a saturation slider: it is the correction that
+    undoes the overlap of the three emulsions' sensitivities, so what the layers
+    see is closer to the three primaries the scene actually had. Applying the
+    inverse of the crosstalk matrix a fraction of the way does exactly that, and
+    it cannot invent colour the frame does not contain.
+    """
+    a = float(np.clip(amount, 0.0, 1.0))
+    if a <= 0.0:
+        return lin
+    inv = np.linalg.inv(np.asarray(m, dtype=np.float64))
+    mix = np.eye(3) + (inv - np.eye(3)) * a
+    out = np.asarray(lin, dtype=np.float64) @ mix.T
+    return np.maximum(out, 0.0)
+
+
+def neutralise(d_print, stock, amount, prt):
+    """Per-stock neutralisation curve, in print density.
+
+    The stock carries three per-channel offsets measured at shadow, mid and
+    highlight. They are the curve that takes the stock's own cast out without
+    moving mid-grey, which is what Genesis calls Neutralize Curves. The offsets
+    are baked by tools/make_neutralize.py from the stock's own render.
+    """
+    a = float(np.clip(amount, 0.0, 1.0))
+    curve = stock.get("neutralize")
+    if a <= 0.0 or not curve:
+        return d_print
+    lo = np.asarray(prt["dmin"], dtype=np.float64)
+    hi = np.asarray(prt["dmax"], dtype=np.float64)
+    t = np.clip((d_print - lo) / np.maximum(hi - lo, 1e-6), 0.0, 1.0)
+    pts = np.asarray(curve, dtype=np.float64)          # 3 levels x 3 channels
+    lo_w = np.clip((0.5 - t) / 0.5, 0.0, 1.0)
+    hi_w = np.clip((t - 0.5) / 0.5, 0.0, 1.0)
+    off = pts[0] * lo_w + pts[2] * hi_w + pts[1] * (1.0 - lo_w - hi_w)
+    return d_print + a * off
+
 
 
 def _x_for_density(prt, target, speed):
@@ -632,7 +819,7 @@ def chain(
     """Render RGB through the film chain.
 
     rgb            HxWx3, 0..1, in the transfer named by input_transfer
-    input_transfer srgb (default), linear, acescct or davinci_intermediate;
+    input_transfer see TRANSFERS for legacy encodings and camera gamut pairs;
                    input_is_linear=True is the old spelling of "linear"
     stock          entry from stocks.STOCKS
     exposure       stops of scene exposure, the box-speed dial

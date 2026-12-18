@@ -1,0 +1,71 @@
+{
+  "format": "filmlab.look/2",
+  "name": "Filmbox - Warm Print",
+  "stock": {
+    "negative": "vision3_250d",
+    "print": "kodak_2383"
+  },
+  "stages": {
+    "negative": {
+      "enabled": true,
+      "exposure": 0.0,
+      "push": 0.0,
+      "toe_scale": 1.0,
+      "shoulder_scale": 1.0,
+      "base_density": 0.0
+    },
+    "print": {
+      "enabled": true,
+      "contrast": 1.0,
+      "printer": [
+        0.07,
+        0,
+        -0.07
+      ],
+      "power": 0.0,
+      "bleach": 0.0,
+      "toe_scale": 1.0,
+      "shoulder_scale": 1.0,
+      "base_density": 0.0
+    }
+  },
+  "textures": {
+    "sync": true,
+    "negative": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.22,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.14,
+        "size": 0.8,
+        "seed": 0
+      }
+    },
+    "print": {
+      "halation": {
+        "enabled": true,
+        "amount": 0.22,
+        "radius": 9.0,
+        "threshold": 0.55
+      },
+      "grain": {
+        "enabled": true,
+        "amount": 0.14,
+        "size": 0.8,
+        "seed": 0
+      }
+    }
+  },
+  "bleach": 0.0,
+  "diffusion": {
+    "amount": 0.0,
+    "radius": 40.0
+  },
+  "saturation": 0.92,
+  "amount": 1.0,
+  "input": "srgb"
+}

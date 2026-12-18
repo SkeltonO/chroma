@@ -6,11 +6,16 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
 #include "stocks_generated.h"
+#ifdef FILMLAB_METAL
+#include "filmlab_metal.h"
+#include <cstdlib>
+#endif
 
 namespace filmlab {
 
@@ -21,7 +26,10 @@ constexpr float kLog2_10 = 3.321928094887362f;
 template <typename T>
 inline T logaddT(T a, T b) {
     const T m = a > b ? a : b;
-    return m + std::log(std::exp(a - m) + std::exp(b - m));
+    // The larger argument contributes exp(0). Keep the original addition
+    // and log rounding while avoiding one exponential per soft clip.
+    const T smaller = a > b ? b : a;
+    return m + std::log(T(1) + std::exp(smaller - m));
 }
 
 template <typename T>
@@ -187,6 +195,11 @@ constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
 
 // ------------------------------------------------------------------ pixel
 
+// Float RGB handoff between the Negative and Print OFX effects. The channels
+// carry developed optical densities directly, in the engine's layer order.
+constexpr int kModeDevelopedDensity = 4;
+constexpr int kModePrintDevelopedDensity = 5;
+
 struct Params {
     float exposure;      // stops
     float contrast;
@@ -229,7 +242,7 @@ struct Params {
     float diffusionRadius;
     float digitalContrast;    // the digital path's own contrast
     float digitalPivot;
-    int processingMode;   // 0 neg->print, 1 scanned negative, 2 print only
+    int processingMode;   // 0 full, 1 negative preview, 2 legacy print, 3 digital, 4/5 split
     float antiHalation;
     float grainColour;
     float highlightSoftness;
@@ -365,8 +378,69 @@ inline float davinciIntermediateToLinear(float v) {
     return v / 10.44426855f;
 }
 
+// Camera-space choices follow the four legacy transfer-only choices.
+constexpr int kFirstCameraSpace = 4;
+constexpr int kCameraSpaceCount = 5;
+
+inline void decodeCameraSpace(const float *in, float *out, int transfer) {
+    // Matrices derived from the published primaries in filmlab/spaces.py.
+    constexpr float matrices[kCameraSpaceCount][3][3] = {
+        {{1.705050000f, -0.621790000f, -0.083260000f},
+         {-0.130260000f, 1.140800000f, -0.010550000f},
+         {-0.024000000f, -0.128970000f, 1.152970000f}},
+        {{1.940685653f, -0.653172027f, -0.287513627f},
+         {-0.172692464f, 1.226885779f, -0.054193315f},
+         {-0.124232305f, -0.259488005f, 1.383720310f}},
+        {{1.712076571f, -0.403636250f, -0.308440321f},
+         {-0.074698105f, 1.002627256f, 0.072070850f},
+         {-0.022335240f, -0.170498961f, 1.192834202f}},
+        {{1.750903332f, -0.395321158f, -0.355582174f},
+         {-0.192116493f, 1.037774588f, 0.154341905f},
+         {-0.047821670f, -0.143391560f, 1.191213230f}},
+        {{1.981976018f, -0.900431837f, -0.081544181f},
+         {-0.178143182f, 1.500468358f, -0.322325176f},
+         {-0.101795966f, -0.535263459f, 1.637059425f}}
+    };
+    float linear[3];
+    for (int c = 0; c < 3; ++c) {
+        const float v = std::max(0.0f, in[c]);
+        float decoded;
+        switch (transfer - kFirstCameraSpace) {
+        case 0:
+            decoded = acescctToLinear(v);
+            break;
+        case 1:
+            decoded = davinciIntermediateToLinear(v);
+            break;
+        case 2:
+            decoded = v > 0.149658f
+                ? (powf(10.0f, (v - 0.385537f) / 0.247190f) - 0.052272f) / 5.555556f
+                : (v - 0.092809f) / 5.367655f;
+            break;
+        case 3: {
+            const float code = v * 1023.0f;
+            decoded = code >= 171.2102946929f
+                ? powf(10.0f, (code - 420.0f) / 261.5f) * 0.19f - 0.01f
+                : (code - 95.0f) * (0.01125f / (171.2102946929f - 95.0f));
+            break;
+        }
+        default:
+            decoded = expm1f(v * (2.302585093f / 0.224282f)) / 155.975327f - 0.01f;
+            break;
+        }
+        linear[c] = std::max(0.0f, decoded);
+    }
+    const auto &matrix = matrices[transfer - kFirstCameraSpace];
+    for (int c = 0; c < 3; ++c)
+        out[c] = std::max(0.0f, matrix[c][0] * linear[0] +
+                               matrix[c][1] * linear[1] + matrix[c][2] * linear[2]);
+}
+
 inline void decodeTransfer(const float *in, float *out, int n, int transfer) {
-    if (transfer == kTransferLinear) {
+    if (n == 3 && transfer >= kFirstCameraSpace &&
+        transfer < kFirstCameraSpace + kCameraSpaceCount) {
+        decodeCameraSpace(in, out, transfer);
+    } else if (transfer == kTransferLinear) {
         for (int i = 0; i < n; ++i) out[i] = in[i];
     } else if (transfer == kTransferAcescct) {
         for (int i = 0; i < n; ++i) out[i] = acescctToLinear(in[i]);
@@ -454,6 +528,72 @@ inline void foldMono(const FilmStock &s, float *rgb) {
     rgb[0] = rgb[1] = rgb[2] = y;
 }
 
+inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
+                                  const Params &p, const float *dm,
+                                  int px, int py, float *out) {
+    // one white lamp split into three valves: excess past the ceiling spills
+    // into the other two channels, so a pinched light rolls toward white
+    float lights3[3];
+    const float ceilingStops = (p.lampCeiling - 25.0f) / 12.0f;
+    const float soft = p.ceilingSoftness < 0.0f ? 0.0f : (p.ceilingSoftness > 0.9f ? 0.9f : p.ceilingSoftness);
+    float spill = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        const float raw = p.printer[i] + p.printerPower
+                          + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
+        const float clipped = soft <= 0.0f
+            ? (raw < ceilingStops ? raw : ceilingStops)
+            : -soft * logaddT(-raw / soft, -ceilingStops / soft);
+        lights3[i] = clipped;
+        spill += raw - clipped;
+    }
+    spill /= 3.0f;
+
+    float dp[3];
+    for (int i = 0; i < 3; ++i) {
+        const float lights = lights3[i] + spill;
+        const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
+        const float dminEff = s.prtDmin + p.screenBase + p.prtDminOffset;
+        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax,
+                      s.prtToe * p.prtToeScale, s.prtShoulder * p.prtShoulderScale);
+    }
+
+    // retained silver in the print, before grain: it replaces dye with a
+    // broadband density, so it greys and firms the print
+    if (p.prtBleach > 0.0f) {
+        const float lumaP = (dp[0] + dp[1] + dp[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            float per = p.prtBleach;
+            per = per < 0.0f ? 0.0f : (per > 1.0f ? 1.0f : per);
+            dp[i] = lumaP + (dp[i] - lumaP) * (1.0f - per);
+        }
+    }
+
+    // Print grain, in the print's own density, from its own seed. It belongs in
+    // this function because this is the only place that has the density; the
+    // second pass is for what needs neighbours, and grain does not. Sync means
+    // one texture set -- the negative's -- so the print stage stays off.
+    if (!p.textureSync && p.prtGrain > 0.0f) {
+        const float pc = p.prtGrainColour < 0.0f ? 0.0f
+                         : (p.prtGrainColour > 1.0f ? 1.0f : p.prtGrainColour);
+        const float pNorm = 1.0f / sqrtf((1.0f - pc) * (1.0f - pc) + pc * pc);
+        const float m0 = (hash2(px + 104729, py + 7919, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float m1 = (hash2(px + 32452843, py + 15485863, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float m2 = (hash2(px + 67867967, py + 49979687, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float mc = (hash2(px + 2971215073u, py + 433494437u, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float mm2[3] = {m0, m1, m2};
+        const float dminP = s.prtDmin + p.screenBase;
+        const float spanP = fmaxf(s.prtDmax - dminP, 1e-6f);
+        for (int i = 0; i < 3; ++i) {
+            float tp = (dp[i] - dminP) / spanP;
+            tp = tp < 0.0f ? 0.0f : (tp > 1.0f ? 1.0f : tp);
+            const float env = (1.0f - p.prtGrainDensity) + p.prtGrainDensity * 4.0f * tp * (1.0f - tp);
+            dp[i] += p.prtGrain * (0.06f * env) * ((1.0f - pc) * mc + pc * mm2[i]) * pNorm;
+        }
+    }
+
+    for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dp[i]) * c.gain;
+}
+
 // One pixel through negative -> crosstalk -> grain -> print.
 //
 // `out` is the finished *print linear*: transmittance after the print density,
@@ -466,6 +606,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     // a mono stock's input is folded by the caller, with foldMono(), so that
     // the texture passes see the folded value
     float lin[3] = {linR, linG, linB};
+    if (p.processingMode == kModePrintDevelopedDensity) {
+        printDevelopedDensity(s, c, p, lin, px, py, out);
+        return;
+    }
 
     const float k = exp2f(p.exposure);
     for (int i = 0; i < 3; ++i) lin[i] *= p.filmFilter[i];
@@ -599,94 +743,19 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         return;
     }
 
-    // one white lamp split into three valves: excess past the ceiling spills
-    // into the other two channels, so a pinched light rolls toward white
-    float lights3[3];
-    const float ceilingStops = (p.lampCeiling - 25.0f) / 12.0f;
-    const float soft = p.ceilingSoftness < 0.0f ? 0.0f : (p.ceilingSoftness > 0.9f ? 0.9f : p.ceilingSoftness);
-    float spill = 0.0f;
-    for (int i = 0; i < 3; ++i) {
-        const float raw = p.printer[i] + p.printerPower
-                          + printerStops(p.printerPoints[i]) + printerStops(p.printerCal[i]);
-        const float clipped = soft <= 0.0f
-            ? (raw < ceilingStops ? raw : ceilingStops)
-            : -soft * logaddT(-raw / soft, -ceilingStops / soft);
-        lights3[i] = clipped;
-        spill += raw - clipped;
-    }
-    spill /= 3.0f;
-
-    float dp[3];
-    for (int i = 0; i < 3; ++i) {
-        const float lights = lights3[i] + spill;
-        const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
-        const float dminEff = s.prtDmin + p.screenBase + p.prtDminOffset;
-        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax,
-                      s.prtToe * p.prtToeScale, s.prtShoulder * p.prtShoulderScale);
+    if (p.processingMode == kModeDevelopedDensity) {
+        for (int i = 0; i < 3; ++i) out[i] = dm[i];
+        return;
     }
 
-    // retained silver in the print, before grain: it replaces dye with a
-    // broadband density, so it greys and firms the print
-    if (p.prtBleach > 0.0f) {
-        const float lumaP = (dp[0] + dp[1] + dp[2]) / 3.0f;
-        for (int i = 0; i < 3; ++i) {
-            float per = p.prtBleach;
-            per = per < 0.0f ? 0.0f : (per > 1.0f ? 1.0f : per);
-            dp[i] = lumaP + (dp[i] - lumaP) * (1.0f - per);
-        }
-    }
-
-    // Print grain, in the print's own density, from its own seed. It belongs in
-    // this function because this is the only place that has the density; the
-    // second pass is for what needs neighbours, and grain does not. Sync means
-    // one texture set -- the negative's -- so the print stage stays off.
-    if (!p.textureSync && p.prtGrain > 0.0f) {
-        const float pc = p.prtGrainColour < 0.0f ? 0.0f
-                         : (p.prtGrainColour > 1.0f ? 1.0f : p.prtGrainColour);
-        const float pNorm = 1.0f / sqrtf((1.0f - pc) * (1.0f - pc) + pc * pc);
-        const float m0 = (hash2(px + 104729, py + 7919, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float m1 = (hash2(px + 32452843, py + 15485863, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float m2 = (hash2(px + 67867967, py + 49979687, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float mc = (hash2(px + 2971215073u, py + 433494437u, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float mm2[3] = {m0, m1, m2};
-        const float dminP = s.prtDmin + p.screenBase;
-        const float spanP = fmaxf(s.prtDmax - dminP, 1e-6f);
-        for (int i = 0; i < 3; ++i) {
-            float tp = (dp[i] - dminP) / spanP;
-            tp = tp < 0.0f ? 0.0f : (tp > 1.0f ? 1.0f : tp);
-            const float env = (1.0f - p.prtGrainDensity) + p.prtGrainDensity * 4.0f * tp * (1.0f - tp);
-            dp[i] += p.prtGrain * (0.06f * env) * ((1.0f - pc) * mc + pc * mm2[i]) * pNorm;
-        }
-    }
-
-    for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dp[i]) * c.gain;
+    printDevelopedDensity(s, c, p, dm, px, py, out);
 }
 
 // ------------------------------------------------------------------ halation
 
-// Separable blur over a float image. Padded so a bright edge cannot bloom onto
-// the opposite edge, which is the bug the unpadded FFT version had.
+// Clamp at the image edges. Only the current source row needs padding.
 inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
-    // clamp the padding on a small frame: 3 sigma of a 60 px radius around a
-    // 16x16 thumbnail would otherwise allocate a far bigger buffer than needed
-    int pad = (int)std::ceil(3.0f * sigma);
-    if (pad > std::max(h, w)) pad = std::max(h, w);
-    const int hp = h + 2 * pad, wp = w + 2 * pad;
-    std::vector<float> tmp((size_t)hp * wp, 0.0f);
-    std::vector<float> src((size_t)hp * wp, 0.0f);
-
-    // Gather the padded source with the edge clamped on both axes. The column
-    // index must be clamped too: reading buf[sy*w + x] for x up to wp-1 shifts
-    // the image by `pad` pixels and runs off the end of the row, which is how a
-    // 1x1 frame came out as garbage.
-    for (int y = 0; y < hp; ++y) {
-        const int sy = y - pad < 0 ? 0 : (y - pad >= h ? h - 1 : y - pad);
-        for (int x = 0; x < wp; ++x) {
-            const int sx = x - pad < 0 ? 0 : (x - pad >= w ? w - 1 : x - pad);
-            src[(size_t)y * wp + x] = buf[(size_t)sy * w + sx];
-        }
-    }
-
+    if (h <= 0 || w <= 0 || sigma <= 0.0f) return;
     const int r = (int)std::ceil(3.0f * sigma);
     std::vector<float> k(2 * r + 1);
     float sum = 0.0f;
@@ -697,27 +766,38 @@ inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
     }
     for (float &v : k) v /= sum;
 
-    for (int y = 0; y < hp; ++y)
-        for (int x = 0; x < wp; ++x) {
-            float acc = 0.0f;
-            for (int i = -r; i <= r; ++i) {
-                int xx = x + i;
-                xx = xx < 0 ? 0 : (xx >= wp ? wp - 1 : xx);
-                acc += src[(size_t)y * wp + xx] * k[i + r];
-            }
-            tmp[(size_t)y * wp + x] = acc;
+#ifdef FILMLAB_METAL
+    const size_t pixels = size_t(w) * h;
+    if (((pixels >= 1280 * 720 && r >= 12) || (pixels >= 3840 * 2160 && r >= 6)) &&
+        !std::getenv("FILMLAB_DISABLE_METAL") && metalBlur(buf.data(), h, w, k.data(), r))
+        return;
+#endif
+    // Accumulate contiguous pixels for each tap so Clang can vectorize
+    // across columns (NEON on arm64) without reordering the sum per pixel.
+    std::vector<float> tmp((size_t)h * w);
+    std::vector<float> row(w + 2 * r);
+    for (int y = 0; y < h; ++y) {
+        const float *src = buf.data() + (size_t)y * w;
+        std::fill_n(row.data(), r, src[0]);
+        std::copy_n(src, w, row.data() + r);
+        std::fill_n(row.data() + r + w, r, src[w - 1]);
+        float *out = tmp.data() + (size_t)y * w;
+        for (int t = 0; t <= 2 * r; ++t) {
+            const float *in = row.data() + t;
+            const float weight = k[t];
+            for (int x = 0; x < w; ++x) out[x] += in[x] * weight;
         }
-
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            float acc = 0.0f;
-            for (int i = -r; i <= r; ++i) {
-                int yy = y + pad + i;
-                yy = yy < 0 ? 0 : (yy >= hp ? hp - 1 : yy);
-                acc += tmp[(size_t)yy * wp + (x + pad)] * k[i + r];
-            }
-            buf[(size_t)y * w + x] = acc;
+    }
+    for (int y = 0; y < h; ++y) {
+        float *out = buf.data() + (size_t)y * w;
+        std::fill_n(out, w, 0.0f);
+        for (int t = 0; t <= 2 * r; ++t) {
+            const int sy = std::clamp(y + t - r, 0, h - 1);
+            const float *in = tmp.data() + (size_t)sy * w;
+            const float weight = k[t];
+            for (int x = 0; x < w; ++x) out[x] += in[x] * weight;
         }
+    }
 }
 
 // Adds the red-weighted bloom to an interleaved RGB float image in place.
@@ -785,10 +865,51 @@ inline void applyMtf(std::vector<float> &rgb, int h, int w, float acutance, floa
 // Sync means one texture set, applied in the negative, so the print's halation
 // is off in that mode. processingMode 1 already returned a negative view per
 // pixel, so nothing here applies to it.
+inline void projectPixel(float *q, const Params &p) {
+    q[0] *= p.projectorPower * p.projectorLight[0];
+    q[1] *= p.projectorPower * p.projectorLight[1];
+    q[2] *= p.projectorPower * p.projectorLight[2];
+
+    if (p.chromaExpansion != 0.0f) {
+        const float yl = 0.2126f * q[0] + 0.7152f * q[1] + 0.0722f * q[2];
+        float room = 4.0f;
+        for (int c = 0; c < 3; ++c) {
+            const float off = q[c] - yl;
+            if (off < -1e-9f) {
+                const float lim = -yl / off;
+                if (lim < room) room = lim;
+            }
+        }
+        float head = room - 1.0f;
+        head = head < 0.0f ? 0.0f : (head > 3.0f ? 3.0f : head);
+        const float sc = 1.0f + p.chromaExpansion * head;
+        for (int c = 0; c < 3; ++c) {
+            q[c] = yl + (q[c] - yl) * sc;
+            q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+        }
+    }
+
+    if (p.blueYellow != 0.0f) {
+        const float k = p.blueYellow;
+        q[0] *= 1.0f - 0.6f * k;
+        q[2] *= 1.0f + 0.6f * k;
+    }
+
+    if (p.outputBlack != 0.0f) {
+        const float a = p.outputBlack;
+        for (int c = 0; c < 3; ++c)
+            q[c] = a > 0.0f ? q[c] * (1.0f - a) + a
+                            : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
+    }
+
+    softHighlight(q, p.highlightSoftness);
+}
+
 inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
                         const FilmStock &s,
                         const std::vector<float> *source = nullptr,
                         bool display = true) {
+    if (p.processingMode == kModeDevelopedDensity) return;
     if (p.processingMode == 1) {
         // the per-pixel path already left a developed-negative view; only the
         // encode is missing, and the engine returns before this pass too
@@ -830,48 +951,13 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
         applyMtf(rgb, h, w, p.prtMtfAcutance * p.mtfPressure,
                  p.prtMtfSoftness * p.mtfPressure, p.prtMtfRadius);
 
-    const bool blend = p.amount < 1.0f && source && source->size() == rgb.size();
+    const bool blend = p.processingMode != kModePrintDevelopedDensity &&
+                       p.amount < 1.0f && source && source->size() == rgb.size();
 
     for (size_t i = 0; i + 2 < rgb.size(); i += 3) {
         float *q = &rgb[i];
 
-        q[0] *= p.projectorPower * p.projectorLight[0];
-        q[1] *= p.projectorPower * p.projectorLight[1];
-        q[2] *= p.projectorPower * p.projectorLight[2];
-
-        if (p.chromaExpansion != 0.0f) {
-            const float yl = 0.2126f * q[0] + 0.7152f * q[1] + 0.0722f * q[2];
-            float room = 4.0f;
-            for (int c = 0; c < 3; ++c) {
-                const float off = q[c] - yl;
-                if (off < -1e-9f) {
-                    const float lim = -yl / off;
-                    if (lim < room) room = lim;
-                }
-            }
-            float head = room - 1.0f;
-            head = head < 0.0f ? 0.0f : (head > 3.0f ? 3.0f : head);
-            const float sc = 1.0f + p.chromaExpansion * head;
-            for (int c = 0; c < 3; ++c) {
-                q[c] = yl + (q[c] - yl) * sc;
-                q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
-            }
-        }
-
-        if (p.blueYellow != 0.0f) {
-            const float k = p.blueYellow;
-            q[0] *= 1.0f - 0.6f * k;
-            q[2] *= 1.0f + 0.6f * k;
-        }
-
-        if (p.outputBlack != 0.0f) {
-            const float a = p.outputBlack;
-            for (int c = 0; c < 3; ++c)
-                q[c] = a > 0.0f ? q[c] * (1.0f - a) + a
-                                : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
-        }
-
-        softHighlight(q, p.highlightSoftness);
+        projectPixel(q, p);
 
         if (blend) {
             for (int c = 0; c < 3; ++c) {

@@ -15,9 +15,10 @@
 // one library.
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <string>
-#include <thread>
+#include "filmlab_rows.h"
 #include <vector>
 
 #include "ofxCore.h"
@@ -26,13 +27,21 @@
 #include "ofxProperty.h"
 
 #include "filmlab_core.h"
+#ifdef FILMLAB_METAL
+#include "metal_pixel.h"
+#endif
 
 
 static OfxHost *gHost = nullptr;
 static OfxPropertySuiteV1 *gProp = nullptr;
 static OfxImageEffectSuiteV1 *gEffect = nullptr;
 static OfxParameterSuiteV1 *gParam = nullptr;
-static int gDepth = 1;  // 0 light, 1 studio, 2 lab
+static thread_local int gDepth = 1;  // 0 light, 1 studio, 2 lab
+
+enum class FilmStage { Combined, Negative, Print };
+
+static constexpr const char *P_PRINT_LINEAR = "printLinearOutput";
+static constexpr const char *P_OUTPUT = "outputEncoding";
 
 // ---------------------------------------------------------------- param names
 
@@ -153,7 +162,18 @@ static const char *P_PRG_SEED = "prtGrainSeed";
 
 // ---------------------------------------------------------------- helpers
 
+// Split effects only define their own page controls. Querying absent handles
+// makes Resolve log a warning for every missing control on every frame.
+static const char *stageParent(FilmStage stage, const char *name);
+struct RenderParams {
+    OfxParamSetHandle set;
+    FilmStage stage;
+};
+static thread_local RenderParams activeRender{nullptr, FilmStage::Combined};
+
 static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
+    if (activeRender.stage != FilmStage::Combined && activeRender.set == set &&
+        !stageParent(activeRender.stage, name)) return nullptr;
     OfxParamHandle h = nullptr;
     gParam->paramGetHandle(set, name, &h, nullptr);
     return h;
@@ -175,9 +195,21 @@ static int intOf(OfxParamSetHandle set, const char *name, int dflt) {
     return v;
 }
 
+static bool isDiscreteParam(OfxParamHandle param) {
+    OfxPropertySetHandle props = nullptr;
+    char *type = nullptr;
+    return gParam->paramGetPropertySet(param, &props) == kOfxStatOK && props &&
+           gProp->propGetString(props, kOfxParamPropType, 0, &type) == kOfxStatOK && type &&
+           (std::strcmp(type, kOfxParamTypeBoolean) == 0 ||
+            std::strcmp(type, kOfxParamTypeInteger) == 0 ||
+            std::strcmp(type, kOfxParamTypeChoice) == 0);
+}
+
 static void setIfExists(OfxParamSetHandle set, const char *name, double v) {
     OfxParamHandle h = getParam(set, name);
-    if (h) gParam->paramSetValue(h, v);
+    if (!h) return;
+    if (isDiscreteParam(h)) gParam->paramSetValue(h, static_cast<int>(v));
+    else gParam->paramSetValue(h, v);
 }
 
 // A page may only name controls this depth actually defines. Lab-only names
@@ -202,10 +234,15 @@ static void addPage(OfxParamSetHandle set, const char *name, const char *label,
         gProp->propSetString(p, kOfxParamPropPageChild, (int)i, shown[i]);
 }
 
+static thread_local FilmStage describeStage = FilmStage::Combined;
+
 static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
                          int count, const char **options) {
     OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
     gParam->paramDefine(set, kOfxParamTypeChoice, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
     for (int i = 0; i < count; ++i)
@@ -215,7 +252,10 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
 static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
                          double def, double lo, double hi, double inc) {
     OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
     gParam->paramDefine(set, kOfxParamTypeDouble, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetDouble(p, kOfxParamPropDefault, 0, def);
     gProp->propSetString(p, kOfxParamPropDoubleType, 0, kOfxParamDoubleTypePlain);
@@ -228,7 +268,10 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
 
 static void defineBool(OfxParamSetHandle set, const char *name, const char *label, int def) {
     OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
     gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
 }
@@ -236,7 +279,10 @@ static void defineBool(OfxParamSetHandle set, const char *name, const char *labe
 static void defineInt(OfxParamSetHandle set, const char *name, const char *label,
                       int def, int lo, int hi) {
     OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
     gParam->paramDefine(set, kOfxParamTypeInteger, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
     gProp->propSetInt(p, kOfxParamPropMin, 0, lo);
@@ -249,10 +295,11 @@ static void defineInt(OfxParamSetHandle set, const char *name, const char *label
 static int depthOf(OfxPropertySetHandle image) {
     char *d = nullptr;
     if (gProp->propGetString(image, kOfxImageEffectPropPixelDepth, 0, &d) != kOfxStatOK || !d)
-        return 4;
-    if (std::strcmp(d, kOfxBitDepthByte) == 0) return 1;
-    if (std::strcmp(d, kOfxBitDepthShort) == 0) return 2;
-    return 4;
+        return 0;
+    if (std::strcmp(d, kOfxBitDepthByte) == 0) return filmlab::kDepthByte;
+    if (std::strcmp(d, kOfxBitDepthShort) == 0) return filmlab::kDepthShort;
+    if (std::strcmp(d, kOfxBitDepthFloat) == 0) return filmlab::kDepthFloat;
+    return 0;
 }
 
 static inline float readChan(const char *row, int i, int depth) {
@@ -281,7 +328,8 @@ struct Hint {
 
 // Tooltips. A colourist should not have to guess what "print aim trim" moves.
 static const Hint kHints[] = {
-    {P_PRESET, "A starting point. Sets every control below; nothing is locked."},
+    {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined FilmLab node."},
+    {P_OUTPUT, "Use legacy input-linked output or explicitly select linear Rec.709 or sRGB."},
     {P_STOCK, "The camera negative on the print stock it was printed to."},
     {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
     {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
@@ -308,7 +356,7 @@ static const Hint kHints[] = {
     {P_GR_SIZE, "Grain clump size."},
     {P_GR_DENS, "How much grain follows density. 0 is even, 1 peaks in the mid-tones like film."},
     {P_SEED, "Changes the grain field without changing its statistics."},
-    {P_LINEAR, "What the host is handing over. sRGB for a plain Rec.709 timeline, Scene-linear for a linear one, ACEScct or DaVinci Intermediate on a log timeline - decoded here so no CST node is needed."},
+    {P_LINEAR, "Match the source encoding and gamut. The first four choices use Rec.709 primaries. The named camera spaces convert to the FilmLab working primaries."},
     {P_LS_R, "Trim the red layer's speed against the stock's measured value."},
     {P_LS_G, "Trim the green layer's speed."},
     {P_LS_B, "Trim the blue layer's speed."},
@@ -409,33 +457,98 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "3.9.1";
+static const char *kVersion = "1.0.0";
 
-static const char *depthLabel() {
+static const char *depthLabel(FilmStage stage) {
+    static const std::string negative = std::string("FilmLab Negative ") + kVersion;
+    static const std::string print = std::string("FilmLab Print ") + kVersion;
+    if (stage == FilmStage::Negative) return negative.c_str();
+    if (stage == FilmStage::Print) return print.c_str();
     static const std::string light = std::string("FilmLab Light ") + kVersion;
     static const std::string studio = std::string("FilmLab Studio ") + kVersion;
     static const std::string lab = std::string("FilmLab Lab ") + kVersion;
     return (gDepth == 0 ? light : (gDepth == 2 ? lab : studio)).c_str();
 }
 
-static OfxStatus describe(OfxImageEffectHandle instance) {
+static OfxStatus describe(OfxImageEffectHandle instance, FilmStage stage) {
     OfxPropertySetHandle props = nullptr;
     gEffect->getPropertySet(instance, &props);
-    gProp->propSetString(props, kOfxPropLabel, 0, depthLabel());
+    gProp->propSetString(props, kOfxPropLabel, 0, depthLabel(stage));
     gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
-    gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 1, kOfxBitDepthShort);
-    gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 2, kOfxBitDepthByte);
+    if (stage == FilmStage::Combined) {
+        gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 1, kOfxBitDepthShort);
+        gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 2, kOfxBitDepthByte);
+    }
     gProp->propSetInt(props, kOfxImageEffectPropSupportsTiles, 0, 0);
     gProp->propSetInt(props, kOfxImageEffectPropTemporalClipAccess, 0, 0);
     gProp->propSetInt(props, kOfxImageEffectPluginPropHostFrameThreading, 0, 0);
-    gProp->propSetString(props, kOfxImageEffectPropPreMultiplication, 0, kOfxImageOpaque);
+    gProp->propSetString(props, kOfxImageEffectPropPreMultiplication, 0,
+                         stage == FilmStage::Combined ? kOfxImageOpaque : kOfxImageUnPreMultiplied);
     return kOfxStatOK;
 }
 
-static OfxStatus describeInContext(OfxImageEffectHandle instance) {
+struct StagePage {
+        const char *name;
+        const char *label;
+        std::vector<const char *> controls;
+};
+
+static const std::vector<StagePage> &stagePages(FilmStage stage) {
+    static const std::vector<StagePage> negativePages = {
+        {"negativeInput", "Input", {P_PRESET, P_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
+                                    P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
+        {"negativeDevelopment", "Negative Development",
+         {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP, P_MIDEXP, P_BLEACH, P_SILVERTONE,
+          P_BBR, P_BBG, P_BBB, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
+          P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
+        {"negativeTextures", "Negative Textures",
+         {P_TEX_FORMAT, P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR, P_ANTIHAL,
+          P_HAL_WR, P_HAL_WG, P_HAL_WB, P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G,
+          P_WRAP_B, P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE, P_GR_DENS, P_GRAINCOL, P_SEED,
+          P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
+    };
+    static const std::vector<StagePage> printPages = {
+        {"printStock", "Print and Printer Lights",
+         {P_PRESET, P_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
+          P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
+          P_PRT_SHOULDER, P_PRT_BASE, P_PRT_BLEACH, P_SCREEN}},
+        {"printTextures", "Print Textures",
+         {P_TEX_SYNC, P_TEX_FORMAT, P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR, P_ANTIHAL, P_PRH_WR, P_PRH_WG,
+          P_PRH_WB, P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_DENS, P_PRG_COL,
+          P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
+        {"printOutput", "Projection and Output",
+         {P_PRINT_LINEAR, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_CHREXP, P_BLACK,
+          P_BLUYEL, P_HIGHSOFT, P_DIFF_AMT, P_DIFF_RAD}},
+        {"printNegativeCalibration", "Negative Calibration",
+         {P_CONTRAST, P_PUSH, P_DEVFOG, P_DEVCOMP, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G,
+          P_LG_B, P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
+    };
+    return stage == FilmStage::Negative ? negativePages : printPages;
+}
+
+static const char *stageParent(FilmStage stage, const char *name) {
+    if (stage == FilmStage::Combined) return nullptr;
+    for (const StagePage &page : stagePages(stage))
+        if (std::find(page.controls.begin(), page.controls.end(), name) != page.controls.end())
+            return page.name;
+    return nullptr;
+}
+
+static void describeStagePages(OfxParamSetHandle set, FilmStage stage) {
+    if (stage == FilmStage::Print)
+        defineBool(set, P_PRINT_LINEAR, "Linear Rec.709 output", 0);
+
+}
+
+static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stage) {
+    struct DescribeScope {
+        FilmStage previous;
+        ~DescribeScope() { describeStage = previous; }
+    } scope{describeStage};
+    describeStage = stage;
     OfxPropertySetHandle c = nullptr;
     gEffect->clipDefine(instance, kOfxImageEffectSimpleSourceClipName, &c);
     gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
@@ -446,11 +559,30 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
 
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
+    if (stage != FilmStage::Combined) {
+        for (const StagePage &page : stagePages(stage)) {
+            OfxPropertySetHandle props = nullptr;
+            if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props)
+                gProp->propSetString(props, kOfxPropLabel, 0, page.label);
+        }
+    }
 
     std::vector<const char *> presets, stocks;
+    std::vector<std::string> adjustedLabels;
+    adjustedLabels.reserve(kPresetCount);
     presets.push_back("Custom");
-    for (int i = 1; i < kPresetCount; ++i) presets.push_back(kPresets[i].name);
+    for (int i = 1; i < kPresetCount; ++i) {
+        if (stage != FilmStage::Combined && kPresets[i].amount < 1.0f) {
+            adjustedLabels.emplace_back(std::string(kPresets[i].name) + " (full strength in split)");
+            presets.push_back(adjustedLabels.back().c_str());
+        } else {
+            presets.push_back(kPresets[i].name);
+        }
+    }
     for (int i = 0; i < kStockCount; ++i) stocks.push_back(kStocks[i].label);
+    if (stage == FilmStage::Combined)
+        defineChoice(set, P_OUTPUT, "Output encoding", 3,
+                     (const char *[]){"Legacy (follows input)", "Linear Rec.709", "sRGB"});
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
     defineChoice(set, P_STOCK, "Negative / print", (int)stocks.size(), stocks.data());
     {
@@ -505,6 +637,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
                  P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
         addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
         addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
+        addPage(set, "pageOutput", "Output", {P_OUTPUT});
         applyHints(set);
         return kOfxStatOK;
     }
@@ -526,7 +659,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
     // --- Textures, block 1: the negative. The older labels are prefixed "Neg"
     // so the two blocks read as stages in a flat page.
-    defineBool(set, P_TEX_SYNC, "Sync neg / print", 1);
+    defineBool(set, P_TEX_SYNC,
+               stage == FilmStage::Print ? "Use negative texture only" : "Sync neg / print", 1);
     defineBool(set, P_HAL_ON, "Neg halation on", 1);
     defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
                  (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
@@ -567,9 +701,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineDouble(set, P_PMTF_A, "Print MTF acutance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_S, "Print MTF softness", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
-    defineChoice(set, P_LINEAR, "Input transfer", 4,
+    defineChoice(set, P_LINEAR, "Input colour space", 9,
                  (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
-                                  "DaVinci Intermediate"});
+                                  "DaVinci Intermediate", "ACEScct / AP1",
+                                  "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
+                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB"});
 
     // PhotoChemist's Input Condition: squeeze the scene into the stock's window
     defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
@@ -683,7 +819,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
     std::vector<const char *> io = {
-        P_MODE, P_FILTER, P_TESTPAT, P_LINEAR,
+        P_MODE, P_FILTER, P_TESTPAT, P_LINEAR, P_OUTPUT,
     };
     // Input Condition is its own group, as it is in PhotoChemist: the rescale
     // is a scene-wide decision, not an I/O setting
@@ -701,6 +837,12 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
             if (!dup) { seen.push_back(c); uniq.push_back(c); }
         }
         dev.swap(uniq);
+    }
+
+    if (stage != FilmStage::Combined) {
+        describeStagePages(set, stage);
+        applyHints(set);
+        return kOfxStatOK;
     }
 
     addPage(set, "pageQuick", "1 · Quick Processing", quick);
@@ -754,9 +896,13 @@ static void mirrorTextures(OfxParamSetHandle set) {
     for (const TexturePair &t : kTexturePairs) {
         OfxParamHandle src = getParam(set, t.neg);
         if (!src) continue;
-        double v = 0.0;
-        if (gParam->paramGetValue(src, &v) != kOfxStatOK) continue;
-        setIfExists(set, t.prt, v);
+        if (isDiscreteParam(src)) {
+            int v = 0;
+            if (gParam->paramGetValue(src, &v) == kOfxStatOK) setIfExists(set, t.prt, v);
+        } else {
+            double v = 0.0;
+            if (gParam->paramGetValue(src, &v) == kOfxStatOK) setIfExists(set, t.prt, v);
+        }
     }
 }
 
@@ -768,7 +914,7 @@ static bool isNegTextureControl(const char *name) {
 
 // ---------------------------------------------------------------- presets
 
-static void applyPreset(OfxParamSetHandle set, int index) {
+static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
     if (index <= 0 || index >= kPresetCount) return;
     const FilmPreset &pr = kPresets[index];
     if (pr.stockIndex >= 0) setIfExists(set, P_STOCK, pr.stockIndex);
@@ -800,12 +946,12 @@ static void applyPreset(OfxParamSetHandle set, int index) {
     setIfExists(set, P_AMOUNT, pr.amount);
     setIfExists(set, P_LINEAR, pr.linearInput);
     // a preset describes one texture, and the two blocks are ganged by default
-    if (intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
+    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
 }
 
 // ---------------------------------------------------------------- render
 
-static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs) {
+static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage) {
     double time = 0.0;
     gProp->propGetDouble(inArgs, kOfxPropTime, 0, &time);
 
@@ -815,6 +961,12 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
 
+    struct RestoreParams {
+        RenderParams previous;
+        ~RestoreParams() { activeRender = previous; }
+    } restore{activeRender};
+    activeRender = {set, stage};
+
     int choice = intOf(set, P_STOCK, 0);
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
@@ -822,7 +974,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int halationOn = intOf(set, P_HAL_ON, gDepth == 0 ? 1 : 1);
     const int grainOn = intOf(set, P_GR_ON, gDepth == 0 ? 1 : 1);
     const int transfer = intOf(set, P_LINEAR, 0);
-    const bool linearTimeline = (transfer == filmlab::kTransferLinear);
+    const bool readsDensity = stage == FilmStage::Print;
+    const int outputEncoding = intOf(set, P_OUTPUT, 0);
+    const bool linearOutput = readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
+        : outputEncoding == 1 || (outputEncoding == 0 && transfer == filmlab::kTransferLinear);
     const int testPattern = intOf(set, P_TESTPAT, 0);
 
     filmlab::Params p{};
@@ -884,7 +1039,12 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
     p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
     p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
-    p.processingMode = intOf(set, P_MODE, 0);
+    if (stage == FilmStage::Negative)
+        p.processingMode = filmlab::kModeDevelopedDensity;
+    else if (readsDensity)
+        p.processingMode = filmlab::kModePrintDevelopedDensity;
+    else
+        p.processingMode = intOf(set, P_MODE, 0);
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
     p.highlightSoftness = valueOf(set, P_HIGHSOFT, 0.35f);
@@ -974,7 +1134,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (s1 != kOfxStatOK || s2 != kOfxStatOK || !srcImg || !dstImg) {
         if (srcImg) gEffect->clipReleaseImage(srcImg);
         if (dstImg) gEffect->clipReleaseImage(dstImg);
-        return kOfxStatFailed;
+        return gEffect->abort(instance) ? kOfxStatOK : kOfxStatFailed;
     }
 
     void *srcData = nullptr;
@@ -985,8 +1145,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     gProp->propGetInt(srcImg, kOfxImagePropRowBytes, 0, &srcRowBytes);
     gProp->propGetInt(dstImg, kOfxImagePropRowBytes, 0, &dstRowBytes);
 
-    OfxRectI bounds;
-    gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &bounds.x1);
+    OfxRectI srcBounds{}, dstBounds{};
+    gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1);
+    gProp->propGetIntN(dstImg, kOfxImagePropBounds, 4, &dstBounds.x1);
 
     const int width = rw.x2 - rw.x1;
     const int height = rw.y2 - rw.y1;
@@ -994,33 +1155,64 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int dstBpp = channelsOf(dstImg);
     const int srcDepth = depthOf(srcImg);
     const int dstDepth = depthOf(dstImg);
+    if (srcDepth == 0 || dstDepth == 0 || srcBpp < 3 || dstBpp < 3 ||
+        (stage != FilmStage::Combined &&
+         (srcDepth != filmlab::kDepthFloat || dstDepth != filmlab::kDepthFloat))) {
+        gEffect->clipReleaseImage(srcImg);
+        gEffect->clipReleaseImage(dstImg);
+        return kOfxStatErrUnsupported;
+    }
     if (width <= 0 || height <= 0) {
         gEffect->clipReleaseImage(srcImg);
         gEffect->clipReleaseImage(dstImg);
         return kOfxStatOK;
     }
 
+    const auto containsWindow = [&rw](const OfxRectI &bounds) {
+        return bounds.x1 <= rw.x1 && bounds.y1 <= rw.y1 &&
+               bounds.x2 >= rw.x2 && bounds.y2 >= rw.y2;
+    };
+    if (!srcData || !dstData || !containsWindow(srcBounds) || !containsWindow(dstBounds)) {
+        gEffect->clipReleaseImage(srcImg);
+        gEffect->clipReleaseImage(dstImg);
+        return kOfxStatFailed;
+    }
+
+    auto releaseFrame = [&]() {
+        gEffect->clipReleaseImage(srcImg);
+        gEffect->clipReleaseImage(dstImg);
+        return kOfxStatOK;
+    };
+    if (gEffect->abort(instance)) return releaseFrame();
+    char *alphaMode = nullptr;
+    gProp->propGetString(srcImg, kOfxImageEffectPropPreMultiplication, 0, &alphaMode);
+    const bool premultiplied = stage != FilmStage::Combined && srcBpp == 4 && alphaMode &&
+                               std::strcmp(alphaMode, kOfxImagePreMultiplied) == 0;
     std::vector<float> buf((size_t)width * height * 3);
     // the look is blended against the source as it entered the chain, which only
     // the per-pixel pass has, so it is carried to the second pass when needed
-    const bool blended = p.amount < 1.0f && p.processingMode != 1;
+    const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
     std::vector<float> blendSource(blended ? buf.size() : 0);
     for (int y = 0; y < height; ++y) {
-        const char *row = (const char *)srcData + (size_t)(y + rw.y1 - bounds.y1) * srcRowBytes;
+        const char *row = (const char *)srcData + (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
         for (int x = 0; x < width; ++x) {
-            const int i = (x + rw.x1 - bounds.x1) * srcBpp;
+            const int i = (x + rw.x1 - srcBounds.x1) * srcBpp;
             float rgb[3] = {readChan(row, i, srcDepth), readChan(row, i + 1, srcDepth),
                             readChan(row, i + 2, srcDepth)};
-            if (testPattern) {
+            if (premultiplied) {
+                const float alpha = readChan(row, i + 3, srcDepth);
+                for (float &v : rgb) v = alpha > 0.0f ? v / alpha : 0.0f;
+            }
+            if (!readsDensity && testPattern) {
                 const float third = std::max(1.0f, width / 3.0f);
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
-            } else {
+            } else if (!readsDensity) {
                 filmlab::decodeTransfer(rgb, rgb, 3, transfer);
             }
             // the engine folds a mono stock before any texture stage, so the
             // spatial passes below see the folded value
-            filmlab::foldMono(stock, rgb);
+            if (!readsDensity) filmlab::foldMono(stock, rgb);
             const size_t o = ((size_t)y * width + x) * 3;
             buf[o] = rgb[0];
             buf[o + 1] = rgb[1];
@@ -1028,19 +1220,18 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         }
     }
 
-    filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
-                      stock.monochrome != 0, p.halationWeights);
-    // the wrap is the same bloom with a wider radius and a tint instead of
-    // weights, so it runs here rather than in the per-pixel pass
-    if (p.lightWrapAmount > 0.0f)
-        filmlab::halation(buf, height, width, p.lightWrapAmount, p.lightWrapThreshold,
-                          p.lightWrapRadius, stock.monochrome != 0, p.lightWrapColour);
-    filmlab::applyMtf(buf, height, width, p.mtfAcutance * p.mtfPressure,
-                      p.mtfSoftness * p.mtfPressure, p.mtfRadius);
-
-    unsigned hw = std::thread::hardware_concurrency();
-    if (hw == 0) hw = 4;
-    const int chunks = (int)std::min<unsigned>(hw, 32);
+    if (gEffect->abort(instance)) return releaseFrame();
+    if (!readsDensity) {
+        filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
+                          stock.monochrome != 0, p.halationWeights);
+        // the wrap is the same bloom with a wider radius and a tint instead of
+        // weights, so it runs here rather than in the per-pixel pass
+        if (p.lightWrapAmount > 0.0f)
+            filmlab::halation(buf, height, width, p.lightWrapAmount, p.lightWrapThreshold,
+                              p.lightWrapRadius, stock.monochrome != 0, p.lightWrapColour);
+        filmlab::applyMtf(buf, height, width, p.mtfAcutance * p.mtfPressure,
+                          p.mtfSoftness * p.mtfPressure, p.mtfRadius);
+    }
 
     auto work = [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
@@ -1053,46 +1244,53 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         }
     };
 
-    std::vector<std::thread> pool;
-    for (int c = 0; c < chunks; ++c) {
-        const int y0 = height * c / chunks;
-        const int y1 = height * (c + 1) / chunks;
-        if (y0 >= y1) continue;
-        pool.emplace_back(work, y0, y1);
+    if (gEffect->abort(instance)) return releaseFrame();
+    // A partial mix also needs a second output containing the blend source.
+    bool processed = false, projected = false;
+#ifdef FILMLAB_METAL
+    if (!blended && size_t(width) * height >= 65536 && p.processingMode != 3) {
+        const bool fuse = filmlab::canProjectOnMetal(p);
+        processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1, stock, cal, p,
+                                         fuse, !linearOutput);
+        projected = processed && fuse;
     }
-    for (auto &t : pool) t.join();
+#endif
+    if (!processed) filmlab::runRows(width, height, work);
 
     // second pass: the print's own halation needs neighbours, so it runs on the
     // whole frame, and the display tail lives with it
-    filmlab::finishFrame(buf, height, width, p, stock,
-                         blended ? &blendSource : nullptr, !linearTimeline);
+    if (gEffect->abort(instance)) return releaseFrame();
+    if (!projected)
+        filmlab::finishFrame(buf, height, width, p, stock,
+                             blended ? &blendSource : nullptr, !linearOutput);
 
     auto write = [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
-            char *outRow = (char *)dstData + (size_t)(y + rw.y1 - bounds.y1) * dstRowBytes;
+            char *outRow = (char *)dstData + (std::ptrdiff_t)(y + rw.y1 - dstBounds.y1) * dstRowBytes;
+            const char *sourceRow = (const char *)srcData +
+                (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
             for (int x = 0; x < width; ++x) {
                 const float *q = &buf[((size_t)y * width + x) * 3];
-                const int i = (x + rw.x1 - bounds.x1) * dstBpp;
+                const int i = (x + rw.x1 - dstBounds.x1) * dstBpp;
                 writeChan(outRow, i, dstDepth, q[0]);
                 writeChan(outRow, i + 1, dstDepth, q[1]);
                 writeChan(outRow, i + 2, dstDepth, q[2]);
-                if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, 1.0f);
+                if (dstBpp == 4) {
+                    float alpha = 1.0f;
+                    if (stage != FilmStage::Combined && srcBpp == 4) {
+                        const int srcIndex = (x + rw.x1 - srcBounds.x1) * srcBpp;
+                        alpha = readChan(sourceRow, srcIndex + 3, srcDepth);
+                    }
+                    writeChan(outRow, i + 3, dstDepth, alpha);
+                }
             }
         }
     };
 
-    pool.clear();
-    for (int c = 0; c < chunks; ++c) {
-        const int y0 = height * c / chunks;
-        const int y1 = height * (c + 1) / chunks;
-        if (y0 >= y1) continue;
-        pool.emplace_back(write, y0, y1);
-    }
-    for (auto &t : pool) t.join();
+    if (gEffect->abort(instance)) return releaseFrame();
+    filmlab::runRows(width, height, write);
 
-    gEffect->clipReleaseImage(srcImg);
-    gEffect->clipReleaseImage(dstImg);
-    return kOfxStatOK;
+    return releaseFrame();
 }
 
 // ---------------------------------------------------------------- plumbing
@@ -1105,17 +1303,23 @@ static void setHost(OfxHost *host) {
     gParam = (OfxParameterSuiteV1 *)host->fetchSuite(host->host, kOfxParameterSuite, 1);
 }
 
-static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs) {
+static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
+                             OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
     OfxImageEffectHandle instance = (OfxImageEffectHandle)handle;
     try {
         if (std::strcmp(action, kOfxActionLoad) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionUnload) == 0) return kOfxStatOK;
-        if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance);
+        if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance, stage);
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0)
-            return describeInContext(instance);
-        if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs);
+            return describeInContext(instance, stage);
+        if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs, stage);
+        if (stage != FilmStage::Combined &&
+            std::strcmp(action, kOfxImageEffectActionGetClipPreferences) == 0) {
+            gProp->propSetString(outArgs, kOfxImageEffectPropPreMultiplication, 0, kOfxImageUnPreMultiplied);
+            return kOfxStatOK;
+        }
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
             char *name = nullptr;
             if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
@@ -1123,7 +1327,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 gEffect->getParamSet(instance, &set);
 
                 if (std::strcmp(name, P_PRESET) == 0) {
-                    applyPreset(set, intOf(set, P_PRESET, 0));
+                    applyPreset(set, intOf(set, P_PRESET, 0), stage);
                 } else if (std::strcmp(name, P_GAUGE) == 0) {
                     // one gauge, not two independent sliders: size and strength
                     // move together on real stock
@@ -1196,8 +1400,10 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 } else if (std::strcmp(name, P_TEX_SYNC) == 0) {
                     // switching Sync on pulls the print block onto the negative's
                     // values, so the sliders show what is actually being applied
-                    if (intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
-                } else if (isNegTextureControl(name) && intOf(set, P_TEX_SYNC, 1)) {
+                    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1))
+                        mirrorTextures(set);
+                } else if (stage == FilmStage::Combined && isNegTextureControl(name) &&
+                           intOf(set, P_TEX_SYNC, 1)) {
                     mirrorTextures(set);
                 }
             }
@@ -1211,23 +1417,60 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
     return kOfxStatReplyDefault;
 }
 
+struct StagePreset {
+    const char *label;
+    std::vector<std::pair<const char *, double>> values;
+};
+
+static void defineStagePresets(OfxParamSetHandle set, const char *id,
+                                const std::vector<StagePreset> &presets) {
+    std::vector<const char *> names = {"Custom", "Reset"};
+    for (const auto &preset : presets) names.push_back(preset.label);
+    defineChoice(set, id, "Preset", static_cast<int>(names.size()), names.data());
+}
+
+static int selectedStagePreset(OfxParamSetHandle set, OfxPropertySetHandle in, const char *id,
+                               size_t count) {
+    char *name = nullptr;
+    if (!in || gProp->propGetString(in, kOfxPropName, 0, &name) != kOfxStatOK ||
+        !name || std::strcmp(name, id) != 0) return 0;
+    const int selected = intOf(set, id, 0);
+    return selected > 0 && static_cast<size_t>(selected - 1) <= count ? selected : 0;
+}
+
+#include "filmlab_lens.h"
+#include "filmlab_lookdev_ofx.h"
+
 static OfxStatus entryLight(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
     gDepth = 0;
-    return commonEntry(a, h, i);
+    return commonEntry(a, h, i, o);
 }
 static OfxStatus entryStudio(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
     gDepth = 1;
-    return commonEntry(a, h, i);
+    return commonEntry(a, h, i, o);
 }
 static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
     gDepth = 2;
-    return commonEntry(a, h, i);
+    return commonEntry(a, h, i, o);
+}
+
+static OfxStatus entryNegative(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 2;
+    return commonEntry(a, h, i, o, FilmStage::Negative);
+}
+static OfxStatus entryPrint(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 2;
+    return commonEntry(a, h, i, o, FilmStage::Print);
 }
 
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 3, 9, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 3, 9, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 3, 9, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 0, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 0, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 0, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lens", 1, 0, setHost, entryLens},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, entryLookDev},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, entryNegative},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, entryPrint},
 };
 
 extern "C" {

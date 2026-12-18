@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "filmlab_core.h"
+#include "filmlab_lookdev.h"
 
 // contrast, push, bleach, amount, devFog, layerGammaR, layerDmaxB, printDensityTrim
 static const float kScenarios[][8] = {
@@ -38,6 +39,11 @@ static const float kScenarios[][8] = {
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 18 input condition
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 19 digital look
     {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 20 stock lab
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 21 ACES AP1
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 22 DaVinci Wide Gamut
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 23 ARRI Wide Gamut 3
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 24 Sony S-Gamut3.Cine
+    {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f},   // 25 REDWideGamutRGB
 };
 
 // Scenario-specific controls. Everything else comes from defaultParams(), so a
@@ -135,7 +141,135 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
     }
 }
 
+static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures) {
+    constexpr int width = 7, height = 5;
+    filmlab::Params full = filmlab::defaultParams();
+    full.contrast = 1.15f;
+    full.exposure = 0.35f;
+    full.push = 0.5f;
+    full.bleach = 0.2f;
+    full.grain = 0.35f;
+    full.textureSync = syncTextures;
+    full.prtGrain = 0.25f;
+    full.prtHalationAmount = 0.15f;
+    full.prtHalationThreshold = 0.1f;
+    full.prtHalationRadius = 2.0f;
+    full.prtMtfAcutance = 0.3f;
+    full.prtMtfRadius = 2.0f;
+    full.diffusionAmount = 0.1f;
+    full.diffusionRadius = 2.0f;
+
+    const auto cal = filmlab::calibrate(
+        stock, full.contrast, full.push, full.devFog, full.printDensityTrim,
+        full.layerGamma, full.layerDmax, full.layerSpeed, full.developerCompetition,
+        full.negToeScale, full.negShoulderScale, full.negDminOffset,
+        full.prtToeScale, full.prtShoulderScale, full.prtDminOffset);
+    auto negative = full;
+    negative.processingMode = filmlab::kModeDevelopedDensity;
+    auto print = full;
+    print.processingMode = filmlab::kModePrintDevelopedDensity;
+
+    std::vector<float> direct(width * height * 3), developed(direct.size()), split(direct.size());
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t i = (y * width + x) * 3;
+            float rgb[3] = {exp2f(x - 4.0f), exp2f(y - 5.0f), (x + y) * 0.08f};
+            filmlab::foldMono(stock, rgb);
+            filmlab::renderPixel(stock, cal, full, rgb[0], rgb[1], rgb[2], x, y, &direct[i]);
+            filmlab::renderPixel(stock, cal, negative, rgb[0], rgb[1], rgb[2], x, y, &developed[i]);
+        }
+    }
+
+    // Simulate the pixel transport between effects while asking for display
+    // output. The negative stage must preserve its raw densities.
+    const auto raw = developed;
+    filmlab::finishFrame(developed, height, width, negative, stock);
+    if (developed != raw) return false;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const size_t i = (y * width + x) * 3;
+            filmlab::renderPixel(stock, cal, print, developed[i], developed[i+1],
+                                 developed[i+2], x, y, &split[i]);
+        }
+    }
+
+    filmlab::finishFrame(direct, height, width, full, stock);
+    filmlab::finishFrame(split, height, width, print, stock);
+    return direct == split &&
+           std::all_of(split.begin(), split.end(), [](float value) { return std::isfinite(value); });
+}
+
+static bool lookDevelopmentControls() {
+    filmlab::LookDevParams params;
+    float wide[3] = {4.5f, -0.1f, 0.18f};
+    filmlab::applyLookDev(wide, params);
+    if (wide[0] != 4.5f || wide[1] != -0.1f || wide[2] != 0.18f) return false;
+
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-6f; };
+    params.exposure = 1.0f;
+    float patch[3] = {0.1f, 0.2f, 0.3f};
+    filmlab::applyLookDev(patch, params);
+    if (!near(patch[0], 0.2f) || !near(patch[1], 0.4f) || !near(patch[2], 0.6f)) return false;
+
+    params = {};
+    params.contrast = 1.5f;
+    float pivot[3] = {0.18f, 0.18f, 0.18f}, bright[3] = {0.36f, 0.36f, 0.36f};
+    filmlab::applyLookDev(pivot, params);
+    filmlab::applyLookDev(bright, params);
+    if (!near(pivot[0], 0.18f) || bright[0] <= 0.36f) return false;
+
+    params = {};
+    params.saturation = 0.0f;
+    float colour[3] = {0.6f, 0.25f, 0.1f};
+    filmlab::applyLookDev(colour, params);
+    const float expectedLuma = 0.6f * 0.2126f + 0.25f * 0.7152f + 0.1f * 0.0722f;
+    if (!near(colour[0], expectedLuma) || !near(colour[1], expectedLuma) ||
+        !near(colour[2], expectedLuma)) return false;
+
+    params = {};
+    params.density = 1.0f;
+    float red[3] = {0.6f, 0.0f, 0.0f}, grey[3] = {0.6f, 0.6f, 0.6f};
+    filmlab::applyLookDev(red, params);
+    filmlab::applyLookDev(grey, params);
+    if (!near(red[0], 0.3f) || !near(grey[0], 0.6f)) return false;
+
+    params = {};
+    params.hueDensity[0] = 1.0f;
+    float anchor[3] = {0.8f, 0.0f, 0.0f};
+    float between[3] = {0.8f, 0.4f, 0.0f};
+    float green[3] = {0.0f, 0.8f, 0.0f};
+    filmlab::applyLookDev(anchor, params);
+    filmlab::applyLookDev(between, params);
+    filmlab::applyLookDev(green, params);
+    if (!near(anchor[0], 0.4f) || !near(between[0], 0.8f * std::exp2(-0.5f)) ||
+        !near(green[1], 0.8f)) return false;
+
+    params = {};
+    params.warmth = 1.0f;
+    params.tint = 0.5f;
+    float neutral[3] = {0.2f, 0.2f, 0.2f};
+    filmlab::applyLookDev(neutral, params);
+    if (!(neutral[0] > 0.2f && neutral[1] < 0.2f && neutral[2] < 0.2f)) return false;
+
+    params = {};
+    params.shadow[0] = params.midtone[1] = params.highlight[2] = 1.0f;
+    float dark[3] = {0.02f, 0.02f, 0.02f};
+    float mid[3] = {0.18f, 0.18f, 0.18f};
+    float high[3] = {1.8f, 1.8f, 1.8f};
+    filmlab::applyLookDev(dark, params);
+    filmlab::applyLookDev(mid, params);
+    filmlab::applyLookDev(high, params);
+    return near(dark[0], 0.04f) && near(dark[1], 0.02f) &&
+           near(mid[1], 0.36f) && near(mid[2], 0.18f) &&
+           near(high[2], 3.6f) && near(high[0], 1.8f);
+}
+
 int main() {
+    if (!lookDevelopmentControls()) {
+        std::fprintf(stderr, "look development control check failed\n");
+        return 1;
+    }
+
     const float probes[][3] = {
         {0.0f, 0.0f, 0.0f}, {0.05f, 0.05f, 0.05f}, {0.18f, 0.18f, 0.18f},
         {0.5f, 0.5f, 0.5f}, {1.0f, 1.0f, 1.0f},    {0.8f, 0.2f, 0.1f},
@@ -147,6 +281,10 @@ int main() {
     std::printf("stock,scenario,probe,r,g,b\n");
     for (int s = 0; s < kStockCount; ++s) {
         const FilmStock &st = kStocks[s];
+        if (!splitMatchesFullChain(st, true) || !splitMatchesFullChain(st, false)) {
+            std::fprintf(stderr, "developed density handoff differed for stock %d\n", s);
+            return 1;
+        }
         for (int si = 0; si < nScenarios; ++si) {
             // start from the neutral set, never from a bare zero-init: a new
             // Params field would otherwise be silently 0 here and the harness
@@ -170,9 +308,9 @@ int main() {
 
             for (int i = 0; i < nProbes; ++i) {
                 float lin[3];
-                // scenario 14 arrives as ACEScct, the rest as sRGB
-                const int transfer = (si == 14) ? filmlab::kTransferAcescct
-                                                : filmlab::kTransferSrgb;
+                int transfer = filmlab::kTransferSrgb;
+                if (si == 14) transfer = filmlab::kTransferAcescct;
+                if (si >= 21) transfer = filmlab::kFirstCameraSpace + si - 21;
                 filmlab::decodeTransfer(probes[i], lin, 3, transfer);
                 filmlab::foldMono(st, lin);  // before any texture stage
                 if (p.lightWrapAmount > 0.0f) {

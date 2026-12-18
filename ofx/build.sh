@@ -23,10 +23,12 @@ python3 tools/gen_stocks.py
 rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 
+python3 tools/gen_metal.py
 echo "compiling $BIN"
 $CC -std=c++17 -O2 -fPIC -bundle -arch arm64 -arch x86_64 \
     -I ofx/include -I ofx/src \
-    -o "$BIN" \
+    -DFILMLAB_METAL -fobjc-arc -I "$OUT" -framework Metal -framework Foundation \
+    ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm -o "$BIN" \
     ofx/src/filmlab_ofx.cpp
 
 cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
@@ -39,8 +41,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>FilmLab</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>3.9.1</string>
-    <key>CFBundleVersion</key>               <string>3.9.1</string>
+    <key>CFBundleShortVersionString</key>    <string>1.0.0</string>
+    <key>CFBundleVersion</key>               <string>1.0.0</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
@@ -54,6 +56,10 @@ $CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
 # bit depth: byte and short must agree with float to within their quantisation
 $CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_depth" ofx/src/test_depth.cpp
 "$OUT/test_depth"
+
+# Lens frequency and fringing checks on synthetic images.
+$CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_lens" ofx/src/test_lens.cpp
+"$OUT/test_lens"
 
 echo
 echo "built $BUNDLE"
