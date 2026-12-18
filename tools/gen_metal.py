@@ -34,11 +34,16 @@ kernel void film(device float *rgb [[buffer(0)]], constant FilmStock &stock [[bu
                  constant int4 &origin [[buffer(4)]], uint2 pos [[thread_position_in_grid]],
                  uint2 size [[threads_per_grid]]) {
     uint i = (pos.y * size.x + pos.x) * 3;
-    float out[3];
+    float out[3], source[3];
+    bool blend = origin.z && p.processingMode == 0 && p.amount < 1.f;
     renderPixel(stock, cal, p, rgb[i], rgb[i+1], rgb[i+2],
-                int(pos.x) + origin.x, int(pos.y) + origin.y, out, nullptr);
+                int(pos.x) + origin.x, int(pos.y) + origin.y, out, blend ? source : nullptr);
     if (origin.z) {
         projectPixel(out, p);
+        if (blend) {
+            for (int j = 0; j < 3; ++j)
+                out[j] = clamp(source[j] * (1.f - p.amount) + out[j] * p.amount, 0.f, 1.f);
+        }
         if (origin.w) linearToSrgb(out, out, 3);
     }
     for (int c = 0; c < 3; ++c) rgb[i+c] = out[c];

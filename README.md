@@ -5,9 +5,22 @@ is evaluated against the physical chain — negative emulsion, dye crosstalk,
 printer lights, print stock, halation, grain — so every stage is a knob you can
 turn instead of a preset you accept.
 
-**Version 1.0.0** adds Metal acceleration on Apple Silicon for film color,
+**Version 1.0.1** adds Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
+
+## Grading with the OFX controls
+
+Start with Exposure to set the light reaching the negative. Use Exposure
+compensation to adjust brightness after development. One stop doubles the
+projected light before highlight handling. Print saturation changes chroma
+around luminance. Interlayer coupling controls how the film layers interact.
+
+With Gang printer points enabled, moving any RGB printer point moves all three.
+Turning it on aligns green and blue to red. Grain size 0.8 preserves the original
+pixel pattern. Larger sizes soften and enlarge the grain. Existing grades with
+other sizes can change appearance. Lowering Look amount now keeps eligible
+combined looks on Metal when no separate print spatial pass is required.
 
 ## What it does
 
@@ -45,7 +58,7 @@ curve is monotone by construction — no wiggles, no inversions, no fitted table
 
 ## Install from GitHub
 
-Download the v1.0.0 ZIP for your operating system. Quit Resolve and back up
+Download the v1.0.1 ZIP for your operating system. Quit Resolve and back up
 the existing bundle before installing. Earlier numbered builds were betas.
 See [upgrade notes](CHANGELOG.md) before opening beta projects.
 
@@ -54,7 +67,7 @@ See [upgrade notes](CHANGELOG.md) before opening beta projects.
 - macOS Apple Silicon or Intel — unzip the archive and run the installer below.
 
 ```bash
-cd FilmLab-v1.0.0
+cd FilmLab-v1.0.1
 ./install.sh            # OpenFX bundle (sudo) + DCTLs
 ./install.sh --user     # DCTLs only, no sudo
 ```

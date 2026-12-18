@@ -41,8 +41,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>FilmLab</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>1.0.0</string>
-    <key>CFBundleVersion</key>               <string>1.0.0</string>
+    <key>CFBundleShortVersionString</key>    <string>1.0.1</string>
+    <key>CFBundleVersion</key>               <string>1.0.1</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
@@ -56,6 +56,10 @@ $CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
 # bit depth: byte and short must agree with float to within their quantisation
 $CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_depth" ofx/src/test_depth.cpp
 "$OUT/test_depth"
+
+# Parameter timing, printer point linking and grain scale.
+$CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_controls" ofx/src/test_controls.cpp
+"$OUT/test_controls"
 
 # Lens frequency and fringing checks on synthetic images.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_lens" ofx/src/test_lens.cpp

@@ -307,22 +307,6 @@ class TestPluginPages(unittest.TestCase):
         light_pages = []
         for m in re.finditer(r'addPage\(set, "page\w+", "[^"]+",\s*\{([^}]*)\}', light_blk):
             light_pages += re.findall(r"P_\w+", m.group(1))
-        quick = self._vector(body, "quick")
-        io = self._vector(body, "io")
-        tex = self._vector(body, "texPage")
-        neg_page = self._vector(body, "negPage")
-        print_page = self._vector(body, "printPage")
-        dev_page = self._vector(body, "devPage")
-        dev = self._vector(body, "dev") + neg_page
-        if dev_page:                      # C++ drops devPage[0]: PUSH is already there
-            dev += dev_page[1:]
-        dev += ["P_BLEACH", "P_BBR", "P_BBG", "P_BBB"]
-        seen, dev_unique = set(), []
-        for c in dev:
-            if c not in seen:
-                seen.add(c)
-                dev_unique.append(c)
-
         # every addPage() in the Studio/Lab half is reachable; its children are
         # either one of the page vectors or an inline brace list. Modelling the
         # call this way means a new page is audited without touching the test,
@@ -335,8 +319,6 @@ class TestPluginPages(unittest.TestCase):
         for arg in page_calls:
             if arg.startswith("{"):
                 studio_pages += re.findall(r"P_\w+", arg)
-            elif arg == "dev":
-                studio_pages += dev_unique
             else:
                 studio_pages += self._vector(body, arg)
         for depth, defined in depths.items():

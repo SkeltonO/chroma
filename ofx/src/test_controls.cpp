@@ -1,0 +1,86 @@
+// Headless OFX checks for parameter sampling and UI actions.
+#include "filmlab_ofx.cpp"
+#include <cassert>
+#include <cstdarg>
+
+static double points[3] = {24, 26, 28};
+static const char *changed = nullptr;
+static int gang = 1;
+
+static OfxStatus timed(OfxParamHandle handle, OfxTime time, ...) {
+    va_list args;
+    va_start(args, time);
+    if (handle == (OfxParamHandle)&gang) *va_arg(args, int *) = int(time);
+    else *va_arg(args, double *) = time;
+    va_end(args);
+    return kOfxStatOK;
+}
+static OfxStatus current(OfxParamHandle handle, ...) {
+    va_list args;
+    va_start(args, handle);
+    if (handle == (OfxParamHandle)&gang) *va_arg(args, int *) = gang;
+    else *va_arg(args, double *) = *reinterpret_cast<double *>(handle);
+    va_end(args);
+    return kOfxStatOK;
+}
+static OfxStatus assign(OfxParamHandle handle, ...) {
+    va_list args;
+    va_start(args, handle);
+    *reinterpret_cast<double *>(handle) = va_arg(args, double);
+    va_end(args);
+    return kOfxStatOK;
+}
+int main() {
+    OfxParameterSuiteV1 params{};
+    OfxImageEffectSuiteV1 effect{};
+    OfxPropertySuiteV1 props{};
+    gParam = &params;
+    gEffect = &effect;
+    gProp = &props;
+    params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
+        *h = nullptr;
+        int i = 0;
+        for (auto id : {P_PP_R, P_PP_G, P_PP_B}) {
+            if (!strcmp(name,id)) *h = (OfxParamHandle)&points[i];
+            ++i;
+        }
+        if (!strcmp(name,P_GANG)) *h = (OfxParamHandle)&gang;
+        return *h ? kOfxStatOK : kOfxStatFailed;
+    };
+    params.paramGetPropertySet = [](OfxParamHandle, OfxPropertySetHandle *) { return kOfxStatFailed; };
+    params.paramGetValueAtTime = timed;
+    params.paramGetValue = current;
+    params.paramSetValue = assign;
+    props.propGetString = [](OfxPropertySetHandle, const char *, int, char **out) {
+        *out = const_cast<char *>(changed);
+        return kOfxStatOK;
+    };
+    effect.getParamSet = [](OfxImageEffectHandle, OfxParamSetHandle *out) {
+        *out = (OfxParamSetHandle)&points;
+        return kOfxStatOK;
+    };
+    auto set = (OfxParamSetHandle)&points;
+    activeRender = {set,FilmStage::Combined,12.5};
+    assert(valueOf(set,P_PP_R,0) == 12.5f && intOf(set,P_GANG,0) == 12);
+    activeRender = {};
+    int i = 0;
+    for (auto id : {P_PP_R, P_PP_G, P_PP_B}) {
+        changed = id;
+        points[i] = 30+i;
+        commonEntry(kOfxActionInstanceChanged,nullptr,nullptr,nullptr);
+        for (double v : points) assert(v == 30+i);
+        ++i;
+    }
+    gang = 0;
+    points[2] = 20;
+    commonEntry(kOfxActionInstanceChanged,nullptr,nullptr,nullptr);
+    assert(points[0] == 32 && points[1] == 32);
+    double fine = 0, coarse = 0;
+    for (int x = 0; x < 1024; ++x) {
+        auto sample = [](int i,float size){ return filmlab::grainSample(i,3,0,size,0,0); };
+        assert(sample(x,.8f) == filmlab::hash2(x,3,0)-.5f);
+        fine += fabs(sample(x,.8f)-sample(x+1,.8f));
+        coarse += fabs(sample(x,3.f)-sample(x+1,3.f));
+    }
+    assert(coarse < fine);
+}

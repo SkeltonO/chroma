@@ -191,6 +191,21 @@ inline float hash2(int x, int y, int s) {
     return (float)(h ^ (h >> 16)) / 4294967295.0f;
 }
 
+// Interpolate a seeded lattice in image coordinates. Normalize the weights
+// so changing the grain scale does not also change its expected variance.
+inline float grainSample(int x, int y, int seed, float size, int dx, int dy) {
+    if (size <= 0.f || size == .8f) return hash2(x + dx, y + dy, seed) - .5f;
+    const float scale = .8f / fmaxf(size, .1f);
+    const float u = float(x) * scale, v = float(y) * scale;
+    const int ix = int(floor(u)), iy = int(floor(v));
+    const float a = u - ix, b = v - iy;
+    const float w = 1.f - a, h = 1.f - b;
+    const int i = ix + dx, j = iy + dy;
+    const float lo = w * (hash2(i,j,seed) - .5f) + a * (hash2(i+1,j,seed) - .5f);
+    const float hi = w * (hash2(i,j+1,seed) - .5f) + a * (hash2(i+1,j+1,seed) - .5f);
+    return (h * lo + b * hi) / sqrtf((w*w + a*a) * (h*h + b*b));
+}
+
 constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
 
 // ------------------------------------------------------------------ pixel
@@ -201,6 +216,7 @@ constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
 
 struct Params {
+    float printSaturation;  // linear-light colour around projected luminance
     float exposure;      // stops
     float contrast;
     float push;          // development, in stops
@@ -261,7 +277,7 @@ struct Params {
     // default) means one texture set, applied in the negative.
     float prtBleach;              // retained silver in the print
     float prtGrain;               // in print density
-    float prtGrainSize;           // unused per-pixel, like grainSize
+    float prtGrainSize;
     float prtGrainDensity;
     float prtGrainColour;
     int prtSeed;
@@ -286,6 +302,7 @@ struct Params {
 // 0, which makes the chain a passthrough, and printerPoints of 0 is +2 stops.
 inline Params defaultParams() {
     Params p{};
+    p.printSaturation = 1.0f;
     p.contrast = 1.0f;
     p.amount = 1.0f;
     p.saturation = 1.0f;
@@ -576,10 +593,10 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
         const float pc = p.prtGrainColour < 0.0f ? 0.0f
                          : (p.prtGrainColour > 1.0f ? 1.0f : p.prtGrainColour);
         const float pNorm = 1.0f / sqrtf((1.0f - pc) * (1.0f - pc) + pc * pc);
-        const float m0 = (hash2(px + 104729, py + 7919, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float m1 = (hash2(px + 32452843, py + 15485863, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float m2 = (hash2(px + 67867967, py + 49979687, p.prtSeed) - 0.5f) * kNoiseScale;
-        const float mc = (hash2(px + 2971215073u, py + 433494437u, p.prtSeed) - 0.5f) * kNoiseScale;
+        const float m0 = grainSample(px, py, p.prtSeed, p.prtGrainSize, 104729, 7919) * kNoiseScale;
+        const float m1 = grainSample(px, py, p.prtSeed, p.prtGrainSize, 32452843, 15485863) * kNoiseScale;
+        const float m2 = grainSample(px, py, p.prtSeed, p.prtGrainSize, 67867967, 49979687) * kNoiseScale;
+        const float mc = grainSample(px, py, p.prtSeed, p.prtGrainSize, -1323752223, 433494437u) * kNoiseScale;
         const float mm2[3] = {m0, m1, m2};
         const float dminP = s.prtDmin + p.screenBase;
         const float spanP = fmaxf(s.prtDmax - dminP, 1e-6f);
@@ -710,10 +727,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     const float grainNorm = 1.0f / sqrtf((1.0f - gc) * (1.0f - gc) + gc * gc);
 
     if (p.grain > 0.0f) {
-        const float n0 = (hash2(px, py, p.seed) - 0.5f) * kNoiseScale;
-        const float n1 = (hash2(px + 7919, py + 104729, p.seed) - 0.5f) * kNoiseScale;
-        const float n2 = (hash2(px + 15485863, py + 32452843, p.seed) - 0.5f) * kNoiseScale;
-        const float nc = (hash2(px + 49979687, py + 67867967, p.seed) - 0.5f) * kNoiseScale;
+        const float n0 = grainSample(px, py, p.seed, p.grainSize, 0, 0) * kNoiseScale;
+        const float n1 = grainSample(px, py, p.seed, p.grainSize, 7919, 104729) * kNoiseScale;
+        const float n2 = grainSample(px, py, p.seed, p.grainSize, 15485863, 32452843) * kNoiseScale;
+        const float nc = grainSample(px, py, p.seed, p.grainSize, 49979687, 67867967) * kNoiseScale;
         const float nn[3] = {n0, n1, n2};
         for (int i = 0; i < 3; ++i) {
             const float span = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
@@ -869,6 +886,11 @@ inline void projectPixel(float *q, const Params &p) {
     q[0] *= p.projectorPower * p.projectorLight[0];
     q[1] *= p.projectorPower * p.projectorLight[1];
     q[2] *= p.projectorPower * p.projectorLight[2];
+
+    if (p.printSaturation != 1.f) {
+        const float y = .2126f * q[0] + .7152f * q[1] + .0722f * q[2];
+        for (int i = 0; i < 3; ++i) q[i] = y + (q[i] - y) * p.printSaturation;
+    }
 
     if (p.chromaExpansion != 0.0f) {
         const float yl = 0.2126f * q[0] + 0.7152f * q[1] + 0.0722f * q[2];

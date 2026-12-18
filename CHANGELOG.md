@@ -1,5 +1,13 @@
 # FilmLab releases
 
+## [1.0.1] — 2026-12-18
+
+- Grade with separate exposure compensation and print saturation. Primary grading controls are grouped together. Linked printer points follow any RGB slider.
+- Partial look mixes stay on Metal for compatible combined looks. Spatial print effects can still require the CPU.
+- Fixed animated parameter sampling, combined-effect transparency and image cleanup on errors. Added bounds checks for gauge selections.
+- Grain size now changes the texture on both stages. Check older grades with sizes other than 0.8 before delivery.
+- macOS universal, Windows x64 and Linux x86-64 builds. Windows and Linux were cross-compiled and checked for OFX exports. Native host tests there and full-resolution playback in Resolve remain unverified.
+
 ## [1.0.0] — 2026-12-18
 
 First stable release. Earlier releases, including those numbered 3.x, were betas.

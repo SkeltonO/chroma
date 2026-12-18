@@ -265,6 +265,14 @@ static bool lookDevelopmentControls() {
 }
 
 int main() {
+    {
+        auto settings = filmlab::defaultParams();
+        if (settings.printSaturation != 1.f) return 1;
+        settings.printSaturation = 0.f;
+        float rgb[] = {.5f, .2f, .1f};
+        filmlab::projectPixel(rgb, settings);
+        for (float v : rgb) if (fabsf(v - .25656f) > 1e-5f) return 1;
+    }
     if (!lookDevelopmentControls()) {
         std::fprintf(stderr, "look development control check failed\n");
         return 1;
