@@ -44,13 +44,13 @@ constexpr const char *kHueNames[] = {
 constexpr const char *kHueLabels[] = {"Red", "Green", "Blue", "Cyan", "Magenta", "Yellow"};
 
 static const std::vector<StagePreset> kPresets = {
-    {"Contour - Selective Density", {{"lookHueRed", .17}, {"lookHueGreen", .24},
+    {"Selective Density", {{"lookHueRed", .17}, {"lookHueGreen", .24},
         {"lookHueBlue", .18}, {"lookSaturation", .95}}},
-    {"Contour - Cool Shadows Warm Highlights", {{"lookShadowB", .13},
+    {"Cool Shadows, Warm Highlights", {{"lookShadowB", .13},
         {"lookShadowR", -.05}, {"lookHighlightR", .09}, {"lookHighlightB", -.06}}},
-    {"Compass - Gentle Colour Timing", {{"lookContrast", 1.08}, {"lookWarmth", .07},
+    {"Gentle Colour Timing", {{"lookContrast", 1.08}, {"lookWarmth", .07},
         {"lookSaturation", .95}}},
-    {"Resolve Film Look Creator - Soft Neutral", {{"lookContrast", .92},
+    {"Soft Neutral", {{"lookContrast", .92},
         {"lookSaturation", .88}, {"lookDensity", .12}}},
 };
 

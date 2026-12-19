@@ -1,8 +1,8 @@
 {
   "format": "filmlab.look/2",
-  "name": "Genesis - 500T Silver",
+  "name": "Dual Emulsion",
   "stock": {
-    "negative": "vision3_500t",
+    "negative": "vision3_250d",
     "print": "kodak_2383"
   },
   "stages": {
@@ -30,17 +30,17 @@
     }
   },
   "textures": {
-    "sync": true,
+    "sync": false,
     "negative": {
       "halation": {
         "enabled": true,
-        "amount": 0.26,
+        "amount": 0.22,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
         "enabled": true,
-        "amount": 0.24,
+        "amount": 0.18,
         "size": 0.8,
         "seed": 0
       }
@@ -48,19 +48,19 @@
     "print": {
       "halation": {
         "enabled": true,
-        "amount": 0.26,
+        "amount": 0.1,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
         "enabled": true,
-        "amount": 0.24,
+        "amount": 0.08,
         "size": 0.8,
-        "seed": 0
+        "seed": 1
       }
     }
   },
-  "bleach": 0.35,
+  "bleach": 0.0,
   "diffusion": {
     "amount": 0.0,
     "radius": 40.0

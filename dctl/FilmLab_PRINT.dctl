@@ -1,5 +1,5 @@
 // FilmLab — PRINT
-// FilmLab 1.0.2 · Negative density in (0..1 = density / 4), scene-linear out.
+// FilmLab 1.0.3 · Negative density in (0..1 = density / 4), scene-linear out.
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //

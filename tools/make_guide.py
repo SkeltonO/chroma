@@ -14,6 +14,18 @@ from filmlab import __version__, pdfwrite  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "FilmLab-Guide.pdf")
 
+LABELS = {
+    "look": ("SOURCE", "50% MIX", "100% MIX"),
+    "stocks": ("500T / 2383", "PORTRA 400", "HP5"),
+    "push": ("PULL  -1", "NORMAL", "PUSH  +1"),
+    "bleach": ("NORMAL", "NEGATIVE  80%", "BOTH  80%"),
+    "colour": ("STOCK", "SATURATION  0.5", "EXPANSION  0.6"),
+    "lookdev": ("BASE", "SPLIT TONE", "SOFT CONTRAST"),
+    "stages": ("SOURCE", "DENSITY PREVIEW", "PRINT"),
+    "printer": ("POWER  -0.7", "POWER  0", "POWER  +0.7"),
+    "halation": ("CLEAN", "HALATION", "HALATION + WRAP"),
+}
+
 BLOCKS = [
     ("cover", "cover"),
     ("page", None),
@@ -52,7 +64,7 @@ BLOCKS = [
     ("small", "Compare each strip from left to right at the same magnification. Lens and Look Development use approximate optical and colour models. Other examples use the FilmLab Python renderer."),
     ("h2", "FilmLab Light  /  Set the strength"),
     ("fig", "look"),
-    ("caption", "Source, 50% Look amount and 100% Look amount. Compare the red jacket with the shadow under the chin."),
+    ("caption", "Source, 50% Look amount and 100% Look amount. Check the shadow under the chin before committing to the stronger mix."),
     ("p", "For an sRGB source, choose a stock and set Look amount to 100% while judging the exposure. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
     ("fig", "stocks"),
     ("caption", "Vision3 500T with Kodak 2383, Portra 400 and HP5. Compare the cheek highlights and the folds in the jacket."),
@@ -96,6 +108,8 @@ BLOCKS = [
     ("fig", "texture"),
     ("caption", "Top row: clean reference and grain. Bottom row: MTF shaping and optical diffusion. Inspect the dark gaps between signs and the edges of the lettering at full resolution."),
     ("p", "Balance colour with textures disabled. Add one process at a time. Check grain in motion and judge diffusion near small lights. For slower machines, use a reduced preview resolution while grading and return to Full for final inspection."),
+    ("h2", "Fine adjustments"),
+    ("p", "Drag Exposure within two stops of neutral for a first pass. Type a value for larger corrections. Use Printer power to finish the shot, then trim individual channels. Save a still before each pass and compare at full resolution."),
     ("h2", "Photographs"),
     ("small", "Pexels  /  Cover 33003462     Portrait 1681010     Street 1486222     Night 2506923"),
     ("small", "Find each original at pexels.com/photo/ followed by its number. The photographs are cropped and graded for this edition. They are excluded from the software licence."),
@@ -274,7 +288,7 @@ def main():
     for path in Path(ROOT, "docs/plates").glob("*.jpg"):
         key, width, height = path.stem.split("-")
         figures[key] = {"jpeg": path.read_bytes(), "w": int(width), "h": int(height)}
-    blocks = [("image", dict(figures[value], cover=kind == "cover"))
+    blocks = [("image", dict(figures[value], labels=LABELS.get(value), cover=kind == "cover"))
               if kind in ("fig", "cover") else (kind, value) for kind, value in BLOCKS]
     pdfwrite.write_pdf(OUT, blocks, title=f"FilmLab {__version__} Guide")
     size = os.path.getsize(OUT)

@@ -1,6 +1,6 @@
 {
   "format": "filmlab.look/2",
-  "name": "Nitrate - Fine Colour",
+  "name": "Print Timing",
   "stock": {
     "negative": "vision3_250d",
     "print": "kodak_2383"
@@ -18,9 +18,9 @@
       "enabled": true,
       "contrast": 1.0,
       "printer": [
-        0.0,
-        0.0,
-        0.0
+        0,
+        0,
+        0
       ],
       "power": 0.0,
       "bleach": 0.0,
@@ -33,28 +33,28 @@
     "sync": true,
     "negative": {
       "halation": {
-        "enabled": true,
+        "enabled": false,
         "amount": 0.22,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
-        "enabled": true,
-        "amount": 0.12,
+        "enabled": false,
+        "amount": 0.14,
         "size": 0.8,
         "seed": 0
       }
     },
     "print": {
       "halation": {
-        "enabled": true,
+        "enabled": false,
         "amount": 0.22,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
-        "enabled": true,
-        "amount": 0.12,
+        "enabled": false,
+        "amount": 0.14,
         "size": 0.8,
         "seed": 0
       }
@@ -65,7 +65,7 @@
     "amount": 0.0,
     "radius": 40.0
   },
-  "saturation": 1.06,
+  "saturation": 1.0,
   "amount": 1.0,
   "input": "srgb"
 }
