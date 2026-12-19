@@ -21,32 +21,50 @@ BLOCKS = [
     ("rule", None),
 
     ("h1", "Install"),
-    ("h2", "DaVinci Resolve (OpenFX)"),
-    ("p", "Copy the bundle into the system plugin folder, then restart Resolve. OFX plugins are "
-          "scanned only at launch, so a running Resolve will not see it."),
-    ("mono", [
-        "sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/",
-        "",
-        "# then quit and reopen DaVinci Resolve",
-    ]),
-    ("p", "You will find it under OpenFX, in a folder called FilmLab. Three plugins are inside: "
-          "FilmLab Light, FilmLab Studio and FilmLab Lab."),
-    ("h2", "DCTLs"),
-    ("p", "Copy the .dctl files into Resolve's LUT folder. No restart needed, just refresh:"),
-    ("mono", [
-        "cp dctl/*.dctl ~/Library/Application\\ Support/Blackmagic Design/",
-        "                    DaVinci Resolve/LUT/",
-        "",
-        "# then: Project Settings > Colour Management > Refresh LUTs",
-    ]),
-    ("p", "They appear in the LUT browser and in the ResolveFX DCTL plugin, by filename."),
-    ("h2", "From the GitHub repo"),
     ("p", "Every release attaches a zip containing the bundle, the DCTL folder and this guide. "
-          "Download it, unzip, and run:"),
+          "Download it, unzip, and run the installer for your system. It copies the OpenFX "
+          "bundle, the 29 DCTLs and the guide to the folders Resolve reads, backs up any "
+          "bundle it replaces, and checks the copies afterwards."),
     ("mono", [
         "cd FilmLab-v" + __version__,
-        "sudo ./install.sh              # OpenFX + DCTLs, system wide",
-        "        ./install.sh --user     # no sudo, DCTLs only",
+        "",
+        "# macOS and Linux",
+        "./install.sh              # OpenFX bundle (asks for your password) + DCTLs",
+        "./install.sh --user       # DCTLs and guide only, no password",
+        "",
+        "# Windows, PowerShell",
+        "powershell -ExecutionPolicy Bypass -File install.ps1",
+        "",
+        "# either installer",
+        "--dry-run                  # show what would be copied, change nothing",
+        "--uninstall                # remove the files the installer placed",
+    ]),
+    ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
+          "running Resolve will not see the bundle until it restarts. DCTLs appear after "
+          "Project Settings > Colour Management > Refresh LUTs."),
+    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Seven effects are "
+          "inside: Light, Studio, Lab, Lens, Look Development, Negative and Print."),
+    ("h2", "Where the installer puts things"),
+    ("mono", [
+        "macOS    /Library/OFX/Plugins/FilmLab.ofx.bundle",
+        "         ~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT",
+        "         ~/Library/Application Support/FilmLab  (guide, licence)",
+        "",
+        "Windows  C:\\Program Files\\Common Files\\OFX\\Plugins\\FilmLab.ofx.bundle",
+        "         %APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\LUT",
+        "         %LOCALAPPDATA%\\FilmLab  (guide, licence)",
+        "",
+        "Linux    /usr/OFX/Plugins/FilmLab.ofx.bundle",
+        "         ~/.local/share/DaVinciResolve/LUT",
+        "         ~/.local/share/FilmLab  (guide, licence)",
+    ]),
+    ("p", "If Resolve lives somewhere else, point FILMLAB_OFX_DIR, FILMLAB_LUT_DIR and "
+          "FILMLAB_DATA_DIR at your folders before running the installer."),
+    ("h2", "Manual install"),
+    ("mono", [
+        "sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/",
+        "cp dctl/*.dctl ~/Library/Application\\ Support/Blackmagic Design/",
+        "                    DaVinci Resolve/LUT/",
     ]),
     ("rule", None),
 

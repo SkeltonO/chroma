@@ -63,24 +63,47 @@ your system:
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](../../releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Unzip, then run `./install.sh` below |
-| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](../../releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins` |
-| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](../../releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Copy `FilmLab.ofx.bundle` into `/usr/OFX/Plugins` |
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](../../releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Unzip, then run `./install.sh` |
+| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](../../releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Unzip, then run `install.cmd` as administrator |
+| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](../../releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
 | Checksums | [SHA256SUMS.txt](../../releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
 beta projects.
 
-macOS, after unzipping:
+The installer copies the OpenFX bundle, the 29 DCTLs and the guide to the
+folders Resolve reads, backs up a bundle it replaces, and verifies the copies
+afterwards.
 
 ```bash
 cd FilmLab-v1.0.1
-./install.sh            # OpenFX bundle (sudo) + DCTLs
-./install.sh --user     # DCTLs only, no sudo
+./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
+./install.sh --user       # DCTLs and guide only, no password
+./install.sh --dry-run    # show what would be copied, change nothing
+./install.sh --uninstall  # remove the files the installer placed
 ```
 
-Then restart DaVinci Resolve. The PDF guide is in `docs/FilmLab-Guide.pdf`,
+On Windows, double-click `install.cmd` after unzipping, or run from an
+administrator PowerShell:
+
+```powershell
+cd FilmLab-v1.0.1
+powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+```
+
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| OpenFX bundle | `/Library/OFX/Plugins` | `C:\Program Files\Common Files\OFX\Plugins` | `/usr/OFX/Plugins` |
+| DCTLs | `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT` | `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT` | `~/.local/share/DaVinciResolve/LUT` |
+| Guide and licence | `~/Library/Application Support/FilmLab` | `%LOCALAPPDATA%\FilmLab` | `~/.local/share/FilmLab` |
+
+If Resolve is installed somewhere else, set `FILMLAB_OFX_DIR`, `FILMLAB_LUT_DIR`
+and `FILMLAB_DATA_DIR` before running the installer.
+
+Then restart DaVinci Resolve. The PDF guide is also in `docs/FilmLab-Guide.pdf`,
 and the DCTLs are in `dctl/` if you only want those.
 
 Manual install, if you prefer:
