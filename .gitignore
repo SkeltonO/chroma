@@ -1,0 +1,14 @@
+.DS_Store
+build/
+examples/out/
+__pycache__/
+*.pyc
+
+# Manufacturer datasheets are copyrighted and are not redistributed.
+# Run reference/fetch-datasheets.sh to restore them locally.
+reference/datasheets/*.pdf
+reference/datasheets/curves/
+
+# Fitted looks are generated output, and they embed a reference path that only
+# exists on one machine. Regenerate with `python3 -m filmlab fit`.
+looks/

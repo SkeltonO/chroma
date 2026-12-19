@@ -1,0 +1,198 @@
+// FilmLab — NEG
+// FilmLab 1.0.1 · Scene-linear in, negative density out (0..1 = density / 4).
+//
+// Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
+//
+// Pair with FilmLab_PRINT. Record what stock the negative is:
+// vision3_50d, vision3_200t, vision3_250d, vision3_500t, eterna_250d, eterna_500t, eterna_vivid_250d, portra400, portra160, ektar100, gold200, pro400h, superia400, hp5
+
+#define LOG2_10 3.321928094887362f
+
+__DEVICE__ float logadd(float a, float b)
+{
+    float m = _fmaxf(a, b);
+    return m + _logf(_expf(a - m) + _expf(b - m));
+}
+
+__DEVICE__ float softmin(float a, float b, float t)
+{
+    if (t <= 0.0f) return _fminf(a, b);
+    return -t * logadd(-a / t, -b / t);
+}
+
+__DEVICE__ float softmax(float a, float b, float t)
+{
+    if (t <= 0.0f) return _fmaxf(a, b);
+    return t * logadd(a / t, b / t);
+}
+
+__DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, float toe, float shoulder)
+{
+    float straight = gamma * (x - speed);
+    return softmax(softmin(straight, dmax, shoulder), dmin, toe);
+}
+
+DEFINE_UI_PARAMS(STOCK, Stock, DCTLUI_SLIDER_INT, 0, 0, 13, 1)
+DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(PUSH, Push, DCTLUI_SLIDER_FLOAT, 0.0f, -3.0f, 3.0f, 0.1f)
+DEFINE_UI_PARAMS(CONTRAST, Layer contrast trim, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
+
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float k = _exp2f(EXPOSURE);
+    float3 lin = make_float3(_fmaxf(p_R * k, 1e-8f), _fmaxf(p_G * k, 1e-8f), _fmaxf(p_B * k, 1e-8f));
+    float3 x = make_float3(_log2f(lin.x / 0.18f), _log2f(lin.y / 0.18f), _log2f(lin.z / 0.18f));
+
+    float gs = 1.0f + 0.15f * PUSH;
+    float xs = 1.0f + 0.05f * PUSH;
+    float dl = 0.02f * PUSH;
+
+    float d0 = 0.0f, d1 = 0.0f, d2 = 0.0f, sb0 = 0.0f, sb1 = 0.0f, sb2 = 0.0f;
+    float ng0 = 1.0f, ng1 = 1.0f, ng2 = 1.0f;
+    float n0 = 0.0f, n1 = 0.0f, n2 = 0.0f;
+    float x0 = 1.0f, x1 = 1.0f, x2 = 1.0f;
+    float t0 = 0.0f, t1 = 0.0f, t2 = 0.0f;
+    float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f;
+    float sp = 0.0f;
+
+    switch (STOCK) {
+        case 0:  // vision3_50d
+            sb0 = 0.00000f; sb1 = 0.00000f; sb2 = 0.01000f;
+            sp = -5.00000f;
+            ng0 = 0.19000f; ng1 = 0.19000f; ng2 = 0.19000f;
+            n0 = 0.19000f; n1 = 0.19000f; n2 = 0.19000f;
+            x0 = 3.05000f; x1 = 3.05000f; x2 = 3.05000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 1:  // vision3_200t
+            sb0 = -0.01000f; sb1 = 0.00000f; sb2 = 0.05000f;
+            sp = -5.00000f;
+            ng0 = 0.19000f; ng1 = 0.19000f; ng2 = 0.19000f;
+            n0 = 0.22000f; n1 = 0.22000f; n2 = 0.22000f;
+            x0 = 3.10000f; x1 = 3.10000f; x2 = 3.10000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 2:  // vision3_250d
+            sb0 = 0.00000f; sb1 = 0.00000f; sb2 = 0.02000f;
+            sp = -5.00000f;
+            ng0 = 0.18500f; ng1 = 0.18500f; ng2 = 0.18500f;
+            n0 = 0.18000f; n1 = 0.18000f; n2 = 0.18000f;
+            x0 = 3.15000f; x1 = 3.15000f; x2 = 3.15000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 3:  // vision3_500t
+            sb0 = -0.04000f; sb1 = 0.00000f; sb2 = 0.06000f;
+            sp = -5.00000f;
+            ng0 = 0.19000f; ng1 = 0.19000f; ng2 = 0.19000f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 3.10000f; x1 = 3.10000f; x2 = 3.10000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 4:  // eterna_250d
+            sb0 = 0.00000f; sb1 = 0.01000f; sb2 = 0.04000f;
+            sp = -5.00000f;
+            ng0 = 0.18000f; ng1 = 0.18000f; ng2 = 0.18000f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 3.00000f; x1 = 3.00000f; x2 = 3.00000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 5:  // eterna_500t
+            sb0 = -0.02000f; sb1 = 0.00000f; sb2 = 0.07000f;
+            sp = -5.00000f;
+            ng0 = 0.18500f; ng1 = 0.18500f; ng2 = 0.18500f;
+            n0 = 0.22000f; n1 = 0.22000f; n2 = 0.22000f;
+            x0 = 3.05000f; x1 = 3.05000f; x2 = 3.05000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 6:  // eterna_vivid_250d
+            sb0 = 0.02000f; sb1 = 0.00000f; sb2 = 0.05000f;
+            sp = -5.00000f;
+            ng0 = 0.20000f; ng1 = 0.20000f; ng2 = 0.20000f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 3.10000f; x1 = 3.10000f; x2 = 3.10000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 7:  // portra400
+            sb0 = -0.26300f; sb1 = 0.00000f; sb2 = 0.09300f;
+            sp = -8.10000f;
+            ng0 = 0.16880f; ng1 = 0.16880f; ng2 = 0.16880f;
+            n0 = 0.65100f; n1 = 0.65100f; n2 = 0.65100f;
+            x0 = 3.93700f; x1 = 3.93700f; x2 = 3.93700f;
+            t0 = 0.06800f; t1 = 0.06800f; t2 = 0.06800f;
+            s0 = 0.52300f; s1 = 0.52300f; s2 = 0.52300f;
+            break;
+        case 8:  // portra160
+            sb0 = 0.17300f; sb1 = 0.00000f; sb2 = -0.09100f;
+            sp = -7.90000f;
+            ng0 = 0.16490f; ng1 = 0.16490f; ng2 = 0.16490f;
+            n0 = 0.61800f; n1 = 0.61800f; n2 = 0.61800f;
+            x0 = 2.70600f; x1 = 2.70600f; x2 = 2.70600f;
+            t0 = 0.06000f; t1 = 0.06000f; t2 = 0.06000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 9:  // ektar100
+            sb0 = -0.00200f; sb1 = 0.00000f; sb2 = -0.07700f;
+            sp = -7.50000f;
+            ng0 = 0.20180f; ng1 = 0.20180f; ng2 = 0.20180f;
+            n0 = 0.63500f; n1 = 0.63500f; n2 = 0.63500f;
+            x0 = 3.42900f; x1 = 3.42900f; x2 = 3.42900f;
+            t0 = 0.09600f; t1 = 0.09600f; t2 = 0.09600f;
+            s0 = 1.00000f; s1 = 1.00000f; s2 = 1.00000f;
+            break;
+        case 10:  // gold200
+            sb0 = -0.18600f; sb1 = 0.00000f; sb2 = -0.19200f;
+            sp = -7.82000f;
+            ng0 = 0.17740f; ng1 = 0.17740f; ng2 = 0.17740f;
+            n0 = 0.64600f; n1 = 0.64600f; n2 = 0.64600f;
+            x0 = 2.34100f; x1 = 2.34100f; x2 = 2.34100f;
+            t0 = 0.12900f; t1 = 0.12900f; t2 = 0.12900f;
+            s0 = 0.20500f; s1 = 0.20500f; s2 = 0.20500f;
+            break;
+        case 11:  // pro400h
+            sb0 = 0.00000f; sb1 = 0.02000f; sb2 = 0.08000f;
+            sp = -5.00000f;
+            ng0 = 0.17000f; ng1 = 0.17000f; ng2 = 0.17000f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 2.40000f; x1 = 2.40000f; x2 = 2.40000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 12:  // superia400
+            sb0 = 0.00000f; sb1 = 0.03000f; sb2 = 0.12000f;
+            sp = -5.00000f;
+            ng0 = 0.20000f; ng1 = 0.20000f; ng2 = 0.20000f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 2.60000f; x1 = 2.60000f; x2 = 2.60000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        case 13:  // hp5
+            sb0 = 0.00000f; sb1 = 0.00000f; sb2 = 0.00000f;
+            sp = -5.00000f;
+            ng0 = 0.24000f; ng1 = 0.24000f; ng2 = 0.24000f;
+            n0 = 0.10000f; n1 = 0.10000f; n2 = 0.10000f;
+            x0 = 2.70000f; x1 = 2.70000f; x2 = 2.70000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
+            break;
+        default: break;
+    }
+
+    d0 = hd(x.x + sb0, sp, ng0 * CONTRAST * gs, n0 + dl, x0 * xs, t0, s0);
+    d1 = hd(x.y + sb1, sp, ng1 * CONTRAST * gs, n1 + dl, x1 * xs, t1, s1);
+    d2 = hd(x.z + sb2, sp, ng2 * CONTRAST * gs, n2 + dl, x2 * xs, t2, s2);
+
+    // density / 4 keeps the whole range inside 0..1 so the node stays a normal image
+    return make_float3(
+        _fminf(_fmaxf(d0 * 0.25f, 0.0f), 1.0f),
+        _fminf(_fmaxf(d1 * 0.25f, 0.0f), 1.0f),
+        _fminf(_fmaxf(d2 * 0.25f, 0.0f), 1.0f)
+    );
+}

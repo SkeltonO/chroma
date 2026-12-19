@@ -1,0 +1,32 @@
+"""Package previously built macOS, Linux and Windows OFX artifacts."""
+from hashlib import sha256
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from filmlab import __version__
+
+root = Path(f'FilmLab-v{__version__}')
+out = Path('build/releases') / root
+out.mkdir(parents=True, exist_ok=True)
+checksums = []
+for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win64'),
+                         ('Linux-x86_64', 'cross/Linux-x86-64')]:
+    bundle = Path('build') / folder / 'FilmLab.ofx.bundle'
+    binary, = bundle.glob('Contents/*/FilmLab.ofx')
+    if __version__.encode() not in binary.read_bytes():
+        raise ValueError(f'Stale binary in {folder}')
+    archive = out / f'{root}-{platform}.zip'
+    files = [Path('README.md'), Path('CHANGELOG.md'), Path('LICENSE'),
+             Path('NOTICE'), Path('docs/FilmLab-Guide.pdf')]
+    if folder == 'ofx':
+        files.append(Path('install.sh'))
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
+        for f in files + sorted(Path('dctl').glob('*.dctl')):
+            z.write(f, root / f)
+        for f in bundle.rglob('*'):
+            if f.is_file() and f.name in ('FilmLab.ofx', 'Info.plist'):
+                z.write(f, root / f.relative_to(bundle.parent))
+    with ZipFile(archive) as z:
+        assert z.testzip() is None
+        assert sum(n.endswith('.dctl') for n in z.namelist()) == 29
+    checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')
+(out / 'SHA256SUMS.txt').write_text(''.join(checksums))

@@ -1,0 +1,467 @@
+# FilmLab
+
+Pure-math film emulation. No LUTs, no lookup tables, no cube files. Every pixel
+is evaluated against the physical chain — negative emulsion, dye crosstalk,
+printer lights, print stock, halation, grain — so every stage is a knob you can
+turn instead of a preset you accept.
+
+**Version 1.0.1** adds Metal acceleration on Apple Silicon for film color,
+grain and larger spatial blurs. The plugin falls back to CPU processing when
+Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
+
+## Grading with the OFX controls
+
+Start with Exposure to set the light reaching the negative. Use Exposure
+compensation to adjust brightness after development. One stop doubles the
+projected light before highlight handling. Print saturation changes chroma
+around luminance. Interlayer coupling controls how the film layers interact.
+
+With Gang printer points enabled, moving any RGB printer point moves all three.
+Turning it on aligns green and blue to red. Grain size 0.8 preserves the original
+pixel pattern. Larger sizes soften and enlarge the grain. Existing grades with
+other sizes can change appearance. Lowering Look amount now keeps eligible
+combined looks on Metal when no separate print spatial pass is required.
+
+## What it does
+
+```
+linear light
+  ├─ neg halation    light scattered in the base, re-exposed, red-weighted
+  ├─ light wrap      a wider, tinted glow around an edge (off by default)
+  ├─ log exposure    stops from 18% grey
+  ├─ negative H&D    toe / straight line / shoulder, per layer speed
+  ├─ neg grain       density-dependent, clumped, channel-correlated
+  ├─ crosstalk       dye layers bleeding into each other (3×3)
+  ├─ printer lights  per-channel print exposure
+  ├─ print H&D       the contrast and roll-off of the print stock
+  ├─ prt grain       the print's own texture, in print density
+  ├─ prt halation    the print's own bleed, on print transmittance
+  └─ transmittance   projector, display controls, encode
+```
+
+The negative and the print each carry their own texture — grain in density,
+halation on the light that reaches the emulsion — and `Sync Neg/Print` gangs
+them so one set does the work, as PhotoChemist's module structure does. The
+print's halation is spatial, so it runs as a second whole-frame pass rather than
+inside the per-pixel function.
+
+The H&D curve is a straight line soft-clipped at both ends:
+
+```
+straight = gamma * (x - speed)
+D        = softmax(softmin(straight, dmax, shoulder), dmin, toe)
+```
+
+Softmin/softmax of a rising function against a constant can only rise, so the
+curve is monotone by construction — no wiggles, no inversions, no fitted tables.
+`tests/test_math.py` proves it over 4000 samples per random parameter set.
+
+## Install from GitHub
+
+**[Download the latest release](../../releases/latest)** and pick the ZIP for
+your system:
+
+| Platform | Package | Install |
+|---|---|---|
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](../../releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Unzip, then run `./install.sh` below |
+| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](../../releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins` |
+| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](../../releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Copy `FilmLab.ofx.bundle` into `/usr/OFX/Plugins` |
+| Checksums | [SHA256SUMS.txt](../../releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+
+Quit Resolve and back up the existing bundle before installing. Earlier
+numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
+beta projects.
+
+macOS, after unzipping:
+
+```bash
+cd FilmLab-v1.0.1
+./install.sh            # OpenFX bundle (sudo) + DCTLs
+./install.sh --user     # DCTLs only, no sudo
+```
+
+Then restart DaVinci Resolve. The PDF guide is in `docs/FilmLab-Guide.pdf`,
+and the DCTLs are in `dctl/` if you only want those.
+
+Manual install, if you prefer:
+
+```bash
+sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/
+cp dctl/*.dctl ~/Library/Application\ Support/Blackmagic\ Design/DaVinci\ Resolve/LUT/
+```
+
+## Quick start
+
+```bash
+python3 -m filmlab list
+python3 -m filmlab apply shot.png out.png --stock portra400 --exposure 0.3
+python3 -m filmlab dctl portra400 build/dctl/
+python3 examples/chart.py          # contact sheet of every stock
+```
+
+Dependencies: numpy. Nothing else — the PNG codec and the PDF reader are stdlib.
+
+## Where the numbers come from
+
+`reference/SOURCES.md` maps every calibrated value to the manufacturer document
+it came from, and `filmlab sources` prints the same table from the code. A test
+fails if a stock is added without a source, so the claim cannot quietly rot.
+
+Currently: **3 stocks fitted** to a published curve (Portra 400, Portra 160,
+Ektar 100 — 0.002 to 0.005 density RMSE) and **16 modelled** within a published
+family with the publication named. Nine datasheets are in play: Kodak E-4050 / E-4051 / E-4046 for
+the stills stocks, the Vision3 5203 / 5213 / 5207 / 5219 technical information
+sheets, the 2383 print film sheet, and Fujifilm's Pro 400H datasheet.
+
+Two numbers in particular are measured, not tasted:
+
+- **Stills** print on paper, so mid-grey is a paper density of **0.82**. Kodak
+  states the grey card reads 0.77–0.87.
+- **Cinema** prints on film for projection, so mid-grey is a print density of
+  about **1.06**. The LAD patch prints to a neutral 1.0 visual density.
+
+That difference is why a Vision3 look does not resemble a Portra look even
+before any colour work. The PDFs are copyrighted and are not in the repo; run
+`reference/fetch-datasheets.sh` to download them, and
+`python3 -m filmlab.pdftext <file>.pdf` to read them yourself.
+
+## The controls
+
+| Flag | What it moves |
+| --- | --- |
+| `--stock` | the whole stock model (curve, crosstalk, halation, grain) |
+| `--exposure` | scene stops, the box-speed dial |
+| `--contrast` | negative straight-line slope — the real contrast, not a gamma hack |
+| `--printer R,G,B` | printer lights, per-channel print exposure |
+| `--printer-power` | the whole print light under those lights: denser, darker print |
+| `--input-transfer` | `srgb` (default), `linear`, `acescct`, `davinci_intermediate` |
+| `--wb R,G,B` | white balance in scene linear, before the film |
+| `--saturation` | pulls the dye crosstalk apart or pushes it together |
+| `--halation` / `--halation-radius` | bleed amount and spread |
+| `--grain` / `--seed` | grain strength; seed picks the grain field |
+
+Python API, same knobs by name:
+
+```python
+from filmlab import pipeline, stocks
+out = pipeline.chain(img, stocks.get("vision3_500t@fuji_3510"), exposure=0.3)
+```
+
+## Stocks
+
+**Stills** — a film and the minilab that printed it, as one fixed look:
+
+```
+portra400  portra160  ektar100  gold200  pro400h  superia400  hp5
+```
+
+**Cinema** — the camera negative and the print stock are separate decisions:
+
+```
+negatives:   vision3_50d  vision3_200t  vision3_250d  vision3_500t
+             eterna_250d  eterna_500t   eterna_vivid_250d
+print stocks: kodak_2383  kodak_2393  fuji_3510  fuji_3513di  kodak_2302
+```
+
+Pick a pair with `@`:
+
+```bash
+python3 -m filmlab apply shot.png out.png --stock vision3_500t@fuji_3510
+python3 -m filmlab dctl vision3_250d@kodak_2393 build/dctl/
+```
+
+Bare `vision3_500t` uses its default print. Any negative on any print is legal —
+that is the point of splitting them.
+
+These are modelled from published characteristic curves and printer points, not
+fitted to your scans. Changing them is data, not code: every number in
+`filmlab/stocks.py` is read by the pipeline. The `gamma` / `dmin` / `dmax` /
+`toe` / `shoulder` values per stock are still modelled — the datasheet curves are
+vector paths inside the PDFs and have not been digitised here yet. `filmlab.fit`
+will overwrite them from a real scan or a reference cube.
+
+## How it fits together
+
+`docs/ARCHITECTURE.md` is the map. The short version:
+
+```
+stocks.py + presets/*.json → look.py (portable look) → pipeline / DCTL / OFX / Premiere / CLI
+```
+
+One stock table, one look document, several hosts. Every port is checked against
+the Python engine by a test that fails if it drifts.
+
+## The look document
+
+A look is the whole chain — negative, print, halation, grain, plus how much of
+the result to keep — stored as one JSON file:
+
+```bash
+python3 -m filmlab look list                 # the preset library
+python3 -m filmlab look show portra-400      # dump one
+python3 -m filmlab look new --stock vision3_500t@fuji_3510 --out my-look.json
+python3 -m filmlab apply in.png out.png --look presets/portra-400.json
+```
+
+Drop your own file in `presets/`, run `python3 tools/make_presets.py` and
+`python3 tools/gen_stocks.py`, rebuild the plugin, and it appears in the menu.
+Validation is strict: a bad field raises with its name and allowed range rather
+than half-applying.
+
+## The plugin UI — three depths
+
+One bundle, three plugins, one render path. Pick the one that matches how much
+you want to think about the chemistry.
+
+| Plugin | Controls | For |
+| --- | --- | --- |
+| **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
+| **FilmLab Studio** | ~60 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
+| **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
+
+A Light render and a Lab render of the same settings are the same pixels —
+Light simply does not expose the extra parameters and the render path falls back
+to their defaults.
+
+**Studio** is the chain, laid out the way the photochemical plugins group it:
+
+| Page | Controls |
+| --- | --- |
+Pages are numbered in the order light travels through the lab, so the panel and the plugin read the same way from top to bottom. The plugin's pages are:
+
+| **1 · Quick Processing** | Preset, pairing, look amount, interlayer coupling, developer competition, printer power, printer points, calibration, lamp ceiling and softness, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
+| **2 · Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
+| **3 · Film Development** | Exposure, push/pull, developer fog, layer speed/gamma/dmax, bleach, retained silver |
+| **4 · Print** | Print contrast, printer lights R/G/B, print bleach, print aim trim, silver tone |
+| **5 · Textures** | Texture format, MTF pressure, sync neg/print, negative halation/gauge/light wrap/grain/MTF/anti-halation, print halation/gauge/grain/MTF |
+| **6 · Diffusion** | Optical mist amount and radius |
+| **7 · Stock Lab** | Toe, shoulder and base density per stage |
+| **8 · Digital Look** | Digital contrast and pivot |
+| **9 · Input / Output** | Input transfer, processing mode, camera filter, test pattern |
+| **Printer calibration** (Quick Processing) | Calibration R/G/B, lamp ceiling, ceiling softness |
+
+Printer lights use the lab convention: **25 is neutral and one point is 1/12
+stop**, and because more light means more print exposure, *lower prints
+brighter*. Calibration sits outside the grading lights so balancing a stock
+costs you nothing.
+
+**Lab** adds, on the same pages:
+
+| Page | Added in Lab |
+| --- | --- |
+| **Film Development** | Developer fog, layer speed R/G/B, layer gamma R/G/B, layer density ceiling R/G/B |
+| **Print** | Print aim trim, silver tone |
+| **Textures** | Bleed weight R/G/B and grain density response, per stage |
+
+Every trim is folded into the print calibration, so moving a layer gamma changes
+the colour without dragging mid-grey with it.
+
+Halation and grain switch off independently because they are additive stages, and
+now each side of the film has its own pair. **Sync neg / print** gangs them: on,
+one texture set is applied in the negative and the print block mirrors it; off,
+the print runs its own, in print density and on print transmittance. Negative and
+print do not switch off, because a print stock is defined against a negative's
+density — "print off" has no meaning.
+
+## The panel
+
+A plugin cannot draw its own window, so the look-dev surface ships beside it:
+
+```
+python3 -m filmlab panel                # http://127.0.0.1:8765
+python3 -m filmlab panel --image plate.png --port 9000
+```
+
+It mirrors the plugin's pages — Film, Development, Print, Textures — renders
+through the same engine at thumbnail size, and saves the same look document the
+presets are built from. Every edit goes through the look validator before it
+touches the render, and the panel keeps a change log: accepted edits move the
+picture, refused ones are reported with the validator's own message and leave
+the image alone. Standard library only, loopback only, no dependency.
+
+## DaVinci Resolve — two builds
+
+Same maths, two delivery mechanisms, because they are good at different things.
+
+| | DCTL | OFX |
+| --- | --- | --- |
+| Runs | GPU, inside Resolve's OFX-free shader path | CPU, native plugin |
+| Halation | **no** — a shader cannot read neighbours | **yes**, computed from the whole frame |
+| Contrast | **no** — see below | **yes**, calibration re-solved per render |
+| Grain | hash noise, matched statistics | hash noise, identical formula |
+| Install | a text file in the DCTL folder | `.ofx.bundle` in `/Library/OFX/Plugins` |
+
+Use the OFX build when you want the actual film chain, halation included. Use
+the DCTL when you want it on the GPU on a machine with no compiler.
+
+### DCTL — two sets, by stage and by stock
+
+**By stage**, for node work. Each one is a stage you can place, reorder, and
+grade between:
+
+| File | In → out |
+| --- | --- |
+| `FilmLab_NEG` | scene-linear → negative density (0..1 = density / 4) |
+| `FilmLab_PRINT` | negative density → scene-linear |
+| `FilmLab_GRAIN` | scene-linear → scene-linear, with grain |
+
+NEG and PRINT are a matched pair. The negative carries no print timing, so
+mid-grey is trimmed with the printer lights, exactly like a real printer. That
+is a working workflow, not a calibrated one — for an exact render that matches
+the engine, use a by-stock DCTL or the OFX plugin.
+
+Halation has no by-stage DCTL on purpose: a shader sees one pixel and cannot
+fake a bloom. It stays a node recipe.
+
+**By stock**, one node for the whole look:
+
+`python3 -m filmlab dctl <stock> build/dctl/` writes a DCTL with the stock baked
+in and live sliders for exposure, printer lights, dye saturation, bleach, look
+amount, grain and seed.
+
+Point Resolve at the folder: Preferences → System → General → DCTL, or drop the
+files in `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/DCTL/`.
+
+**There is no Contrast slider, deliberately.** Scaling the negative's gamma
+moves where mid-grey lands, and the engine re-solves the print speed and printer
+balance for every contrast value. A shader cannot do that solve per pixel, so a
+contrast slider would silently drag mid-grey by a third of a stop. Use Resolve's
+own exposure and contrast upstream instead.
+
+`tests/test_dctl_agreement.py` re-evaluates the generated shader in numpy from
+the constants baked into the file and checks it against the engine to within
+2e-5 — which is the five-decimal rounding of those constants, about 0.02 of one
+code value in 10-bit.
+
+**Halation in the DCTL.** A shader cannot read neighbouring pixels, so bleed is
+a node, not a shader: duplicate the plate, subtract 0.55 with a Levels clip,
+blur it 8–12 px, tint it toward red (gain 1.0 / 0.55 / 0.25), add at ~35% under
+the DCTL node. The engine does this exactly; the node is the GPU approximation.
+The OFX build does it properly.
+
+### OFX
+
+```bash
+./ofx/build.sh
+sudo cp -R build/ofx/FilmLab.ofx.bundle /Library/OFX/Plugins/
+```
+
+Restart Resolve and find the effects in the **FilmLab** OpenFX group.
+For a modular look, use these consecutive Color nodes:
+
+1. **FilmLab Lens** shapes the optical image before film exposure. Start with the
+   neutral controls and add distortion, lateral colour separation, vignetting,
+   edge cast, coma, bokeh, bloom, fringing, or optical contrast. Set its encoding to the incoming scene-linear
+   Rec.709 or sRGB signal. For camera log footage, use an upstream CST to linear
+   Rec.709 when the Lens effect is active.
+2. **FilmLab Look Development** is an optional grade before negative exposure.
+   It adjusts exposure, pivoted contrast, saturation, colour density, warmth and
+   tint, RGB shadow/midtone/highlight trims, and six hue-selective density bands.
+   It also works as a standalone digital look node.
+3. **FilmLab Negative** develops the image and applies the negative's grain,
+   halation, and MTF. Set its input to match the signal from Lens. Its output is
+   developed density carried in float RGB.
+4. **FilmLab Print** reads that density and applies stock, printer lights, print
+   texture, projection, and output controls. Select a pairing with the same negative
+   stock and copy any modified Negative Calibration settings from the Negative node.
+   Print defaults to using the upstream negative texture only. Disable **Use
+   negative texture only** to enable independent print texture. Enable **Linear
+   Rec.709 output** when a downstream transform expects linear light.
+
+Connect Negative directly to Print on a floating-point path. Put grading
+operations that expect an ordinary colour image before Negative or after Print.
+Use a combined effect for partial-strength presets that blend with the original scene.
+The existing FilmLab Light, Studio, and Lab effects remain available for saved grades
+and single-node workflows.
+
+Contrast is a real control here. Scaling the negative's gamma moves where
+mid-grey lands, so the plugin re-solves the print speed and the printer balance
+once per render, in double precision. A DCTL computes per pixel and cannot do
+that solve, which is why the DCTL build has no Contrast slider at all.
+
+The plugin has no file, network or process access: it talks to the host only
+through the OFX suites and touches only the two image buffers it is given. It
+is built from `ofx/src/` with nothing but the system C++ compiler; the OFX
+headers are vendored in `ofx/include/` under BSD-3.
+
+The combined effects default to sRGB input and output. On a scene-linear
+Rec.709 timeline, choose **Scene-linear** under **Input colour space**.
+
+## Security
+
+See `SECURITY.md`. Short version: the plugin is a text shader with no file,
+network, or process access — it cannot do anything but compute a pixel. The
+Python tooling has no network calls, no telemetry, no auto-update, no shell-outs
+and no dynamic code, and its PNG reader validates CRCs, bounds and decompressed
+size.
+
+## What is not built yet
+
+Honest status of "works with all my tools":
+
+| Host | Path | State |
+| --- | --- | --- |
+| Resolve Studio | DCTL, full chain minus halation | built, needs a render test in Resolve |
+| Resolve Studio | OFX, full chain including halation | built and load-tested, needs a render test in Resolve |
+| Lightroom Classic | ICC/DCP profile: curve + matrix only, no halation, no grain | not built |
+| Capture One | ICC profile, same limits | not built |
+| Premiere Pro | Adobe Effect SDK plugin sharing the same core | source written, needs Xcode + the Adobe SDK |
+| Anywhere / batch | the engine itself, ffmpeg filter wrapper | engine built, wrapper not built |
+
+Lightroom and Capture One cannot run a pixel plugin at all — their math surface
+is a profile, which covers tone and colour but not bleed or grain. That is a
+platform limit, not a shortcut taken here.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+55 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
+monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
+pins the failures a review found in the first build: halation must not wrap round
+the frame, crosstalk rows must sum to one so mid-grey actually lands on the
+stock's print density, the PNG writer must not mangle 16-bit input, the reader
+must reject corrupt and bomb-shaped files, and no knob may have its sensible
+value at its worst setting.
+
+## Known limits
+
+- The PNG reader decodes filters 1 and 2 with numpy, but filters 3 (Average) and
+  4 (Paeth) are a sequential prediction along each row and stay in Python. A
+  24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
+- Premiere Pro cannot host OFX. `premiere/src/FilmLab.cpp` is a PF_Effect plugin
+  built on the same core header, but it has **not** been compiled or run here:
+  it needs a full Xcode install and the licensed Adobe SDK, neither of which is
+  on this machine. Treat it as reviewed source, not as a working binary.
+- Halation in the DCTL is a node recipe; in the OFX build it is code.
+- Metal acceleration is measured against the CPU path at 720p, 1080p and 4K.
+  Intel Macs, Windows and Linux run the CPU path. Native Windows and Linux
+  hosts, and full-resolution Resolve playback, remain unverified.
+- The per-stock curve shape is modelled until the datasheet curves are digitised.
+
+### Reference-inspired presets
+
+The FilmLab preset menus include original starting points based on the documented
+workflows of Genesis, PhotoChemist, SpektraFilm, ARRI Film Lab, Dehancer, Filmbox,
+Compass and FilmConvert Nitrate. Select the same preset in Negative and Print
+for a split film look. Lens has separate geometry and diffusion recipes inspired
+by LensNode, Scatter, SpektraFilm and Mirage. Look Development has selective
+density, split toning and timing recipes.
+
+The corresponding film `*-look.dctl` files are scene-linear variants with
+editable colour and grain amount controls. Use OFX for spatial optics,
+halation and independent print texture. The DCTL variants omit those effects
+and use their native grain model. Vendor look and lens-profile matching require
+paired reference renders or measured profiles.
+
+## License
+
+FilmLab is released under the Apache License 2.0. See [LICENSE](LICENSE) for the
+full text and [NOTICE](NOTICE) for third-party components.
+
+You may use FilmLab for commercial work, embed it in a facility pipeline, and
+redistribute it, provided the license and notice files travel with it. The
+Apache 2.0 patent grant covers this code; it says nothing about the host
+application you run it in.

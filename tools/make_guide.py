@@ -1,0 +1,269 @@
+"""Build docs/FilmLab-Guide.pdf.
+
+Run by ./build.sh. No dependencies: the PDF writer is in filmlab/pdfwrite.py.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from filmlab import __version__, pdfwrite  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "docs", "FilmLab-Guide.pdf")
+
+BLOCKS = [
+    ("h1", "FilmLab"),
+    ("p", f"A photochemical film chain for DaVinci Resolve. Version {__version__}."),
+    ("p", "Negative, print, halation, grain and MTF, evaluated per pixel from physical formulas. "
+          "No LUTs, no lookup tables, no baked looks. Every stage is a control you can move."),
+    ("rule", None),
+
+    ("h1", "Install"),
+    ("h2", "DaVinci Resolve (OpenFX)"),
+    ("p", "Copy the bundle into the system plugin folder, then restart Resolve. OFX plugins are "
+          "scanned only at launch, so a running Resolve will not see it."),
+    ("mono", [
+        "sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/",
+        "",
+        "# then quit and reopen DaVinci Resolve",
+    ]),
+    ("p", "You will find it under OpenFX, in a folder called FilmLab. Three plugins are inside: "
+          "FilmLab Light, FilmLab Studio and FilmLab Lab."),
+    ("h2", "DCTLs"),
+    ("p", "Copy the .dctl files into Resolve's LUT folder. No restart needed, just refresh:"),
+    ("mono", [
+        "cp dctl/*.dctl ~/Library/Application\\ Support/Blackmagic Design/",
+        "                    DaVinci Resolve/LUT/",
+        "",
+        "# then: Project Settings > Colour Management > Refresh LUTs",
+    ]),
+    ("p", "They appear in the LUT browser and in the ResolveFX DCTL plugin, by filename."),
+    ("h2", "From the GitHub repo"),
+    ("p", "Every release attaches a zip containing the bundle, the DCTL folder and this guide. "
+          "Download it, unzip, and run:"),
+    ("mono", [
+        "cd FilmLab-v" + __version__,
+        "sudo ./install.sh              # OpenFX + DCTLs, system wide",
+        "        ./install.sh --user     # no sudo, DCTLs only",
+    ]),
+    ("rule", None),
+
+    ("h1", "Which plugin to use"),
+    ("p", "The three plugins run the same renderer. A Light render and a Lab render of the same "
+          "settings are the same pixels; Light simply does not expose the extra controls and the "
+          "renderer falls back to their defaults. Pick by how much of the chemistry you want to "
+          "think about."),
+    ("mono", [
+        "FilmLab Light     6 controls   pick a stock and go",
+        "FilmLab Studio   ~58 controls  the chain as stages",
+        "FilmLab Lab      ~78 controls  the process itself",
+    ]),
+    ("h2", "Light"),
+    ("p", "Stock, exposure, halation, grain, look amount. Everything that changes the picture at a "
+          "glance, nothing that needs a manual."),
+    ("h2", "Studio pages"),
+    ("mono", [
+        "Film        preset, stock pairing, look amount, interlayer coupling",
+        "Input       transfer (sRGB / linear / ACEScct / DaVinci Intermediate),",
+        "            processing mode, camera filter, scene range, stock range,",
+        "            rescale pivot, mid-grey test pattern",
+        "Negative    exposure",
+        "Develop     push / pull",
+        "Print       printer power, printer points, calibration, screen base,",
+        "            highlight softness, print contrast, bleach",
+        "Projection  projector power and per-channel tint, black point,",
+        "            blue vs yellow",
+        "Textures    sync neg/print; then the negative's halation, grain,",
+        "            gauge, MTF and anti-halation; then the print's own",
+        "            halation, gauge, grain and MTF",
+        "Output      input is scene-linear",
+    ]),
+    ("h2", "Lab adds"),
+    ("mono", [
+        "Develop    developer fog, layer speed R/G/B",
+        "Negative   layer gamma R/G/B, layer density ceiling R/G/B",
+        "Print      print aim trim, silver tone",
+        "Textures   bleed weight R/G/B and grain density response, per stage",
+    ]),
+    ("p", "Every trim is folded into the print calibration, so moving a layer gamma changes colour "
+          "without dragging mid-grey with it."),
+    ("rule", None),
+
+    ("h1", "The controls that matter"),
+    ("h2", "Printer power and printer points"),
+    ("p", "Printer power is the whole print light: more power activates the print stock harder, so "
+          "the image prints denser and darker, and less gives a thinner, more faded print. The "
+          "per-channel printer points are trims on it, which is how a printer works: one lamp, three "
+          "timing lights."),
+    ("p", "25 is neutral. One point is 1/12 of a stop. The direction feels backwards until you "
+          "remember what the printer does: more light means more print exposure, so a HIGHER "
+          "number prints DARKER. Lower a light to print brighter."),
+    ("p", "Calibration is a separate offset that rides on top. Balance a stock once with "
+          "calibration and your grading points stay free for timing."),
+    ("h2", "Push and pull"),
+    ("p", "Development in stops. Pushing steepens the straight line, raises the ceiling and lifts "
+          "the base fog, because that is what more time in the developer does."),
+    ("h2", "Bleach bypass"),
+    ("p", "Retained silver replaces dye, so the three layers pull toward a common density and the "
+          "image goes neutral and firm. Silver tone tints that retained silver warm or cool. The print "
+          "has its own bleach bypass, because real labs bleached both stages and the print's silver is "
+          "a different look from the negative's."),
+    ("h2", "Halation, on each side of the film"),
+    ("p", "Light scatters in the base and re-exposes the emulsion around a highlight. Red carries "
+          "furthest because it penetrates deepest. The weights let you change that balance; the "
+          "threshold keeps small speculars clean."),
+    ("p", "The negative and the print each carry their own bleed, grain and MTF, because a print is "
+          "a second emulsion: it blurs, it grains, and it blooms once more. Sync neg/print gangs "
+          "them, so one texture set is applied in the negative and the print block mirrors it. Turn "
+          "Sync off to give the print its own, which is what doubles the texture the way a real "
+          "negative-plus-print does."),
+    ("h2", "Light wrap"),
+    ("p", "A second, wider glow with its own tint, separate from halation: it reads as light wrapping "
+          "around an edge rather than bleeding through the base. Off by default, because it is a lens "
+          "and gate effect, not something every look wants."),
+    ("h2", "MTF"),
+    ("p", "Real film does not just lose sharpness at high frequencies; it overshoots in the mid "
+          "frequencies first, which is what gives an edge its bite. Acutance is that overshoot, "
+          "softness is the roll-off. Both act on luminance, so they cannot invent colour."),
+    ("h2", "Diffusion"),
+    ("p", "Optical diffusion is a mist filter, not emulsion: a wide neutral blur mixed back over the "
+          "frame. It lifts the blacks and softens local contrast evenly, and it is the stage to reach "
+          "for when a print feels too crisp. Halation is the other one, and they are not the same "
+          "thing: halation is light scattered in the base, weighted toward red and driven by bright "
+          "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
+          "digital path too, because a mist filter exists whether or not there is film."),
+    ("h2", "The panel"),
+    ("mono", [
+        "python3 -m filmlab panel          look-dev surface in a browser",
+        "python3 -m filmlab panel --image  render a plate instead of the chart",
+    ]),
+    ("p", "The panel mirrors these pages, renders through the same engine and saves the same look "
+          "document, so a look you build there is the look the plugin loads. Every change is validated "
+          "before it is applied and logged either way, so a rejected edit says why instead of quietly "
+          "doing something else."),
+    ("h2", "The Stock Lab"),
+    ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
+          "was built from: toe softness, shoulder softness and base density, once for the negative and "
+          "once for the print. The fit is 1.0 and 0.0; higher toe holds shadow detail longer, higher "
+          "shoulder holds highlights before the ceiling, and base density moves the floor the image is "
+          "printed from. The calibration re-solves with them, so mid-grey stays where the stock put it."),
+    ("p", "This is the shape half of a film stock editor. Redrawing the spectral sensitivity and dye "
+          "curves themselves needs the 43-band engine, which this build does not have."),
+    ("h2", "Two paths: photochemical and digital"),
+    ("p", "Neg to Print runs the film chain. Digital Look skips it entirely: exposure, white balance, "
+          "camera filter and input conditioning still apply, then a digital contrast about a pivot, "
+          "chroma expansion, blue vs yellow, black point and the soft highlight roll-off shape the "
+          "light directly. No grain, no halation, no MTF, because those are film properties and this "
+          "path is not pretending to be film. Use it when the brief is a clean grade rather than a "
+          "stock, or as the digitally-graded middle of a film sandwich."),
+    ("h2", "Processing mode and the camera filter"),
+    ("p", "Neg to Print runs the whole chain. Scanned Negative stops at the developed "
+          "negative, which is the fastest way to see what the stock is actually doing. "
+          "Print Only treats the input as an already-scanned negative, so the plugin "
+          "matches the by-stage DCTLs."),
+    ("p", "The camera filter sits in front of the film, before exposure, because that is "
+          "where a real filter sits. Drop a tungsten stock into daylight and pick 85; "
+          "there is no need to rebalance in a second node."),
+    ("h2", "Printer calibration and the lamp ceiling"),
+    ("p", "One white lamp is split into three valves. The ceiling is how far a valve can open before "
+          "its light rolls back toward white: a hard trim with the lamp pinned goes pale instead of "
+          "clipping to a colour, and the softness sets how early that roll starts. 50 points is full "
+          "open, 25 pins the valve at neutral."),
+    ("p", "Turn on the mid-grey test pattern, read the centre band on a waveform, and move "
+          "the R/G/B calibration until it is neutral. Calibration rides outside your "
+          "grading printer points, so balancing a stock costs you nothing."),
+    ("h2", "Black point and blue vs yellow"),
+    ("p", "Two controls worth knowing. Black point lifts or crushes the floor. Blue vs "
+          "yellow moves the whole image along the single axis white balance is judged on, "
+          "which is quicker than three channel gains."),
+    ("h2", "Input conditioning"),
+    ("p", "Maps the scene's stops into the stock's usable window before exposure. A 16-stop "
+          "capture compressed into a 6-stop stock keeps its highlights on the curve instead of "
+          "crashing through the shoulder."),
+    ("p", "Saturation awareness decides how that compression treats colour. At 0 every layer is "
+          "stretched by its own factor, which flattens saturated colour as the range squeezes; at "
+          "1 the luminance is rescaled and each channel keeps its ratio to it, so a red stays as "
+          "red as it was."),
+    ("rule", None),
+
+    ("h1", "Colour management"),
+    ("p", "The engine works in scene-linear light with mid-grey at 0.18."),
+    ("mono", [
+        "Resolve, OFX     tick Input is scene-linear on a linear timeline",
+        "                 leave it off on a plain Rec.709 timeline",
+        "DCTL             always scene-linear in and out",
+        "CLI              images arrive sRGB, converted on the way in and out",
+    ]),
+    ("p", "Getting this wrong is the most common reason a film emulation looks washed out or "
+          "crushed. It is a choice, not a guess."),
+    ("rule", None),
+
+    ("h1", "The DCTL folders"),
+    ("p", "Two sets ship, for two different workflows."),
+    ("h2", "By stock"),
+    ("p", "One node, whole look. The filename is the stock: portra400, vision3_500t, hp5, and so "
+          "on. Each carries live sliders for exposure, printer lights, saturation, bleach, look "
+          "amount, grain and seed."),
+    ("h2", "By stage"),
+    ("mono", [
+        "FilmLab_NEG     scene-linear -> negative density (0..1 = density / 4)",
+        "FilmLab_PRINT   negative density -> scene-linear",
+        "FilmLab_GRAIN   scene-linear -> scene-linear, with grain",
+    ]),
+    ("p", "NEG and PRINT are a matched pair. Place NEG, then PRINT, and you can grade between "
+          "them. The negative carries no print timing, so mid-grey is trimmed with the printer "
+          "lights, which is exactly what a real printer does."),
+    ("p", "That is a working chain, not a calibrated one. For an exact render that matches the "
+          "engine, use a by-stock DCTL or the OFX plugin."),
+    ("p", "There is no halation DCTL on purpose. A shader reads one pixel and cannot see its "
+          "neighbours, so a halation shader would have to fake the spread. For the same reason the "
+          "DCTLs carry the negative's texture only: the print's bleed and MTF need a whole frame, "
+          "which is what the OFX plugin's second pass is for."),
+    ("rule", None),
+
+    ("h1", "Troubleshooting"),
+    ("h2", "The plugin is not in the menu"),
+    ("p", "Resolve scans OpenFX only at launch. Quit it fully and reopen. Check the bundle is at "
+          "/Library/OFX/Plugins and that its binary is a Mach-O bundle, not a dylib."),
+    ("h2", "The image did not change"),
+    ("p", "Check the stock is not already neutral for that plate, and that halation and grain are "
+          "enabled. On a linear timeline, confirm Input is scene-linear matches your timeline."),
+    ("h2", "Everything looks washed out"),
+    ("p", "That is almost always a colour management mismatch. If the timeline is linear and the "
+          "plugin is treating the input as sRGB, mid-grey lands in the wrong place."),
+    ("h2", "Grain looks like video noise"),
+    ("p", "Too much amount. Back off toward 0.1 to 0.3 and raise the density response so the "
+          "grain sits in the mid-tones instead of crawling through the blacks."),
+    ("rule", None),
+
+    ("h1", "Where the numbers come from"),
+    ("p", "Every stock is built on a manufacturer datasheet. Three of them are FITTED to the "
+          "published characteristic curve - Portra 400, Portra 160 and Ektar 100, at 0.002 to "
+          "0.005 density RMSE. The rest are modelled within the published family, with the "
+          "publication named, because no curve was digitised for that exact stock."),
+    ("p", "Run `filmlab sources` to print the table, or read reference/SOURCES.md, which maps "
+          "every calibrated value to the document it came from. A test fails if a stock is "
+          "added without a source."),
+    ("p", "Two numbers do most of the work. Stills print on paper, so mid-grey is a paper density "
+          "of 0.82. Cinema prints on film for projection, so mid-grey is 1.06, because the LAD "
+          "patch prints to a neutral 1.0 visual density. That single difference is why a Vision3 "
+          "look does not resemble a Portra look before anyone touches a colour wheel."),
+    ("p", "Kodak, Portra, Ektar, Gold, Vision and Vision3 are trademarks of Eastman Kodak "
+          "Company. Fujicolor, Pro 400H and Eterna are trademarks of Fujifilm. HP5 is a trademark "
+          "of Harman Technology. Names identify which document a value came from. This project is "
+          "not affiliated with, endorsed by, or licensed by any of them."),
+]
+
+
+def main():
+    os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+    pdfwrite.write_pdf(OUT, BLOCKS, title=f"FilmLab {__version__} Guide")
+    size = os.path.getsize(OUT)
+    print(f"  {OUT} ({size // 1024} KB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

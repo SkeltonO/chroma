@@ -1,0 +1,1484 @@
+// FilmLab for OpenFX — three depths, one render path.
+//
+//   FilmLab Light   — what the look is, six controls. Pick a stock, adjust.
+//   FilmLab Studio  — the chain as stages: negative, print, halation, grain.
+//   FilmLab Lab     — the process itself: per-layer trims, developer fog,
+//                     print aim, silver tone, halation weights, grain density.
+//
+// All three run the same filmlab_core.h, so a Light render and a Lab render of
+// the same settings are the same pixels. Light and Studio simply do not expose
+// the extra parameters; the render path reads a default when a control is
+// absent.
+//
+// The maths is checked against the Python engine by tests/test_ofx_parity.py.
+// Presets come from presets/*.json, so the menu, the CLI and the DCTL all read
+// one library.
+
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <string>
+#include "filmlab_rows.h"
+#include <vector>
+
+#include "ofxCore.h"
+#include "ofxImageEffect.h"
+#include "ofxParam.h"
+#include "ofxProperty.h"
+
+#include "filmlab_core.h"
+#ifdef FILMLAB_METAL
+#include "metal_pixel.h"
+#endif
+
+
+static OfxHost *gHost = nullptr;
+static OfxPropertySuiteV1 *gProp = nullptr;
+static OfxImageEffectSuiteV1 *gEffect = nullptr;
+static OfxParameterSuiteV1 *gParam = nullptr;
+static thread_local int gDepth = 1;  // 0 light, 1 studio, 2 lab
+
+enum class FilmStage { Combined, Negative, Print };
+
+static constexpr const char *P_PRINT_LINEAR = "printLinearOutput";
+static constexpr const char *P_OUTPUT = "outputEncoding";
+
+// ---------------------------------------------------------------- param names
+
+static const char *P_PRESET = "preset";
+static const char *P_STOCK = "stock";
+static const char *P_AMOUNT = "amount";
+static const char *P_SATURATION = "saturation";
+static const char *P_COMP = "printExposureCompensation";
+static const char *P_PRINT_SAT = "printSaturation";
+static const char *P_EXPOSURE = "exposure";
+static const char *P_PUSH = "push";
+static const char *P_DEVFOG = "devFog";
+static const char *P_CONTRAST = "contrast";
+static const char *P_PRPOWER = "printerPower";
+static const char *P_PR_R = "printerR";
+static const char *P_PR_G = "printerG";
+static const char *P_PR_B = "printerB";
+static const char *P_BLEACH = "bleach";
+static const char *P_SILVERTONE = "silverTone";
+static const char *P_PDTRIM = "printDensityTrim";
+static const char *P_HAL_ON = "halationOn";
+static const char *P_HAL_AMT = "halationAmount";
+static const char *P_HAL_RAD = "halationRadius";
+static const char *P_HAL_THR = "halationThreshold";
+static const char *P_HAL_WR = "halationWeightR";
+static const char *P_HAL_WG = "halationWeightG";
+static const char *P_HAL_WB = "halationWeightB";
+static const char *P_GR_ON = "grainOn";
+static const char *P_GR_AMT = "grainAmount";
+static const char *P_GR_SIZE = "grainSize";
+static const char *P_GR_DENS = "grainDensity";
+static const char *P_SEED = "seed";
+static const char *P_LINEAR = "linearInput";
+static const char *P_LS_R = "layerSpeedR";
+static const char *P_LS_G = "layerSpeedG";
+static const char *P_LS_B = "layerSpeedB";
+static const char *P_LG_R = "layerGammaR";
+static const char *P_LG_G = "layerGammaG";
+static const char *P_LG_B = "layerGammaB";
+static const char *P_LD_R = "layerDmaxR";
+static const char *P_LD_G = "layerDmaxG";
+static const char *P_LD_B = "layerDmaxB";
+static const char *P_PP_R = "printerPointsR";
+static const char *P_PP_G = "printerPointsG";
+static const char *P_PP_B = "printerPointsB";
+static const char *P_CAL_R = "printerCalR";
+static const char *P_CAL_G = "printerCalG";
+static const char *P_CAL_B = "printerCalB";
+static const char *P_LAMP_CEIL = "lampCeiling";
+static const char *P_CEIL_SOFT = "ceilingSoftness";
+static const char *P_SCREEN = "screenBase";
+static const char *P_IN_RANGE = "inputRange";
+static const char *P_TG_RANGE = "targetRange";
+static const char *P_PIVOT = "conditionPivot";
+static const char *P_MTF_A = "mtfAcutance";
+static const char *P_MTF_S = "mtfSoftness";
+static const char *P_MTF_R = "mtfRadius";
+static const char *P_MTF_PRESSURE = "mtfPressure";
+static const char *P_SAT_AWARE = "saturationAware";
+static const char *P_NEG_TOE = "negToeScale";
+static const char *P_NEG_SHOULDER = "negShoulderScale";
+static const char *P_NEG_BASE = "negDminOffset";
+static const char *P_PRT_TOE = "prtToeScale";
+static const char *P_PRT_SHOULDER = "prtShoulderScale";
+static const char *P_PRT_BASE = "prtDminOffset";
+static const char *P_DIFF_AMT = "diffusionAmount";
+static const char *P_DIFF_RAD = "diffusionRadius";
+static const char *P_DIG_CONTRAST = "digitalContrast";
+static const char *P_DIG_PIVOT = "digitalPivot";
+static const char *P_MODE = "processingMode";
+static const char *P_TESTPAT = "testPattern";
+static const char *P_ANTIHAL = "antiHalation";
+static const char *P_GRAINCOL = "grainColour";
+static const char *P_HIGHSOFT = "highlightSoftness";
+static const char *P_FILTER = "filmFilter";
+static const char *P_PROJ_POWER = "projectorPower";
+static const char *P_PROJ_R = "projectorR";
+static const char *P_PROJ_G = "projectorG";
+static const char *P_PROJ_B = "projectorB";
+static const char *P_BLACK = "outputBlack";
+static const char *P_BLUYEL = "blueYellow";
+static const char *P_DEVCOMP = "developerCompetition";
+static const char *P_GAUGE = "grainGauge";
+static const char *P_GANG = "gangPrinter";
+static const char *P_MIDEXP = "midtoneExpansion";
+static const char *P_CHREXP = "chromaExpansion";
+static const char *P_BBR = "bleachBiasR";
+static const char *P_BBG = "bleachBiasG";
+static const char *P_BBB = "bleachBiasB";
+
+// per-stage textures: the negative's block is the set above, under the names it
+// has always had; this is the print's, plus the toggle that gangs them
+static const char *P_WRAP_ON = "lightWrapOn";
+static const char *P_WRAP_AMT = "lightWrapAmount";
+static const char *P_WRAP_RAD = "lightWrapRadius";
+static const char *P_WRAP_R = "lightWrapColourR";
+static const char *P_WRAP_G = "lightWrapColourG";
+static const char *P_WRAP_B = "lightWrapColourB";
+static const char *P_HAL_GAUGE = "halationGauge";
+static const char *P_PRT_BLEACH = "prtBleach";
+static const char *P_TEX_FORMAT = "textureFormat";
+static const char *P_TEX_SYNC = "textureSync";
+static const char *P_PRH_ON = "prtHalationOn";
+static const char *P_PRH_AMT = "prtHalationAmount";
+static const char *P_PRH_RAD = "prtHalationRadius";
+static const char *P_PRH_THR = "prtHalationThreshold";
+static const char *P_PRH_WR = "prtHalationWeightR";
+static const char *P_PRH_WG = "prtHalationWeightG";
+static const char *P_PRH_WB = "prtHalationWeightB";
+static const char *P_PRG_ON = "prtGrainOn";
+static const char *P_PRG_AMT = "prtGrainAmount";
+static const char *P_PRG_SIZE = "prtGrainSize";
+static const char *P_PRG_DENS = "prtGrainDensity";
+static const char *P_PRG_GAUGE = "prtGrainGauge";
+static const char *P_PMTF_A = "prtMtfAcutance";
+static const char *P_PMTF_S = "prtMtfSoftness";
+static const char *P_PMTF_R = "prtMtfRadius";
+static const char *P_PRG_COL = "prtGrainColour";
+static const char *P_PRG_SEED = "prtGrainSeed";
+
+// ---------------------------------------------------------------- helpers
+
+// Split effects only define their own page controls. Querying absent handles
+// makes Resolve log a warning for every missing control on every frame.
+static const char *stageParent(FilmStage stage, const char *name);
+struct RenderParams {
+    OfxParamSetHandle set;
+    FilmStage stage;
+    double time;
+};
+static thread_local RenderParams activeRender{nullptr, FilmStage::Combined, 0.0};
+
+static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
+    if (activeRender.stage != FilmStage::Combined && activeRender.set == set &&
+        !stageParent(activeRender.stage, name)) return nullptr;
+    OfxParamHandle h = nullptr;
+    gParam->paramGetHandle(set, name, &h, nullptr);
+    return h;
+}
+
+static float valueOf(OfxParamSetHandle set, const char *name, float dflt) {
+    OfxParamHandle h = getParam(set, name);
+    if (!h) return dflt;
+    double v = dflt;
+    if (activeRender.set != set || !gParam->paramGetValueAtTime ||
+        gParam->paramGetValueAtTime(h, activeRender.time, &v) != kOfxStatOK)
+        gParam->paramGetValue(h, &v);
+    return (float)v;
+}
+
+static int intOf(OfxParamSetHandle set, const char *name, int dflt) {
+    OfxParamHandle h = getParam(set, name);
+    if (!h) return dflt;
+    int v = dflt;
+    if (activeRender.set != set || !gParam->paramGetValueAtTime ||
+        gParam->paramGetValueAtTime(h, activeRender.time, &v) != kOfxStatOK)
+        gParam->paramGetValue(h, &v);
+    return v;
+}
+
+static bool isDiscreteParam(OfxParamHandle param) {
+    OfxPropertySetHandle props = nullptr;
+    char *type = nullptr;
+    return gParam->paramGetPropertySet(param, &props) == kOfxStatOK && props &&
+           gProp->propGetString(props, kOfxParamPropType, 0, &type) == kOfxStatOK && type &&
+           (std::strcmp(type, kOfxParamTypeBoolean) == 0 ||
+            std::strcmp(type, kOfxParamTypeInteger) == 0 ||
+            std::strcmp(type, kOfxParamTypeChoice) == 0);
+}
+
+static void setIfExists(OfxParamSetHandle set, const char *name, double v) {
+    OfxParamHandle h = getParam(set, name);
+    if (!h) return;
+    if (isDiscreteParam(h)) gParam->paramSetValue(h, static_cast<int>(v));
+    else gParam->paramSetValue(h, v);
+}
+
+// A page may only name controls this depth actually defines. Lab-only names
+// used to sit in Studio's page lists as dead entries, and a control missing
+// from every page is simply invisible - the bug that hid print contrast and the
+// printer lights until 3.2.2.
+static std::vector<const char *> onlyDefined(OfxParamSetHandle set,
+                                             const std::vector<const char *> &names) {
+    std::vector<const char *> out;
+    for (const char *n : names)
+        if (getParam(set, n)) out.push_back(n);
+    return out;
+}
+
+static void addPage(OfxParamSetHandle set, const char *name, const char *label,
+                    const std::vector<const char *> &children) {
+    OfxPropertySetHandle p = nullptr;
+    gParam->paramDefine(set, kOfxParamTypePage, name, &p);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    const std::vector<const char *> shown = onlyDefined(set, children);
+    for (size_t i = 0; i < shown.size(); ++i)
+        gProp->propSetString(p, kOfxParamPropPageChild, (int)i, shown[i]);
+}
+
+static thread_local FilmStage describeStage = FilmStage::Combined;
+
+static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
+                         int count, const char **options) {
+    OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
+    gParam->paramDefine(set, kOfxParamTypeChoice, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
+    for (int i = 0; i < count; ++i)
+        gProp->propSetString(p, kOfxParamPropChoiceOption, i, options[i]);
+}
+
+static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
+                         double def, double lo, double hi, double inc) {
+    OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
+    gParam->paramDefine(set, kOfxParamTypeDouble, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetDouble(p, kOfxParamPropDefault, 0, def);
+    gProp->propSetString(p, kOfxParamPropDoubleType, 0, kOfxParamDoubleTypePlain);
+    gProp->propSetDouble(p, kOfxParamPropMin, 0, lo);
+    gProp->propSetDouble(p, kOfxParamPropMax, 0, hi);
+    gProp->propSetDouble(p, kOfxParamPropDisplayMin, 0, lo);
+    gProp->propSetDouble(p, kOfxParamPropDisplayMax, 0, hi);
+    gProp->propSetDouble(p, kOfxParamPropIncrement, 0, inc);
+}
+
+static void defineBool(OfxParamSetHandle set, const char *name, const char *label, int def) {
+    OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
+    gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
+}
+
+static void defineInt(OfxParamSetHandle set, const char *name, const char *label,
+                      int def, int lo, int hi) {
+    OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
+    gParam->paramDefine(set, kOfxParamTypeInteger, name, &p);
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
+    gProp->propSetInt(p, kOfxParamPropMin, 0, lo);
+    gProp->propSetInt(p, kOfxParamPropMax, 0, hi);
+}
+
+// OFX hands us the host's native depth. We declared Float, Short and Byte, so
+// all three have to be read correctly: a float-only reader turns 8-bit footage
+// into noise, which is almost every clip on a real timeline.
+static int depthOf(OfxPropertySetHandle image) {
+    char *d = nullptr;
+    if (gProp->propGetString(image, kOfxImageEffectPropPixelDepth, 0, &d) != kOfxStatOK || !d)
+        return 0;
+    if (std::strcmp(d, kOfxBitDepthByte) == 0) return filmlab::kDepthByte;
+    if (std::strcmp(d, kOfxBitDepthShort) == 0) return filmlab::kDepthShort;
+    if (std::strcmp(d, kOfxBitDepthFloat) == 0) return filmlab::kDepthFloat;
+    return 0;
+}
+
+static inline float readChan(const char *row, int i, int depth) {
+    return filmlab::unpackChan(row, i, depth);
+}
+
+static inline void writeChan(char *row, int i, int depth, float v) {
+    filmlab::packChan(row, i, depth, v);
+}
+
+static int channelsOf(OfxPropertySetHandle image) {
+    char *comp = nullptr;
+    if (gProp->propGetString(image, kOfxImageEffectPropComponents, 0, &comp) != kOfxStatOK || !comp)
+        return 4;
+    if (std::strcmp(comp, kOfxImageComponentRGB) == 0) return 3;
+    if (std::strcmp(comp, kOfxImageComponentAlpha) == 0) return 1;
+    return 4;
+}
+
+// ---------------------------------------------------------------- hints
+
+struct Hint {
+    const char *name;
+    const char *text;
+};
+
+// Tooltips. A colourist should not have to guess what "print aim trim" moves.
+static const Hint kHints[] = {
+    {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined FilmLab node."},
+    {P_OUTPUT, "Use legacy input-linked output or explicitly select linear Rec.709 or sRGB."},
+    {P_STOCK, "The camera negative on the print stock it was printed to."},
+    {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
+    {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
+    {P_COMP, "After development, one stop doubles projected light without changing negative density."},
+    {P_PRINT_SAT, "Adjust projected colour around luminance. Zero gives a monochrome print."},
+    {P_EXPOSURE, "Scene exposure in stops, the box-speed dial."},
+    {P_PUSH, "Development time. +1 pushes a stop: steeper, denser, grainier."},
+    {P_DEVFOG, "Base density from over-active developer or heat. Lifts the blacks."},
+    {P_CONTRAST, "Print contrast. The engine re-solves mid-grey so it does not drift."},
+    {P_PRPOWER, "The whole print light. More power activates the print stock harder, so the image prints denser and darker; less gives a thinner, more faded print. The per-channel lights trim it."},
+    {P_PR_R, "Printer light, red. Exposes the print up or down in that channel."},
+    {P_PR_G, "Printer light, green."},
+    {P_PR_B, "Printer light, blue."},
+    {P_BLEACH, "Bleach bypass: retained silver replaces dye, so the image goes neutral and firm."},
+    {P_SILVERTONE, "Warm or cool the retained silver. Only does anything with bleach above zero."},
+    {P_PDTRIM, "Move the print aim off the stock's rated density, exposing the whole frame."},
+    {P_HAL_ON, "Highlight bleed through the base."},
+    {P_HAL_AMT, "How much of the bloom is added back."},
+    {P_HAL_RAD, "Spread in pixels. Real film bleeds a few tens of microns."},
+    {P_HAL_THR, "Scene-linear level where bleed starts. Raise it to keep speculars clean."},
+    {P_HAL_WR, "Red penetrates the base deepest, so its bleed carries furthest."},
+    {P_HAL_WG, "Green bleed weight."},
+    {P_HAL_WB, "Blue bleed weight."},
+    {P_GR_ON, "Density-dependent grain."},
+    {P_GR_AMT, "Grain strength at mid density."},
+    {P_GR_SIZE, "Grain clump size."},
+    {P_GR_DENS, "How much grain follows density. 0 is even, 1 peaks in the mid-tones like film."},
+    {P_SEED, "Changes the grain field without changing its statistics."},
+    {P_LINEAR, "Match the source encoding and gamut. The first four choices use Rec.709 primaries. The named camera spaces convert to the FilmLab working primaries."},
+    {P_LS_R, "Trim the red layer's speed against the stock's measured value."},
+    {P_LS_G, "Trim the green layer's speed."},
+    {P_LS_B, "Trim the blue layer's speed."},
+    {P_LG_R, "Scale the red layer's contrast. Mid-grey stays put."},
+    {P_LG_G, "Scale the green layer's contrast."},
+    {P_LG_B, "Scale the blue layer's contrast."},
+    {P_LD_R, "Scale the red layer's maximum density."},
+    {P_LD_G, "Scale the green layer's maximum density."},
+    {P_LD_B, "Scale the blue layer's maximum density."},
+    {P_PP_R, "Printer points, red. 25 is neutral and one point is 1/12 stop; lower prints brighter."},
+    {P_PP_G, "Printer points, green."},
+    {P_PP_B, "Printer points, blue."},
+    {P_LAMP_CEIL, "How far one printer valve can open before the light rolls back toward white. One white lamp split three ways: a valve pinned at the ceiling spills into the other two, so a hard trim goes pale instead of clipping to a colour. 50 is full open, 25 pins the valve at neutral."},
+    {P_CEIL_SOFT, "How gently the light rolls into the lamp ceiling. 0 is a hard clip; higher rolls earlier and softer."},
+    {P_CAL_R, "Calibration offset for red. Sits outside your grading lights, so balancing a stock costs nothing."},
+    {P_CAL_G, "Calibration offset for green."},
+    {P_CAL_B, "Calibration offset for blue."},
+    {P_SCREEN, "Print base density. Raises the black point: higher is milkier, lower is deeper."},
+    {P_IN_RANGE, "The scene's dynamic range in stops, before the stock sees it."},
+    {P_TG_RANGE, "The stock's usable window in stops. Compress a 16-stop capture into 6."},
+    {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
+    {P_MTF_A, "Film's adjacency overshoot: edges gain bite without a digital halo."},
+    {P_MTF_S, "Resolving-power roll-off. This is what makes a smaller gauge look softer."},
+    {P_MTF_R, "Radius of the MTF kernel in pixels."},
+    {P_MTF_PRESSURE, "Master strength for the whole MTF module, both stages. 1 is as drawn, 0 is off, above 1 is strong; it scales acutance and roll-off without moving the per-channel shape."},
+    {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
+    {P_NEG_TOE, "Stock Lab: how softly the negative's toe rolls off, against the datasheet fit. 1 is the stock as measured; higher is a longer, softer toe."},
+    {P_NEG_SHOULDER, "Stock Lab: how softly the negative's shoulder rolls. 1 is as measured; higher holds highlights longer before the ceiling."},
+    {P_NEG_BASE, "Stock Lab: where the negative's base density sits, in density. Raises or lowers the floor the whole image is printed from."},
+    {P_PRT_TOE, "Stock Lab: the print's toe softness against the datasheet fit."},
+    {P_PRT_SHOULDER, "Stock Lab: the print's shoulder softness. A print usually shoulders harder than a negative; this is where you change that."},
+    {P_PRT_BASE, "Stock Lab: the print's base density, the floor of the printed image."},
+    {P_DIFF_AMT, "Optical diffusion: a wide, neutral blur mixed back over the frame, the way a mist filter or a soft lens does. It lifts the blacks and softens local contrast without touching colour. Different from halation, which is light scattered in the film base."},
+    {P_DIFF_RAD, "Diffusion spread in pixels. Wide by nature: 20 to 120 is the useful range; a tight radius is just softening."},
+    {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
+    {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
+    {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
+    {P_MODE, "Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
+    {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
+    {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
+    {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
+    {P_HIGHSOFT, "Rolls saturated highlights toward white instead of clipping, so hue holds as it nears the top. 0 clips hard."},
+    {P_FILTER, "A filter in front of the film, before exposure. This is how a tungsten stock is shot in daylight."},
+    {P_PROJ_POWER, "Lamp intensity through the print. Below 1 dims the projection evenly."},
+    {P_PROJ_R, "Per-channel lamp tint, the projector's own colour balance."},
+    {P_PROJ_G, "Per-channel lamp tint, green."},
+    {P_PROJ_B, "Per-channel lamp tint, blue."},
+    {P_BLACK, "Lift or crush the floor. Positive fades the blacks, negative deepens them."},
+    {P_BLUYEL, "One axis, blue against yellow. Positive cools, negative warms."},
+    {P_DEVCOMP, "Shared-developer coupling between the three layers. Higher makes the dyes talk more, which is what rich shadow colour comes from."},
+    {P_GAUGE, "Gauge sets grain size and strength together, because they move as a set in real stock. 65mm is fine and quiet, 16mm is coarse."},
+    {P_MIDEXP, "Lifts the middle of the density range without moving the toe or shoulder the stock measured."},
+    {P_CHREXP, "Colour boost in opponent space, limited per pixel to the headroom it actually has, so hue holds."},
+    {P_BBR, "How much silver the red layer retains under bleach bypass. Unequal weights tint the crossover."},
+    {P_BBG, "Retained-silver weight, green layer."},
+    {P_BBB, "Retained-silver weight, blue layer."},
+    {P_GANG, "Link the three printer points so a neutral trim moves them together. Turn off to trim one channel."},
+    {P_TEX_SYNC, "Keep the negative's and the print's textures moving together. On: one texture set, in the negative, which is how film is usually judged. Off: the print carries its own grain and halation too, so the texture doubles as it does on a real print."},
+    {P_PRH_ON, "The print's own bleeds, on the light that reaches the paper."},
+    {P_PRH_AMT, "Print halation strength. Real print stock bleeds far less than a camera negative."},
+    {P_PRH_RAD, "Print bleed spread in pixels."},
+    {P_PRH_THR, "Print transmittance where the print's bleed starts."},
+    {P_PRH_WR, "Print bleed weight, red."},
+    {P_PRH_WG, "Print bleed weight, green."},
+    {P_PRH_WB, "Print bleed weight, blue."},
+    {P_PRT_BLEACH, "Bleach bypass on the print: retained silver replaces dye, so the print greys and firms. The negative has its own, on the Film Development page."},
+    {P_TEX_FORMAT, "Gauge for the whole texture module: 65 / 35 / 16mm seeds grain, halation and MTF together, because a smaller gauge is grainier, softer and blooms more. Per-subsystem gauges still override it."},
+    {P_PRG_ON, "Grain in the print, laid on after the print curve."},
+    {P_PRG_AMT, "Print grain strength at mid density."},
+    {P_PRG_SIZE, "Print grain clump size."},
+    {P_PRG_DENS, "How much the print's grain follows print density."},
+    {P_PRG_COL, "0 is shared monochrome print grain, 1 is independent per channel."},
+    {P_PRG_SEED, "The print's own seed, so its grain is not the negative's pattern repeated."},
+    {P_PRG_GAUGE, "Print gauge sets its grain size and strength together, the way the negative's does. 65mm is fine and quiet, 16mm is coarse."},
+    {P_WRAP_ON, "A second, wider glow that reads as light wrapping an edge rather than bleeding through the base."},
+    {P_WRAP_AMT, "How much of the wrap is added back. It is deliberately separate from halation: different cause, different radius."},
+    {P_WRAP_RAD, "Wrap spread in pixels. Much wider than halation, because it travels further."},
+    {P_WRAP_R, "The wrap's tint, red channel. A warm wrap is what a lens and gate usually give."},
+    {P_WRAP_G, "Wrap tint, green."},
+    {P_WRAP_B, "Wrap tint, blue."},
+    {P_HAL_GAUGE, "Halation gauge scales radius and strength together, the same way the grain gauge does."},
+    {P_PMTF_A, "The print's adjacency overshoot. A print is a second emulsion, so it sharpens once more."},
+    {P_PMTF_S, "The print's resolving-power roll-off: a contact print loses the finest detail twice."},
+    {P_PMTF_R, "Radius of the print MTF kernel in pixels."},
+};
+
+static void applyHints(OfxParamSetHandle set) {
+    for (const Hint &h : kHints) {
+        OfxParamHandle p = getParam(set, h.name);
+        if (!p) continue;
+        OfxPropertySetHandle props = nullptr;
+        if (gParam->paramGetPropertySet(p, &props) == kOfxStatOK && props)
+            gProp->propSetString(props, kOfxParamPropHint, 0, h.text);
+    }
+}
+
+// ---------------------------------------------------------------- describe
+
+// The label carries the version, so the panel itself says which build the host
+// loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
+static const char *kVersion = "1.0.1";
+
+static const char *depthLabel(FilmStage stage) {
+    static const std::string negative = std::string("FilmLab Negative ") + kVersion;
+    static const std::string print = std::string("FilmLab Print ") + kVersion;
+    if (stage == FilmStage::Negative) return negative.c_str();
+    if (stage == FilmStage::Print) return print.c_str();
+    static const std::string light = std::string("FilmLab Light ") + kVersion;
+    static const std::string studio = std::string("FilmLab Studio ") + kVersion;
+    static const std::string lab = std::string("FilmLab Lab ") + kVersion;
+    return (gDepth == 0 ? light : (gDepth == 2 ? lab : studio)).c_str();
+}
+
+static OfxStatus describe(OfxImageEffectHandle instance, FilmStage stage) {
+    OfxPropertySetHandle props = nullptr;
+    gEffect->getPropertySet(instance, &props);
+    gProp->propSetString(props, kOfxPropLabel, 0, depthLabel(stage));
+    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
+    gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
+    gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
+    gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
+    if (stage == FilmStage::Combined) {
+        gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 1, kOfxBitDepthShort);
+        gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 2, kOfxBitDepthByte);
+    }
+    gProp->propSetInt(props, kOfxImageEffectPropSupportsTiles, 0, 0);
+    gProp->propSetInt(props, kOfxImageEffectPropTemporalClipAccess, 0, 0);
+    gProp->propSetInt(props, kOfxImageEffectPluginPropHostFrameThreading, 0, 0);
+    gProp->propSetString(props, kOfxImageEffectPropPreMultiplication, 0,
+                         kOfxImageUnPreMultiplied);
+    return kOfxStatOK;
+}
+
+struct StagePage {
+        const char *name;
+        const char *label;
+        std::vector<const char *> controls;
+};
+
+static const std::vector<StagePage> &stagePages(FilmStage stage) {
+    static const std::vector<StagePage> negativePages = {
+        {"negativeInput", "Input", {P_PRESET, P_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
+                                    P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
+        {"negativeDevelopment", "Negative Development",
+         {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP, P_MIDEXP, P_BLEACH, P_SILVERTONE,
+          P_BBR, P_BBG, P_BBB, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
+          P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
+        {"negativeTextures", "Negative Textures",
+         {P_TEX_FORMAT, P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR, P_ANTIHAL,
+          P_HAL_WR, P_HAL_WG, P_HAL_WB, P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G,
+          P_WRAP_B, P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE, P_GR_DENS, P_GRAINCOL, P_SEED,
+          P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
+    };
+    static const std::vector<StagePage> printPages = {
+        {"printStock", "Print and Printer Lights",
+         {P_PRESET, P_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
+          P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
+          P_PRT_SHOULDER, P_PRT_BASE, P_PRT_BLEACH, P_SCREEN}},
+        {"printTextures", "Print Textures",
+         {P_TEX_SYNC, P_TEX_FORMAT, P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR, P_ANTIHAL, P_PRH_WR, P_PRH_WG,
+          P_PRH_WB, P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_DENS, P_PRG_COL,
+          P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
+        {"printOutput", "Projection and Output",
+         {P_PRINT_LINEAR, P_COMP, P_PRINT_SAT, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_CHREXP, P_BLACK,
+          P_BLUYEL, P_HIGHSOFT, P_DIFF_AMT, P_DIFF_RAD}},
+        {"printNegativeCalibration", "Negative Calibration",
+         {P_CONTRAST, P_PUSH, P_DEVFOG, P_DEVCOMP, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G,
+          P_LG_B, P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
+    };
+    return stage == FilmStage::Negative ? negativePages : printPages;
+}
+
+static const char *stageParent(FilmStage stage, const char *name) {
+    if (stage == FilmStage::Combined) return nullptr;
+    for (const StagePage &page : stagePages(stage))
+        if (std::find(page.controls.begin(), page.controls.end(), name) != page.controls.end())
+            return page.name;
+    return nullptr;
+}
+
+static void describeStagePages(OfxParamSetHandle set, FilmStage stage) {
+    if (stage == FilmStage::Print)
+        defineBool(set, P_PRINT_LINEAR, "Linear Rec.709 output", 0);
+
+}
+
+static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stage) {
+    struct DescribeScope {
+        FilmStage previous;
+        ~DescribeScope() { describeStage = previous; }
+    } scope{describeStage};
+    describeStage = stage;
+    OfxPropertySetHandle c = nullptr;
+    gEffect->clipDefine(instance, kOfxImageEffectSimpleSourceClipName, &c);
+    gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
+    gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
+    gEffect->clipDefine(instance, kOfxImageEffectOutputClipName, &c);
+    gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
+    gProp->propSetString(c, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
+
+    OfxParamSetHandle set = nullptr;
+    gEffect->getParamSet(instance, &set);
+    if (stage != FilmStage::Combined) {
+        for (const StagePage &page : stagePages(stage)) {
+            OfxPropertySetHandle props = nullptr;
+            if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props)
+                gProp->propSetString(props, kOfxPropLabel, 0, page.label);
+        }
+    }
+
+    std::vector<const char *> presets, stocks;
+    std::vector<std::string> adjustedLabels;
+    adjustedLabels.reserve(kPresetCount);
+    presets.push_back("Custom");
+    for (int i = 1; i < kPresetCount; ++i) {
+        if (stage != FilmStage::Combined && kPresets[i].amount < 1.0f) {
+            adjustedLabels.emplace_back(std::string(kPresets[i].name) + " (full strength in split)");
+            presets.push_back(adjustedLabels.back().c_str());
+        } else {
+            presets.push_back(kPresets[i].name);
+        }
+    }
+    for (int i = 0; i < kStockCount; ++i) stocks.push_back(kStocks[i].label);
+    if (stage == FilmStage::Combined)
+        defineChoice(set, P_OUTPUT, "Output encoding", 3,
+                     (const char *[]){"Legacy (follows input)", "Linear Rec.709", "sRGB"});
+    defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
+    defineChoice(set, P_STOCK, "Negative / print", (int)stocks.size(), stocks.data());
+    {
+        int defaultStock = 0;
+        for (int i = 0; i < kStockCount; ++i)
+            if (std::strcmp(kStocks[i].label, "Kodak Vision3 500T / Kodak 2383") == 0) defaultStock = i;
+        OfxParamHandle sp = getParam(set, P_STOCK);
+        if (sp) {
+            OfxPropertySetHandle spp = nullptr;
+            if (gParam->paramGetPropertySet(sp, &spp) == kOfxStatOK && spp)
+                gProp->propSetInt(spp, kOfxParamPropDefault, 0, defaultStock);
+        }
+    }
+    defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
+
+    defineDouble(set, P_COMP, "Exposure compensation (stops)", 0.0, -4.0, 4.0, 0.01);
+    defineDouble(set, P_PRINT_SAT, "Print saturation", 1.0, 0.0, 2.0, 0.01);
+
+    // --- Light stops here
+    if (gDepth == 0) {
+        defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
+        defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+        defineDouble(set, P_PUSH, "Development push / pull", 0.0, -3.0, 3.0, 0.1);
+        defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
+        defineDouble(set, P_PP_R, "Red printer points", 25.0, 0.0, 50.0, 1.0);
+        defineDouble(set, P_PP_G, "Green printer points", 25.0, 0.0, 50.0, 1.0);
+        defineDouble(set, P_PP_B, "Blue printer points", 25.0, 0.0, 50.0, 1.0);
+        defineBool(set, P_GANG, "Gang printer points", 0);
+        defineBool(set, P_HAL_ON, "Enable halation", 1);
+        defineChoice(set, P_HAL_GAUGE, "Halation film gauge", 4,
+                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+        defineDouble(set, P_HAL_AMT, "Halation strength", 0.3, 0.0, 1.5, 0.01);
+        defineDouble(set, P_HAL_RAD, "Halation radius (px)", 9.0, 0.0, 60.0, 0.5);
+        defineBool(set, P_WRAP_ON, "Enable light wrap", 0);
+        defineDouble(set, P_WRAP_AMT, "Light wrap strength", 0.25, 0.0, 1.5, 0.01);
+        defineDouble(set, P_WRAP_RAD, "Light wrap radius (px)", 28.0, 0.0, 120.0, 1.0);
+        defineDouble(set, P_WRAP_R, "Light wrap tint R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
+        defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
+        defineBool(set, P_GR_ON, "Enable grain", 1);
+        defineChoice(set, P_GAUGE, "Grain gauge", 4,
+                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+        defineDouble(set, P_GR_AMT, "Grain strength", 0.2, 0.0, 1.0, 0.01);
+        defineDouble(set, P_GR_SIZE, "Grain size", 0.8, 0.0, 8.0, 0.1);
+        defineDouble(set, P_DIFF_AMT, "Diffusion", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
+        addPage(set, "pageFilm", "Film",
+                {P_PRESET, P_STOCK, P_AMOUNT});
+        addPage(set, "pageDevelopment", "Development",
+                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION});
+        addPage(set, "pageLights", "Printer Points",
+                {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER});
+        addPage(set, "pageHalation", "Halation",
+                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
+                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
+        addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
+        addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
+        addPage(set, "pageOutput", "Output", {P_OUTPUT});
+        applyHints(set);
+        return kOfxStatOK;
+    }
+
+    // --- Studio and Lab
+    defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
+    defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
+    defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+    defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_PR_R, "Printer R", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
+    defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_CHREXP, "Chroma expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
+    // --- Textures, block 1: the negative. The older labels are prefixed "Neg"
+    // so the two blocks read as stages in a flat page.
+    defineBool(set, P_TEX_SYNC,
+               stage == FilmStage::Print ? "Use negative texture only" : "Sync neg / print", 1);
+    defineBool(set, P_HAL_ON, "Neg halation on", 1);
+    defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
+    defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_HAL_THR, "Neg threshold", 0.55, 0.0, 2.0, 0.01);
+    defineBool(set, P_WRAP_ON, "Light wrap on", 0);
+    defineDouble(set, P_WRAP_AMT, "Light wrap amount", 0.25, 0.0, 1.5, 0.01);
+    defineDouble(set, P_WRAP_RAD, "Light wrap radius (px)", 28.0, 0.0, 120.0, 1.0);
+    defineDouble(set, P_WRAP_R, "Light wrap tint R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
+    defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
+    defineBool(set, P_GR_ON, "Neg grain on", 1);
+    defineChoice(set, P_GAUGE, "Neg grain gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineBool(set, P_GANG, "Gang printer points", 0);
+    defineDouble(set, P_GR_AMT, "Neg grain amount", 0.2, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
+    defineInt(set, P_SEED, "Neg seed", 0, 0, 999);
+
+    defineChoice(set, P_TEX_FORMAT, "Texture format", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineDouble(set, P_PRT_BLEACH, "Print bleach bypass", 0.0, 0.0, 1.0, 0.01);
+
+    // --- Textures, block 2: the print. Same five shapes as the negative's,
+    // which is what makes Sync a straight copy.
+    defineBool(set, P_PRH_ON, "Print halation on", 1);
+    defineDouble(set, P_PRH_AMT, "Print halation amount", 0.3, 0.0, 1.5, 0.01);
+    defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
+    defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);
+    defineBool(set, P_PRG_ON, "Print grain on", 1);
+    defineChoice(set, P_PRG_GAUGE, "Print grain gauge", 4,
+                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineDouble(set, P_PRG_AMT, "Print grain amount", 0.2, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PRG_SIZE, "Print grain size", 0.8, 0.0, 8.0, 0.1);
+    defineDouble(set, P_PRG_COL, "Print grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineInt(set, P_PRG_SEED, "Print seed", 1, 0, 999);
+    defineDouble(set, P_PMTF_A, "Print MTF acutance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PMTF_S, "Print MTF softness", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+    defineChoice(set, P_LINEAR, "Input colour space", 9,
+                 (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
+                                  "DaVinci Intermediate", "ACEScct / AP1",
+                                  "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
+                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB"});
+
+    // PhotoChemist's Input Condition: squeeze the scene into the stock's window
+    defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
+    defineDouble(set, P_TG_RANGE, "Stock range (stops)", 0.0, 0.0, 14.0, 0.5);
+    defineDouble(set, P_PIVOT, "Rescale pivot", 0.18, 0.01, 1.0, 0.01);
+
+    // lab printer points, the convention every colourist already has in their hands
+    defineDouble(set, P_PP_R, "Printer points R", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_PP_G, "Printer points G", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_PP_B, "Printer points B", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_R, "Calibration R", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_G, "Calibration G", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_CAL_B, "Calibration B", 25.0, 0.0, 50.0, 1.0);
+    defineDouble(set, P_LAMP_CEIL, "Lamp ceiling", 50.0, 20.0, 80.0, 1.0);
+    defineDouble(set, P_CEIL_SOFT, "Ceiling softness", 0.5, 0.0, 0.9, 0.01);
+    defineDouble(set, P_SCREEN, "Screen base density", 0.0, 0.0, 0.3, 0.005);
+
+    // film MTF
+    defineDouble(set, P_MTF_A, "Neg MTF acutance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_S, "Neg MTF softness", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MTF_R, "Neg MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
+    defineDouble(set, P_MTF_PRESSURE, "MTF pressure", 1.0, 0.0, 3.0, 0.01);
+    defineDouble(set, P_SAT_AWARE, "Saturation awareness", 1.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_NEG_TOE, "Neg toe softness", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_NEG_SHOULDER, "Neg shoulder softness", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_NEG_BASE, "Neg base density", 0.0, -0.1, 0.2, 0.005);
+    defineDouble(set, P_PRT_TOE, "Print toe softness", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_PRT_SHOULDER, "Print shoulder softness", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_PRT_BASE, "Print base density", 0.0, -0.1, 0.2, 0.005);
+    defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
+    defineDouble(set, P_DIG_CONTRAST, "Digital contrast", 1.0, 0.2, 3.0, 0.01);
+    defineDouble(set, P_DIG_PIVOT, "Digital pivot", 0.18, 0.01, 1.0, 0.01);
+    defineChoice(set, P_MODE, "Processing mode", 4,
+                 (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
+                                  "Digital Look"});
+    defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
+    defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
+
+    // a filter in front of the film: the thing you actually screw onto the lens
+    defineChoice(set, P_FILTER, "Camera filter", 7,
+                 (const char *[]){"None", "85", "85B", "80A", "81EF", "CTO 1/4", "CTB 1/4"});
+    defineDouble(set, P_PROJ_POWER, "Projector power", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_R, "Projector R", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_G, "Projector G", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_PROJ_B, "Projector B", 1.0, 0.0, 2.0, 0.01);
+    defineDouble(set, P_BLACK, "Black point", 0.0, -0.2, 0.2, 0.002);
+    defineDouble(set, P_BLUYEL, "Blue vs yellow", 0.0, -1.0, 1.0, 0.01);
+    defineDouble(set, P_DEVCOMP, "Developer competition", 0.0, 0.0, 2.0, 0.01);
+
+    std::vector<const char *> dev = {P_BBR, P_BBG, P_BBB};
+    // The main page already holds contrast and printer points.
+    std::vector<const char *> printPage = {P_PR_R, P_PR_G, P_PR_B};
+    std::vector<const char *> texPage = {
+        P_TEX_FORMAT, P_TEX_SYNC,
+        // block 1: the negative
+        P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+        P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B,
+        P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
+        P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE, P_ANTIHAL,
+        // block 2: the print
+        P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
+        P_PRT_BLEACH,
+        P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_COL, P_PRG_SEED,
+        P_PMTF_A, P_PMTF_S, P_PMTF_R,
+    };
+
+    if (gDepth == 2) {
+        // the process itself
+        defineDouble(set, P_DEVFOG, "Developer fog", 0.0, -0.2, 0.5, 0.005);
+        defineDouble(set, P_PDTRIM, "Print aim trim", 0.0, -0.4, 0.4, 0.005);
+        defineDouble(set, P_SILVERTONE, "Silver tone", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_LS_R, "Layer speed R", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_LS_G, "Layer speed G", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_LS_B, "Layer speed B", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_LG_R, "Layer gamma R", 1.0, 0.5, 1.6, 0.01);
+        defineDouble(set, P_LG_G, "Layer gamma G", 1.0, 0.5, 1.6, 0.01);
+        defineDouble(set, P_LG_B, "Layer gamma B", 1.0, 0.5, 1.6, 0.01);
+        defineDouble(set, P_LD_R, "Layer dmax R", 1.0, 0.6, 1.2, 0.01);
+        defineDouble(set, P_LD_G, "Layer dmax G", 1.0, 0.6, 1.2, 0.01);
+        defineDouble(set, P_LD_B, "Layer dmax B", 1.0, 0.6, 1.2, 0.01);
+        defineDouble(set, P_HAL_WR, "Neg bleed weight R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_HAL_WG, "Neg bleed weight G", 0.55, 0.0, 2.0, 0.01);
+        defineDouble(set, P_HAL_WB, "Neg bleed weight B", 0.25, 0.0, 2.0, 0.01);
+        defineDouble(set, P_GR_DENS, "Neg grain density response", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WR, "Print bleed weight R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WG, "Print bleed weight G", 0.55, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRH_WB, "Print bleed weight B", 0.25, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRG_DENS, "Print grain density response", 1.0, 0.0, 2.0, 0.01);
+
+        dev.insert(dev.end(), {P_DEVFOG, P_LS_R, P_LS_G, P_LS_B});
+        dev.insert(dev.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
+        printPage.insert(printPage.end(), {P_PDTRIM, P_SILVERTONE});
+        texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS,
+                                       P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_DENS});
+    }
+
+    // Pages follow the grading order. Keep the primary controls together.
+    std::vector<const char *> quick = {
+        P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
+        P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
+        P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
+        P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
+        P_SCREEN, P_HIGHSOFT, P_MIDEXP, P_CHREXP,
+        P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
+    };
+    std::vector<const char *> io = {
+        P_MODE, P_FILTER, P_TESTPAT, P_LINEAR, P_OUTPUT,
+    };
+    // Input Condition is its own group, as it is in PhotoChemist: the rescale
+    // is a scene-wide decision, not an I/O setting
+    std::vector<const char *> condition = {P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE};
+    if (stage != FilmStage::Combined) {
+        describeStagePages(set, stage);
+        applyHints(set);
+        return kOfxStatOK;
+    }
+
+    addPage(set, "pageQuick", "1 · Film and Development", quick);
+    addPage(set, "pageCondition", "2 · Input Condition", condition);
+    addPage(set, "pageDevelop", "3 · Film Development", dev);
+    addPage(set, "pagePrint", "4 · Print", printPage);
+    addPage(set, "pageTextures", "5 · Textures", texPage);
+    addPage(set, "pageDiffusion", "6 · Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
+    addPage(set, "pageStockLab", "7 · Stock Lab",
+            {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE,
+             P_PRT_TOE, P_PRT_SHOULDER, P_PRT_BASE});
+    addPage(set, "pageDigital", "8 · Digital Look", {P_DIG_CONTRAST, P_DIG_PIVOT});
+    addPage(set, "pageIO", "9 · Input / Output", io);
+
+    applyHints(set);
+    return kOfxStatOK;
+}
+
+// ---------------------------------------------------------------- texture sync
+
+// The negative's block and the print's block carry the same shapes, in the same
+// order, which is what makes Sync a straight copy: the same mechanism the gauge
+// and the printer ganging already use. The renderer reads both blocks; Sync on
+// also tells it to run one texture set, in the negative.
+struct TexturePair {
+    const char *neg;
+    const char *prt;
+};
+
+static const TexturePair kTexturePairs[] = {
+    {P_HAL_ON, P_PRH_ON},
+    {P_HAL_AMT, P_PRH_AMT},
+    {P_HAL_RAD, P_PRH_RAD},
+    {P_HAL_THR, P_PRH_THR},
+    {P_HAL_WR, P_PRH_WR},
+    {P_HAL_WG, P_PRH_WG},
+    {P_HAL_WB, P_PRH_WB},
+    {P_GR_ON, P_PRG_ON},
+    {P_GR_AMT, P_PRG_AMT},
+    {P_GR_SIZE, P_PRG_SIZE},
+    {P_GR_DENS, P_PRG_DENS},
+    {P_GRAINCOL, P_PRG_COL},
+    {P_SEED, P_PRG_SEED},
+    {P_GAUGE, P_PRG_GAUGE},
+    {P_MTF_A, P_PMTF_A},
+    {P_MTF_S, P_PMTF_S},
+    {P_MTF_R, P_PMTF_R},
+};
+
+static void mirrorTextures(OfxParamSetHandle set) {
+    for (const TexturePair &t : kTexturePairs) {
+        OfxParamHandle src = getParam(set, t.neg);
+        if (!src) continue;
+        if (isDiscreteParam(src)) {
+            int v = 0;
+            if (gParam->paramGetValue(src, &v) == kOfxStatOK) setIfExists(set, t.prt, v);
+        } else {
+            double v = 0.0;
+            if (gParam->paramGetValue(src, &v) == kOfxStatOK) setIfExists(set, t.prt, v);
+        }
+    }
+}
+
+static bool isNegTextureControl(const char *name) {
+    for (const TexturePair &t : kTexturePairs)
+        if (std::strcmp(name, t.neg) == 0) return true;
+    return false;
+}
+
+// ---------------------------------------------------------------- presets
+
+static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
+    if (index <= 0 || index >= kPresetCount) return;
+    const FilmPreset &pr = kPresets[index];
+    if (pr.stockIndex >= 0) setIfExists(set, P_STOCK, pr.stockIndex);
+    setIfExists(set, P_EXPOSURE, pr.exposure);
+    setIfExists(set, P_PUSH, pr.push);
+    setIfExists(set, P_CONTRAST, pr.contrast);
+    setIfExists(set, P_PR_R, pr.printerR);
+    setIfExists(set, P_PR_G, pr.printerG);
+    setIfExists(set, P_PR_B, pr.printerB);
+    setIfExists(set, P_HAL_ON, pr.halationOn);
+    setIfExists(set, P_HAL_AMT, pr.halationAmount);
+    setIfExists(set, P_HAL_RAD, pr.halationRadius);
+    setIfExists(set, P_HAL_THR, pr.halationThreshold);
+    setIfExists(set, P_GR_ON, pr.grainOn);
+    setIfExists(set, P_GR_AMT, pr.grainAmount);
+    setIfExists(set, P_GR_SIZE, pr.grainSize);
+    setIfExists(set, P_SEED, pr.seed);
+    setIfExists(set, P_TEX_SYNC, pr.textureSync);
+    setIfExists(set, P_PRH_ON, pr.prtHalationOn);
+    setIfExists(set, P_PRH_AMT, pr.prtHalationAmount);
+    setIfExists(set, P_PRH_RAD, pr.prtHalationRadius);
+    setIfExists(set, P_PRH_THR, pr.prtHalationThreshold);
+    setIfExists(set, P_PRG_ON, pr.prtGrainOn);
+    setIfExists(set, P_PRG_AMT, pr.prtGrainAmount);
+    setIfExists(set, P_PRG_SIZE, pr.prtGrainSize);
+    setIfExists(set, P_PRG_SEED, pr.prtSeed);
+    setIfExists(set, P_BLEACH, pr.bleach);
+    setIfExists(set, P_SATURATION, pr.saturation);
+    setIfExists(set, P_AMOUNT, pr.amount);
+    setIfExists(set, P_LINEAR, pr.linearInput);
+    // a preset describes one texture, and the two blocks are ganged by default
+    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
+}
+
+// ---------------------------------------------------------------- render
+
+static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage) {
+    double time = 0.0;
+    gProp->propGetDouble(inArgs, kOfxPropTime, 0, &time);
+
+    OfxRectI rw;
+    gProp->propGetIntN(inArgs, kOfxImageEffectPropRenderWindow, 4, &rw.x1);
+
+    OfxParamSetHandle set = nullptr;
+    gEffect->getParamSet(instance, &set);
+
+    struct RestoreParams {
+        RenderParams previous;
+        ~RestoreParams() { activeRender = previous; }
+    } restore{activeRender};
+    activeRender = {set, stage, time};
+
+    int choice = intOf(set, P_STOCK, 0);
+    if (choice < 0 || choice >= kStockCount) choice = 0;
+    const FilmStock &stock = kStocks[choice];
+
+    const int halationOn = intOf(set, P_HAL_ON, 1);
+    const int grainOn = intOf(set, P_GR_ON, 1);
+    const int transfer = intOf(set, P_LINEAR, 0);
+    const bool readsDensity = stage == FilmStage::Print;
+    const int outputEncoding = intOf(set, P_OUTPUT, 0);
+    const bool linearOutput = readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
+        : outputEncoding == 1 || (outputEncoding == 0 && transfer == filmlab::kTransferLinear);
+    const int testPattern = intOf(set, P_TESTPAT, 0);
+
+    filmlab::Params p{};
+    p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
+    p.contrast = valueOf(set, P_CONTRAST, 1.0f);
+    p.push = valueOf(set, P_PUSH, 0.0f);
+    p.devFog = valueOf(set, P_DEVFOG, 0.0f);
+    p.printDensityTrim = valueOf(set, P_PDTRIM, 0.0f);
+    p.bleach = valueOf(set, P_BLEACH, 0.0f);
+    p.silverTone = valueOf(set, P_SILVERTONE, 0.0f);
+    p.amount = valueOf(set, P_AMOUNT, 1.0f);
+    p.printerPower = valueOf(set, P_PRPOWER, 0.0f);
+    p.printer[0] = valueOf(set, P_PR_R, 0.0f);
+    p.printer[1] = valueOf(set, P_PR_G, 0.0f);
+    p.printer[2] = valueOf(set, P_PR_B, 0.0f);
+    p.saturation = valueOf(set, P_SATURATION, 1.0f);
+    p.grain = grainOn ? valueOf(set, P_GR_AMT, 0.2f) : 0.0f;
+    p.grainSize = valueOf(set, P_GR_SIZE, 0.8f);
+    p.grainDensity = valueOf(set, P_GR_DENS, 1.0f);
+    p.seed = intOf(set, P_SEED, 0);
+    p.wb[0] = p.wb[1] = p.wb[2] = 1.0f;
+    p.printBalance[0] = p.printBalance[1] = p.printBalance[2] = 0.0f;
+
+    p.layerSpeed[0] = valueOf(set, P_LS_R, 0.0f);
+    p.layerSpeed[1] = valueOf(set, P_LS_G, 0.0f);
+    p.layerSpeed[2] = valueOf(set, P_LS_B, 0.0f);
+    p.layerGamma[0] = valueOf(set, P_LG_R, 1.0f);
+    p.layerGamma[1] = valueOf(set, P_LG_G, 1.0f);
+    p.layerGamma[2] = valueOf(set, P_LG_B, 1.0f);
+    p.layerDmax[0] = valueOf(set, P_LD_R, 1.0f);
+    p.layerDmax[1] = valueOf(set, P_LD_G, 1.0f);
+    p.layerDmax[2] = valueOf(set, P_LD_B, 1.0f);
+    p.halationWeights[0] = valueOf(set, P_HAL_WR, 1.0f);
+    p.halationWeights[1] = valueOf(set, P_HAL_WG, 0.55f);
+    p.halationWeights[2] = valueOf(set, P_HAL_WB, 0.25f);
+    p.printerPoints[0] = valueOf(set, P_PP_R, 25.0f);
+    p.printerPoints[1] = valueOf(set, P_PP_G, 25.0f);
+    p.printerPoints[2] = valueOf(set, P_PP_B, 25.0f);
+    p.printerCal[0] = valueOf(set, P_CAL_R, 25.0f);
+    p.printerCal[1] = valueOf(set, P_CAL_G, 25.0f);
+    p.printerCal[2] = valueOf(set, P_CAL_B, 25.0f);
+    p.lampCeiling = valueOf(set, P_LAMP_CEIL, 50.0f);
+    p.ceilingSoftness = valueOf(set, P_CEIL_SOFT, 0.5f);
+    p.screenBase = valueOf(set, P_SCREEN, 0.0f);
+    p.inputRange = valueOf(set, P_IN_RANGE, 0.0f);
+    p.targetRange = valueOf(set, P_TG_RANGE, 0.0f);
+    p.conditionPivot = valueOf(set, P_PIVOT, 0.18f);
+    p.saturationAware = valueOf(set, P_SAT_AWARE, 1.0f);
+    p.mtfPressure = valueOf(set, P_MTF_PRESSURE, 1.0f);
+    p.negToeScale = valueOf(set, P_NEG_TOE, 1.0f);
+    p.negShoulderScale = valueOf(set, P_NEG_SHOULDER, 1.0f);
+    p.negDminOffset = valueOf(set, P_NEG_BASE, 0.0f);
+    p.prtToeScale = valueOf(set, P_PRT_TOE, 1.0f);
+    p.prtShoulderScale = valueOf(set, P_PRT_SHOULDER, 1.0f);
+    p.prtDminOffset = valueOf(set, P_PRT_BASE, 0.0f);
+    p.diffusionAmount = valueOf(set, P_DIFF_AMT, 0.0f);
+    p.diffusionRadius = valueOf(set, P_DIFF_RAD, 40.0f);
+    p.digitalContrast = valueOf(set, P_DIG_CONTRAST, 1.0f);
+    p.digitalPivot = valueOf(set, P_DIG_PIVOT, 0.18f);
+    p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
+    p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
+    p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
+    if (stage == FilmStage::Negative)
+        p.processingMode = filmlab::kModeDevelopedDensity;
+    else if (readsDensity)
+        p.processingMode = filmlab::kModePrintDevelopedDensity;
+    else
+        p.processingMode = intOf(set, P_MODE, 0);
+    p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
+    p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
+    p.highlightSoftness = valueOf(set, P_HIGHSOFT, 0.35f);
+
+    static const float kFilters[7][3] = {
+        {1.000f, 1.000f, 1.000f}, {1.000f, 0.880f, 0.700f}, {1.000f, 0.840f, 0.630f},
+        {0.620f, 0.800f, 1.000f}, {1.000f, 0.960f, 0.900f}, {1.000f, 0.940f, 0.820f},
+        {0.860f, 0.940f, 1.000f},
+    };
+    int f = intOf(set, P_FILTER, 0);
+    if (f < 0 || f > 6) f = 0;
+    for (int i = 0; i < 3; ++i) p.filmFilter[i] = kFilters[f][i];
+
+    p.projectorPower = valueOf(set, P_PROJ_POWER, 1.0f) * exp2f(valueOf(set, P_COMP, 0.f));
+    p.printSaturation = valueOf(set, P_PRINT_SAT, 1.f);
+    p.projectorLight[0] = valueOf(set, P_PROJ_R, 1.0f);
+    p.projectorLight[1] = valueOf(set, P_PROJ_G, 1.0f);
+    p.projectorLight[2] = valueOf(set, P_PROJ_B, 1.0f);
+    p.outputBlack = valueOf(set, P_BLACK, 0.0f);
+    p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
+    p.developerCompetition = valueOf(set, P_DEVCOMP, 0.0f);
+    p.midtoneExpansion = valueOf(set, P_MIDEXP, 0.0f);
+    p.chromaExpansion = valueOf(set, P_CHREXP, 0.0f);
+    p.bleachBias[0] = valueOf(set, P_BBR, 1.0f);
+    p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
+    p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
+
+    // print-stage texture. Absent controls (FilmLab Light) read as off, and Sync
+    // defaults on, so a Light render is the same pixels it always was.
+    p.textureSync = intOf(set, P_TEX_SYNC, 1);
+    const int prtHalOn = intOf(set, P_PRH_ON, 0);
+    const int prtGrainOn = intOf(set, P_PRG_ON, 0);
+    p.prtHalationAmount = prtHalOn
+        ? valueOf(set, P_PRH_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
+        : 0.0f;
+    p.prtHalationRadius = valueOf(set, P_PRH_RAD, 9.0f);
+    p.prtHalationThreshold = valueOf(set, P_PRH_THR, 0.55f);
+    p.prtHalationWeights[0] = valueOf(set, P_PRH_WR, 1.0f);
+    p.prtHalationWeights[1] = valueOf(set, P_PRH_WG, 0.55f);
+    p.prtHalationWeights[2] = valueOf(set, P_PRH_WB, 0.25f);
+    p.prtBleach = valueOf(set, P_PRT_BLEACH, 0.0f);
+    p.prtGrain = prtGrainOn ? valueOf(set, P_PRG_AMT, 0.2f) : 0.0f;
+    p.prtGrainSize = valueOf(set, P_PRG_SIZE, 0.8f);
+    p.prtGrainDensity = valueOf(set, P_PRG_DENS, 1.0f);
+    p.prtGrainColour = valueOf(set, P_PRG_COL, 0.35f);
+    p.prtSeed = intOf(set, P_PRG_SEED, 1);
+    p.prtMtfAcutance = valueOf(set, P_PMTF_A, 0.0f);
+    p.prtMtfSoftness = valueOf(set, P_PMTF_S, 0.0f);
+    p.prtMtfRadius = valueOf(set, P_PMTF_R, 1.2f);
+
+    const int wrapOn = intOf(set, P_WRAP_ON, 0);
+    p.lightWrapAmount = wrapOn ? valueOf(set, P_WRAP_AMT, 0.25f) : 0.0f;
+    p.lightWrapRadius = valueOf(set, P_WRAP_RAD, 28.0f);
+    p.lightWrapThreshold = valueOf(set, P_HAL_THR, 0.55f);
+    p.lightWrapColour[0] = valueOf(set, P_WRAP_R, 1.0f);
+    p.lightWrapColour[1] = valueOf(set, P_WRAP_G, 0.85f);
+    p.lightWrapColour[2] = valueOf(set, P_WRAP_B, 0.65f);
+
+    // A monochrome stock has one emulsion, so its bleed is neutral. The engine
+    // uses neutral weights there unless they are given, and the sliders would
+    // otherwise tint a B&W frame red through both stages.
+    if (stock.monochrome) {
+        for (int i = 0; i < 3; ++i) {
+            p.halationWeights[i] = 1.0f;
+            p.prtHalationWeights[i] = 1.0f;
+        }
+    }
+
+    const float halationAmount = halationOn
+        ? valueOf(set, P_HAL_AMT, 0.3f) * (1.0f - std::min(1.0f, std::max(0.0f, p.antiHalation)))
+        : 0.0f;
+    const float halationRadius = valueOf(set, P_HAL_RAD, 9.0f);
+    const float halationThreshold = valueOf(set, P_HAL_THR, 0.55f);
+
+    const filmlab::Calibration cal = filmlab::calibrate(
+        stock, p.contrast, p.push, p.devFog, p.printDensityTrim,
+        p.layerGamma, p.layerDmax, p.layerSpeed, p.developerCompetition,
+        p.negToeScale, p.negShoulderScale, p.negDminOffset,
+        p.prtToeScale, p.prtShoulderScale, p.prtDminOffset);
+
+    OfxImageClipHandle srcClip = nullptr, dstClip = nullptr;
+    gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &srcClip, nullptr);
+    gEffect->clipGetHandle(instance, kOfxImageEffectOutputClipName, &dstClip, nullptr);
+
+    OfxPropertySetHandle srcImg = nullptr, dstImg = nullptr;
+    OfxStatus s1 = gEffect->clipGetImage(srcClip, time, nullptr, &srcImg);
+    OfxStatus s2 = gEffect->clipGetImage(dstClip, time, nullptr, &dstImg);
+    if (s1 != kOfxStatOK || s2 != kOfxStatOK || !srcImg || !dstImg) {
+        if (srcImg) gEffect->clipReleaseImage(srcImg);
+        if (dstImg) gEffect->clipReleaseImage(dstImg);
+        return gEffect->abort(instance) ? kOfxStatOK : kOfxStatFailed;
+    }
+
+    struct FrameImages {
+        OfxPropertySetHandle src, dst;
+        ~FrameImages() {
+            gEffect->clipReleaseImage(src);
+            gEffect->clipReleaseImage(dst);
+        }
+    } images{srcImg, dstImg};
+    void *srcData = nullptr;
+    void *dstData = nullptr;
+    int srcRowBytes = 0, dstRowBytes = 0;
+    gProp->propGetPointer(srcImg, kOfxImagePropData, 0, &srcData);
+    gProp->propGetPointer(dstImg, kOfxImagePropData, 0, &dstData);
+    gProp->propGetInt(srcImg, kOfxImagePropRowBytes, 0, &srcRowBytes);
+    gProp->propGetInt(dstImg, kOfxImagePropRowBytes, 0, &dstRowBytes);
+
+    OfxRectI srcBounds{}, dstBounds{};
+    gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1);
+    gProp->propGetIntN(dstImg, kOfxImagePropBounds, 4, &dstBounds.x1);
+
+    const int width = rw.x2 - rw.x1;
+    const int height = rw.y2 - rw.y1;
+    const int srcBpp = channelsOf(srcImg);
+    const int dstBpp = channelsOf(dstImg);
+    const int srcDepth = depthOf(srcImg);
+    const int dstDepth = depthOf(dstImg);
+    if (srcDepth == 0 || dstDepth == 0 || srcBpp < 3 || dstBpp < 3 ||
+        (stage != FilmStage::Combined &&
+         (srcDepth != filmlab::kDepthFloat || dstDepth != filmlab::kDepthFloat))) {
+        return kOfxStatErrUnsupported;
+    }
+    if (width <= 0 || height <= 0) {
+        return kOfxStatOK;
+    }
+
+    const auto containsWindow = [&rw](const OfxRectI &bounds) {
+        return bounds.x1 <= rw.x1 && bounds.y1 <= rw.y1 &&
+               bounds.x2 >= rw.x2 && bounds.y2 >= rw.y2;
+    };
+    if (!srcData || !dstData || !containsWindow(srcBounds) || !containsWindow(dstBounds)) {
+        return kOfxStatFailed;
+    }
+
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    char *alphaMode = nullptr;
+    gProp->propGetString(srcImg, kOfxImageEffectPropPreMultiplication, 0, &alphaMode);
+    const bool premultiplied = srcBpp == 4 && alphaMode &&
+                               std::strcmp(alphaMode, kOfxImagePreMultiplied) == 0;
+    const bool hasAlpha = srcBpp == 4 && (!alphaMode || std::strcmp(alphaMode, kOfxImageOpaque) != 0);
+    char *dstAlphaMode = nullptr;
+    gProp->propGetString(dstImg, kOfxImageEffectPropPreMultiplication, 0, &dstAlphaMode);
+    const bool multiplyOutput = dstBpp == 4 && dstAlphaMode &&
+        std::strcmp(dstAlphaMode, kOfxImagePreMultiplied) == 0;
+    std::vector<float> buf((size_t)width * height * 3);
+    // the look is blended against the source as it entered the chain, which only
+    // the per-pixel pass has, so it is carried to the second pass when needed
+    const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
+    std::vector<float> blendSource;
+    for (int y = 0; y < height; ++y) {
+        const char *row = (const char *)srcData + (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
+        for (int x = 0; x < width; ++x) {
+            const int i = (x + rw.x1 - srcBounds.x1) * srcBpp;
+            float rgb[3] = {readChan(row, i, srcDepth), readChan(row, i + 1, srcDepth),
+                            readChan(row, i + 2, srcDepth)};
+            if (premultiplied) {
+                const float alpha = readChan(row, i + 3, srcDepth);
+                for (float &v : rgb) v = alpha > 0.0f ? v / alpha : 0.0f;
+            }
+            if (!readsDensity && testPattern) {
+                const float third = std::max(1.0f, width / 3.0f);
+                rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
+                                       : (x < 2.0f * third ? 0.18f : 0.36f);
+            } else if (!readsDensity) {
+                filmlab::decodeTransfer(rgb, rgb, 3, transfer);
+            }
+            // the engine folds a mono stock before any texture stage, so the
+            // spatial passes below see the folded value
+            if (!readsDensity) filmlab::foldMono(stock, rgb);
+            const size_t o = ((size_t)y * width + x) * 3;
+            buf[o] = rgb[0];
+            buf[o + 1] = rgb[1];
+            buf[o + 2] = rgb[2];
+        }
+    }
+
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    if (!readsDensity) {
+        filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius,
+                          stock.monochrome != 0, p.halationWeights);
+        // the wrap is the same bloom with a wider radius and a tint instead of
+        // weights, so it runs here rather than in the per-pixel pass
+        if (p.lightWrapAmount > 0.0f)
+            filmlab::halation(buf, height, width, p.lightWrapAmount, p.lightWrapThreshold,
+                              p.lightWrapRadius, stock.monochrome != 0, p.lightWrapColour);
+        filmlab::applyMtf(buf, height, width, p.mtfAcutance * p.mtfPressure,
+                          p.mtfSoftness * p.mtfPressure, p.mtfRadius);
+    }
+
+    auto work = [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const size_t o = ((size_t)y * width + x) * 3;
+                const float *q = &buf[o];
+                filmlab::renderPixel(stock, cal, p, q[0], q[1], q[2], x + rw.x1, y + rw.y1,
+                                     &buf[o], blended ? &blendSource[o] : nullptr);
+            }
+        }
+    };
+
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    // A partial mix also needs a second output containing the blend source.
+    bool processed = false, projected = false;
+#ifdef FILMLAB_METAL
+    if ((!blended || filmlab::canProjectOnMetal(p)) && size_t(width) * height >= 65536 && p.processingMode != 3) {
+        const bool fuse = filmlab::canProjectOnMetal(p);
+        processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1, stock, cal, p,
+                                         fuse, !linearOutput);
+        projected = processed && fuse;
+    }
+#endif
+    if (!processed) {
+        if (blended) blendSource.resize(buf.size());
+        filmlab::runRows(width, height, work);
+    }
+
+    // second pass: the print's own halation needs neighbours, so it runs on the
+    // whole frame, and the display tail lives with it
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    if (!projected)
+        filmlab::finishFrame(buf, height, width, p, stock,
+                             blended ? &blendSource : nullptr, !linearOutput);
+
+    auto write = [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            char *outRow = (char *)dstData + (std::ptrdiff_t)(y + rw.y1 - dstBounds.y1) * dstRowBytes;
+            const char *sourceRow = (const char *)srcData +
+                (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
+            for (int x = 0; x < width; ++x) {
+                const float *q = &buf[((size_t)y * width + x) * 3];
+                const int i = (x + rw.x1 - dstBounds.x1) * dstBpp;
+                const int srcIndex = (x + rw.x1 - srcBounds.x1) * srcBpp;
+                const float alpha = hasAlpha && dstBpp == 4
+                    ? readChan(sourceRow, srcIndex + 3, srcDepth) : 1.f;
+                const float factor = multiplyOutput ? alpha : 1.f;
+                for (int c = 0; c < 3; ++c)
+                    writeChan(outRow, i + c, dstDepth, q[c] * factor);
+                if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, alpha);
+            }
+        }
+    };
+
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    filmlab::runRows(width, height, write);
+
+    return kOfxStatOK;
+}
+
+// ---------------------------------------------------------------- plumbing
+
+static void setHost(OfxHost *host) {
+    gHost = host;
+    if (!host) return;
+    gProp = (OfxPropertySuiteV1 *)host->fetchSuite(host->host, kOfxPropertySuite, 1);
+    gEffect = (OfxImageEffectSuiteV1 *)host->fetchSuite(host->host, kOfxImageEffectSuite, 1);
+    gParam = (OfxParameterSuiteV1 *)host->fetchSuite(host->host, kOfxParameterSuite, 1);
+}
+
+static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
+                             OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
+    OfxImageEffectHandle instance = (OfxImageEffectHandle)handle;
+    try {
+        if (std::strcmp(action, kOfxActionLoad) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionUnload) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance, stage);
+        if (std::strcmp(action, kOfxActionCreateInstance) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0)
+            return describeInContext(instance, stage);
+        if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs, stage);
+        if (std::strcmp(action, kOfxImageEffectActionGetClipPreferences) == 0) {
+            gProp->propSetString(outArgs, kOfxImageEffectPropPreMultiplication, 0, kOfxImageUnPreMultiplied);
+            return kOfxStatOK;
+        }
+        if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
+            char *name = nullptr;
+            if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
+                OfxParamSetHandle set = nullptr;
+                gEffect->getParamSet(instance, &set);
+
+                if (std::strcmp(name, P_PRESET) == 0) {
+                    applyPreset(set, intOf(set, P_PRESET, 0), stage);
+                } else if (std::strcmp(name, P_GAUGE) == 0) {
+                    // one gauge, not two independent sliders: size and strength
+                    // move together on real stock
+                    const int gauge = intOf(set, P_GAUGE, 0);
+                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
+                    if (gauge > 0 && gauge < 4) {
+                        setIfExists(set, P_GR_SIZE, sizes[gauge]);
+                        setIfExists(set, P_GR_AMT, amounts[gauge]);
+                        setIfExists(set, P_GR_ON, 1);
+                    }
+                } else if (std::strcmp(name, P_TEX_FORMAT) == 0) {
+                    // one gauge for the whole texture module: smaller gauge is
+                    // grainier, softer and blooms more, so all three move as a set
+                    const int fmt = intOf(set, P_TEX_FORMAT, 0);
+                    const double grainSize[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double grainAmt[4] = {0.20, 0.07, 0.20, 0.45};
+                    const double halRadius[4] = {9.0, 5.0, 9.0, 16.0};
+                    const double halAmt[4] = {0.30, 0.15, 0.30, 0.55};
+                    const double mtfSoft[4] = {0.30, 0.15, 0.30, 0.55};
+                    const double mtfAcut[4] = {0.45, 0.30, 0.45, 0.60};
+                    if (fmt > 0 && fmt < 4) {
+                        for (int side = 0; side < 2; ++side) {
+                            const char *gsize = side ? P_PRG_SIZE : P_GR_SIZE;
+                            const char *gamt = side ? P_PRG_AMT : P_GR_AMT;
+                            const char *hrad = side ? P_PRH_RAD : P_HAL_RAD;
+                            const char *hamt = side ? P_PRH_AMT : P_HAL_AMT;
+                            const char *msoft = side ? P_PMTF_S : P_MTF_S;
+                            const char *macut = side ? P_PMTF_A : P_MTF_A;
+                            const char *gon = side ? P_PRG_ON : P_GR_ON;
+                            const char *hon = side ? P_PRH_ON : P_HAL_ON;
+                            setIfExists(set, gsize, grainSize[fmt]);
+                            setIfExists(set, gamt, grainAmt[fmt]);
+                            setIfExists(set, gon, 1);
+                            setIfExists(set, hrad, halRadius[fmt]);
+                            setIfExists(set, hamt, halAmt[fmt]);
+                            setIfExists(set, hon, 1);
+                            setIfExists(set, msoft, mtfSoft[fmt]);
+                            setIfExists(set, macut, mtfAcut[fmt]);
+                        }
+                    }
+                } else if (std::strcmp(name, P_HAL_GAUGE) == 0) {
+                    // radius and strength move together, as they do on real stock
+                    const int gauge = intOf(set, P_HAL_GAUGE, 0);
+                    const double radii[4] = {9.0, 5.0, 9.0, 16.0};
+                    const double amounts[4] = {0.30, 0.15, 0.30, 0.55};
+                    if (gauge > 0 && gauge < 4) {
+                        setIfExists(set, P_HAL_RAD, radii[gauge]);
+                        setIfExists(set, P_HAL_AMT, amounts[gauge]);
+                        setIfExists(set, P_HAL_ON, 1);
+                    }
+                } else if (std::strcmp(name, P_PRG_GAUGE) == 0) {
+                    // the print's Format: same gauge argument as the negative's
+                    const int gauge = intOf(set, P_PRG_GAUGE, 0);
+                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
+                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
+                    if (gauge > 0 && gauge < 4) {
+                        setIfExists(set, P_PRG_SIZE, sizes[gauge]);
+                        setIfExists(set, P_PRG_AMT, amounts[gauge]);
+                        setIfExists(set, P_PRG_ON, 1);
+                    }
+                } else if ((std::strcmp(name, P_GANG) == 0 || std::strcmp(name, P_PP_R) == 0 ||
+                            std::strcmp(name, P_PP_G) == 0 || std::strcmp(name, P_PP_B) == 0) &&
+                           intOf(set, P_GANG, 0)) {
+                    const float points = valueOf(set, std::strcmp(name, P_GANG) == 0 ? P_PP_R : name, 25.f);
+                    for (auto id : {P_PP_R, P_PP_G, P_PP_B})
+                        if (valueOf(set, id, 25.f) != points) setIfExists(set, id, double(points));
+                } else if (std::strcmp(name, P_TEX_SYNC) == 0) {
+                    // switching Sync on pulls the print block onto the negative's
+                    // values, so the sliders show what is actually being applied
+                    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1))
+                        mirrorTextures(set);
+                } else if (stage == FilmStage::Combined && isNegTextureControl(name) &&
+                           intOf(set, P_TEX_SYNC, 1)) {
+                    mirrorTextures(set);
+                }
+            }
+            return kOfxStatOK;
+        }
+        if (std::strcmp(action, kOfxActionBeginInstanceChanged) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionEndInstanceChanged) == 0) return kOfxStatOK;
+    } catch (...) {
+        return kOfxStatFailed;
+    }
+    return kOfxStatReplyDefault;
+}
+
+struct StagePreset {
+    const char *label;
+    std::vector<std::pair<const char *, double>> values;
+};
+
+static void defineStagePresets(OfxParamSetHandle set, const char *id,
+                                const std::vector<StagePreset> &presets) {
+    std::vector<const char *> names = {"Custom", "Reset"};
+    for (const auto &preset : presets) names.push_back(preset.label);
+    defineChoice(set, id, "Preset", static_cast<int>(names.size()), names.data());
+}
+
+static int selectedStagePreset(OfxParamSetHandle set, OfxPropertySetHandle in, const char *id,
+                               size_t count) {
+    char *name = nullptr;
+    if (!in || gProp->propGetString(in, kOfxPropName, 0, &name) != kOfxStatOK ||
+        !name || std::strcmp(name, id) != 0) return 0;
+    const int selected = intOf(set, id, 0);
+    return selected > 0 && static_cast<size_t>(selected - 1) <= count ? selected : 0;
+}
+
+#include "filmlab_lens.h"
+#include "filmlab_lookdev_ofx.h"
+
+static OfxStatus entryLight(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 0;
+    return commonEntry(a, h, i, o);
+}
+static OfxStatus entryStudio(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 1;
+    return commonEntry(a, h, i, o);
+}
+static OfxStatus entryLab(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 2;
+    return commonEntry(a, h, i, o);
+}
+
+static OfxStatus entryNegative(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 2;
+    return commonEntry(a, h, i, o, FilmStage::Negative);
+}
+static OfxStatus entryPrint(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 2;
+    return commonEntry(a, h, i, o, FilmStage::Print);
+}
+
+static OfxPlugin gPlugins[] = {
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 0, setHost, entryLight},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 0, setHost, entryStudio},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 0, setHost, entryLab},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lens", 1, 0, setHost, entryLens},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, entryLookDev},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, entryNegative},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, entryPrint},
+};
+
+extern "C" {
+
+int OfxGetNumberOfPlugins(void) { return (int)(sizeof(gPlugins) / sizeof(gPlugins[0])); }
+
+OfxPlugin *OfxGetPlugin(int nth) {
+    if (nth < 0 || nth >= OfxGetNumberOfPlugins()) return nullptr;
+    return &gPlugins[nth];
+}
+
+OfxStatus OfxSetHost(const OfxHost *host) {
+    setHost(const_cast<OfxHost *>(host));
+    return (gProp && gEffect && gParam) ? kOfxStatOK : kOfxStatFailed;
+}
+
+}

@@ -1,0 +1,60 @@
+#include "metal_pixel.h"
+#include "filmlab_rows.h"
+#include <chrono>
+#include <cstdio>
+int main() {
+    using namespace filmlab;
+    using Clock = std::chrono::steady_clock;
+    // Compile before measuring the warm frame path.
+    auto warmParams = defaultParams();
+    auto warmCal = calibrate(kStocks[0], 1.f, 0.f);
+    float warm[3] = {};
+    if (!metalPixels(warm, 1, 1, 0, 0, kStocks[0], warmCal, warmParams)) return 2;
+    for (int w : {1280,1920,3840,127}) {
+        int h = w == 127 ? 81 : w*9/16;
+        for (int test : {0,4,5,6}) {
+            int mode = test == 6 ? 0 : test;
+            const auto &s = kStocks[0];
+            auto p = defaultParams();
+            p.processingMode = mode;
+            p.grain = .23f;
+            p.prtGrain = .14f;
+            p.textureSync = 0;
+            auto cal = calibrate(s, p.contrast, p.push);
+            std::vector<float> a(size_t(w)*h*3);
+            for (size_t i=0;i<a.size();++i) a[i]=(i*37%1021)/800.f;
+            auto b=a;
+            std::vector<float> source;
+            if (test == 6) {
+                p.amount = .45f;
+                p.grainSize = 1.7f;
+                p.prtGrainSize = .45f;
+                p.printSaturation = 1.25f;
+                p.projectorPower = exp2f(-.5f);
+                source.resize(a.size());
+            }
+            const bool fuse = canProjectOnMetal(p);
+            const bool display = mode == 0;
+            auto start=Clock::now();
+            if (!metalPixels(a.data(),w,h,-5,8,s,cal,p,fuse,display)) return 2;
+            auto mid=Clock::now();
+            auto pass=[&](int lo,int hi){
+                for(int y=lo;y<hi;y++) for(int x=0;x<w;x++){
+                    auto q=&b[(y*w+x)*3];
+                    renderPixel(s,cal,p,q[0],q[1],q[2],x-5,y+8,q,source.empty() ? nullptr : &source[(y*w+x)*3]);
+                }
+            };
+            runRows(w,h,pass);
+            if (fuse) finishFrame(b,h,w,p,s,source.empty() ? nullptr : &source,display);
+            auto end=Clock::now();
+            float err=0;
+            for(size_t i=0;i<a.size();i++){
+                if(!std::isfinite(a[i])) return 3;
+                err=std::max(err,std::abs(a[i]-b[i]));
+            }
+            using Ms=std::chrono::duration<double,std::milli>;
+            printf("%dx%d mode %d CPU %.2f Metal %.2f ms max error %.8g\n",w,h,mode,Ms(end-mid).count(),Ms(mid-start).count(),err);
+            if(err>5e-4f) return 1;
+        }
+    }
+}

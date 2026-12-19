@@ -1,0 +1,44 @@
+// FilmLab — GRAIN
+// FilmLab 1.0.1 · Density-aware, channel-correlated grain. Add after the chain.
+//
+// Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
+//
+// No neighbour sampling, so grain size is fixed at one pixel. Use the
+// OFX plugin or the CLI if you need clumps.
+
+__DEVICE__ float hash2(int x, int y, int s)
+{{
+    unsigned int h = (unsigned int)x * 374761393u ^ (unsigned int)y * 668265263u ^ (unsigned int)s * 1442695041u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (float)(h ^ (h >> 16)) / 4294967295.0f;
+}}
+
+#define NOISE_SCALE 3.4641016f
+
+DEFINE_UI_PARAMS(AMOUNT, Grain amount, DCTLUI_SLIDER_FLOAT, 0.2f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(DENSITY, Density response, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
+
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{{
+    float n0 = (hash2(p_X, p_Y, SEED) - 0.5f) * NOISE_SCALE;
+    float n1 = (hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f) * NOISE_SCALE;
+    float n2 = (hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f) * NOISE_SCALE;
+    float nc = (hash2(p_X + 49979687, p_Y + 67867967, SEED) - 0.5f) * NOISE_SCALE;
+
+    // grain follows density: strongest in the mid-tones, clean at both ends
+    float y0 = p_R < 0.0f ? 0.0f : (p_R > 1.0f ? 1.0f : p_R);
+    float y1 = p_G < 0.0f ? 0.0f : (p_G > 1.0f ? 1.0f : p_G);
+    float y2 = p_B < 0.0f ? 0.0f : (p_B > 1.0f ? 1.0f : p_B);
+
+    float e0 = (1.0f - DENSITY) + DENSITY * 4.0f * y0 * (1.0f - y0);
+    float e1 = (1.0f - DENSITY) + DENSITY * 4.0f * y1 * (1.0f - y1);
+    float e2 = (1.0f - DENSITY) + DENSITY * 4.0f * y2 * (1.0f - y2);
+
+    float s = AMOUNT * 0.06f;
+    return make_float3(
+        _fminf(_fmaxf(p_R + s * e0 * (0.65f * nc + 0.35f * n0), 0.0f), 1.0f),
+        _fminf(_fmaxf(p_G + s * e1 * (0.65f * nc + 0.35f * n1), 0.0f), 1.0f),
+        _fminf(_fmaxf(p_B + s * e2 * (0.65f * nc + 0.35f * n2), 0.0f), 1.0f)
+    );
+}}

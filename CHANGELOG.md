@@ -1,0 +1,30 @@
+# FilmLab releases
+
+## [1.0.1] — 2026-12-18
+
+- Grade with separate exposure compensation and print saturation. Primary grading controls are grouped together. Linked printer points follow any RGB slider.
+- Partial look mixes stay on Metal for compatible combined looks. Spatial print effects can still require the CPU.
+- Fixed animated parameter sampling, combined-effect transparency and image cleanup on errors. Added bounds checks for gauge selections.
+- Grain size now changes the texture on both stages. Check older grades with sizes other than 0.8 before delivery.
+- macOS universal, Windows x64 and Linux x86-64 builds. Windows and Linux were cross-compiled and checked for OFX exports. Native host tests there and full-resolution playback in Resolve remain unverified.
+
+## [1.0.0] — 2026-12-18
+
+First stable release. Earlier releases, including those numbered 3.x, were betas.
+
+**Upgrading from a beta** — Back up your projects and existing bundle before replacing it. The OFX major version resets to 1. Resolve may require you to recreate beta nodes. Keep only one FilmLab bundle in the plugin search path.
+
+### Added
+
+- Seven OpenFX effects including Lens, Look Development, Negative and Print. Use the split stages with a floating-point link.
+- Metal processing on Apple Silicon for eligible film color, grain, projection, output encoding and blur passes. Intel Macs, Windows and Linux use CPU processing.
+- 29 DCTL files, nine reference looks and a PDF guide.
+
+### Changed
+
+- Reduced CPU blur work and limited parallel render workers on macOS.
+- Split effects skip lookups for controls belonging to the other stage.
+
+### Verification and limitations
+
+The macOS build passed the native loader and CPU and Metal tests on Apple Silicon. Windows and Linux x86-64 builds were cross-compiled and checked for OFX exports. Native host playback on those systems remains unverified. The packages are not notarized. Full-resolution real-time playback depends on media, effects and hardware.
