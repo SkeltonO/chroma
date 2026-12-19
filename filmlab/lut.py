@@ -42,9 +42,17 @@ def read_cube(path):
                     rows.append((float(parts[0]), float(parts[1]), float(parts[2])))
     if size is None:
         raise ValueError(f"no LUT_3D_SIZE in {path}")
+    if not 2 <= size <= 256:
+        raise ValueError(f"{path}: LUT_3D_SIZE must be between 2 and 256")
+    if (domain_min.shape != (3,) or domain_max.shape != (3,)
+            or not np.all(np.isfinite(domain_min)) or not np.all(np.isfinite(domain_max))
+            or not np.all(domain_max > domain_min)):
+        raise ValueError(f"{path}: DOMAIN_MIN/MAX must be finite and DOMAIN_MAX > DOMAIN_MIN")
     data = np.asarray(rows, dtype=np.float64)
     if data.shape[0] != size ** 3:
         raise ValueError(f"{path}: expected {size**3} rows, got {data.shape[0]}")
+    if not np.all(np.isfinite(data)):
+        raise ValueError(f"{path}: LUT contains non-finite values")
     # .cube stores red fastest, then green, then blue
     data = data.reshape(size, size, size, 3).transpose(2, 1, 0, 3)
     return {
@@ -62,6 +70,10 @@ def apply(lut, rgb):
     shape = a.shape
     flat = a.reshape(-1, 3)
     lo, hi = lut["domain_min"], lut["domain_max"]
+    if (lo.shape != (3,) or hi.shape != (3,)
+            or not np.all(np.isfinite(lo)) or not np.all(np.isfinite(hi))
+            or not np.all(hi > lo)):
+        raise ValueError("LUT domain_min/domain_max must be finite with domain_max > domain_min")
     u = np.clip((flat - lo) / (hi - lo), 0.0, 1.0) * (lut["size"] - 1)
 
     i0 = np.floor(u).astype(np.int64)

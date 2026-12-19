@@ -15,8 +15,11 @@
 // one library.
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include "filmlab_rows.h"
 #include <vector>
@@ -189,6 +192,11 @@ static float valueOf(OfxParamSetHandle set, const char *name, float dflt) {
     if (activeRender.set != set || !gParam->paramGetValueAtTime ||
         gParam->paramGetValueAtTime(h, activeRender.time, &v) != kOfxStatOK)
         gParam->paramGetValue(h, &v);
+    if (!std::isfinite(v)) return dflt;
+    // no legitimate control is anywhere near this; clamping keeps a corrupt
+    // project value or scripted host call from turning into NaN/overflow
+    if (v > 1.0e4) v = 1.0e4;
+    if (v < -1.0e4) v = -1.0e4;
     return (float)v;
 }
 
@@ -234,7 +242,7 @@ static std::vector<const char *> onlyDefined(OfxParamSetHandle set,
 static void addPage(OfxParamSetHandle set, const char *name, const char *label,
                     const std::vector<const char *> &children) {
     OfxPropertySetHandle p = nullptr;
-    gParam->paramDefine(set, kOfxParamTypePage, name, &p);
+    if (gParam->paramDefine(set, kOfxParamTypePage, name, &p) != kOfxStatOK || !p) return;
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     const std::vector<const char *> shown = onlyDefined(set, children);
     for (size_t i = 0; i < shown.size(); ++i)
@@ -248,7 +256,7 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
-    gParam->paramDefine(set, kOfxParamTypeChoice, name, &p);
+    if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
@@ -261,7 +269,7 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
-    gParam->paramDefine(set, kOfxParamTypeDouble, name, &p);
+    if (gParam->paramDefine(set, kOfxParamTypeDouble, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetDouble(p, kOfxParamPropDefault, 0, def);
@@ -277,7 +285,7 @@ static void defineBool(OfxParamSetHandle set, const char *name, const char *labe
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
-    gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p);
+    if (gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
@@ -288,7 +296,7 @@ static void defineInt(OfxParamSetHandle set, const char *name, const char *label
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
-    gParam->paramDefine(set, kOfxParamTypeInteger, name, &p);
+    if (gParam->paramDefine(set, kOfxParamTypeInteger, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
@@ -947,11 +955,14 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
 // ---------------------------------------------------------------- render
 
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage) {
+    if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
-    gProp->propGetDouble(inArgs, kOfxPropTime, 0, &time);
+    if (gProp->propGetDouble(inArgs, kOfxPropTime, 0, &time) != kOfxStatOK || !std::isfinite(time))
+        time = 0.0;
 
-    OfxRectI rw;
-    gProp->propGetIntN(inArgs, kOfxImageEffectPropRenderWindow, 4, &rw.x1);
+    OfxRectI rw{};
+    if (gProp->propGetIntN(inArgs, kOfxImageEffectPropRenderWindow, 4, &rw.x1) != kOfxStatOK)
+        return kOfxStatFailed;
 
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
@@ -1150,11 +1161,19 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     gProp->propGetInt(dstImg, kOfxImagePropRowBytes, 0, &dstRowBytes);
 
     OfxRectI srcBounds{}, dstBounds{};
-    gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1);
-    gProp->propGetIntN(dstImg, kOfxImagePropBounds, 4, &dstBounds.x1);
+    if (gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1) != kOfxStatOK ||
+        gProp->propGetIntN(dstImg, kOfxImagePropBounds, 4, &dstBounds.x1) != kOfxStatOK)
+        return kOfxStatFailed;
 
     const int width = rw.x2 - rw.x1;
     const int height = rw.y2 - rw.y1;
+    if (width <= 0 || height <= 0) {
+        return kOfxStatOK;
+    }
+    const size_t pixels = (size_t)width * (size_t)height;
+    if (pixels / (size_t)width != (size_t)height ||
+        pixels > (std::numeric_limits<size_t>::max() / sizeof(float)) / 3)
+        return kOfxStatErrMemory;
     const int srcBpp = channelsOf(srcImg);
     const int dstBpp = channelsOf(dstImg);
     const int srcDepth = depthOf(srcImg);
@@ -1164,9 +1183,6 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
          (srcDepth != filmlab::kDepthFloat || dstDepth != filmlab::kDepthFloat))) {
         return kOfxStatErrUnsupported;
     }
-    if (width <= 0 || height <= 0) {
-        return kOfxStatOK;
-    }
 
     const auto containsWindow = [&rw](const OfxRectI &bounds) {
         return bounds.x1 <= rw.x1 && bounds.y1 <= rw.y1 &&
@@ -1175,6 +1191,16 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (!srcData || !dstData || !containsWindow(srcBounds) || !containsWindow(dstBounds)) {
         return kOfxStatFailed;
     }
+    // A row stride smaller than the declared row would make every pixel read
+    // or write cross into the next row (or past the buffer).
+    const auto strideFits = [](int rowBytes, const OfxRectI &bounds, int bpp, int depth) {
+        const long long rowPixels = (long long)bounds.x2 - bounds.x1;
+        const long long minimum = rowPixels * bpp * depth;
+        return rowBytes > 0 && (long long)rowBytes >= minimum;
+    };
+    if (!strideFits(srcRowBytes, srcBounds, srcBpp, srcDepth) ||
+        !strideFits(dstRowBytes, dstBounds, dstBpp, dstDepth))
+        return kOfxStatFailed;
 
     if (gEffect->abort(instance)) return kOfxStatOK;
     char *alphaMode = nullptr;
@@ -1186,7 +1212,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     gProp->propGetString(dstImg, kOfxImageEffectPropPreMultiplication, 0, &dstAlphaMode);
     const bool multiplyOutput = dstBpp == 4 && dstAlphaMode &&
         std::strcmp(dstAlphaMode, kOfxImagePreMultiplied) == 0;
-    std::vector<float> buf((size_t)width * height * 3);
+    std::vector<float> buf(pixels * 3);
     // the look is blended against the source as it entered the chain, which only
     // the per-pixel pass has, so it is carried to the second pass when needed
     const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
@@ -1294,6 +1320,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
 static void setHost(OfxHost *host) {
     gHost = host;
+    gProp = nullptr;
+    gEffect = nullptr;
+    gParam = nullptr;
     if (!host) return;
     gProp = (OfxPropertySuiteV1 *)host->fetchSuite(host->host, kOfxPropertySuite, 1);
     gEffect = (OfxImageEffectSuiteV1 *)host->fetchSuite(host->host, kOfxImageEffectSuite, 1);
@@ -1302,10 +1331,12 @@ static void setHost(OfxHost *host) {
 
 static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
                              OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
+    if (!action) return kOfxStatErrBadHandle;
     OfxImageEffectHandle instance = (OfxImageEffectHandle)handle;
     try {
         if (std::strcmp(action, kOfxActionLoad) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionUnload) == 0) return kOfxStatOK;
+        if (!gProp || !gEffect || !gParam) return kOfxStatErrUnsupported;
         if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance, stage);
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;

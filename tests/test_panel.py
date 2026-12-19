@@ -130,6 +130,9 @@ class TestPanelServer(unittest.TestCase):
         cls.httpd, cls.thread = panel.serve(port=0, stock="portra400")
         cls.port = cls.httpd.server_address[1]
         cls.base = f"http://127.0.0.1:{cls.port}"
+        with urllib.request.urlopen(cls.base + "/", timeout=10) as r:
+            page = r.read().decode()
+        cls.token = page.split("const TOKEN = '", 1)[1].split("'", 1)[0]
 
     @classmethod
     def tearDownClass(cls):
@@ -143,12 +146,109 @@ class TestPanelServer(unittest.TestCase):
     def _post(self, path, body):
         data = json.dumps(body).encode()
         req = urllib.request.Request(self.base + path, data=data,
-                                     headers={"content-type": "application/json"})
+                                     headers={"content-type": "application/json",
+                                              "x-filmlab-token": self.token})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read())
+
+    def _raw(self, method, path, headers, body=b""):
+        import http.client
+
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            r = conn.getresponse()
+            return r.status, r.read()
+        finally:
+            conn.close()
+
+    def test_dns_rebinding_host_is_refused(self):
+        status, _ = self._raw("GET", "/api/state", {"Host": "evil.example"})
+        self.assertEqual(status, 403)
+        status, _ = self._raw("GET", "/", {"Host": f"evil.example:{self.port}"})
+        self.assertEqual(status, 403)
+
+    def test_cross_site_posts_are_refused(self):
+        payload = json.dumps({"path": "stages.print.contrast", "value": 1.4}).encode()
+        status, _ = self._raw("POST", "/api/set",
+                              {"Host": f"127.0.0.1:{self.port}",
+                               "Origin": "http://evil.example",
+                               "Content-Type": "application/json",
+                               "X-FilmLab-Token": self.token}, payload)
+        self.assertEqual(status, 403)
+        # a cross-site form or fetch with text/plain has no preflight and no token
+        status, _ = self._raw("POST", "/api/set",
+                              {"Host": f"127.0.0.1:{self.port}",
+                               "Content-Type": "text/plain"}, payload)
+        self.assertEqual(status, 403)
+        # a token alone is not enough: JSON content type forces a preflight
+        status, _ = self._raw("POST", "/api/set",
+                              {"Host": f"127.0.0.1:{self.port}",
+                               "Content-Type": "text/plain",
+                               "X-FilmLab-Token": self.token}, payload)
+        self.assertEqual(status, 403)
+        # a valid token and type but no token header
+        status, _ = self._raw("POST", "/api/set",
+                              {"Host": f"127.0.0.1:{self.port}",
+                               "Content-Type": "application/json"}, payload)
+        self.assertEqual(status, 403)
+
+    def test_cross_site_save_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "pwned.json")
+            status, _ = self._raw(
+                "POST", "/api/save",
+                {"Host": f"127.0.0.1:{self.port}", "Content-Type": "text/plain"},
+                json.dumps({"path": path}).encode())
+            self.assertEqual(status, 403)
+            self.assertFalse(os.path.exists(path))
+
+    def test_oversized_body_is_refused_before_reading(self):
+        status, _ = self._raw(
+            "POST", "/api/save",
+            {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json",
+             "X-FilmLab-Token": self.token,
+             "Content-Length": str(panel.MAX_BODY + 1)}, b"")
+        self.assertEqual(status, 413)
+
+    def test_bad_content_length_is_400(self):
+        status, _ = self._raw(
+            "POST", "/api/save",
+            {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json",
+             "X-FilmLab-Token": self.token, "Content-Length": "nonsense"}, b"")
+        self.assertEqual(status, 400)
+
+    def test_unknown_stock_value_is_400_not_a_crash(self):
+        status, body = self._post("/api/set", {"path": "stock", "value": "nope"})
+        self.assertEqual(status, 400)
+        self.assertIn("message", body)
+
+    def test_preset_traversal_is_refused_by_the_endpoint(self):
+        status, body = self._post("/api/preset", {"action": "save", "name": "../evil"})
+        self.assertEqual(status, 400)
+        self.assertIn("preset name", body["message"])
+
+    def test_preset_labels_are_escaped_in_the_sidebar(self):
+        with tempfile.TemporaryDirectory() as d:
+            model = panel.PanelModel("portra400", presets_dir=d)
+            doc = json.loads(json.dumps(model.look))
+            doc["name"] = '"><script>alert(1)</script>'
+            with open(os.path.join(d, "xss.json"), "w") as f:
+                json.dump(doc, f)
+            sidebar = panel._sidebar(model)
+            self.assertNotIn("<script>alert", sidebar)
+            self.assertIn("&lt;script&gt;", sidebar)
+
+    def test_security_headers_are_sent(self):
+        status, body = self._get("/")
+        self.assertEqual(status, 200)
+        with urllib.request.urlopen(self.base + "/", timeout=10) as r:
+            self.assertEqual(r.headers["x-content-type-options"], "nosniff")
+            self.assertEqual(r.headers["x-frame-options"], "DENY")
+            self.assertIn("default-src 'none'", r.headers["content-security-policy"])
 
     def test_page_lists_the_controls(self):
         status, body = self._get("/")
@@ -194,9 +294,13 @@ class TestPanelServer(unittest.TestCase):
                                         model=panel.PanelModel("portra400", presets_dir=d))
             base = f"http://127.0.0.1:{httpd.server_address[1]}"
             try:
+                with urllib.request.urlopen(base + "/", timeout=10) as r:
+                    page = r.read().decode()
+                token = page.split("const TOKEN = '", 1)[1].split("'", 1)[0]
                 body = json.dumps({"action": "save", "name": "web-look"}).encode()
                 req = urllib.request.Request(base + "/api/preset", data=body,
-                                             headers={"content-type": "application/json"})
+                                             headers={"content-type": "application/json",
+                                                      "x-filmlab-token": token})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     out = json.loads(r.read())
                 self.assertEqual([p["name"] for p in out["presets"]], ["web-look"])

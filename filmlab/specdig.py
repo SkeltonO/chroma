@@ -20,6 +20,9 @@ import zlib
 
 from . import pdfpath
 
+MAX_STREAM_BYTES = 64 * 1024 * 1024
+MAX_FILE_BYTES = 256 * 1024 * 1024
+
 LOG2_10 = 3.321928094887362
 
 
@@ -29,14 +32,20 @@ def _streams(blob):
         end = blob.find(b"endstream", start)
         if end < 0:
             continue
+        engine = zlib.decompressobj()
         try:
-            yield zlib.decompress(blob[start:end])
+            out = engine.decompress(blob[start:end], MAX_STREAM_BYTES + 1)
         except zlib.error:
             continue
+        if len(out) <= MAX_STREAM_BYTES and not engine.unconsumed_tail:
+            yield out
 
 
 def _curve_page(path):
-    blob = open(path, "rb").read()
+    with open(path, "rb") as f:
+        blob = f.read(MAX_FILE_BYTES + 1)
+    if len(blob) > MAX_FILE_BYTES:
+        raise ValueError(f"{path} is too large to read safely")
     if not blob.startswith(b"%PDF"):
         raise ValueError(f"{path} is not a PDF")
     best = None

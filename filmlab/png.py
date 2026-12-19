@@ -16,6 +16,10 @@ the slow path, roughly 4-5 s for a 24 MP frame.
 import struct
 import zlib
 
+MAX_FILE_BYTES = 512 * 1024 * 1024
+MAX_PIXELS = 100_000_000
+MAX_DECOMPRESSED = 512 * 1024 * 1024
+
 import numpy as np
 
 SIG = b"\x89PNG\r\n\x1a\n"
@@ -124,7 +128,9 @@ def _unfilter(raw, h, w, bpp):
 def read(path):
     """Returns float32 HxWx3 in 0..1 (alpha dropped)."""
     with open(path, "rb") as f:
-        blob = f.read()
+        blob = f.read(MAX_FILE_BYTES + 1)
+    if len(blob) > MAX_FILE_BYTES:
+        raise ValueError("PNG file is too large")
     if blob[:8] != SIG:
         raise ValueError("not a PNG")
 
@@ -143,6 +149,8 @@ def read(path):
             raise ValueError(f"PNG chunk {tag!r} is corrupt (CRC mismatch)")
         pos = crc_at + 4
         if tag == b"IHDR":
+            if len(data) != 13:
+                raise ValueError("PNG IHDR chunk must be 13 bytes")
             w, h, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", data)
             if interlace:
                 raise ValueError("interlaced PNG unsupported; re-save without interlacing")
@@ -163,12 +171,14 @@ def read(path):
 
     channels = {0: 1, 2: 3, 4: 2, 6: 4}[colour_type]
     bpp = channels * depth // 8
-    if not (0 < w <= 200_000 and 0 < h <= 200_000):
+    if not (0 < w <= 200_000 and 0 < h <= 200_000) or w * h > MAX_PIXELS:
         raise ValueError(f"implausible PNG dimensions {w}x{h}")
 
     # decompress with a hard ceiling: a few-KB PNG can otherwise inflate to
     # gigabytes and take the machine down before any pixel is looked at
     need = h * (w * bpp + 1)
+    if need > MAX_DECOMPRESSED:
+        raise ValueError(f"PNG image is too large to decode safely ({need} bytes)")
     engine = zlib.decompressobj()
     raw = engine.decompress(b"".join(idat), need + 1)
     if len(raw) > need:

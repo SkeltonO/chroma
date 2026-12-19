@@ -16,6 +16,9 @@ decoder if a datasheet starts coming out as hieroglyphics.
 import re
 import zlib
 
+MAX_STREAM_BYTES = 64 * 1024 * 1024
+MAX_FILE_BYTES = 256 * 1024 * 1024
+
 _STREAM_OPEN = re.compile(rb"stream\r?\n")
 _EVENT = re.compile(
     rb"""
@@ -40,6 +43,18 @@ _ESCAPES = {
 }
 
 
+def _inflate(chunk, limit=MAX_STREAM_BYTES):
+    """Decompress one stream without letting a bomb allocate past the cap."""
+    engine = zlib.decompressobj()
+    try:
+        out = engine.decompress(chunk, limit + 1)
+    except zlib.error:
+        return None
+    if len(out) > limit or engine.unconsumed_tail:
+        return None
+    return out
+
+
 def _inflate_streams(blob):
     """Yield every deflated stream body in the file, skipping the ones that fail."""
     for m in _STREAM_OPEN.finditer(blob):
@@ -47,10 +62,9 @@ def _inflate_streams(blob):
         end = blob.find(b"endstream", start)
         if end < 0:
             continue
-        try:
-            yield zlib.decompress(blob[start:end])
-        except zlib.error:
-            continue
+        out = _inflate(blob[start:end])
+        if out is not None:
+            yield out
 
 
 def _literal(text):
@@ -115,7 +129,10 @@ def _looks_like_text(content):
 
 def extract(path):
     """Every text-bearing stream in the file, joined in file order."""
-    blob = open(path, "rb").read()
+    with open(path, "rb") as f:
+        blob = f.read(MAX_FILE_BYTES + 1)
+    if len(blob) > MAX_FILE_BYTES:
+        raise ValueError(f"{path} is too large to read safely")
     if not blob.startswith(b"%PDF"):
         raise ValueError(f"{path} is not a PDF")
     chunks = []

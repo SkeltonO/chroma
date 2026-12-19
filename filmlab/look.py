@@ -126,10 +126,13 @@ def _upgrade(look):
     if not isinstance(look, dict) or look.get("format") != LEGACY_FORMAT:
         return look
     out = json.loads(json.dumps(look))
-    stages = out["stages"]
+    stages = out.get("stages")
+    if not isinstance(stages, dict) or not isinstance(stages.get("halation"), dict) \
+            or not isinstance(stages.get("grain"), dict):
+        raise ValueError("malformed filmlab.look/1: stages.halation and stages.grain must be objects")
     neg = {"halation": stages.pop("halation"), "grain": stages.pop("grain")}
     prt = json.loads(json.dumps(neg))
-    if isinstance(prt["grain"].get("seed"), int):
+    if isinstance(prt["grain"].get("seed"), int) and not isinstance(prt["grain"]["seed"], bool):
         prt["grain"]["seed"] = int(neg["grain"]["seed"]) + 1
     out["format"] = FORMAT
     out["textures"] = {"sync": True, "negative": neg, "print": prt}
@@ -180,6 +183,10 @@ def validate(look):
         raise ValueError("look must be an object")
     if look.get("format") != FORMAT:
         raise ValueError(f"unsupported look format {look.get('format')!r}; expected {FORMAT}")
+    name = look.get("name")
+    if (not isinstance(name, str) or not 1 <= len(name) <= 128
+            or any(ord(ch) < 32 or ord(ch) > 126 for ch in name)):
+        raise ValueError("look name must be 1-128 printable ASCII characters on one line")
 
     stock = look.get("stock")
     if not isinstance(stock, dict):

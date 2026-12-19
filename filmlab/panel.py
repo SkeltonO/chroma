@@ -16,9 +16,13 @@ Standard library only. No build step, no dependency, no network beyond loopback.
 """
 
 import base64
+import hmac
+import html
 import io
 import json
 import os
+import re
+import secrets
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -200,8 +204,8 @@ class PanelModel:
         safe = str(name)
         # a preset is one file inside the library: reject anything that is not a
         # plain name rather than silently rewriting it
-        if not safe or safe != os.path.basename(safe) or safe.startswith("."):
-            raise ValueError("preset name must be a plain file name")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", safe):
+            raise ValueError("preset name must start with a letter or digit and use only letters, digits, dots, dashes and underscores (max 64)")
         path = os.path.join(self.presets_dir, safe + ".json")
         if action == "load":
             self.look = look_mod.load(path)
@@ -289,11 +293,13 @@ PAGE = """<!doctype html>
 </div>
 <div id="msg">&nbsp;</div>
 <script>
+const TOKEN = '%TOKEN%';
 const preview = document.getElementById('preview');
 const msg = document.getElementById('msg');
 function say(text, bad){ msg.textContent = text; msg.className = bad ? 'bad' : ''; }
 async function post(url, body){
-  const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json'},
+  const r = await fetch(url, {method:'POST',
+                              headers:{'content-type':'application/json', 'x-filmlab-token': TOKEN},
                               body: JSON.stringify(body || {})});
   return [r.status, await r.json()];
 }
@@ -370,29 +376,37 @@ document.getElementById('save').onclick = async () => {
 """
 
 
+def _esc(value):
+    return html.escape(str(value), quote=True)
+
+
 def _sidebar(model):
     rows, page_now = [], None
     for c in model.controls():
         if c["page"] != page_now:
             page_now = c["page"]
-            rows.append(f"<h2>{page_now}</h2>")
+            rows.append(f"<h2>{_esc(page_now)}</h2>")
         if c["kind"] == "stock":
-            opts = "".join(f'<option{" selected" if o == c["value"] else ""}>{o}</option>'
+            opts = "".join(f'<option value="{_esc(o)}"{" selected" if o == c["value"] else ""}>'
+                           f'{_esc(o)}</option>'
                            for o in c["options"])
-            rows.append(f'<div class="row"><label>{c["label"]}</label>'
+            rows.append(f'<div class="row"><label>{_esc(c["label"])}</label>'
                         f'<select data-path="stock" data-kind="stock">{opts}</select></div>')
         elif c["kind"] == "bool":
             checked = " checked" if c["value"] else ""
-            rows.append(f'<div class="row"><label><input type="checkbox" data-path="{c["path"]}" '
-                        f'data-kind="bool"{checked}> {c["label"]}</label></div>')
+            rows.append(f'<div class="row"><label><input type="checkbox" '
+                        f'data-path="{_esc(c["path"])}" '
+                        f'data-kind="bool"{checked}> {_esc(c["label"])}</label></div>')
         else:
             rows.append(
-                f'<div class="row"><label>{c["label"]}</label>'
-                f'<input type="range" min="{c["min"]}" max="{c["max"]}" step="{c["step"]}" '
-                f'value="{c["value"]}" data-path="{c["path"]}" data-kind="float">'
-                f'<input type="number" step="{c["step"]}" value="{float(c["value"]):.3f}" '
-                f'data-num="{c["path"]}"></div>')
-    opts = "".join(f'<option value="{p["name"]}">{p["label"]}</option>'
+                f'<div class="row"><label>{_esc(c["label"])}</label>'
+                f'<input type="range" min="{_esc(c["min"])}" max="{_esc(c["max"])}" '
+                f'step="{_esc(c["step"])}" value="{_esc(c["value"])}" '
+                f'data-path="{_esc(c["path"])}" data-kind="float">'
+                f'<input type="number" step="{_esc(c["step"])}" '
+                f'value="{float(c["value"]):.3f}" '
+                f'data-num="{_esc(c["path"])}"></div>')
+    opts = "".join(f'<option value="{_esc(p["name"])}">{_esc(p["label"])}</option>'
                    for p in model.presets())
     rows.append('<h2>Presets</h2>'
                 f'<div class="prow"><select id="preset">{opts}</select></div>'
@@ -407,8 +421,12 @@ def _sidebar(model):
     return '<div id="side">' + "".join(rows) + "</div>"
 
 
+MAX_BODY = 1 << 20
+
+
 class _Handler(BaseHTTPRequestHandler):
     model = None  # set by serve()
+    token = ""
 
     def log_message(self, *args):
         pass
@@ -418,14 +436,54 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("content-type", ctype)
         self.send_header("content-length", str(len(raw)))
+        self.send_header("x-content-type-options", "nosniff")
+        self.send_header("x-frame-options", "DENY")
+        self.send_header("referrer-policy", "no-referrer")
+        self.send_header("cache-control", "no-store")
+        self.send_header(
+            "content-security-policy",
+            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
+            "script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; "
+            "form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(raw)
 
+    def _hosts(self):
+        port = self.server.server_address[1]
+        return {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+
+    def _trusted(self, method):
+        """Same-host only, and writes need the page's token and JSON type.
+
+        The Host check defeats DNS rebinding. Origin rejects a cross-site page
+        even when it can reach loopback. The per-run token (readable only from
+        the page served here) plus a JSON content type forces a CORS preflight
+        for browsers, which this server never answers.
+        """
+        host = (self.headers.get("host") or "").strip().lower()
+        if host not in self._hosts():
+            return False
+        origin = self.headers.get("origin")
+        if origin is not None and origin.strip().lower() not in {
+                f"http://{h}" for h in self._hosts()}:
+            return False
+        if method == "POST":
+            supplied = self.headers.get("x-filmlab-token") or ""
+            if not self.token or not hmac.compare_digest(supplied, self.token):
+                return False
+            ctype = (self.headers.get("content-type") or "").split(";")[0]
+            if ctype.strip().lower() != "application/json":
+                return False
+        return True
+
     def do_GET(self):
+        if not self._trusted("GET"):
+            return self._send(403, json.dumps({"message": "forbidden"}))
         if self.path in ("/", "/index.html"):
             page = (PAGE.replace("%SIDEBAR%", _sidebar(self.model))
                         .replace("%THUMB%", self.model.thumbnail())
-                        .replace("%CURVES%", json.dumps(self.model.curves())))
+                        .replace("%CURVES%", json.dumps(self.model.curves()))
+                        .replace("%TOKEN%", self.token))
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/state":
             self._send(200, json.dumps({"controls": self.model.controls(),
@@ -436,15 +494,30 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, json.dumps({"message": "no such route"}))
 
     def do_POST(self):
-        length = int(self.headers.get("content-length", 0) or 0)
+        if not self._trusted("POST"):
+            return self._send(403, json.dumps({"message": "forbidden"}))
+        try:
+            length = int(self.headers.get("content-length", 0) or 0)
+        except (TypeError, ValueError):
+            return self._send(400, json.dumps({"message": "invalid content-length"}))
+        if length < 0:
+            return self._send(400, json.dumps({"message": "invalid content-length"}))
+        if length > MAX_BODY:
+            return self._send(413, json.dumps({"message": "request body too large"}))
+        self.connection.settimeout(10)
         try:
             body = json.loads(self.rfile.read(length) or b"{}")
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, TimeoutError, OSError):
             return self._send(400, json.dumps({"message": "body must be JSON"}))
+        if not isinstance(body, dict):
+            return self._send(400, json.dumps({"message": "body must be a JSON object"}))
         if self.path == "/api/set":
-            if "path" not in body:
+            if "path" not in body or not isinstance(body.get("path"), str):
                 return self._send(400, json.dumps({"message": "path is required"}))
-            ok, message, value = self.model.set(body["path"], body.get("value"))
+            try:
+                ok, message, value = self.model.set(body["path"], body.get("value"))
+            except (KeyError, TypeError, ValueError) as exc:
+                return self._send(400, json.dumps({"message": str(exc)}))
             if not ok:
                 return self._send(400, json.dumps({"message": message}))
             return self._send(200, json.dumps({"value": value, "message": message,
@@ -460,7 +533,11 @@ class _Handler(BaseHTTPRequestHandler):
                                                "thumbnail": self.model.thumbnail(),
                                                "curves": self.model.curves()}))
         if self.path == "/api/save":
-            path = body.get("path") or "panel-look.json"
+            path = body.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 1024
+                    or "\x00" in path or not path.lower().endswith(".json")):
+                return self._send(400, json.dumps(
+                    {"message": "save path must be a .json file"}))
             try:
                 saved = self.model.save(path)
             except (OSError, ValueError) as exc:
@@ -473,8 +550,10 @@ def serve(port=8765, host="127.0.0.1", stock="vision3_500t@kodak_2383", image=No
           model=None):
     """Run the panel. Returns (server, thread) so a test can drive it."""
     model = model or PanelModel(stock_name=stock, image=image)
-    handler = type("Handler", (_Handler,), {"model": model})
+    handler = type("Handler", (_Handler,),
+                   {"model": model, "token": secrets.token_urlsafe(24)})
     httpd = ThreadingHTTPServer((host, port), handler)
+    httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     return httpd, thread

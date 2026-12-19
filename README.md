@@ -58,29 +58,58 @@ curve is monotone by construction — no wiggles, no inversions, no fitted table
 
 ## Install from GitHub
 
-**[Download the latest release](../../releases/latest)** and pick the ZIP for
+The optional companion tools and stock presets install under `Tools` in the
+FilmLab data folder below. Launch FilmLab Panel there, or run
+`python3 -m filmlab panel` from that folder. These tools need Python 3 and
+NumPy. Resolve effects and DCTLs work without Python.
+
+
+**[Download the latest release](https://github.com/SkeltonO/filmlab/releases/latest)** and pick the ZIP for
 your system:
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](../../releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Unzip, then run `./install.sh` below |
-| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](../../releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins` |
-| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](../../releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Copy `FilmLab.ofx.bundle` into `/usr/OFX/Plugins` |
-| Checksums | [SHA256SUMS.txt](../../releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Double-click `Install FilmLab.command` |
+| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Double-click `Install FilmLab.command` |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
 beta projects.
 
-macOS, after unzipping:
+The installer copies the OpenFX bundle, the 29 DCTLs and the guide to the
+folders Resolve reads, backs up a bundle it replaces, and verifies the copies
+afterwards.
 
 ```bash
 cd FilmLab-v1.0.1
-./install.sh            # OpenFX bundle (sudo) + DCTLs
-./install.sh --user     # DCTLs only, no sudo
+./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
+./install.sh --user       # DCTLs and guide only, no password
+./install.sh --dry-run    # show what would be copied, change nothing
+./install.sh --uninstall  # remove the files the installer placed
 ```
 
-Then restart DaVinci Resolve. The PDF guide is in `docs/FilmLab-Guide.pdf`,
+On Windows, double-click `install.cmd` after unzipping, or run from an
+administrator PowerShell:
+
+```powershell
+cd FilmLab-v1.0.1
+powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+```
+
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| OpenFX bundle | `/Library/OFX/Plugins` | `C:\Program Files\Common Files\OFX\Plugins` | `/usr/OFX/Plugins` |
+| DCTLs | `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT` | `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT` | `~/.local/share/DaVinciResolve/LUT` |
+| Guide and licence | `~/Library/Application Support/FilmLab` | `%LOCALAPPDATA%\FilmLab` | `~/.local/share/FilmLab` |
+
+If Resolve is installed somewhere else, set `FILMLAB_OFX_DIR`, `FILMLAB_LUT_DIR`
+and `FILMLAB_DATA_DIR` before running the installer.
+
+Then restart DaVinci Resolve. The PDF guide is also in `docs/FilmLab-Guide.pdf`,
 and the DCTLs are in `dctl/` if you only want those.
 
 Manual install, if you prefer:
@@ -215,9 +244,9 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | ~24 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
-| **FilmLab Studio** | ~60 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
-| **FilmLab Lab** | ~78 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
+| **FilmLab Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
+| **FilmLab Studio** | 94 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
+| **FilmLab Lab** | 114 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
 A Light render and a Lab render of the same settings are the same pixels —
 Light simply does not expose the extra parameters and the render path falls back
@@ -379,21 +408,14 @@ mid-grey lands, so the plugin re-solves the print speed and the printer balance
 once per render, in double precision. A DCTL computes per pixel and cannot do
 that solve, which is why the DCTL build has no Contrast slider at all.
 
-The plugin has no file, network or process access: it talks to the host only
-through the OFX suites and touches only the two image buffers it is given. It
-is built from `ofx/src/` with nothing but the system C++ compiler; the OFX
-headers are vendored in `ofx/include/` under BSD-3.
-
 The combined effects default to sRGB input and output. On a scene-linear
 Rec.709 timeline, choose **Scene-linear** under **Input colour space**.
 
 ## Security
 
-See `SECURITY.md`. Short version: the plugin is a text shader with no file,
-network, or process access — it cannot do anything but compute a pixel. The
-Python tooling has no network calls, no telemetry, no auto-update, no shell-outs
-and no dynamic code, and its PNG reader validates CRCs, bounds and decompressed
-size.
+See [security notes](SECURITY.md) for the native plugin, local panel,
+installer permissions and file handling. The release includes Apache-2.0
+terms and the OpenFX BSD-3-Clause notice.
 
 ## What is not built yet
 

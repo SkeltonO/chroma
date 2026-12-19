@@ -17,9 +17,20 @@ NS = {
 }
 
 
+class _PresetTree(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ValueError("XMP document types are unsupported")
+
+
 def read(path):
     """Return a dict of crs:* settings. Values are floats, bools, strings or point lists."""
-    tree = ET.parse(path)
+    with open(path, "rb") as stream:
+        data = stream.read(4 * 1024 * 1024 + 1)
+    if len(data) > 4 * 1024 * 1024:
+        raise ValueError("XMP exceeds 4 MiB")
+    parser = ET.XMLParser(target=_PresetTree())
+    parser.feed(data)
+    tree = parser.close()
     out = {}
     crs = "{http://ns.adobe.com/camera-raw-settings/1.0/}"
     for el in tree.iter():
@@ -37,7 +48,7 @@ def read(path):
             out[tag] = pts
         elif el.tag.startswith(crs) and (el.text or "").strip():
             out[tag] = _coerce(el.text.strip())
-    title = out.get("PresetName") or path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    title = out.get("PresetName") or str(path).rsplit("/", 1)[-1].rsplit(".", 1)[0]
     out["PresetName"] = title
     return out
 

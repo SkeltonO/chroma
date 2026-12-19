@@ -74,13 +74,14 @@ if [ "$1" = "--install" ]; then
         echo "  LUT dir not found, skipping DCTLs"
     fi
 
-    # stage somewhere root can read; root cannot read ~/Documents under TCC
-    rm -rf /Users/Shared/FilmLab.ofx.bundle
-    ditto build/ofx/FilmLab.ofx.bundle /Users/Shared/FilmLab.ofx.bundle
-    echo "  OFX staged at /Users/Shared/FilmLab.ofx.bundle"
+    # stage in a private temp dir; root cannot read ~/Documents under TCC and
+    # /Users/Shared is world-writable
+    STAGE=$(mktemp -d /private/tmp/filmlab-ofx.XXXXXX)
+    ditto build/ofx/FilmLab.ofx.bundle "$STAGE/FilmLab.ofx.bundle"
+    echo "  OFX staged at $STAGE/FilmLab.ofx.bundle"
     echo
     echo "  finish the system install (asks for your password):"
-    echo "    osascript -e 'do shell script \"rm -rf /Library/OFX/Plugins/FilmLab.ofx.bundle && /usr/bin/ditto /Users/Shared/FilmLab.ofx.bundle /Library/OFX/Plugins/FilmLab.ofx.bundle && /usr/sbin/chown -R root:wheel /Library/OFX/Plugins/FilmLab.ofx.bundle\" with administrator privileges'"
+    echo "    osascript -e 'do shell script \"rm -rf /Library/OFX/Plugins/FilmLab.ofx.bundle && /usr/bin/ditto $STAGE/FilmLab.ofx.bundle /Library/OFX/Plugins/FilmLab.ofx.bundle && /usr/sbin/chown -R root:wheel /Library/OFX/Plugins/FilmLab.ofx.bundle && rm -rf $STAGE\" with administrator privileges'"
     echo
     echo "  then restart DaVinci Resolve."
 fi

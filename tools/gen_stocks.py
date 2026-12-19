@@ -120,7 +120,7 @@ def _presets_block(root):
         if key not in index:
             raise SystemExit(f"preset {lk['name']!r} refers to unknown stock {look_mod.stock_name(lk)!r}")
         idx = index[key]
-        label = lk["name"].replace('"', "")
+        label = lk["name"].replace("\\", "\\\\").replace('"', "")
         out.append(
             '    {"%s", %d, %.4ff,%.4ff,%.4ff, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, '
             '%d, %.4ff,%.4ff, %d, %d, %d, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff, %d, '
