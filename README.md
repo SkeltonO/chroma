@@ -58,13 +58,21 @@ curve is monotone by construction — no wiggles, no inversions, no fitted table
 
 ## Install from GitHub
 
-Download the v1.0.1 ZIP for your operating system. Quit Resolve and back up
-the existing bundle before installing. Earlier numbered builds were betas.
-See [upgrade notes](CHANGELOG.md) before opening beta projects.
+**[Download the latest release](../../releases/latest)** and pick the ZIP for
+your system:
 
-- Windows x64 — copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins`.
-- Linux x86-64 — copy the bundle into `/usr/OFX/Plugins`.
-- macOS Apple Silicon or Intel — unzip the archive and run the installer below.
+| Platform | Package | Install |
+|---|---|---|
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.1-macOS-universal.zip](../../releases/latest/download/FilmLab-v1.0.1-macOS-universal.zip) | Unzip, then run `./install.sh` below |
+| Windows 10/11 x64 | [FilmLab-v1.0.1-Windows-x64.zip](../../releases/latest/download/FilmLab-v1.0.1-Windows-x64.zip) | Copy `FilmLab.ofx.bundle` into `C:\Program Files\Common Files\OFX\Plugins` |
+| Linux x86-64 | [FilmLab-v1.0.1-Linux-x86_64.zip](../../releases/latest/download/FilmLab-v1.0.1-Linux-x86_64.zip) | Copy `FilmLab.ofx.bundle` into `/usr/OFX/Plugins` |
+| Checksums | [SHA256SUMS.txt](../../releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+
+Quit Resolve and back up the existing bundle before installing. Earlier
+numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
+beta projects.
+
+macOS, after unzipping:
 
 ```bash
 cd FilmLab-v1.0.1
