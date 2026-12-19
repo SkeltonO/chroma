@@ -37,11 +37,11 @@ for name in stocks.STOCKS:
 for pair in ("vision3_500t@kodak_2383", "vision3_500t@fuji_3510", "vision3_250d@kodak_2393"):
     dctl.write(pair, "build/dctl/" + pair.replace("@", "_") + ".dctl")
     count += 1
-presets = sorted(Path("presets").glob("z-ref-*.json"))
+presets = sorted(Path("presets").glob("z-look-*.json"))
 for preset in presets:
-    target = Path("build/dctl") / (preset.stem.removeprefix("z-ref-") + "-look.dctl")
+    target = Path("build/dctl") / (preset.stem.split("-", 3)[3] + "-look.dctl")
     target.write_text(dctl.build_preset(look.load(preset)), encoding="utf-8")
-print(f"  {count + len(presets)} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} reference looks)")
+print(f"  {count + len(presets)} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks)")
 PY
 
 # keep the committed dctl/ folder current so the repo is downloadable as-is

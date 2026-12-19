@@ -5,7 +5,7 @@ is evaluated against the physical chain — negative emulsion, dye crosstalk,
 printer lights, print stock, halation, grain — so every stage is a knob you can
 turn instead of a preset you accept.
 
-**FilmLab v1 (1.0.2)** includes Metal acceleration on Apple Silicon for film color,
+**FilmLab v1 (1.0.3)** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 
@@ -64,15 +64,15 @@ FilmLab data folder below. Launch FilmLab Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.0.3/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
 Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.
 
-- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.0.3/FilmLab-v1.0.3-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.3/FilmLab-v1.0.3-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.3/FilmLab-v1.0.3-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
 
 Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **FilmLab** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing remains pending.
 
@@ -80,9 +80,9 @@ Reopen Resolve and choose **Project Settings → Colour Management → Refresh L
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.2-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.2-macOS-universal.zip) | Double-click `Install FilmLab.command` |
-| Windows 10/11 x64 | [FilmLab-v1.0.2-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.2-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [FilmLab-v1.0.2-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.2-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.0.3-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.3-macOS-universal.zip) | Double-click `Install FilmLab.command` |
+| Windows 10/11 x64 | [FilmLab-v1.0.3-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.3-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [FilmLab-v1.0.3-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.0.3-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
 | Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
@@ -94,7 +94,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd FilmLab-v1.0.2
+cd FilmLab-v1.0.3
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -105,7 +105,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd FilmLab-v1.0.2
+cd FilmLab-v1.0.3
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -474,14 +474,13 @@ value at its worst setting.
   hosts, and full-resolution Resolve playback, remain unverified.
 - The per-stock curve shape is modelled until the datasheet curves are digitised.
 
-### Reference-inspired presets
+### Film presets
 
-The FilmLab preset menus include original starting points based on the documented
-workflows of Genesis, PhotoChemist, SpektraFilm, ARRI Film Lab, Dehancer, Filmbox,
-Compass and FilmConvert Nitrate. Select the same preset in Negative and Print
-for a split film look. Lens has separate geometry and diffusion recipes inspired
-by LensNode, Scatter, SpektraFilm and Mirage. Look Development has selective
-density, split toning and timing recipes.
+Start with Fine Grain for a subtle texture or Small Format for coarser grain.
+Warm Print shifts the printer lights, while Dual Emulsion gives the negative
+and print separate textures. Select the same preset in Negative and Print
+when using two nodes. Lens and Look Development have independent presets
+for optics, diffusion, colour timing and selective density.
 
 The corresponding film `*-look.dctl` files are scene-linear variants with
 editable colour and grain amount controls. Use OFX for spatial optics,

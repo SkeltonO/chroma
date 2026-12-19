@@ -1,9 +1,9 @@
 {
   "format": "filmlab.look/2",
-  "name": "SpektraFilm - Eterna Print",
+  "name": "Warm Print",
   "stock": {
-    "negative": "eterna_500t",
-    "print": "fuji_3513di"
+    "negative": "vision3_250d",
+    "print": "kodak_2383"
   },
   "stages": {
     "negative": {
@@ -18,9 +18,9 @@
       "enabled": true,
       "contrast": 1.0,
       "printer": [
-        0.0,
-        0.0,
-        0.0
+        0.07,
+        0,
+        -0.07
       ],
       "power": 0.0,
       "bleach": 0.0,
@@ -34,13 +34,13 @@
     "negative": {
       "halation": {
         "enabled": true,
-        "amount": 0.28,
+        "amount": 0.22,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
         "enabled": true,
-        "amount": 0.22,
+        "amount": 0.14,
         "size": 0.8,
         "seed": 0
       }
@@ -48,13 +48,13 @@
     "print": {
       "halation": {
         "enabled": true,
-        "amount": 0.28,
+        "amount": 0.22,
         "radius": 9.0,
         "threshold": 0.55
       },
       "grain": {
         "enabled": true,
-        "amount": 0.22,
+        "amount": 0.14,
         "size": 0.8,
         "seed": 0
       }
@@ -65,7 +65,7 @@
     "amount": 0.0,
     "radius": 40.0
   },
-  "saturation": 0.88,
+  "saturation": 0.92,
   "amount": 1.0,
   "input": "srgb"
 }

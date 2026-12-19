@@ -197,6 +197,14 @@ def write_pdf(path, blocks, title="FilmLab"):
                     ok = True
                 else:
                     ok = page.figure(name, iw, ih, max_w=max_w)
+                    labels = payload.get("labels")
+                    if ok and labels:
+                        page.y -= 10
+                        for i, label in enumerate(labels):
+                            x = MARGIN + i * (max_w + 3) / len(labels)
+                            page.ops.append(
+                                f"q 0.57 0.19 0.07 rg BT /F2 8 Tf {x:.1f} {page.y:.1f} Td "
+                                f"({_esc(label)}) Tj ET Q")
             else:
                 ok = True
             if ok:
@@ -213,6 +221,10 @@ def write_pdf(path, blocks, title="FilmLab"):
             "0.985 0.978 0.958 rg 0 0 612 792 re f",
             "0.74 0.23 0.08 rg 56 752 18 3 re f",
             "0.10 0.13 0.13 rg BT /F2 9 Tf 82 750 Td (FILMLAB) Tj ET",
+            "0.75 0.74 0.70 rg 56 43 500 0.5 re f",
+            f"0.31 0.32 0.30 rg BT /F3 8 Tf 56 28 Td ({_esc(title)}) Tj ET",
+            "BT /F3 8 Tf 465 28 Td (DAVINCI RESOLVE) Tj ET",
+            "0.10 0.13 0.13 rg",
             f"BT /F3 9 Tf 465 750 Td (FIELD GUIDE   {number:02d}) Tj ET",
         ]
     content_ids = [add(_stream("\n".join(page.ops))) for page in pages]

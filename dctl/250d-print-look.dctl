@@ -1,6 +1,6 @@
-// Preset: Filmbox - Warm Print (scene-linear; spatial effects use OFX)
+// Preset: 250D Print (scene-linear; spatial effects use OFX)
 // FilmLab — Kodak Vision3 250D / Kodak 2383
-// FilmLab 1.0.2 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.3 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -53,14 +53,14 @@
 #define M22 0.9174312f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.000000f, -4.0f, 4.0f, 0.01f)
-DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.070000f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, -0.070000f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 0.920000f, 0.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.000000f, 0.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.000000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.000000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.140000f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.160000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
 __DEVICE__ float logadd(float a, float b)

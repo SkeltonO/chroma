@@ -276,9 +276,33 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
     gProp->propSetString(p, kOfxParamPropDoubleType, 0, kOfxParamDoubleTypePlain);
     gProp->propSetDouble(p, kOfxParamPropMin, 0, lo);
     gProp->propSetDouble(p, kOfxParamPropMax, 0, hi);
-    gProp->propSetDouble(p, kOfxParamPropDisplayMin, 0, lo);
-    gProp->propSetDouble(p, kOfxParamPropDisplayMax, 0, hi);
+    // Focus the drag range on routine trims. Numeric entry and existing
+    // animation retain the entire hard range and original units.
+    const auto is = [name](const char *id) { return std::strcmp(name, id) == 0; };
+    double displayLo = lo, displayHi = hi;
+    if (is(P_EXPOSURE) || is(P_COMP) || is(P_PUSH)) {
+        displayLo = -2.0;
+        displayHi = 2.0;
+    } else if (is(P_PRPOWER) || is(P_PR_R) || is(P_PR_G) || is(P_PR_B)) {
+        displayLo = -1.0;
+        displayHi = 1.0;
+    } else if (is(P_BLACK)) {
+        displayLo = -0.1;
+        displayHi = 0.1;
+    }
+    // Keep whole printer points discrete. Give continuous controls fine
+    // keyboard steps and enough displayed decimals to see each adjustment.
+    if (!is(P_PP_R) && !is(P_PP_G) && !is(P_PP_B)) {
+        const double span = displayHi - displayLo;
+        const double step = span <= 0.8 ? 0.001 : span <= 2.0 ? 0.005 :
+                            span <= 8.0 ? 0.01 : span <= 60.0 ? 0.1 : 0.5;
+        inc = std::min(inc, step);
+    }
+    const int digits = inc < 0.001 ? 4 : inc < 0.01 ? 3 : inc < 0.1 ? 2 : inc < 1.0 ? 1 : 0;
+    gProp->propSetDouble(p, kOfxParamPropDisplayMin, 0, displayLo);
+    gProp->propSetDouble(p, kOfxParamPropDisplayMax, 0, displayHi);
     gProp->propSetDouble(p, kOfxParamPropIncrement, 0, inc);
+    gProp->propSetInt(p, kOfxParamPropDigits, 0, digits);
 }
 
 static void defineBool(OfxParamSetHandle set, const char *name, const char *label, int def) {
@@ -474,7 +498,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.2";
+static const char *kVersion = "1.0.3";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;

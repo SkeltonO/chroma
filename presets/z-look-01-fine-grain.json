@@ -1,6 +1,6 @@
 {
   "format": "filmlab.look/2",
-  "name": "ARRI Film Lab - Fine Grain",
+  "name": "Fine Grain",
   "stock": {
     "negative": "vision3_500t",
     "print": "kodak_2383"

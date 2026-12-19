@@ -1,5 +1,13 @@
 # FilmLab releases
 
+## [1.0.3] — 2026-12-19
+
+- Focused the OFX sliders on everyday adjustments and refined numeric steps.
+  Parameter IDs, stored values, choice positions and numeric limits stay intact.
+- Renamed the look presets and nine matching DCTL files. Keep older DCTLs
+  when opening projects that use their original filenames.
+- Included the photographic grading guide with labelled comparisons in all installers.
+
 ## [1.0.2] — 2026-12-19
 
 - Hardened Lightroom XMP import with bundled defusedxml. Presets over 4 MiB,

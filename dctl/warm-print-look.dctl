@@ -1,6 +1,6 @@
-// Preset: ARRI Film Lab - Fine Grain (scene-linear; spatial effects use OFX)
-// FilmLab — Kodak Vision3 500T / Kodak 2383
-// FilmLab 1.0.2 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// Preset: Warm Print (scene-linear; spatial effects use OFX)
+// FilmLab — Kodak Vision3 250D / Kodak 2383
+// FilmLab 1.0.3 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -11,15 +11,15 @@
 
 #define MONO 0
 
-#define NEG_GAMMA_R 0.1900000f
-#define NEG_GAMMA_G 0.1900000f
-#define NEG_GAMMA_B 0.1900000f
-#define NEG_DMIN_R  0.2000000f
-#define NEG_DMIN_G  0.2000000f
-#define NEG_DMIN_B  0.2000000f
-#define NEG_DMAX_R  3.1000000f
-#define NEG_DMAX_G  3.1000000f
-#define NEG_DMAX_B  3.1000000f
+#define NEG_GAMMA_R 0.1850000f
+#define NEG_GAMMA_G 0.1850000f
+#define NEG_GAMMA_B 0.1850000f
+#define NEG_DMIN_R  0.1800000f
+#define NEG_DMIN_G  0.1800000f
+#define NEG_DMIN_B  0.1800000f
+#define NEG_DMAX_R  3.1500000f
+#define NEG_DMAX_G  3.1500000f
+#define NEG_DMAX_B  3.1500000f
 #define NEG_TOE_R   0.1500000f
 #define NEG_TOE_G   0.1500000f
 #define NEG_TOE_B   0.1500000f
@@ -27,20 +27,20 @@
 #define NEG_SH_G    0.2000000f
 #define NEG_SH_B    0.2000000f
 #define NEG_SPEED   -5.0000000f
-#define NEG_SB_R    -0.0400000f
+#define NEG_SB_R    0.0000000f
 #define NEG_SB_G    0.0000000f
-#define NEG_SB_B    0.0600000f
+#define NEG_SB_B    0.0200000f
 
 #define PRT_GAMMA   0.7800000f
 #define PRT_DMIN    0.0600000f
 #define PRT_DMAX    3.1000000f
 #define PRT_TOE     0.3000000f
 #define PRT_SHOULDER 0.2800000f
-#define PRT_SPEED   -4.505209f
+#define PRT_SPEED   -4.422032f
 #define GAIN        2.066677f
-#define PB0 -0.0233246f
-#define PB1 -0.0000000f
-#define PB2 0.0332525f
+#define PB0 -0.0003339f
+#define PB1 0.0000000f
+#define PB2 0.0106391f
 
 #define M00 0.9259259f
 #define M01 0.0555556f
@@ -53,14 +53,14 @@
 #define M22 0.9174312f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.000000f, -4.0f, 4.0f, 0.01f)
-DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.070000f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.000000f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.000000f, 0.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, -0.070000f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 0.920000f, 0.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.000000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.000000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.090000f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.140000f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
 __DEVICE__ float logadd(float a, float b)

@@ -63,15 +63,15 @@ constexpr Control kControls[] = {
 };
 
 static const std::vector<StagePreset> kPresets = {
-    {"LensNode - Vintage Spherical", {{"lensDistortion", -.08}, {"lensVignette", -.55},
+    {"Vintage Spherical", {{"lensDistortion", -.08}, {"lensVignette", -.55},
         {"lensAberration", .22}, {"lensComa", .23}, {"lensBokeh", .35}}},
-    {"LensNode - Swirled Edges", {{"lensVignette", -.8}, {"lensBokeh", 1.1},
+    {"Swirled Edges", {{"lensVignette", -.8}, {"lensBokeh", 1.1},
         {"lensSwirl", .65}, {"lensContrastHigh", -.15}}},
-    {"Scatter - Soft Highlight Diffusion", {{"lensBloom", .28}, {"lensBloomThreshold", .5},
+    {"Soft Highlight Diffusion", {{"lensBloom", .28}, {"lensBloomThreshold", .5},
         {"lensBloomRadius", 1.5}, {"lensContrastHigh", -.12}}},
-    {"SpektraFilm - Warm Glass", {{"lensBloom", .13}, {"lensCastRed", .09},
+    {"Warm Glass", {{"lensBloom", .13}, {"lensCastRed", .09},
         {"lensCastBlue", -.06}, {"lensVignette", -.27}}},
-    {"Mirage - Refracted Edges", {{"lensDistortion", .14}, {"lensOuterDistortion", -.12},
+    {"Refracted Edges", {{"lensDistortion", .14}, {"lensOuterDistortion", -.12},
         {"lensAberration", .5}, {"lensFringe", .16}}},
 };
 
