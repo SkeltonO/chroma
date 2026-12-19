@@ -428,8 +428,9 @@ value at its worst setting.
   it needs a full Xcode install and the licensed Adobe SDK, neither of which is
   on this machine. Treat it as reviewed source, not as a working binary.
 - Halation in the DCTL is a node recipe; in the OFX build it is code.
-- The OFX plugin is CPU-only and single-machine tested. There is no GPU path,
-  and it has been load-tested but not yet rendered inside Resolve.
+- Metal acceleration is measured against the CPU path at 720p, 1080p and 4K.
+  Intel Macs, Windows and Linux run the CPU path. Native Windows and Linux
+  hosts, and full-resolution Resolve playback, remain unverified.
 - The per-stock curve shape is modelled until the datasheet curves are digitised.
 
 ### Reference-inspired presets
@@ -446,3 +447,13 @@ editable colour and grain amount controls. Use OFX for spatial optics,
 halation and independent print texture. The DCTL variants omit those effects
 and use their native grain model. Vendor look and lens-profile matching require
 paired reference renders or measured profiles.
+
+## License
+
+FilmLab is released under the Apache License 2.0. See [LICENSE](LICENSE) for the
+full text and [NOTICE](NOTICE) for third-party components.
+
+You may use FilmLab for commercial work, embed it in a facility pipeline, and
+redistribute it, provided the license and notice files travel with it. The
+Apache 2.0 patent grant covers this code; it says nothing about the host
+application you run it in.

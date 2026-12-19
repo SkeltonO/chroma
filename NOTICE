@@ -1,0 +1,12 @@
+FilmLab
+Copyright 2026 Osama Zassir
+
+This product includes software developed by the OpenFX project
+(https://github.com/ofx/OpenFX), distributed under the BSD 3-Clause licence.
+The full text is in ofx/LICENSE.md and covers the OpenFX headers in ofx/include.
+
+The OFX bundle is built against those headers. No OpenFX code is modified.
+
+Manufacturer datasheets used to derive the film curves are not redistributed
+with this source. reference/SOURCES.md records where each one came from and
+reference/fetch-datasheets.sh restores them locally.
