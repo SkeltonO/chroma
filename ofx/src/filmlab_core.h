@@ -453,6 +453,35 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer) {
                                matrix[c][1] * linear[1] + matrix[c][2] * linear[2]);
 }
 
+// outputEncoding indices 0..2 retain the original OFX contract.
+// Inverse matrices of decodeCameraSpace, applied before log encoding.
+inline void encodeTimeline(const float *rgb, float *out, int output) {
+    if (output == 3) {
+        for (int c = 0; c < 3; ++c)
+            out[c] = powf(std::max(0.f, rgb[c]), 1.f / 2.4f);
+        return;
+    }
+    constexpr float matrices[2][3][3] = {
+        {{0.55197209f, 0.32077436f, 0.12725355f},
+         {0.08055003f, 0.86869082f, 0.05075915f},
+         {0.06466230f, 0.19170448f, 0.74363322f}},
+        {{0.61309848f, 0.33952419f, 0.04738073f},
+         {0.07019608f, 0.91635904f, 0.01345405f},
+         {0.02061420f, 0.10957042f, 0.86981648f}}
+    };
+    const auto &matrix = matrices[output == 5];
+    for (int c = 0; c < 3; ++c) {
+        const auto &row = matrix[c];
+        const float v = row[0]*rgb[0] + row[1]*rgb[1] + row[2]*rgb[2];
+        if (output == 4)
+            out[c] = v <= 0.00262409f ? v * 10.44426855f
+                : (log2f(v + 0.0075f) + 7.f) * 0.07329248f;
+        else
+            out[c] = v <= 0.0078125f ? 10.54023774f*v + 0.072905534f
+                : (log2f(v) + 9.72f) / 17.52f;
+    }
+}
+
 inline void decodeTransfer(const float *in, float *out, int n, int transfer) {
     if (n == 3 && transfer >= kFirstCameraSpace &&
         transfer < kFirstCameraSpace + kCameraSpaceCount) {

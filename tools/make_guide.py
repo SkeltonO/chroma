@@ -100,7 +100,7 @@ BLOCKS = [
     ("h2", "FilmLab Print  /  Time the print"),
     ("fig", "printer"),
     ("caption", "Printer power at -0.7, 0 and +0.7. More printer light produces a denser, darker print."),
-    ("p", "Match Negative Calibration to any changes made upstream. Enable Gang printer points for a neutral trim. Turn it off to adjust one channel. Choose Linear Rec.709 output only when the next transform expects linear light."),
+    ("p", "Match Negative Calibration to any changes made upstream. Enable Gang printer points for a neutral trim. Turn it off to adjust one channel. Set Output colour space to the timeline space."),
     ("fig", "halation"),
     ("caption", "Negative halation off, strong halation, then added light wrap. Keep Use negative texture only enabled on Print to avoid a second texture pass."),
     ("page", None),
@@ -219,8 +219,7 @@ BLOCKS = [
         "DCTL             always scene-linear in and out",
         "CLI              images arrive sRGB, converted on the way in and out",
     ]),
-    ("p", "Getting this wrong is the most common reason a film emulation looks washed out or "
-          "crushed. It is a choice, not a guess."),
+    ("p", "In Light, Studio, Lab or Print, set Output colour space to the next node. For a DaVinci Wide Gamut timeline choose DaVinci Intermediate / Wide Gamut. For ACEScct choose ACEScct / AP1. For a direct SDR 2.4 display choose Rec.709 Gamma 2.4. Remove only the matching output CST. Legacy preserves existing grades."),
     ("rule", None),
 
     ("page", None),
