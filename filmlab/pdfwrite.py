@@ -82,7 +82,7 @@ class _Page:
     def rule(self):
         if not self._need(14):
             return False
-        self.y -= 8
+        self.y -= 5
         self.ops.append(f"0.6 w 0.6 G {MARGIN} {self.y:.1f} m {PAGE_W - MARGIN} {self.y:.1f} l S")
         self.y -= 6
         return True
@@ -91,19 +91,19 @@ class _Page:
         scale = min(max_w / img_w, max_h / img_h)
         w, h = img_w * scale, img_h * scale
         # leave room for the caption right below the figure
-        if not self._need(h + 34):
+        if not self._need(h + 49):
             return False
-        self.y -= h
+        self.y -= h + 15
         x = MARGIN + ((PAGE_W - 2 * MARGIN) - w) / 2
         self.ops.append(
             f"q {w:.2f} 0 0 {h:.2f} {x:.2f} {self.y:.2f} cm /{name} Do Q")
         if name not in self.images:
             self.images.append(name)
-        self.y -= 8
+        self.y -= 5
         return True
 
     def block(self, lines):
-        self.y -= 4
+        self.y -= 7
         for ln in lines:
             if not self._need(12):
                 return False
@@ -111,7 +111,7 @@ class _Page:
             self.ops.append(
                 f"BT /{FONTS['mono']} 8.5 Tf 1 0 0 1 {MARGIN + 10:.1f} {self.y:.1f} Tm ({_esc(ln)}) Tj ET"
             )
-        self.y -= 4
+        self.y -= 7
         return True
 
 
@@ -121,13 +121,13 @@ def _stream(content):
     return b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(packed) + packed + b"\nendstream"
 
 
-def _image_obj(rgb, width, height):
-    if len(rgb) != width * height * 3:
+def _image_obj(rgb, width, height, jpeg=False):
+    if not jpeg and len(rgb) != width * height * 3:
         raise ValueError("image pixel buffer does not match width x height x 3")
-    packed = zlib.compress(rgb, 9)
+    packed = rgb if jpeg else zlib.compress(rgb, 9)
     return (b"<< /Type /XObject /Subtype /Image /Width %d /Height %d "
-            b"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode "
-            b"/Length %d >>\nstream\n" % (width, height, len(packed))
+            b"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /%s "
+            b"/Length %d >>\nstream\n" % (width, height, b"DCTDecode" if jpeg else b"FlateDecode", len(packed))
             + packed + b"\nendstream")
 
 
@@ -153,7 +153,7 @@ def write_pdf(path, blocks, title="FilmLab"):
         if kind != "image":
             continue
         name = "Im%d" % (len(image_blocks) + 1)
-        iid = add(_image_obj(payload["rgb"], payload["w"], payload["h"]))
+        iid = add(_image_obj(payload.get("jpeg", payload.get("rgb")), payload["w"], payload["h"], "jpeg" in payload))
         image_blocks[bi] = (name, payload["w"], payload["h"],
                             float(payload.get("max_width", 500.0)))
         image_ids[name] = iid
@@ -168,7 +168,7 @@ def write_pdf(path, blocks, title="FilmLab"):
             page = pages[-1]
             start = len(page.ops)
             if kind == "h1":
-                ok = page.heading(payload, 19)
+                ok = page.heading(payload, 23)
             elif kind == "h2":
                 ok = page.heading(payload, 12.5)
             elif kind == "p":
@@ -176,14 +176,27 @@ def write_pdf(path, blocks, title="FilmLab"):
             elif kind == "small":
                 ok = page.text(payload, size=9)
             elif kind == "caption":
-                ok = page.text(payload, font="italic", size=9, gap=12)
+                ok = page.text(payload, font="italic", size=9, gap=13)
             elif kind == "rule":
                 ok = page.rule()
             elif kind == "mono":
                 ok = page.block(payload)
             elif kind == "image":
                 name, iw, ih, max_w = image_blocks[bi]
-                ok = page.figure(name, iw, ih, max_w=max_w)
+                if payload.get("cover"):
+                    page.images.append(name)
+                    page.ops.extend([
+                        "0.075 0.085 0.08 rg 0 0 612 792 re f",
+                        f"q 612 0 0 535.5 0 125 cm /{name} Do Q",
+                        "0.98 0.96 0.91 rg BT /F2 74 Tf 44 697 Td (FilmLab) Tj ET",
+                        "BT /F3 10 Tf 413 701 Td (DAVINCI RESOLVE) Tj ET",
+                        "BT /F1 24 Tf 46 68 Td (Colour grading guide) Tj ET",
+                        f"BT /F3 10 Tf 414 72 Td ({_esc(title)}) Tj ET",
+                        "0.98 0.36 0.16 rg 48 40 54 3 re f",
+                    ])
+                    ok = True
+                else:
+                    ok = page.figure(name, iw, ih, max_w=max_w)
             else:
                 ok = True
             if ok:
@@ -193,6 +206,15 @@ def write_pdf(path, blocks, title="FilmLab"):
                 raise ValueError(f"Block {bi} exceeds a page")
             pages.append(_Page())
 
+    for number, page in enumerate(pages, 1):
+        if number == 1 and blocks[0][0] == "image" and blocks[0][1].get("cover"):
+            continue
+        page.ops[:0] = [
+            "0.985 0.978 0.958 rg 0 0 612 792 re f",
+            "0.74 0.23 0.08 rg 56 752 18 3 re f",
+            "0.10 0.13 0.13 rg BT /F2 9 Tf 82 750 Td (FILMLAB) Tj ET",
+            f"BT /F3 9 Tf 465 750 Td (FIELD GUIDE   {number:02d}) Tj ET",
+        ]
     content_ids = [add(_stream("\n".join(page.ops))) for page in pages]
 
     pages_id = len(objects) + len(pages)
