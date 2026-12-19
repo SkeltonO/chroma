@@ -772,8 +772,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
 
 // Clamp at the image edges. Only the current source row needs padding.
 inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
-    if (h <= 0 || w <= 0 || sigma <= 0.0f) return;
+    if (h <= 0 || w <= 0 || !std::isfinite(sigma) || sigma <= 0.0f) return;
+    // Keep the kernel and row padding bounded even if a caller passes a huge
+    // or non-finite value through a parameter.
+    sigma = std::min(sigma, 128.0f);
     const int r = (int)std::ceil(3.0f * sigma);
+    if ((size_t)w > std::numeric_limits<size_t>::max() - (size_t)2 * r) return;
     std::vector<float> k(2 * r + 1);
     float sum = 0.0f;
     for (int i = -r; i <= r; ++i) {
@@ -820,7 +824,8 @@ inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
 // Adds the red-weighted bloom to an interleaved RGB float image in place.
 inline void halation(std::vector<float> &rgb, int h, int w, float amount, float threshold,
                      float radius, bool mono, const float *weights = nullptr) {
-    if (amount <= 0.0f || radius <= 0.0f) return;
+    if (!std::isfinite(amount) || !std::isfinite(radius) || amount <= 0.0f || radius <= 0.0f)
+        return;
     const float sigma = fmaxf(radius / 2.0f, 1e-3f);
     const float defaultW[3] = {1.0f, mono ? 1.0f : 0.55f, mono ? 1.0f : 0.25f};
     const float *weight = weights ? weights : defaultW;

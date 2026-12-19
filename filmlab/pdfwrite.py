@@ -1,11 +1,12 @@
-"""Write a text PDF with nothing but the standard library.
+"""Write a text-and-figure PDF with nothing but the standard library.
 
 The guide has to be readable on a machine that has never had pip run on it, so
 the PDF is built here rather than with reportlab. It supports exactly what a
-manual needs: paragraphs, headings, monospace blocks and rules, on Letter pages
-with Helvetica (base-14, so no font embedding).
+manual needs: paragraphs, headings, monospace blocks, rules and RGB figures
+(Flate-compressed image XObjects), on Letter pages with Helvetica (base-14, so
+no font embedding).
 
-Not a general PDF library. No images, no tables, no links.
+Not a general PDF library. No tables, no links.
 """
 
 import zlib
@@ -48,6 +49,7 @@ class _Page:
         self.ops = []
         self.y = PAGE_H - MARGIN
         self._rule_drawn = False
+        self.images = []
 
     def _need(self, height):
         if self.y - height < MARGIN:
@@ -68,7 +70,7 @@ class _Page:
 
     def heading(self, s, size=16):
         self.y -= 10
-        if not self._need(size + 14):
+        if not self._need(size + 48):
             return False
         self.y -= size + 4
         self.ops.append(
@@ -83,6 +85,21 @@ class _Page:
         self.y -= 8
         self.ops.append(f"0.6 w 0.6 G {MARGIN} {self.y:.1f} m {PAGE_W - MARGIN} {self.y:.1f} l S")
         self.y -= 6
+        return True
+
+    def figure(self, name, img_w, img_h, max_w=500.0, max_h=290.0):
+        scale = min(max_w / img_w, max_h / img_h)
+        w, h = img_w * scale, img_h * scale
+        # leave room for the caption right below the figure
+        if not self._need(h + 34):
+            return False
+        self.y -= h
+        x = MARGIN + ((PAGE_W - 2 * MARGIN) - w) / 2
+        self.ops.append(
+            f"q {w:.2f} 0 0 {h:.2f} {x:.2f} {self.y:.2f} cm /{name} Do Q")
+        if name not in self.images:
+            self.images.append(name)
+        self.y -= 8
         return True
 
     def block(self, lines):
@@ -104,12 +121,52 @@ def _stream(content):
     return b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(packed) + packed + b"\nendstream"
 
 
+def _image_obj(rgb, width, height):
+    if len(rgb) != width * height * 3:
+        raise ValueError("image pixel buffer does not match width x height x 3")
+    packed = zlib.compress(rgb, 9)
+    return (b"<< /Type /XObject /Subtype /Image /Width %d /Height %d "
+            b"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode "
+            b"/Length %d >>\nstream\n" % (width, height, len(packed))
+            + packed + b"\nendstream")
+
+
 def write_pdf(path, blocks, title="FilmLab"):
-    """blocks: list of ("h1"|"h2"|"p"|"small"|"mono"|"rule", text-or-lines)."""
+    """blocks: list of ("h1"|"h2"|"p"|"small"|"mono"|"rule"|"caption"|"image", payload).
+
+    An image payload is {"rgb": bytes, "w": int, "h": int, "max_width": float?}.
+    """
+    objects = [None]  # 1-based
+
+    def add(obj):
+        objects.append(obj)
+        return len(objects) - 1
+
+    font_body = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+    font_bold = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+    font_mono = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
+    font_it = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>")
+
+    image_blocks = {}
+    image_ids = {}
+    for bi, (kind, payload) in enumerate(blocks):
+        if kind != "image":
+            continue
+        name = "Im%d" % (len(image_blocks) + 1)
+        iid = add(_image_obj(payload["rgb"], payload["w"], payload["h"]))
+        image_blocks[bi] = (name, payload["w"], payload["h"],
+                            float(payload.get("max_width", 500.0)))
+        image_ids[name] = iid
+
     pages = [_Page()]
-    for kind, payload in blocks:
+    for bi, (kind, payload) in enumerate(blocks):
+        if kind == "page":
+            if pages[-1].ops:
+                pages.append(_Page())
+            continue
         for attempt in (0, 1):
             page = pages[-1]
+            start = len(page.ops)
             if kind == "h1":
                 ok = page.heading(payload, 19)
             elif kind == "h2":
@@ -118,37 +175,41 @@ def write_pdf(path, blocks, title="FilmLab"):
                 ok = page.text(payload)
             elif kind == "small":
                 ok = page.text(payload, size=9)
+            elif kind == "caption":
+                ok = page.text(payload, font="italic", size=9, gap=12)
             elif kind == "rule":
                 ok = page.rule()
             elif kind == "mono":
                 ok = page.block(payload)
+            elif kind == "image":
+                name, iw, ih, max_w = image_blocks[bi]
+                ok = page.figure(name, iw, ih, max_w=max_w)
             else:
                 ok = True
             if ok:
                 break
+            del page.ops[start:]
+            if attempt:
+                raise ValueError(f"Block {bi} exceeds a page")
             pages.append(_Page())
-
-    objects = [None]  # 1-based
-
-    def add(obj):
-        objects.append(obj)
-        return len(objects)
-
-    font_body = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
-    font_bold = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
-    font_mono = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
-    font_it = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>")
 
     content_ids = [add(_stream("\n".join(page.ops))) for page in pages]
 
-    pages_id = len(objects) + 1 + len(pages)
+    pages_id = len(objects) + len(pages)
     page_ids = []
-    for cid in content_ids:
+    for cid, page in zip(content_ids, pages):
+        resources = (b"/Resources << /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R /F4 %d 0 R >> "
+                     % (font_body, font_bold, font_mono, font_it))
+        if page.images:
+            resources += b"/XObject << "
+            for name in page.images:
+                resources += b"/%s %d 0 R " % (name.encode(), image_ids[name])
+            resources += b">> "
+        resources += b">>"
         page_ids.append(add(
             b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %d %d] "
-            b"/Resources << /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R /F4 %d 0 R >> >> "
-            b"/Contents %d 0 R >>"
-            % (pages_id, PAGE_W, PAGE_H, font_body, font_bold, font_mono, font_it, cid)
+            b"%s /Contents %d 0 R >>"
+            % (pages_id, PAGE_W, PAGE_H, resources, cid)
         ))
 
     kids = b" ".join(b"%d 0 R" % p for p in page_ids)

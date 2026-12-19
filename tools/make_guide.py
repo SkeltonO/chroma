@@ -1,6 +1,6 @@
 """Build docs/FilmLab-Guide.pdf.
 
-Run by ./build.sh. No dependencies: the PDF writer is in filmlab/pdfwrite.py.
+Run by ./build.sh. NumPy renders the figures. The PDF writer is in filmlab/pdfwrite.py.
 """
 
 import os
@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tools import guide_figs
 from filmlab import __version__, pdfwrite  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,9 +36,8 @@ BLOCKS = [
         "# Windows, PowerShell",
         "powershell -ExecutionPolicy Bypass -File install.ps1",
         "",
-        "# either installer",
-        "--dry-run                  # show what would be copied, change nothing",
-        "--uninstall                # remove the files the installer placed",
+        "macOS / Linux    ./install.sh --dry-run    ./install.sh --uninstall",
+        "PowerShell       .\\install.ps1 -DryRun      .\\install.ps1 -Uninstall",
     ]),
     ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
           "running Resolve will not see the bundle until it restarts. DCTLs appear after "
@@ -60,55 +60,56 @@ BLOCKS = [
     ]),
     ("p", "If Resolve lives somewhere else, point FILMLAB_OFX_DIR, FILMLAB_LUT_DIR and "
           "FILMLAB_DATA_DIR at your folders before running the installer."),
-    ("h2", "Manual install"),
-    ("mono", [
-        "sudo cp -R FilmLab.ofx.bundle /Library/OFX/Plugins/",
-        "cp dctl/*.dctl ~/Library/Application\\ Support/Blackmagic Design/",
-        "                    DaVinci Resolve/LUT/",
-    ]),
-    ("rule", None),
-
-    ("h1", "Which plugin to use"),
-    ("p", "The three plugins run the same renderer. A Light render and a Lab render of the same "
-          "settings are the same pixels; Light simply does not expose the extra controls and the "
-          "renderer falls back to their defaults. Pick by how much of the chemistry you want to "
-          "think about."),
-    ("mono", [
-        "FilmLab Light     6 controls   pick a stock and go",
-        "FilmLab Studio   ~58 controls  the chain as stages",
-        "FilmLab Lab      ~78 controls  the process itself",
-    ]),
-    ("h2", "Light"),
-    ("p", "Stock, exposure, halation, grain, look amount. Everything that changes the picture at a "
-          "glance, nothing that needs a manual."),
-    ("h2", "Studio pages"),
-    ("mono", [
-        "Film        preset, stock pairing, look amount, interlayer coupling",
-        "Input       transfer (sRGB / linear / ACEScct / DaVinci Intermediate),",
-        "            processing mode, camera filter, scene range, stock range,",
-        "            rescale pivot, mid-grey test pattern",
-        "Negative    exposure",
-        "Develop     push / pull",
-        "Print       printer power, printer points, calibration, screen base,",
-        "            highlight softness, print contrast, bleach",
-        "Projection  projector power and per-channel tint, black point,",
-        "            blue vs yellow",
-        "Textures    sync neg/print; then the negative's halation, grain,",
-        "            gauge, MTF and anti-halation; then the print's own",
-        "            halation, gauge, grain and MTF",
-        "Output      input is scene-linear",
-    ]),
-    ("h2", "Lab adds"),
-    ("mono", [
-        "Develop    developer fog, layer speed R/G/B",
-        "Negative   layer gamma R/G/B, layer density ceiling R/G/B",
-        "Print      print aim trim, silver tone",
-        "Textures   bleed weight R/G/B and grain density response, per stage",
-    ]),
-    ("p", "Every trim is folded into the print calibration, so moving a layer gamma changes colour "
-          "without dragging mid-grey with it."),
-    ("rule", None),
-
+    ("page", None),
+    ("h1", "Choose a workflow"),
+    ("p", "On the Color page, select a serial node and drag an effect from the FilmLab group onto it. Use Light, Studio or Lab for a complete look in one node. For individual stages, use Lens, Look Development, Negative and Print in that order. Skip either of the first two if you do not need it."),
+    ("small", "The illustrations use synthetic scenes. Read each strip from left to right. Lens and Look Development use approximate optical and colour models. Other examples use the FilmLab Python renderer."),
+    ("h2", "FilmLab Light  /  Set the strength"),
+    ("fig", "look"),
+    ("caption", "Source, 50% Look amount and 100% Look amount. Compare the bright windows with the shadow detail."),
+    ("p", "For an sRGB source, choose a stock and set Look amount to 100% while judging the exposure. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
+    ("fig", "stocks"),
+    ("caption", "Vision3 500T with Kodak 2383, Portra 400 and HP5. Compare the colour patches and the grey ramp."),
+    ("p", "Use the same stock across a scene. Match individual shots with Exposure before changing contrast or texture. Bypass the node to check skin and shadow detail."),
+    ("page", None),
+    ("h1", "FilmLab Studio  /  Balance the shot"),
+    ("p", "Match Input colour space to the signal reaching this node. Set Exposure first. Use Exposure compensation to adjust projected brightness after development. A one-stop increase doubles projected light before highlight handling."),
+    ("fig", "push"),
+    ("caption", "Development at -1, 0 and +1 stop. Watch the spacing of dark and light tones as contrast changes."),
+    ("p", "Use push or pull to change the tonal separation. Compare midtones after each change. Use Print saturation to adjust colour intensity independently of the dye interaction."),
+    ("h2", "FilmLab Lab  /  Shape the emulsion"),
+    ("fig", "bleach"),
+    ("caption", "Normal development, 80% negative bleach bypass, then 80% on both stages. The examples exaggerate the effect."),
+    ("p", "Start with a small negative bleach adjustment. Change Silver tone only after deciding how much retained silver you want. Adjust one layer gamma at a time with a neutral ramp in view."),
+    ("fig", "colour"),
+    ("caption", "Stock settings, interlayer coupling at 0.5 and chroma expansion at 0.6. Each example starts from the same stock."),
+    ("page", None),
+    ("h1", "FilmLab Lens  /  Work from the edges"),
+    ("p", "Place Lens before the film stages. Match its encoding to the incoming image. Reset to neutral and look for straight edges near the corners before adjusting distortion."),
+    ("fig", "lens"),
+    ("caption", "Clockwise from top left: source grid, distortion with falloff, edge fringing with outer distortion, and a softer vignette with swirl."),
+    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject."),
+    ("h2", "FilmLab Look Development  /  Separate tones"),
+    ("fig", "lookdev"),
+    ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
+    ("p", "Place this optional node before Negative. Keep its encoding consistent with the previous node. Set the contrast pivot near the tone you want to hold steady. Compare the result through the final Print node."),
+    ("page", None),
+    ("h1", "FilmLab Negative  /  Develop the image"),
+    ("p", "Add Negative and Print on consecutive serial nodes. Start with Vision3 500T and Kodak 2383 on both. Match the Negative input setting to the upstream signal. Adjust exposure while viewing Print."),
+    ("fig", "stages"),
+    ("caption", "Source, simulated negative preview and final print. The middle panel visualises the negative. The actual OFX connection carries raw optical density in float RGB."),
+    ("p", "Keep the link floating point. A display transform, LUT or ordinary grading node between the pair can clip or reinterpret density. Put scene corrections before Negative."),
+    ("h2", "FilmLab Print  /  Time the print"),
+    ("fig", "printer"),
+    ("caption", "Printer power at -0.7, 0 and +0.7. More printer light produces a denser, darker print."),
+    ("p", "Match Negative Calibration to any changes made upstream. Enable Gang printer points for a neutral trim. Turn it off to adjust one channel. Choose Linear Rec.709 output only when the next transform expects linear light."),
+    ("fig", "halation"),
+    ("caption", "Negative halation off, strong halation, then added light wrap. Keep Use negative texture only enabled on Print to avoid a second texture pass."),
+    ("page", None),
+    ("h1", "Texture comparisons"),
+    ("fig", "texture"),
+    ("caption", "Top row: clean reference and grain. Bottom row: MTF shaping and optical diffusion. Inspect the ramp and window edges at full resolution."),
+    ("p", "Balance colour with textures disabled. Add one process at a time. Check grain in motion and judge diffusion near small lights. For slower machines, use a reduced preview resolution while grading and return to Full for final inspection."),
     ("h1", "The controls that matter"),
     ("h2", "Printer power and printer points"),
     ("p", "Printer power is the whole print light: more power activates the print stock harder, so "
@@ -209,8 +210,8 @@ BLOCKS = [
     ("h1", "Colour management"),
     ("p", "The engine works in scene-linear light with mid-grey at 0.18."),
     ("mono", [
-        "Resolve, OFX     tick Input is scene-linear on a linear timeline",
-        "                 leave it off on a plain Rec.709 timeline",
+        "Resolve, OFX     choose Scene-linear for linear Rec.709 input",
+        "                 choose sRGB for sRGB input",
         "DCTL             always scene-linear in and out",
         "CLI              images arrive sRGB, converted on the way in and out",
     ]),
@@ -277,7 +278,10 @@ BLOCKS = [
 
 def main():
     os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
-    pdfwrite.write_pdf(OUT, BLOCKS, title=f"FilmLab {__version__} Guide")
+    figures = guide_figs.build()
+    blocks = [("image", figures[value]) if kind == "fig" else (kind, value)
+              for kind, value in BLOCKS]
+    pdfwrite.write_pdf(OUT, blocks, title=f"FilmLab {__version__} Guide")
     size = os.path.getsize(OUT)
     print(f"  {OUT} ({size // 1024} KB)")
     return 0

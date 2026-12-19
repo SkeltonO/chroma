@@ -37,10 +37,11 @@ inline float lookDevHueDensity(const float *rgb, float peak, float span, const f
     else
         hue = 4.0f + (rgb[0] - rgb[1]) / span;
     if (hue < 0.0f) hue += 6.0f;
-    const int sector = static_cast<int>(hue);
+    if (!std::isfinite(hue) || !std::isfinite(span) || span <= 0.0f) return 0.0f;
+    const int sector = static_cast<int>(std::clamp(hue, 0.0f, 5.9999f));
     const float blend = lookDevSmoothstep(hue - sector);
     const float a = trims[wheel[sector % 6]];
-    const float b = trims[wheel[(sector + 1) % 6]];
+    const float b = trims[wheel[((sector % 6) + 1) % 6]];
     return a + blend * (b - a);
 }
 

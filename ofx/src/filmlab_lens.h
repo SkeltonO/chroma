@@ -166,18 +166,21 @@ struct Image {
         if (gEffect->clipGetImage(clip, time, nullptr, &handle) != kOfxStatOK || !handle)
             return false;
         void *pixels = nullptr;
-        gProp->propGetPointer(handle, kOfxImagePropData, 0, &pixels);
+        if (gProp->propGetPointer(handle, kOfxImagePropData, 0, &pixels) != kOfxStatOK ||
+            gProp->propGetInt(handle, kOfxImagePropRowBytes, 0, &stride) != kOfxStatOK ||
+            gProp->propGetIntN(handle, kOfxImagePropBounds, 4, &bounds.x1) != kOfxStatOK)
+            return false;
         data = static_cast<char *>(pixels);
-        gProp->propGetInt(handle, kOfxImagePropRowBytes, 0, &stride);
-        gProp->propGetIntN(handle, kOfxImagePropBounds, 4, &bounds.x1);
         channels = channelsOf(handle);
         depth = depthOf(handle);
         char *alphaMode = nullptr;
         gProp->propGetString(handle, kOfxImageEffectPropPreMultiplication, 0, &alphaMode);
         premultiplied = alphaMode && std::strcmp(alphaMode, kOfxImagePreMultiplied) == 0;
         opaque = channels == 3 || (alphaMode && std::strcmp(alphaMode, kOfxImageOpaque) == 0);
-        return data && stride && depth && channels >= 3 &&
-               bounds.x1 < bounds.x2 && bounds.y1 < bounds.y2;
+        if (!data || depth <= 0 || channels < 3 || bounds.x1 >= bounds.x2 || bounds.y1 >= bounds.y2)
+            return false;
+        const long long rowBytes = (long long)(bounds.x2 - bounds.x1) * channels * depth;
+        return stride > 0 && (long long)stride >= rowBytes;
     }
 
     char *row(int y) const {
@@ -306,6 +309,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
     window.y1 = std::max(window.y1, dst.bounds.y1);
     window.x2 = std::min(window.x2, dst.bounds.x2);
     window.y2 = std::min(window.y2, dst.bounds.y2);
+    if (window.x2 <= window.x1 || window.y2 <= window.y1) return kOfxStatOK;
+    const long long windowPixels = (long long)(window.x2 - window.x1) * (window.y2 - window.y1);
+    if (windowPixels > 100000000LL) return kOfxStatErrMemory;
 
     if (settings.identity() && src.premultiplied == dst.premultiplied) {
         for (int y = window.y1; y < window.y2; ++y) {

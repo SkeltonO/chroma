@@ -2,9 +2,11 @@ import os
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
+ARCH = "MacOS" if sys.platform == "darwin" else "Linux-x86-64"
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -26,7 +28,7 @@ class TestShellInstaller(unittest.TestCase):
         root = base / "release"
         (root / "dctl").mkdir(parents=True)
         (root / "docs").mkdir()
-        bundle = root / "FilmLab.ofx.bundle" / "Contents" / "MacOS"
+        bundle = root / "FilmLab.ofx.bundle" / "Contents" / ARCH
         bundle.mkdir(parents=True)
         (bundle / "FilmLab.ofx").write_bytes(b"film-lab-binary")
         (root / "FilmLab.ofx.bundle" / "Contents" / "Info.plist").write_text("<plist/>")
@@ -61,10 +63,36 @@ class TestShellInstaller(unittest.TestCase):
                          (self.root / "dctl" / "portra400.dctl").read_text())
         self.assertEqual((self.lut / "gold200.dctl").read_text(),
                          (self.root / "dctl" / "gold200.dctl").read_text())
-        binary = self.ofx / "FilmLab.ofx.bundle" / "Contents" / "MacOS" / "FilmLab.ofx"
+        binary = self.ofx / "FilmLab.ofx.bundle" / "Contents" / ARCH / "FilmLab.ofx"
         self.assertEqual(binary.read_bytes(), b"film-lab-binary")
         for name in ("FilmLab-Guide.pdf", "README.md", "LICENSE", "NOTICE"):
             self.assertTrue((self.data / name).is_file(), name)
+
+    def test_companions_and_custom_presets(self):
+        for rel in ("Tools/filmlab/cli.py", "Tools/presets/example.json", "Tools/Panel.command", "ofx/LICENSE.md"):
+            src = self.root / rel
+            src.parent.mkdir(parents=True, exist_ok=True)
+            src.write_text(rel)
+        self.assertEqual(self.run_installer("--user").returncode, 0)
+        tools = self.data / "Tools"
+        self.assertEqual((self.data / "OpenFX-LICENSE.md").read_text(), "ofx/LICENSE.md")
+        self.assertEqual((tools / "Panel.command").read_text(), "Tools/Panel.command")
+        preset = tools / "presets/example.json"
+        preset.write_text("custom")
+        self.assertEqual(self.run_installer("--user").returncode, 0)
+        self.assertEqual(preset.read_text(), "custom")
+        self.assertEqual(self.run_installer("--user", "--uninstall").returncode, 0)
+        self.assertEqual(preset.read_text(), "custom")
+        self.assertFalse((tools / "filmlab/cli.py").exists())
+        self.assertFalse((self.data / "OpenFX-LICENSE.md").exists())
+
+    def test_companions_refuse_linked_destination(self):
+        (self.root / "Tools").mkdir()
+        (self.root / "Tools/Panel.command").write_text("launcher")
+        (self.data / "Tools").symlink_to(self.home)
+        self.assertNotEqual(self.run_installer().returncode, 0)
+        self.assertFalse((self.home / "Panel.command").exists())
+        self.assertEqual(list(self.lut.iterdir()), [])
 
     def test_replacing_a_bundle_keeps_a_backup(self):
         old = self.ofx / "FilmLab.ofx.bundle" / "Contents" / "old.txt"
@@ -105,6 +133,22 @@ class TestShellInstaller(unittest.TestCase):
         self.assertFalse((self.lut / "gold200.dctl").exists())
         self.assertFalse((self.ofx / "FilmLab.ofx.bundle").exists())
         self.assertFalse((self.data / "FilmLab-Guide.pdf").exists())
+
+    def test_rejects_missing_binary_before_changing_files(self):
+        (self.root / "FilmLab.ofx.bundle" / "Contents" / ARCH / "FilmLab.ofx").unlink()
+        old = self.ofx / "FilmLab.ofx.bundle"
+        old.mkdir()
+        (old / "keep").touch()
+        self.assertEqual(self.run_installer().returncode, 2)
+        self.assertTrue((old / "keep").is_file())
+        self.assertEqual(list(self.lut.iterdir()), [])
+
+    def test_guide_does_not_follow_destination_symlink(self):
+        other = self.home / "other"
+        other.write_text("keep")
+        (self.data / "FilmLab-Guide.pdf").symlink_to(other)
+        self.assertEqual(self.run_installer("--user").returncode, 0)
+        self.assertEqual(other.read_text(), "keep")
 
     def test_help_exits_cleanly(self):
         result = self.run_installer("--help")

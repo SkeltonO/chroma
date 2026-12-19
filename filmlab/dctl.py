@@ -288,4 +288,4 @@ def build_preset(look):
     for control, value in defaults.items():
         text = re.sub(rf"(DEFINE_UI_PARAMS\({control}, [^,]+, DCTLUI_SLIDER_FLOAT, )[^,]+",
                       lambda match: match[1] + f"{value:.6f}f", text, count=1)
-    return f"// Preset: {look['name']} (scene-linear; spatial effects use OFX)\n" + text
+    return f"// Preset: {str(look['name']).replace(chr(10), ' ').replace(chr(13), ' ')} (scene-linear; spatial effects use OFX)\n" + text

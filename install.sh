@@ -55,11 +55,13 @@ done
 
 case "$(uname -s)" in
     Darwin)
+        ARCH=MacOS
         OFX_DIR=${FILMLAB_OFX_DIR:-/Library/OFX/Plugins}
         LUT_DIR=${FILMLAB_LUT_DIR:-"$HOME/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT"}
         DATA_DIR=${FILMLAB_DATA_DIR:-"$HOME/Library/Application Support/FilmLab"}
         ;;
     Linux)
+        ARCH=Linux-x86-64
         OFX_DIR=${FILMLAB_OFX_DIR:-/usr/OFX/Plugins}
         LUT_DIR=${FILMLAB_LUT_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/DaVinciResolve/LUT"}
         DATA_DIR=${FILMLAB_DATA_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/FilmLab"}
@@ -88,17 +90,23 @@ need_root() {
     return 0
 }
 
+plugin_command() {
+    if need_root; then sudo "$@"; else "$@"; fi
+}
+
 install_bundle() {
-    if need_root; then
-        sudo mkdir -p "$OFX_DIR"
-        sudo rm -rf "$OFX_DIR/FilmLab.ofx.bundle"
-        sudo cp -R "$BUNDLE" "$OFX_DIR/FilmLab.ofx.bundle"
-        sudo chown -R 0:0 "$OFX_DIR/FilmLab.ofx.bundle"
-    else
-        mkdir -p "$OFX_DIR"
-        rm -rf "$OFX_DIR/FilmLab.ofx.bundle"
-        cp -R "$BUNDLE" "$OFX_DIR/FilmLab.ofx.bundle"
+    plugin_command mkdir -p "$OFX_DIR"
+    stage=$(plugin_command mktemp -d "$OFX_DIR/.filmlab.XXXXXXXX")
+    target="$OFX_DIR/FilmLab.ofx.bundle"
+    plugin_command cp -R "$BUNDLE" "$stage/new"
+    if need_root; then plugin_command chown -R 0:0 "$stage/new"; fi
+    plugin_command cmp "$BUNDLE/Contents/$ARCH/FilmLab.ofx" "$stage/new/Contents/$ARCH/FilmLab.ofx"
+    if [ -d "$target" ]; then plugin_command mv "$target" "$stage/old"; fi
+    if ! plugin_command mv "$stage/new" "$target"; then
+        if plugin_command test -d "$stage/old"; then plugin_command mv "$stage/old" "$target"; fi
+        return 1
     fi
+    plugin_command rm -rf "$stage"
 }
 
 remove_bundle() {
@@ -113,13 +121,71 @@ if [ "$DRY" -eq 1 ]; then
     say "(dry run - nothing is written)"
 fi
 
+# Only traverse the known release directories. Check links before any writes.
+for dir in "$DATA_DIR" "$ROOT/ofx" "$ROOT/Tools" "$DATA_DIR/Tools" \
+           "$ROOT/Tools/filmlab" "$ROOT/Tools/presets" \
+           "$DATA_DIR/Tools/filmlab" "$DATA_DIR/Tools/presets"; do
+    if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
+        echo "FilmLab installer: expected a directory, not a link or file: $dir" >&2
+        exit 2
+    fi
+done
+
+companion_files() {
+    for src in "$ROOT"/Tools/* "$ROOT"/Tools/filmlab/*.py "$ROOT"/Tools/presets/*.json "$ROOT/ofx/LICENSE.md"; do
+        if [ -L "$src" ]; then
+            echo "FilmLab installer: refusing linked source $src" >&2
+            exit 2
+        fi
+        [ -f "$src" ] || continue
+        rel=${src#"$ROOT"/}
+        [ "$rel" != ofx/LICENSE.md ] || rel=OpenFX-LICENSE.md
+        dest="$DATA_DIR/$rel"
+        if [ -L "$dest" ] || { [ -e "$dest" ] && [ ! -f "$dest" ]; }; then
+            echo "FilmLab installer: refusing linked or non-file destination $dest" >&2
+            exit 2
+        fi
+        [ "$1" != check ] && [ "$DRY" -eq 0 ] || continue
+        if [ "$MODE" = uninstall ]; then
+            if [ -f "$dest" ] && cmp -s "$src" "$dest"; then rm -f "$dest"; fi
+            continue
+        fi
+        case "$rel" in
+            Tools/presets/*)
+                if [ -f "$dest" ] && ! cmp -s "$src" "$dest"; then
+                    say "Left custom preset in place: $dest"
+                    continue
+                fi ;;
+        esac
+        mkdir -p "$(dirname "$dest")"
+        rm -f "$dest"
+        cp "$src" "$dest"
+        cmp -s "$src" "$dest" || { echo "Verification failed: $dest" >&2; exit 3; }
+    done
+}
+companion_files check
+
 DCTL_COUNT=0
 for f in "$DCTL_SRC"/*.dctl; do
     [ -f "$f" ] || continue
+    if [ -L "$f" ]; then
+        echo "FilmLab installer: $f is a symlink; refusing to install from it." >&2
+        exit 2
+    fi
     DCTL_COUNT=$((DCTL_COUNT + 1))
 done
 
 if [ "$MODE" = uninstall ]; then
+    # Check elevation first: a denied password must not leave the DCTLs
+    # already deleted while the bundle is still installed.
+    if [ "$USER_ONLY" -eq 0 ] && [ "$DRY" -eq 0 ]; then
+        if [ -e "$OFX_DIR/FilmLab.ofx.bundle" ] || [ -L "$OFX_DIR/FilmLab.ofx.bundle" ]; then
+            if need_root && ! sudo -v; then
+                echo "FilmLab installer: administrator rights are needed to remove the OpenFX bundle." >&2
+                exit 1
+            fi
+        fi
+    fi
     removed=0
     if [ -d "$LUT_DIR" ]; then
         for f in "$DCTL_SRC"/*.dctl; do
@@ -145,10 +211,13 @@ if [ "$MODE" = uninstall ]; then
 
     for name in FilmLab-Guide.pdf README.md LICENSE NOTICE; do
         target="$DATA_DIR/$name"
-        if [ -f "$target" ] && [ "$DRY" -eq 0 ]; then
+        src="$ROOT/$name"
+        if [ "$name" = FilmLab-Guide.pdf ]; then src="$ROOT/docs/$name"; fi
+        if [ -f "$target" ] && [ "$DRY" -eq 0 ] && cmp -s "$src" "$target"; then
             rm -f "$target"
         fi
     done
+    companion_files apply
     say "Docs       removed from $DATA_DIR (backups kept in $DATA_DIR/Backups)"
     say
     say "Done. Restart DaVinci Resolve if it is running."
@@ -164,6 +233,10 @@ if [ "$USER_ONLY" -eq 0 ] && [ ! -d "$BUNDLE" ]; then
     echo "  $BUNDLE" >&2
     exit 2
 fi
+if [ "$USER_ONLY" -eq 0 ] && { [ -L "$BUNDLE" ] || [ -n "$(find "$BUNDLE" -type l 2>/dev/null)" ]; }; then
+    echo "FilmLab installer: $BUNDLE contains symlinks; refusing to install it." >&2
+    exit 2
+fi
 if [ ! -d "$LUT_DIR" ]; then
     echo "FilmLab installer: Resolve's LUT folder was not found at:" >&2
     echo "  $LUT_DIR" >&2
@@ -172,10 +245,27 @@ if [ ! -d "$LUT_DIR" ]; then
     exit 2
 fi
 
+if [ "$USER_ONLY" -eq 0 ]; then
+    if [ ! -s "$BUNDLE/Contents/$ARCH/FilmLab.ofx" ]; then
+        echo "FilmLab installer: missing $ARCH binary. Download the archive for this operating system." >&2
+        exit 2
+    fi
+    if [ -L "$OFX_DIR/FilmLab.ofx.bundle" ]; then
+        echo "FilmLab installer: refusing to replace a linked bundle." >&2
+        exit 2
+    fi
+    if [ "$DRY" -eq 0 ] && need_root; then sudo -v; fi
+fi
+
 # DCTLs always go to the user's LUT folder, which needs no password.
 if [ "$DRY" -eq 0 ]; then
     for f in "$DCTL_SRC"/*.dctl; do
-        cp "$f" "$LUT_DIR/"
+        [ -f "$f" ] || continue
+        target="$LUT_DIR/$(basename "$f")"
+        # unlink first: cp would follow a destination symlink and overwrite
+        # whatever it points at
+        rm -f "$target"
+        cp "$f" "$target"
     done
 fi
 say "DCTLs      -> $LUT_DIR  ($DCTL_COUNT files)"
@@ -184,6 +274,11 @@ if [ "$USER_ONLY" -eq 0 ]; then
     if [ -d "$OFX_DIR/FilmLab.ofx.bundle" ]; then
         stamp=$(date +%Y%m%d-%H%M%S)
         backup="$DATA_DIR/Backups/FilmLab.ofx.bundle-$stamp"
+        n=1
+        while [ -e "$backup" ]; do
+            backup="$DATA_DIR/Backups/FilmLab.ofx.bundle-$stamp-$n"
+            n=$((n + 1))
+        done
         if [ "$DRY" -eq 0 ]; then
             mkdir -p "$DATA_DIR/Backups"
             cp -Rp "$OFX_DIR/FilmLab.ofx.bundle" "$backup"
@@ -202,9 +297,13 @@ if [ "$DRY" -eq 0 ]; then
     mkdir -p "$DATA_DIR"
     for rel in docs/FilmLab-Guide.pdf README.md LICENSE NOTICE; do
         [ -f "$ROOT/$rel" ] || continue
-        cp "$ROOT/$rel" "$DATA_DIR/$(basename "$rel")"
+        target="$DATA_DIR/$(basename "$rel")"
+        if [ -L "$target" ]; then rm -f "$target"; fi
+        cp "$ROOT/$rel" "$target"
     done
 fi
+companion_files apply
+if [ -d "$ROOT/Tools" ]; then say "Tools      -> $DATA_DIR/Tools"; fi
 say "Guide      -> $DATA_DIR"
 
 if [ "$DRY" -eq 0 ]; then
