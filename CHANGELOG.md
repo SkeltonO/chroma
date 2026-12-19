@@ -1,5 +1,10 @@
 # FilmLab releases
 
+## [1.0.5] — 2026-12-19
+
+- Grouped Camera and Film, Development, Print and Output, and texture controls.
+- Disabled inactive sliders and reduced linked texture updates during drags.
+
 ## [1.0.4] — 2026-12-19
 
 - Added internal output colour transforms to Light, Studio, Lab and Print.

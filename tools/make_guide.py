@@ -71,7 +71,7 @@ BLOCKS = [
     ("p", "Use the same stock across a scene. Match individual shots with Exposure before changing contrast or texture. Bypass the node to check skin and shadow detail."),
     ("page", None),
     ("h1", "FilmLab Studio  /  Balance the shot"),
-    ("p", "Match Input colour space to the signal reaching this node. Set Exposure first. Use Exposure compensation to adjust projected brightness after development. A one-stop increase doubles projected light before highlight handling."),
+    ("p", "Start in Camera and Film. Match Input colour space to the incoming image. Choose the display target in Print and Output. Set Exposure first. Use Exposure compensation to adjust projected brightness after development. A one-stop increase doubles projected light before highlight handling."),
     ("fig", "push"),
     ("caption", "Development at -1, 0 and +1 stop. Watch the spacing of dark and light tones as contrast changes."),
     ("p", "Use push or pull to change the tonal separation. Compare midtones after each change. Use Print saturation to adjust colour intensity independently of the dye interaction."),
