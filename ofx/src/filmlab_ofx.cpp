@@ -368,7 +368,7 @@ struct Hint {
 // Tooltips. A colourist should not have to guess what "print aim trim" moves.
 static const Hint kHints[] = {
     {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined FilmLab node."},
-    {P_OUTPUT, "Use legacy input-linked output or explicitly select linear Rec.709 or sRGB."},
+    {P_OUTPUT, "Match the next node or timeline. Legacy keeps the original output. An explicit selection overrides the legacy linear switch."},
     {P_STOCK, "The camera negative on the print stock it was printed to."},
     {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
     {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
@@ -498,7 +498,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.3";
+static const char *kVersion = "1.0.4";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -561,7 +561,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
           P_PRH_WB, P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT, P_PRG_SIZE, P_PRG_DENS, P_PRG_COL,
           P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
         {"printOutput", "Projection and Output",
-         {P_PRINT_LINEAR, P_COMP, P_PRINT_SAT, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_CHREXP, P_BLACK,
+         {P_OUTPUT, P_PRINT_LINEAR, P_COMP, P_PRINT_SAT, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_CHREXP, P_BLACK,
           P_BLUYEL, P_HIGHSOFT, P_DIFF_AMT, P_DIFF_RAD}},
         {"printNegativeCalibration", "Negative Calibration",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_DEVCOMP, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G,
@@ -580,7 +580,7 @@ static const char *stageParent(FilmStage stage, const char *name) {
 
 static void describeStagePages(OfxParamSetHandle set, FilmStage stage) {
     if (stage == FilmStage::Print)
-        defineBool(set, P_PRINT_LINEAR, "Linear Rec.709 output", 0);
+        defineBool(set, P_PRINT_LINEAR, "Legacy linear output", 0);
 
 }
 
@@ -621,9 +621,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         }
     }
     for (int i = 0; i < kStockCount; ++i) stocks.push_back(kStocks[i].label);
-    if (stage == FilmStage::Combined)
-        defineChoice(set, P_OUTPUT, "Output encoding", 3,
-                     (const char *[]){"Legacy (follows input)", "Linear Rec.709", "sRGB"});
+    defineChoice(set, P_LINEAR, "Input colour space", 9,
+                 (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
+                                  "DaVinci Intermediate", "ACEScct / AP1",
+                                  "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
+                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB"});
+    defineChoice(set, P_OUTPUT, "Output colour space", 6,
+                 (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
+                                  "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1"});
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
     defineChoice(set, P_STOCK, "Negative / print", (int)stocks.size(), stocks.data());
     {
@@ -683,7 +688,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                  P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
         addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
         addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
-        addPage(set, "pageOutput", "Output", {P_OUTPUT});
+        addPage(set, "pageOutput", "Input / Output", {P_LINEAR, P_OUTPUT});
         applyHints(set);
         return kOfxStatOK;
     }
@@ -747,11 +752,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PMTF_A, "Print MTF acutance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_S, "Print MTF softness", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
-    defineChoice(set, P_LINEAR, "Input colour space", 9,
-                 (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
-                                  "DaVinci Intermediate", "ACEScct / AP1",
-                                  "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
-                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB"});
+
 
     // PhotoChemist's Input Condition: squeeze the scene into the stock's window
     defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
@@ -1006,8 +1007,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int transfer = intOf(set, P_LINEAR, 0);
     const bool readsDensity = stage == FilmStage::Print;
     const int outputEncoding = intOf(set, P_OUTPUT, 0);
-    const bool linearOutput = readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
-        : outputEncoding == 1 || (outputEncoding == 0 && transfer == filmlab::kTransferLinear);
+    const bool transform = stage != FilmStage::Negative && outputEncoding >= 3 && outputEncoding <= 5;
+    const bool linearOutput = transform || outputEncoding == 1 ||
+        (outputEncoding == 0 && (readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
+                                               : transfer == filmlab::kTransferLinear));
     const int testPattern = intOf(set, P_TESTPAT, 0);
 
     filmlab::Params p{};
@@ -1326,6 +1329,11 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 const int srcIndex = (x + rw.x1 - srcBounds.x1) * srcBpp;
                 const float alpha = hasAlpha && dstBpp == 4
                     ? readChan(sourceRow, srcIndex + 3, srcDepth) : 1.f;
+                float encoded[3];
+                if (transform) {
+                    filmlab::encodeTimeline(q, encoded, outputEncoding);
+                    q = encoded;
+                }
                 const float factor = multiplyOutput ? alpha : 1.f;
                 for (int c = 0; c < 3; ++c)
                     writeChan(outRow, i + c, dstDepth, q[c] * factor);

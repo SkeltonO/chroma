@@ -31,6 +31,21 @@ static OfxStatus assign(OfxParamHandle handle, ...) {
     return kOfxStatOK;
 }
 int main() {
+    // Output transforms run after projection, before alpha premultiplication.
+    const float samples[][3] = {{0,0,0}, {.001f,.002f,.003f}, {.18f,.18f,.18f},
+                                {.12f,.73f,.28f}, {2.f,.3f,.01f}};
+    for (const auto &rgb : samples) {
+        float encoded[3], decoded[3];
+        filmlab::encodeTimeline(rgb, encoded, 3);
+        for (int c=0; c<3; ++c)
+            assert(fabsf(powf(encoded[c], 2.4f)-rgb[c]) < 1.e-5f);
+        for (int mode : {4, 5}) {
+            filmlab::encodeTimeline(rgb, encoded, mode);
+            filmlab::decodeTransfer(encoded, decoded, 3, mode == 4 ? 5 : 4);
+            for (int c=0; c<3; ++c)
+                assert(fabsf(decoded[c]-rgb[c]) < 1.e-5f);
+        }
+    }
     OfxParameterSuiteV1 params{};
     OfxImageEffectSuiteV1 effect{};
     OfxPropertySuiteV1 props{};

@@ -1,5 +1,10 @@
 # FilmLab releases
 
+## [1.0.4] — 2026-12-19
+
+- Added internal output colour transforms to Light, Studio, Lab and Print.
+- Exposed Light input colour space and preserved legacy output choices.
+
 ## [1.0.3] — 2026-12-19
 
 - Focused the OFX sliders on everyday adjustments and refined numeric steps.
