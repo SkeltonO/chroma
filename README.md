@@ -64,6 +64,8 @@ FilmLab data folder below. Launch FilmLab Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+
 ## Graphical installers
 
 Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.

@@ -1,11 +1,9 @@
-"""Figures for docs/FilmLab-Guide.pdf.
+"""Refresh the photographic plates with Pillow and NumPy.
 
-Every figure is rendered from a synthetic dusk scene through the same engine the
-plugin uses. The lens panel runs a numpy port of the OFX optical maths so the
-geometry, glass and scatter pages show what their controls do without a Resolve
-host. No external images, no dependencies beyond numpy.
+Download the four credited Pexels photos to build/stock/ID.jpg at 1200px
+wide. Run python3 tools/guide_figs.py. Normal PDF builds use cached JPEGs.
+Lens and Look Development use NumPy approximations of the OFX controls.
 """
-
 import os
 import sys
 
@@ -15,92 +13,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from filmlab import pipeline, stocks  # noqa: E402
 
-W, H = 360, 220
 SEED = 11
 STOCK = "vision3_500t@kodak_2383"
 
 
-def _plate(w=W, h=H):
-    """A dusk scene: highlight sources, dark ground, colour patches and a ramp."""
-    y, x = np.mgrid[0:h, 0:w]
-    u = x / (w - 1)
-    v = y / (h - 1)
-    sky_top = np.array([0.025, 0.045, 0.13])
-    sky_hor = np.array([0.55, 0.28, 0.16])
-    t = np.clip(v / 0.64, 0.0, 1.0) ** 1.6
-    img = sky_top[None, None, :] * (1 - t[..., None]) + sky_hor[None, None, :] * t[..., None]
-
-    # sun sitting on the horizon
-    sx, sy = 0.74 * w, 0.36 * h
-    d = np.hypot(x - sx, y - sy)
-    sun = np.clip(1.0 - d / (0.045 * w), 0.0, 1.0) ** 2.2
-    img += sun[..., None] * np.array([2.4, 1.7, 0.85])[None, None, :]
-    # a tower with a few lit windows on the left
-    tx0, tx1, ty0, ty1 = int(0.07 * w), int(0.30 * w), int(0.25 * h), int(0.68 * h)
-    img[ty0:ty1, tx0:tx1] = np.array([0.025, 0.027, 0.035])
-    win_w, win_h = max(3, (tx1 - tx0) // 7), max(4, (ty1 - ty0) // 8)
-    for row in range(4):
-        for col in range(3):
-            wy = ty0 + int((row + 0.6) * (ty1 - ty0) / 4.6)
-            wx = tx0 + int((col + 0.45) * (tx1 - tx0) / 3.4)
-            lit = (row + col) % 3 != 0
-            colour_win = np.array([1.0, 0.82, 0.48]) if lit else np.array([0.05, 0.06, 0.09])
-            img[wy : wy + win_h, wx : wx + win_w] = colour_win
-    # ridge
-    ridge = 0.58 * h + 0.035 * w * np.sin(u * 2.3 * np.pi + 0.5) + 0.015 * w * np.cos(u * 5.1 * np.pi)
-    hills = y > ridge
-    img[hills] = np.array([0.035, 0.07, 0.045])
-    # dark foreground
-    img[y > int(0.66 * h)] = np.array([0.035, 0.035, 0.042])
-
-    # colour patches
-    patches = [
-        (0.78, 0.58, 0.46),  # skin
-        (0.16, 0.36, 0.68),  # sky blue
-        (0.72, 0.13, 0.10),  # red
-        (0.14, 0.55, 0.18),  # green
-        (0.10, 0.20, 0.72),  # blue
-        (0.82, 0.68, 0.12),  # yellow
-        (0.84, 0.86, 0.88),  # white-ish
-        (0.10, 0.10, 0.10),  # deep neutral
-    ]
-    py0, py1 = int(0.72 * h), int(0.86 * h)
-    x0, x1 = int(0.06 * w), int(0.94 * w)
-    step = (x1 - x0) / len(patches)
-    for i, c in enumerate(patches):
-        a, b = int(x0 + i * step), int(x0 + (i + 1) * step)
-        img[py0:py1, a:b] = c
-    # tone ramp
-    ry0, ry1 = int(0.88 * h), int(0.96 * h)
-    ramp = np.linspace(0.0, 1.0, x1 - x0)
-    img[ry0:ry1, x0:x1] = ramp[None, :, None]
-    # resolution bars top right
-    bx0, bx1, by0, by1 = int(0.62 * w), int(0.94 * w), int(0.05 * h), int(0.18 * h)
-    bars = (np.arange(bx0, bx1) // 2) % 2
-    bar = np.where(bars[:, None] > 0, 0.9, 0.02)
-    img[by0:by1, bx0:bx1] = bar[None, :, :]
-    return np.clip(img, 0.0, 1.0)
-
-
-def _lens_plate(w=W, h=H):
-    """A grid, edge colour and point lights for the Lens effect."""
-    y, x = np.mgrid[0:h, 0:w]
-    img = np.full((h, w, 3), 0.55)
-    step = 28
-    line = ((x % step) < 2) | ((y % step) < 2)
-    img[line] = 0.08
-    # saturated corner blocks show lateral colour separation and cast
-    b = 24
-    img[:b, :b] = (0.78, 0.12, 0.10)
-    img[:b, -b:] = (0.10, 0.55, 0.22)
-    img[-b:, :b] = (0.12, 0.24, 0.78)
-    img[-b:, -b:] = (0.82, 0.68, 0.12)
-    # bright points show coma, bokeh, bloom and fringe
-    for px, py, r in [(0.74 * w, 0.18 * h, 0.055 * w), (0.86 * w, 0.78 * h, 0.045 * w),
-                      (0.30 * w, 0.52 * h, 0.04 * w)]:
-        d = np.hypot(x - px, y - py)
-        img[d < r] = 1.0
-    return np.clip(img, 0.0, 1.0)
+def photo(number, size=(520, 316), center=0.5):
+    from PIL import Image, ImageOps
+    with Image.open(f"build/stock/{number}.jpg") as img:
+        crop = ImageOps.fit(img.convert("RGB"), size, centering=(0.5, center))
+        return np.asarray(crop, dtype=np.float64) / 255.0
 
 
 def _render(plate, stock=STOCK, **kw):
@@ -310,7 +231,7 @@ def _lens(srgb, **p):
 
 # ---------------------------------------------------------------- strips
 
-def _strip(panels, cols=None, gap=3, max_width=500.0):
+def _strip(panels, cols=None, gap=9, max_width=500.0):
     panels = [np.clip(np.asarray(p, dtype=np.float64), 0.0, 1.0) for p in panels]
     if cols is None:
         cols = len(panels)
@@ -326,10 +247,10 @@ def _strip(panels, cols=None, gap=3, max_width=500.0):
 
 
 def build():
-    plate = _plate()
+    plate = photo(1681010, center=0.60)
     lin = pipeline.srgb_to_linear(plate)
-    lens_plate = _lens_plate()
-    figs = {}
+    lens_plate = photo(1486222)
+    figs = {"cover": _strip([_render(photo(33003462, (1120, 980), 0.35))])}
 
     # 1. look amount and stock character
     figs["look"] = _strip([
@@ -373,6 +294,8 @@ def build():
     ])
 
     # 4. textures
+    portrait = plate
+    plate = photo(2506923)
     clean = _render(plate, neg_halation_amount=0.0, light_wrap_amount=0.0,
                     neg_grain_amount=0.0, prt_grain_amount=0.0)
     figs["halation"] = _strip([
@@ -390,7 +313,7 @@ def build():
         _render(plate, diffusion_amount=0.55, diffusion_radius=35.0),
     ], cols=2)
 
-    # 5. lens presets on the grid
+    # 5. lens presets on a street
     figs["lens"] = _strip([
         lens_plate,
         _lens(lens_plate, distortion=-0.08, vignette=-0.55, aberration=0.22, coma=0.23, bokeh=0.35),
@@ -399,6 +322,7 @@ def build():
     ], cols=2)
 
     # 6. look development before the negative (same film stock underneath)
+    plate = portrait
     figs["lookdev"] = _strip([
         _render(plate),
         pipeline.chain(pipeline.linear_to_srgb(_lookdev(lin, shadow=(-0.05, 0.0, 0.13),
@@ -412,21 +336,11 @@ def build():
     return figs
 
 
-def write_previews(folder):
-    """Write PNG previews for inspection; build/ is gitignored."""
-    from filmlab import png
-    os.makedirs(folder, exist_ok=True)
-    for name, payload in build().items():
-        arr = np.frombuffer(payload["rgb"], dtype=np.uint8).reshape(payload["h"], payload["w"], 3)
-        png.write(os.path.join(folder, name + ".png"), arr)
-    return folder
-
-
 if __name__ == "__main__":
-    import time
-    t0 = time.time()
-    figs = build()
-    print([(k, v["w"], v["h"]) for k, v in figs.items()])
-    if len(sys.argv) > 1:
-        print(write_previews(sys.argv[1]))
-    print(f"{time.time() - t0:.2f}s")
+    from PIL import Image
+    from pathlib import Path
+    folder = Path("docs/plates")
+    folder.mkdir(exist_ok=True)
+    for name, data in build().items():
+        image = Image.frombytes("RGB", (data["w"], data["h"]), data["rgb"])
+        image.save(folder / f"{name}-{image.width}-{image.height}.jpg", quality=94, subsampling=0)
