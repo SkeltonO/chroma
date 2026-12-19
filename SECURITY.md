@@ -16,7 +16,7 @@ BSD-3-Clause license in `ofx/LICENSE.md`.
 
 ## The Python tooling
 
-`filmlab/` is stdlib plus numpy. No other runtime dependency.
+The Python tools use NumPy and a bundled subset of defusedxml 0.7.1.
 
 | Concern | Status |
 | --- | --- |
@@ -83,8 +83,7 @@ invokes PowerShell by absolute path and accepts only its four known switches.
 
 ## Files and dependencies
 
-XMP presets are limited to 4 MiB. The parser rejects document types before
-processing their contents. Only open files from sources you trust.
+XMP presets are limited to 4 MiB. The bundled defusedxml parser rejects DTDs, entity declarations and external references. Only open files from sources you trust.
 
 Release ZIPs include native binaries. Check the SHA-256 file on the release
 page before installing. Checksums detect corruption and do not establish

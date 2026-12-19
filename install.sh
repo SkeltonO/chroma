@@ -122,7 +122,7 @@ if [ "$DRY" -eq 1 ]; then
 fi
 
 # Only traverse the known release directories. Check links before any writes.
-for dir in "$DATA_DIR" "$ROOT/ofx" "$ROOT/Tools" "$DATA_DIR/Tools" \
+for dir in "$ROOT/Tools/filmlab/_defusedxml" "$DATA_DIR/Tools/filmlab/_defusedxml" "$DATA_DIR" "$ROOT/ofx" "$ROOT/Tools" "$DATA_DIR/Tools" \
            "$ROOT/Tools/filmlab" "$ROOT/Tools/presets" \
            "$DATA_DIR/Tools/filmlab" "$DATA_DIR/Tools/presets"; do
     if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
@@ -132,7 +132,7 @@ for dir in "$DATA_DIR" "$ROOT/ofx" "$ROOT/Tools" "$DATA_DIR/Tools" \
 done
 
 companion_files() {
-    for src in "$ROOT"/Tools/* "$ROOT"/Tools/filmlab/*.py "$ROOT"/Tools/presets/*.json "$ROOT/ofx/LICENSE.md"; do
+    for src in "$ROOT"/Tools/* "$ROOT"/Tools/filmlab/*.py "$ROOT"/Tools/filmlab/_defusedxml/*.py "$ROOT"/Tools/filmlab/_defusedxml/LICENSE "$ROOT"/Tools/presets/*.json "$ROOT/ofx/LICENSE.md"; do
         if [ -L "$src" ]; then
             echo "FilmLab installer: refusing linked source $src" >&2
             exit 2

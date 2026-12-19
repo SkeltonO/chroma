@@ -1,5 +1,12 @@
 # FilmLab releases
 
+## [1.0.2] — 2026-12-19
+
+- Hardened Lightroom XMP import with bundled defusedxml. Presets over 4 MiB,
+  document types, entity declarations and external references are rejected.
+- Included the parser and its license with the companion tools on all platforms.
+- Updated installation instructions and added XMP regression tests.
+
 ## [1.0.1] — 2026-12-18
 
 - Grade with separate exposure compensation and print saturation. Primary grading controls are grouped together. Linked printer points follow any RGB slider.
