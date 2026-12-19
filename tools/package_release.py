@@ -15,7 +15,8 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     if __version__.encode() not in binary.read_bytes():
         raise ValueError(f'Stale binary in {folder}')
     archive = out / f'{root}-{platform}.zip'
-    files = [Path('README.md'), Path('CHANGELOG.md'), Path('docs/FilmLab-Guide.pdf')]
+    files = [Path('README.md'), Path('CHANGELOG.md'), Path('LICENSE'),
+             Path('NOTICE'), Path('docs/FilmLab-Guide.pdf')]
     if folder == 'ofx':
         files.append(Path('install.sh'))
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
