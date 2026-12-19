@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Only the OFX payload belongs to the system. Run user setup without root.
+user=$(/usr/bin/stat -f '%Su' /dev/console)
+[ "$(/usr/bin/id -u "$user")" -ge 501 ] || exit 1
+exec /usr/bin/sudo -H -u "$user" /bin/sh "/Library/Application Support/FilmLab/Setup/install.sh" --user

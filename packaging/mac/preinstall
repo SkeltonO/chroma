@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+[ "$3" = / ] || exit 1
+user=$(/usr/bin/stat -f '%Su' /dev/console)
+[ "$(/usr/bin/id -u "$user")" -ge 501 ] || exit 1
+/usr/bin/sudo -H -u "$user" /bin/sh -c 'test -d "$HOME/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT"'

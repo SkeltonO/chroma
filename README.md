@@ -64,8 +64,17 @@ FilmLab data folder below. Launch FilmLab Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-**[Download the latest release](https://github.com/SkeltonO/filmlab/releases/latest)** and pick the ZIP for
-your system:
+## Graphical installers
+
+Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.
+
+- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.0.2/FilmLab-v1.0.2-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+
+Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **FilmLab** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing remains pending.
+
+## Original ZIP packages
 
 | Platform | Package | Install |
 |---|---|---|
@@ -78,7 +87,7 @@ Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
 beta projects.
 
-The installer copies the OpenFX bundle, the 29 DCTLs and the guide to the
+The original ZIP installer copies the OpenFX bundle, the 29 DCTLs and the guide to the
 folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
