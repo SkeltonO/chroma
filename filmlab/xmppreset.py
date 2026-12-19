@@ -7,7 +7,7 @@ starting point — see `basic_curve` for what is modelled and what is not.
 """
 
 import re
-import xml.etree.ElementTree as ET
+from ._defusedxml import ElementTree as ET
 
 import numpy as np
 
@@ -17,20 +17,16 @@ NS = {
 }
 
 
-class _PresetTree(ET.TreeBuilder):
-    def doctype(self, name, pubid, system):
-        raise ValueError("XMP document types are unsupported")
-
-
 def read(path):
     """Return a dict of crs:* settings. Values are floats, bools, strings or point lists."""
     with open(path, "rb") as stream:
         data = stream.read(4 * 1024 * 1024 + 1)
     if len(data) > 4 * 1024 * 1024:
         raise ValueError("XMP exceeds 4 MiB")
-    parser = ET.XMLParser(target=_PresetTree())
-    parser.feed(data)
-    tree = parser.close()
+    try:
+        tree = ET.fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except ET.ParseError as exc:
+        raise ValueError("Malformed XMP preset") from exc
     out = {}
     crs = "{http://ns.adobe.com/camera-raw-settings/1.0/}"
     for el in tree.iter():

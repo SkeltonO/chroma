@@ -28,6 +28,9 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
         z.write(Path('packaging') / launcher, root / 'Tools' / launcher)
         for f in sorted(Path('filmlab').glob('*.py')) + sorted(Path('presets').glob('*.json')):
             z.write(f, root / 'Tools' / f)
+        for name in ('__init__.py', 'ElementTree.py', 'common.py', 'LICENSE'):
+            f = Path('filmlab/_defusedxml') / name
+            z.write(f, root / 'Tools' / f)
         for f in bundle.rglob('*'):
             if f.is_file() and f.name in ('FilmLab.ofx', 'Info.plist'):
                 z.write(f, root / f.relative_to(bundle.parent))
