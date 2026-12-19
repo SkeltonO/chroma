@@ -90,6 +90,31 @@ int main() {
     points[2] = 20;
     commonEntry(kOfxActionInstanceChanged,nullptr,nullptr,nullptr);
     assert(points[0] == 32 && points[1] == 32);
+    assert(!strcmp(stageParent(FilmStage::Combined,P_LINEAR), "filmCamera"));
+    assert(!strcmp(stageParent(FilmStage::Combined,P_OUTPUT), "filmPrint"));
+    assert(!strcmp(stageParent(FilmStage::Combined,P_GR_AMT), "filmGrain"));
+    static int enabled = -1;
+    params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
+        *h = nullptr;
+        if (!strcmp(name,P_GR_ON)) *h = (OfxParamHandle)&gang;
+        if (!strcmp(name,P_GR_AMT)) *h = (OfxParamHandle)&enabled;
+        return *h ? kOfxStatOK : kOfxStatFailed;
+    };
+    params.paramGetPropertySet = [](OfxParamHandle h, OfxPropertySetHandle *out) {
+        *out = (OfxPropertySetHandle)h;
+        return kOfxStatOK;
+    };
+    props.propSetInt = [](OfxPropertySetHandle h, const char *key, int, int v) {
+        assert(!strcmp(key,kOfxParamPropEnabled));
+        *reinterpret_cast<int *>(h) = v;
+        return kOfxStatOK;
+    };
+    commonEntry(kOfxActionCreateInstance,nullptr,nullptr,nullptr);
+    assert(enabled == 0);
+    gang = 1;
+    changed = P_GR_ON;
+    commonEntry(kOfxActionInstanceChanged,nullptr,nullptr,nullptr);
+    assert(enabled == 1);
     double fine = 0, coarse = 0;
     for (int x = 0; x < 1024; ++x) {
         auto sample = [](int i,float size){ return filmlab::grainSample(i,3,0,size,0,0); };

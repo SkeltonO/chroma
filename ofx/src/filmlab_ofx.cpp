@@ -301,6 +301,7 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
     const int digits = inc < 0.001 ? 4 : inc < 0.01 ? 3 : inc < 0.1 ? 2 : inc < 1.0 ? 1 : 0;
     gProp->propSetDouble(p, kOfxParamPropDisplayMin, 0, displayLo);
     gProp->propSetDouble(p, kOfxParamPropDisplayMax, 0, displayHi);
+    gProp->propSetInt(p, kOfxParamPropEvaluateOnChange, 0, 1);
     gProp->propSetDouble(p, kOfxParamPropIncrement, 0, inc);
     gProp->propSetInt(p, kOfxParamPropDigits, 0, digits);
 }
@@ -498,7 +499,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.4";
+static const char *kVersion = "1.0.5";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -538,6 +539,30 @@ struct StagePage {
 };
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
+    static const std::vector<StagePage> combined = {
+        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE}},
+        {"filmDevelop", "Development", {P_COMP, P_CONTRAST, P_PUSH, P_DEVCOMP, P_SATURATION,
+            P_BLEACH, P_DEVFOG, P_SILVERTONE, P_BBR, P_BBG, P_BBB, P_MIDEXP}},
+        {"filmPrint", "Print and Output", {P_OUTPUT, P_GANG, P_PP_R, P_PP_G, P_PP_B,
+            P_PRPOWER, P_PRINT_SAT, P_PRT_BLEACH, P_PR_R, P_PR_G, P_PR_B, P_PDTRIM}},
+        {"filmHalation", "Halation and Light Wrap", {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT,
+            P_HAL_RAD, P_HAL_THR, P_HAL_WR, P_HAL_WG, P_HAL_WB, P_ANTIHAL, P_WRAP_ON,
+            P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B}},
+        {"filmGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE, P_GR_DENS, P_GRAINCOL, P_SEED}},
+        {"filmDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD}},
+        {"filmDetail", "Texture and Sharpness", {P_TEX_FORMAT, P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
+        {"filmPrintTexture", "Print Texture", {P_TEX_SYNC, P_PRH_ON, P_PRH_AMT, P_PRH_RAD,
+            P_PRH_THR, P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT,
+            P_PRG_SIZE, P_PRG_DENS, P_PRG_COL, P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
+        {"filmProjection", "Projection", {P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT,
+            P_SCREEN, P_HIGHSOFT, P_CHREXP, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL}},
+        {"filmEmulsion", "Stock Lab", {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE, P_PRT_TOE,
+            P_PRT_SHOULDER, P_PRT_BASE, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
+            P_LD_R, P_LD_G, P_LD_B}},
+        {"filmAdvanced", "Advanced", {P_MODE, P_FILTER, P_TESTPAT, P_IN_RANGE, P_TG_RANGE,
+            P_PIVOT, P_SAT_AWARE, P_DIG_CONTRAST, P_DIG_PIVOT}},
+    };
+    if (stage == FilmStage::Combined) return combined;
     static const std::vector<StagePage> negativePages = {
         {"negativeInput", "Input", {P_PRESET, P_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
@@ -571,7 +596,6 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
 }
 
 static const char *stageParent(FilmStage stage, const char *name) {
-    if (stage == FilmStage::Combined) return nullptr;
     for (const StagePage &page : stagePages(stage))
         if (std::find(page.controls.begin(), page.controls.end(), name) != page.controls.end())
             return page.name;
@@ -600,11 +624,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
-    if (stage != FilmStage::Combined) {
-        for (const StagePage &page : stagePages(stage)) {
-            OfxPropertySetHandle props = nullptr;
-            if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props)
-                gProp->propSetString(props, kOfxPropLabel, 0, page.label);
+    int groupIndex = 0;
+    for (const StagePage &page : stagePages(stage)) {
+        const int index = groupIndex++;
+        if (stage == FilmStage::Combined && gDepth == 0 && index >= 6) break;
+        OfxPropertySetHandle props = nullptr;
+        if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props) {
+            gProp->propSetString(props, kOfxPropLabel, 0, page.label);
+            gProp->propSetInt(props, kOfxParamPropGroupOpen, 0, index < 3);
         }
     }
 
@@ -920,8 +947,9 @@ static const TexturePair kTexturePairs[] = {
     {P_MTF_R, P_PMTF_R},
 };
 
-static void mirrorTextures(OfxParamSetHandle set) {
+static void mirrorTextures(OfxParamSetHandle set, const char *changed = nullptr) {
     for (const TexturePair &t : kTexturePairs) {
+        if (changed && std::strcmp(changed, t.neg)) continue;
         OfxParamHandle src = getParam(set, t.neg);
         if (!src) continue;
         if (isDiscreteParam(src)) {
@@ -1361,6 +1389,34 @@ static void setHost(OfxHost *host) {
     gParam = (OfxParameterSuiteV1 *)host->fetchSuite(host->host, kOfxParameterSuite, 1);
 }
 
+// Only switches update widget state. Slider drags never traverse the whole panel.
+static void refreshControls(OfxParamSetHandle set, const char *changed = nullptr) {
+    if (!set) return;
+    auto matches = [&](const char *id) { return !changed || !std::strcmp(changed, id); };
+    auto enable = [&](bool on, std::initializer_list<const char *> ids) {
+        for (const char *id : ids) {
+            auto h = getParam(set, id);
+            OfxPropertySetHandle props = nullptr;
+            if (h && gParam->paramGetPropertySet(h, &props) == kOfxStatOK && props)
+                gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
+        }
+    };
+    if (matches(P_HAL_ON))
+        enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_THR,P_HAL_WR,P_HAL_WG,P_HAL_WB});
+    if (matches(P_WRAP_ON))
+        enable(intOf(set, P_WRAP_ON, 0), {P_WRAP_AMT,P_WRAP_RAD,P_WRAP_R,P_WRAP_G,P_WRAP_B});
+    if (matches(P_GR_ON))
+        enable(intOf(set, P_GR_ON, 1), {P_GR_AMT,P_GR_SIZE,P_GR_DENS,P_GRAINCOL,P_SEED});
+    if (matches(P_OUTPUT) && getParam(set, P_PRINT_LINEAR))
+        enable(intOf(set, P_OUTPUT, 0) == 0, {P_PRINT_LINEAR});
+    if ((matches(P_TEX_SYNC) || matches(P_PRH_ON) || matches(P_PRG_ON)) && getParam(set, P_TEX_SYNC)) {
+        const bool separate = !intOf(set, P_TEX_SYNC, 1);
+        enable(separate, {P_PRH_ON,P_PRG_ON,P_PRG_GAUGE,P_PMTF_A,P_PMTF_S,P_PMTF_R});
+        enable(separate && intOf(set,P_PRH_ON,1), {P_PRH_AMT,P_PRH_RAD,P_PRH_THR,P_PRH_WR,P_PRH_WG,P_PRH_WB});
+        enable(separate && intOf(set,P_PRG_ON,1), {P_PRG_AMT,P_PRG_SIZE,P_PRG_DENS,P_PRG_COL,P_PRG_SEED});
+    }
+}
+
 static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
                              OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
     if (!action) return kOfxStatErrBadHandle;
@@ -1370,7 +1426,12 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionUnload) == 0) return kOfxStatOK;
         if (!gProp || !gEffect || !gParam) return kOfxStatErrUnsupported;
         if (std::strcmp(action, kOfxActionDescribe) == 0) return describe(instance, stage);
-        if (std::strcmp(action, kOfxActionCreateInstance) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionCreateInstance) == 0) {
+            OfxParamSetHandle set = nullptr;
+            gEffect->getParamSet(instance, &set);
+            refreshControls(set);
+            return kOfxStatOK;
+        }
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
         if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0)
             return describeInContext(instance, stage);
@@ -1461,8 +1522,11 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         mirrorTextures(set);
                 } else if (stage == FilmStage::Combined && isNegTextureControl(name) &&
                            intOf(set, P_TEX_SYNC, 1)) {
-                    mirrorTextures(set);
+                    mirrorTextures(set, name);
                 }
+                const bool batch = !strcmp(name,P_PRESET) || !strcmp(name,P_TEX_FORMAT) ||
+                    !strcmp(name,P_GAUGE) || !strcmp(name,P_HAL_GAUGE) || !strcmp(name,P_PRG_GAUGE);
+                refreshControls(set, batch ? nullptr : name);
             }
             return kOfxStatOK;
         }
