@@ -155,8 +155,7 @@ def write_pdf(path, blocks, title="FilmLab"):
         name = "Im%d" % (len(image_blocks) + 1)
         iid = add(_image_obj(payload.get("jpeg", payload.get("rgb")), payload["w"], payload["h"], "jpeg" in payload))
         image_blocks[bi] = (name, payload["w"], payload["h"],
-                            float(payload.get("max_width", 500.0)),
-                            float(payload.get("max_height", 290.0)))
+                            float(payload.get("max_width", 500.0)))
         image_ids[name] = iid
 
     pages = [_Page()]
@@ -183,7 +182,7 @@ def write_pdf(path, blocks, title="FilmLab"):
             elif kind == "mono":
                 ok = page.block(payload)
             elif kind == "image":
-                name, iw, ih, max_w, max_h = image_blocks[bi]
+                name, iw, ih, max_w = image_blocks[bi]
                 if payload.get("cover"):
                     page.images.append(name)
                     page.ops.extend([
@@ -197,7 +196,7 @@ def write_pdf(path, blocks, title="FilmLab"):
                     ])
                     ok = True
                 else:
-                    ok = page.figure(name, iw, ih, max_w=max_w, max_h=max_h)
+                    ok = page.figure(name, iw, ih, max_w=max_w)
                     labels = payload.get("labels")
                     if ok and labels:
                         page.y -= 10

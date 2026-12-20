@@ -332,7 +332,7 @@ class TestPluginPages(unittest.TestCase):
                 studio_pages += self._vector(body, arg)
         for depth, defined in depths.items():
             pages = light_pages if depth == "Light" else studio_pages
-            missing = sorted(defined - set(pages) - {"P_STOCK"})
+            missing = sorted(defined - set(pages))
             self.assertEqual(missing, [], f"{depth}: defined but on no page: {missing}")
             if depth != "Light":
                 twice = sorted({c for c in pages if pages.count(c) > 1})
@@ -351,7 +351,6 @@ class TestOfxBundle(unittest.TestCase):
             "com.filmlab.ofx", "com.filmlab.ofx.light", "com.filmlab.ofx.lab",
             "com.filmlab.ofx.lens", "com.filmlab.ofx.lookdev",
             "com.filmlab.ofx.negative", "com.filmlab.ofx.print",
-            "com.filmlab.ofx.glass", "com.filmlab.ofx.diffusion",
         })
         self.assertIn("OK", result.stdout)
 

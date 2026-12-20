@@ -30,7 +30,7 @@ BLOCKS = [
     ("cover", "cover"),
     ("page", None),
     ("h1", "Installation"),
-    ("p", f"This guide covers FilmLab {__version__}. Open Resolve once to create its folders, then quit. Back up an existing FilmLab bundle before upgrading. Choose the installer for your system."),
+    ("p", "Open Resolve once to create its folders, then quit. Back up an existing FilmLab bundle before upgrading. Choose the installer for your system."),
     ("h2", "macOS"),
     ("p", "Open the universal .pkg on your startup disk. Click Continue, then Install. Authorize the installation while logged in as the person who uses Resolve."),
     ("h2", "Windows"),
@@ -40,8 +40,8 @@ BLOCKS = [
     ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
           "running Resolve will not see the bundle until it restarts. DCTLs appear after "
           "Project Settings > Colour Management > Refresh LUTs."),
-    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Nine effects are "
-          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print, Glass and Diffusion."),
+    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Seven effects are "
+          "inside: Light, Studio, Lab, Lens, Look Development, Negative and Print."),
     ("h2", "Where the installer puts things"),
     ("mono", [
         "macOS    /Library/OFX/Plugins/FilmLab.ofx.bundle",
@@ -86,9 +86,7 @@ BLOCKS = [
     ("p", "Place Lens before the film stages. Match its encoding to the incoming image. Reset to neutral and look for straight edges near the corners before adjusting distortion."),
     ("fig", "lens"),
     ("caption", "Clockwise from top left: original street, distortion with falloff, edge fringing with outer distortion, and a softer vignette with swirl."),
-    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject. FilmLab Lens includes 54 presets (original, vintage cine, and Lomography-inspired approximations)."),
-    ("h2", "FilmLab Glass & Diffusion  /  Optical FX"),
-    ("p", "FilmLab Glass adds shaped-glass refraction (cone, prism, reeded, diopter, split field), chromatic aberration, aperture blur, focus shift, and highlight boost. FilmLab Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
+    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject."),
     ("h2", "FilmLab Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
@@ -115,42 +113,6 @@ BLOCKS = [
     ("h2", "Photographs"),
     ("small", "Pexels  /  Cover 33003462     Portrait 1681010     Street 1486222     Night 2506923"),
     ("small", "Find each original at pexels.com/photo/ followed by its number. The photographs are cropped and graded for this edition. They are excluded from the software licence."),
-    ("page", None),
-    ("h1", "Film Stock Editor"),
-    ("p", "Studio, Lab, Negative and Print each carry an Open Film Stock Editor button. The editor "
-          "opens on the stock pair already selected in that node, and a Print node opens on the "
-          "Print tab, so you are never hunting for the stock you just picked."),
-    ("fig", "editor"),
-    ("caption", "Negative HD curve for Kodak Vision2 5218 500T. Each puck moves on two axes: the "
-                "diagonal sets the value, the cross axis trims it. Drag and the photograph follows; "
-                "release and it refines at full size."),
-    ("p", "The chart is the editor. View switches between the Negative and the Print. Chart switches "
-          "between the HD curve, Sensitivity and Dye. The B, G and R buttons choose which layer a "
-          "curve edits, and Handles shows or hides the pucks. Hold Shift for fine movement. The "
-          "sliders below the chart stay where you leave them, so a value you set by hand is not "
-          "snapped back on the next redraw."),
-    ("p", "Open still loads your own frame, or use the photograph the editor ships with. Split draws "
-          "a handle across the preview: drag it to compare the graded image against the source. "
-          "Preview toggles the grade on and off. Overview returns to the full curve set."),
-    ("page", None),
-    ("fig", "dye"),
-    ("caption", "Print dye curves for Fuji Eterna-CP 3523XD. Yellow, magenta and cyan peak where the "
-                "datasheet puts them. Height and shift are per layer."),
-    ("p", "The preview renders locally and runs independently of your Resolve grade, so you can "
-          "explore a stock without touching the timeline. Name the preset and Save preset to keep "
-          "it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then apply it on a "
-          "clean node. Grain and the optical effects stay separate, in the plugin. Python 3 with "
-          "NumPy is required."),
-    ("p", "The catalogue holds 45 negatives and 17 prints, with 29 presets. The 38 archive profiles "
-          "and 12 archive prints are independently modelled approximations of the published stocks, "
-          "not measured copies, and the editor says so where the curves are an RGB projection "
-          "rather than a nine-sample fit."),
-    ("h2", "Limits worth knowing"),
-    ("p", "The preview is a still, not your clip: it does not follow the Resolve viewer, so judge "
-          "the curve on a frame you choose rather than on the shot you are grading. Wavelength "
-          "edits project nine spectral samples back into RGB, which is why the editor marks them "
-          "approximate. A 33-point LUT carries tone and colour only, so grain, halation, MTF and "
-          "diffusion stay in the plugin node, where they belong."),
     ("page", None),
     ("h1", "Exposure and timing"),
     ("h2", "Printer power and printer points"),
@@ -195,19 +157,17 @@ BLOCKS = [
           "thing: halation is light scattered in the base, weighted toward red and driven by bright "
           "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
           "digital path too, because a mist filter exists whether or not there is film."),
+    ("h2", "Film Stock Editor"),
+    ("p", "Open Film Stock Editor starts with the node’s selected stock pair. Print opens on the Print tab. Use Open still to load a photograph. Select Split and drag across the preview to compare. Choose Negative or Print, then a stock and a layer. Drag HD pucks on both axes or adjust the Sensitivity and Dye curves. Use Preview to compare against the source. Name and save the preset. Python 3 and NumPy are required."),
+    ("p", "The preview runs independently of your grade. Export to Resolve writes a 33-point colour LUT. Refresh LUTs and use it on a clean node. Grain and optical effects stay separate."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
           "was built from: toe softness, shoulder softness and base density, once for the negative and "
           "once for the print. The fit is 1.0 and 0.0; higher toe holds shadow detail longer, higher "
           "shoulder holds highlights before the ceiling, and base density moves the floor the image is "
           "printed from. The calibration re-solves with them, so mid-grey stays where the stock put it."),
-    ("p", "This is the shape half of a film stock editor, and it is the half that needs no "
-          "explanation: drag a toe and watch the shadows open. The Film Stock Editor’s Sensitivity "
-          "and Dye tabs go further, redrawing three response lobes across 400-720 nm in 40 nm "
-          "steps. Those lobes are illustrative and the edits are projected back into RGB against "
-          "a fixed three-channel basis, so they behave like a spectral re-solve without being "
-          "one. The stock’s own calibration, the part that came from its datasheet, stays exactly "
-          "where the fit put it."),
+    ("p", "This is the shape half of a film stock editor. Redrawing the spectral sensitivity and dye "
+          "curves themselves needs the 43-band engine, which this build does not have."),
     ("h2", "Two paths: photochemical and digital"),
     ("p", "Neg to Print runs the film chain. Digital Look skips it entirely: exposure, white balance, "
           "camera filter and input conditioning still apply, then a digital contrast about a pivot, "
@@ -315,20 +275,15 @@ BLOCKS = [
 ]
 
 
-PLATE_MAX_HEIGHT = {"editor": 340.0, "dye": 320.0}
-
-
 def main():
     os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
     figures = {}
     for path in Path(ROOT, "docs/plates").glob("*.jpg"):
         key, width, height = path.stem.split("-")
         figures[key] = {"jpeg": path.read_bytes(), "w": int(width), "h": int(height)}
-        if key in PLATE_MAX_HEIGHT:
-            figures[key]["max_height"] = PLATE_MAX_HEIGHT[key]
     blocks = [("image", dict(figures[value], labels=LABELS.get(value), cover=kind == "cover"))
               if kind in ("fig", "cover") else (kind, value) for kind, value in BLOCKS]
-    pdfwrite.write_pdf(OUT, blocks, title=f"FilmLab v1  /  {__version__}")
+    pdfwrite.write_pdf(OUT, blocks, title=f"FilmLab {__version__} Guide")
     size = os.path.getsize(OUT)
     print(f"  {OUT} ({size // 1024} KB)")
     return 0
