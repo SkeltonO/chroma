@@ -12,3 +12,7 @@ reference/datasheets/curves/
 # Fitted looks are generated output, and they embed a reference path that only
 # exists on one machine. Regenerate with `python3 -m filmlab fit`.
 looks/
+handoff.md
+
+# history, so the live handoff stays small
+handoff-archive.md

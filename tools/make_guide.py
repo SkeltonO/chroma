@@ -30,7 +30,7 @@ BLOCKS = [
     ("cover", "cover"),
     ("page", None),
     ("h1", "Installation"),
-    ("p", "This guide covers FilmLab v1, build 1.0.8. Open Resolve once to create its folders, then quit. Back up an existing FilmLab bundle before upgrading. Choose the installer for your system."),
+    ("p", f"This guide covers FilmLab {__version__}. Open Resolve once to create its folders, then quit. Back up an existing FilmLab bundle before upgrading. Choose the installer for your system."),
     ("h2", "macOS"),
     ("p", "Open the universal .pkg on your startup disk. Click Continue, then Install. Authorize the installation while logged in as the person who uses Resolve."),
     ("h2", "Windows"),
@@ -40,8 +40,8 @@ BLOCKS = [
     ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
           "running Resolve will not see the bundle until it restarts. DCTLs appear after "
           "Project Settings > Colour Management > Refresh LUTs."),
-    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Seven effects are "
-          "inside: Light, Studio, Lab, Lens, Look Development, Negative and Print."),
+    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Nine effects are "
+          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print, Glass and Diffusion."),
     ("h2", "Where the installer puts things"),
     ("mono", [
         "macOS    /Library/OFX/Plugins/FilmLab.ofx.bundle",
@@ -86,7 +86,9 @@ BLOCKS = [
     ("p", "Place Lens before the film stages. Match its encoding to the incoming image. Reset to neutral and look for straight edges near the corners before adjusting distortion."),
     ("fig", "lens"),
     ("caption", "Clockwise from top left: original street, distortion with falloff, edge fringing with outer distortion, and a softer vignette with swirl."),
-    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject."),
+    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject. FilmLab Lens includes 54 presets (original, vintage cine, and Lomography-inspired approximations)."),
+    ("h2", "FilmLab Glass & Diffusion  /  Optical FX"),
+    ("p", "FilmLab Glass adds shaped-glass refraction (cone, prism, reeded, diopter, split field), chromatic aberration, aperture blur, focus shift, and highlight boost. FilmLab Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
     ("h2", "FilmLab Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),

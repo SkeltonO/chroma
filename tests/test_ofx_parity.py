@@ -351,6 +351,7 @@ class TestOfxBundle(unittest.TestCase):
             "com.filmlab.ofx", "com.filmlab.ofx.light", "com.filmlab.ofx.lab",
             "com.filmlab.ofx.lens", "com.filmlab.ofx.lookdev",
             "com.filmlab.ofx.negative", "com.filmlab.ofx.print",
+            "com.filmlab.ofx.glass", "com.filmlab.ofx.diffusion",
         })
         self.assertIn("OK", result.stdout)
 
