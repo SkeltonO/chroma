@@ -9,6 +9,12 @@ The guide uses these photographs under the [Pexels licence](https://www.pexels.c
 | [Shopping street](https://www.pexels.com/photo/1486222/) | Vertical lines and corner falloff |
 | [Night signs](https://www.pexels.com/photo/2506923/) | Highlight spread against deep shadows |
 
+The two editor plates are software captures, not photographs: `editor-1060-780.jpg`
+shows the Negative HD curve for Kodak Vision2 5218 500T and `dye-1060-780.jpg`
+shows the Print dye curves for Fuji Eterna-CP 3523XD, both over the night signs
+photograph the editor ships with. Refresh them by rendering the panel at
+1060 px wide in the native window, rather than by rerunning `guide_figs.py`.
+
 To refresh, save each source in `build/stock/ID.jpg` using the URL pattern
 `https://images.pexels.com/photos/ID/pexels-photo-ID.jpeg?auto=compress&cs=tinysrgb&w=1200`.
 With NumPy and Pillow installed, run `python3 tools/guide_figs.py` followed by

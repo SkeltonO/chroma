@@ -120,10 +120,10 @@ static const std::vector<StagePreset> kPresets = {
     {"Mitchell Diff B", {{"diffusionAmount", .26}, {"diffusionRadius", 48},
         {"diffusionEmphasis", .5}, {"diffusionThreshold", .55}, {"diffusionVeil", .1},
         {"diffusionFine", .12}, {"diffusionTint", .06}}},
-    {"Optical Linear", {{"diffusionAmount", .28}, {"diffusionRadius", 46},
+    {"Scatter Linear", {{"diffusionAmount", .28}, {"diffusionRadius", 46},
         {"diffusionEmphasis", .72}, {"diffusionThreshold", .35}, {"diffusionVeil", .08},
         {"diffusionFine", .05}}},
-    {"Optical Exponential", {{"diffusionAmount", .38}, {"diffusionRadius", 78},
+    {"Scatter Exponential", {{"diffusionAmount", .38}, {"diffusionRadius", 78},
         {"diffusionEmphasis", .86}, {"diffusionThreshold", .28}, {"diffusionVeil", .05},
         {"diffusionFine", .02}}},
 };
@@ -206,60 +206,11 @@ static inline float luminance(const Pixel &p) {
 static std::vector<float> blurredPlane(const std::vector<float> &plane,
                                        const std::vector<float> &alpha, int width, int height,
                                        float sigma) {
-    int step = 1;
-    if (sigma > 16.0f && width >= 128 && height >= 128) step = 4;
-    else if (sigma > 4.0f && width >= 64 && height >= 64) step = 2;
-
-    if (step == 1) {
-        std::vector<float> p = plane, a = alpha;
-        filmlab::blurPlane(p, height, width, sigma);
-        filmlab::blurPlane(a, height, width, sigma);
-        for (size_t i = 0; i < p.size(); ++i) p[i] = a[i] > 1e-6f ? p[i] / a[i] : 0.0f;
-        return p;
-    }
-
-    const int dw = (width + step - 1) / step;
-    const int dh = (height + step - 1) / step;
-    std::vector<float> dp((size_t)dw * dh, 0.0f), da((size_t)dw * dh, 0.0f);
-    for (int dy = 0; dy < dh; ++dy) {
-        const int y0 = dy * step, y1 = std::min(height, y0 + step);
-        for (int dx = 0; dx < dw; ++dx) {
-            const int x0 = dx * step, x1 = std::min(width, x0 + step);
-            float sp = 0.0f, sa = 0.0f;
-            int cnt = 0;
-            for (int y = y0; y < y1; ++y)
-                for (int x = x0; x < x1; ++x) {
-                    const size_t idx = (size_t)y * width + x;
-                    sp += plane[idx];
-                    sa += alpha[idx];
-                    ++cnt;
-                }
-            const float inv = 1.0f / (float)cnt;
-            dp[(size_t)dy * dw + dx] = sp * inv;
-            da[(size_t)dy * dw + dx] = sa * inv;
-        }
-    }
-    filmlab::blurPlane(dp, dh, dw, sigma / (float)step);
-    filmlab::blurPlane(da, dh, dw, sigma / (float)step);
-    for (size_t i = 0; i < dp.size(); ++i) dp[i] = da[i] > 1e-6f ? dp[i] / da[i] : 0.0f;
-
-    std::vector<float> out((size_t)width * height, 0.0f);
-    for (int y = 0; y < height; ++y) {
-        const float fy = std::clamp(((float)y + 0.5f) / (float)step - 0.5f, 0.0f, (float)(dh - 1));
-        const int y0 = (int)fy, y1 = std::min(dh - 1, y0 + 1);
-        const float wy = fy - (float)y0;
-        for (int x = 0; x < width; ++x) {
-            const float fx = std::clamp(((float)x + 0.5f) / (float)step - 0.5f, 0.0f, (float)(dw - 1));
-            const int x0 = (int)fx, x1 = std::min(dw - 1, x0 + 1);
-            const float wx = fx - (float)x0;
-            const float v00 = dp[(size_t)y0 * dw + x0], v10 = dp[(size_t)y0 * dw + x1];
-            const float v01 = dp[(size_t)y1 * dw + x0], v11 = dp[(size_t)y1 * dw + x1];
-            out[(size_t)y * width + x] =
-                (v00 * (1.0f - wx) + v10 * wx) * (1.0f - wy) +
-                (v01 * (1.0f - wx) + v11 * wx) * wy;
-        }
-    }
-    return out;
+    std::vector<float> p = plane, a = alpha;
+    filmlab::blurPlane(p, height, width, sigma);
+    filmlab::blurPlane(a, height, width, sigma);
+    for (size_t i = 0; i < p.size(); ++i) p[i] = a[i] > 1e-6f ? p[i] / a[i] : 0.0f;
+    return p;
 }
 
 static void applyDiffusion(const Frame &source, Frame &out, const Settings &settings) {
