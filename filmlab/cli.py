@@ -282,7 +282,7 @@ def main(argv=None):
 
     pn = sub.add_parser("panel", help="open the look-dev panel in a browser")
     pn.add_argument("--port", type=int)
-    pn.add_argument("--editor", choices=("stock", "textures"))
+    pn.add_argument("--editor", choices=("stock", "print", "textures"))
     pn.add_argument("--stock", default="vision3_500t@kodak_2383")
     pn.add_argument("--image", help="a plate to render instead of the built-in chart")
     pn.add_argument("--no-browser", action="store_true")

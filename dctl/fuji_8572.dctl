@@ -1,5 +1,5 @@
 // FilmLab — Fuji Super-F 8572 500T / Fuji Eterna-CP 3523XD
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -35,21 +35,21 @@
 #define PRT_DMAX    3.2200000f
 #define PRT_TOE     0.2850000f
 #define PRT_SHOULDER 0.2550000f
-#define PRT_SPEED   -4.251374f
+#define PRT_SPEED   -4.251388f
 #define GAIN        2.019633f
-#define PB0 -0.0110808f
-#define PB1 0.0000000f
-#define PB2 0.0110859f
+#define PB0 -0.0113251f
+#define PB1 -0.0000000f
+#define PB2 0.0113292f
 
-#define M00 0.9478673f
-#define M01 0.0331754f
-#define M02 0.0189573f
-#define M10 0.0372093f
-#define M11 0.9302326f
-#define M12 0.0325581f
-#define M20 0.0235849f
-#define M21 0.0330189f
-#define M22 0.9433962f
+#define M00 0.9619084f
+#define M01 0.0242401f
+#define M02 0.0138515f
+#define M10 0.0273245f
+#define M11 0.9487666f
+#define M12 0.0239089f
+#define M20 0.0172546f
+#define M21 0.0241564f
+#define M22 0.9585890f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)

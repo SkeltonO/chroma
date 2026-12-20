@@ -500,7 +500,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.7";
+static const char *kVersion = "1.0.8";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -1463,17 +1463,32 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
             char *name = nullptr;
             if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
+                OfxParamSetHandle set = nullptr;
+                if (gEffect->getParamSet(instance, &set) != kOfxStatOK || !set) return kOfxStatFailed;
                 const bool stockButton = !std::strcmp(name, P_OPEN_STOCK);
                 if (stockButton || !std::strcmp(name, P_OPEN_TEXTURES)) {
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
-                    return filmlab::launchEditor(stockButton) ? kOfxStatOK : kOfxStatFailed;
+                    const int selected = intOf(set, P_STOCK, -1);
+                    if (selected < 0 || selected >= kStockCount) return kOfxStatFailed;
+                    return filmlab::launchEditor(stockButton, stage == FilmStage::Print, kStockKeys[selected])
+                        ? kOfxStatOK : kOfxStatFailed;
                 }
-                OfxParamSetHandle set = nullptr;
-                gEffect->getParamSet(instance, &set);
-
-                if (std::strcmp(name, P_PRESET) == 0) {
+                if (!std::strcmp(name, P_STOCK) && stage != FilmStage::Print) {
+                    // Only a deliberate menu change loads texture defaults.
+                    // Preset application, animation and project restore keep authored values.
+                    char *reason = nullptr;
+                    const int selected = intOf(set, P_STOCK, -1);
+                    if (selected >= 0 && selected < kStockCount &&
+                        gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
+                        reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
+                        setIfExists(set, P_GR_AMT, double(kStocks[selected].grain));
+                        setIfExists(set, P_HAL_AMT, double(kStocks[selected].halation));
+                        if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1))
+                            mirrorTextures(set);
+                    }
+                } else if (std::strcmp(name, P_PRESET) == 0) {
                     applyPreset(set, intOf(set, P_PRESET, 0), stage);
                 } else if (std::strcmp(name, P_GAUGE) == 0) {
                     // one gauge, not two independent sliders: size and strength

@@ -1,5 +1,11 @@
 # FilmLab releases
 
+## [1.0.8] — 2026-12-20
+
+- Both editors open the stock selected in Resolve. Print opens on its own tab.
+- Drag HD controls on two axes with a live preview and a full render on release.
+- Refined archive contrast, colour separation and roll-off. Direct stock selection loads grain and halation amounts.
+
 ## [1.0.7] — 2026-12-20
 
 - Added 38 camera negatives and 12 prints as independently tuned approximations. Earlier menu positions stay fixed.

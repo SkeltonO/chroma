@@ -1,5 +1,5 @@
 // FilmLab — Kodak Vision Expression 5284 500T / Kodak 2383
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -35,21 +35,21 @@
 #define PRT_DMAX    3.1000000f
 #define PRT_TOE     0.3000000f
 #define PRT_SHOULDER 0.2800000f
-#define PRT_SPEED   -4.160009f
+#define PRT_SPEED   -4.159984f
 #define GAIN        2.066677f
-#define PB0 -0.0135023f
+#define PB0 -0.0137334f
 #define PB1 0.0000000f
-#define PB2 0.0131150f
+#define PB2 0.0134177f
 
-#define M00 0.9259259f
-#define M01 0.0555556f
-#define M02 0.0185185f
-#define M10 0.0366972f
-#define M11 0.9174312f
-#define M12 0.0458716f
-#define M20 0.0183486f
-#define M21 0.0642202f
-#define M22 0.9174312f
+#define M00 0.9398496f
+#define M01 0.0451128f
+#define M02 0.0150376f
+#define M10 0.0298507f
+#define M11 0.9328358f
+#define M12 0.0373134f
+#define M20 0.0149254f
+#define M21 0.0522388f
+#define M22 0.9328358f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)

@@ -1,5 +1,5 @@
 // FilmLab — Kodak Vision2 5218 500T / Kodak 2383
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -10,36 +10,36 @@
 
 #define MONO 0
 
-#define NEG_GAMMA_R 0.1860000f
-#define NEG_GAMMA_G 0.1860000f
-#define NEG_GAMMA_B 0.1860000f
+#define NEG_GAMMA_R 0.1770000f
+#define NEG_GAMMA_G 0.1770000f
+#define NEG_GAMMA_B 0.1770000f
 #define NEG_DMIN_R  0.2160000f
 #define NEG_DMIN_G  0.2160000f
 #define NEG_DMIN_B  0.2160000f
 #define NEG_DMAX_R  3.0500000f
 #define NEG_DMAX_G  3.0500000f
 #define NEG_DMAX_B  3.0500000f
-#define NEG_TOE_R   0.1500000f
-#define NEG_TOE_G   0.1500000f
-#define NEG_TOE_B   0.1500000f
+#define NEG_TOE_R   0.2600000f
+#define NEG_TOE_G   0.2600000f
+#define NEG_TOE_B   0.2600000f
 #define NEG_SH_R    0.2000000f
 #define NEG_SH_G    0.2000000f
 #define NEG_SH_B    0.2000000f
 #define NEG_SPEED   -5.0000000f
-#define NEG_SB_R    -0.0273000f
+#define NEG_SB_R    -0.0090865f
 #define NEG_SB_G    0.0000000f
-#define NEG_SB_B    0.0273000f
+#define NEG_SB_B    0.0090865f
 
 #define PRT_GAMMA   0.7800000f
 #define PRT_DMIN    0.0600000f
 #define PRT_DMAX    3.1000000f
 #define PRT_TOE     0.3000000f
 #define PRT_SHOULDER 0.2800000f
-#define PRT_SPEED   -4.439020f
+#define PRT_SPEED   -4.348687f
 #define GAIN        2.066677f
-#define PB0 -0.0153272f
+#define PB0 -0.0045488f
 #define PB1 -0.0000000f
-#define PB2 0.0148852f
+#define PB2 0.0044183f
 
 #define M00 0.9259259f
 #define M01 0.0555556f

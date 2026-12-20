@@ -229,7 +229,8 @@ def compose(negative, print_stock):
         neg=dict(n["neg"]),
         prt=dict(p["prt"]),
         print_density=p["print_density"],
-        crosstalk=p["crosstalk"],
+        crosstalk=[[v if i == j else v * n["mix"] for j, v in enumerate(row)]
+                   for i, row in enumerate(p["crosstalk"])] if "mix" in n else p["crosstalk"],
         halation=n["halation"],
         grain=n["grain"],
         speed_balance=n["speed_balance"],
@@ -260,22 +261,22 @@ _ARCHIVE_NEGATIVES = (
     ("5201", "Vision2 5201 50D", .194, .095, .008, .16),
     ("5205", "Vision2 5205 250D", .187, .16, .013, .22),
     ("5217", "Vision2 5217 200T", .184, .15, -.034, .20),
-    ("5218", "Vision2 5218 500T", .186, .24, -.042, .27),
+    ("5218", "Vision2 5218 500T", .177, .24, -.042, .27),
     ("5229", "Vision2 Expression 5229 500T", .163, .25, -.032, .28),
     ("5298", "EXR 5298 500T", .201, .30, -.05, .30),
     ("5287", "EXR 5287 200T", .176, .21, -.029, .24),
-    ("5293_1992", "EXR 5293 250T (1992)", .197, .22, -.036, .25),
+    ("5293_1992", "EXR 5293 250T (1992)", .211, .22, -.036, .25),
     ("5248_100t", "EXR 5248 100T", .193, .16, -.033, .20),
-    ("5245", "EXR 5245 50D", .208, .11, .021, .17),
+    ("5245", "EXR 5245 50D", .204, .11, .021, .17),
     ("5296", "EXR 5296 500T", .195, .32, -.044, .31),
-    ("5263", "Vision 5263 500T", .207, .26, -.052, .29),
+    ("5263", "Vision 5263 500T", .187, .26, -.052, .29),
     ("5277", "Vision 5277 320T", .172, .22, -.037, .27),
     ("5284", "Vision Expression 5284 500T", .169, .26, -.041, .28),
     ("5620", "Primetime 5620 640T", .164, .33, -.056, .32),
-    ("5289", "Vision 5289 800T", .182, .36, -.062, .35),
+    ("5289", "Vision 5289 800T", .201, .36, -.062, .35),
     ("5274", "Vision 5274 200T", .192, .19, -.032, .22),
     ("5246", "Vision 5246 250D", .199, .20, .018, .24),
-    ("5279", "Vision 5279 500T", .198, .26, -.048, .29),
+    ("5279", "Vision 5279 500T", .209, .26, -.048, .29),
     ("5247_1974", "Eastman 5247 100T (1974)", .202, .23, -.025, .29),
     ("5293_1982", "Eastman 5293 250T (1982)", .196, .28, -.034, .31),
     ("5247_1983", "Eastman 5247 125T (1983)", .194, .21, -.028, .26),
@@ -284,22 +285,35 @@ _ARCHIVE_NEGATIVES = (
     ("5247_16d", "Eastman 5247 16D", .213, .20, .037, .34),
     ("5248_1952", "Eastman 5248 25T (1952)", .21, .24, -.017, .35),
     ("5250", "Eastman 5250 50D", .204, .23, .032, .32),
-    ("5251", "Eastman 5251 50T", .202, .25, -.019, .33),
+    ("5251", "Eastman 5251 50T", .185, .25, -.019, .33),
     ("5254", "Eastman 5254 100T", .191, .28, -.023, .34),
     ("8543", "Eterna Vivid 8543 160T", .208, .14, -.027, .20),
-    ("8547", "Eterna Vivid 8547 500T", .204, .23, -.044, .27),
+    ("8547", "Eterna Vivid 8547 500T", .212, .23, -.044, .27),
     ("8553", "Eterna 8553 250T", .183, .16, -.019, .22),
     ("8583", "Eterna 8583 400T", .17, .21, -.03, .26),
-    ("8592", "Reala 8592 500D", .174, .24, .014, .25),
+    ("8592", "Reala 8592 500D", .199, .24, .014, .25),
     ("8518", "Super-F 8518 250T", .189, .19, -.026, .23),
     ("8572", "Super-F 8572 500T", .181, .27, -.031, .29),
     ("8532", "Fujicolor-A 8532 F-125T", .197, .22, -.016, .28),
 )
+# FilmLab interpretations of relative colour separation and roll-off.
+# Lower off-diagonal dye mixing preserves more chroma at the same print aim.
+_MIX = {"5217": .47, "5201": .65, "5229": .83, "5293_1992": .42,
+        "5248_100t": .72, "5245": .55, "5277": .77, "5284": .8,
+        "5620": 1.32, "5289": 1.18, "5279": .61, "5293_1982": .58,
+        "5247_16d": .46, "5248_1952": .61, "5251": 1.26, "8543": .38,
+        "8547": .59, "8583": .67, "8592": .79, "8572": .72}
+_ROLL = {"5218": (.26, .20), "5229": (.27, .24), "5205": (.15, .14),
+         "5298": (.15, .33), "5296": (.15, .31), "5287": (.32, .23),
+         "5247_1983": (.22, .30), "5620": (.29, .36), "8583": (.24, .28)}
 for code, label, slope, grain, bias, halo in _ARCHIVE_NEGATIVES:
     fuji = code.startswith("8")
     key = ("fuji_" if fuji else "kodak_") + code
-    NEGATIVE[key] = dict(label=("Fuji " if fuji else "Kodak ") + label,
-                         neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05),
+    toe, shoulder = _ROLL.get(code, (.15, .20))
+    # Keep neutral highlights on soft-toe emulsions as layer speeds diverge.
+    bias *= (.15 / toe) ** 2
+    NEGATIVE[key] = dict(mix=_MIX.get(code, 1.), label=("Fuji " if fuji else "Kodak ") + label,
+                         neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05, toe=toe, shoulder=shoulder),
                          grain=grain, halation=halo, speed_balance=(bias * .65, 0., -bias * .65))
     DEFAULT_PRINT[key] = "fuji_3523xd" if fuji else "kodak_2383"
 

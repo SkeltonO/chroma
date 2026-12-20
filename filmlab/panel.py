@@ -766,7 +766,8 @@ function stockMenu(){
   const menu=byId('stockChoice');menu.replaceChildren();
   if(!data.negative[neg])menu.add(new Option(stockField.value,''));
   for(const [code,label] of Object.entries(data[stage]))menu.add(new Option(label,code));
-  menu.value=(stage==='negative'?neg:print)||'';
+  menu.value=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
+  byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
 }
 byId('stockChoice').onchange=async e=>{
   const pair=stockField.value.split('@');
@@ -1031,7 +1032,8 @@ byId('catalog').onchange=async e=>{
   byId('preset').value=name;await preset('load');
 };
 points=%CURVES%;offsets=points.offsets;drawCurves(points);
-if(location.hash==='#stock')editStock();
+if(location.hash==='#print')byId('stage').value='print';
+if(location.hash==='#stock'||location.hash==='#print')editStock();
 if(location.hash==='#textures')document.querySelector('[data-path="textures.sync"]').scrollIntoView();
 
 async function preset(action){

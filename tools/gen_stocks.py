@@ -182,6 +182,10 @@ def main():
         if any(creative):
             lines.append(f"    // note: print_balance {tuple(creative)} applied by the host UI\n")
     lines.append(FOOTER)
+    lines.append("static const char *const kStockKeys[] = {\n")
+    for key in table:
+        lines.append(f'    "{key}",\n')
+    lines.append('};\nstatic_assert(sizeof(kStockKeys)/sizeof(*kStockKeys) == kStockCount, "stock keys");\n')
     lines.append(_presets_block(root))
 
     with open(out_path, "w") as f:

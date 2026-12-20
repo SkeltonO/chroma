@@ -64,7 +64,7 @@ static BOOL localURL(NSURL *url) {
         backing:NSBackingStoreBuffered defer:NO];
     self.panel.delegate = self;
     self.panel.releasedWhenClosed = NO;
-    self.panel.title = [self.url.fragment isEqual:@"stock"] ? @"Film Stock Editor" : @"FilmLab";
+    self.panel.title = ([self.url.fragment isEqual:@"stock"] || [self.url.fragment isEqual:@"print"]) ? @"Film Stock Editor" : @"FilmLab";
     self.panel.floatingPanel = YES;
     self.panel.hidesOnDeactivate = NO;
     self.panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
