@@ -285,7 +285,7 @@ struct Params {
     float prtHalationRadius;
     float prtHalationThreshold;
     float prtHalationWeights[3];
-    // light wrap: a second, wider, tinted glow on scene light (Genesis's Light
+    // light wrap: a second, wider, tinted glow on scene light
     // Wrap Halation). Applied by the caller with halation(), like the negative's
     // own bleed, because it is the same maths with a colour instead of weights.
     float lightWrapAmount;

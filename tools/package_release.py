@@ -42,7 +42,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 73
+        assert sum(n.endswith('.dctl') for n in names) == 76
         for script in ('install.sh', 'install.ps1', 'install.cmd'):
             assert f'{root}/{script}' in names, script
     checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')

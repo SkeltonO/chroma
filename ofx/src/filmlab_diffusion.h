@@ -120,10 +120,10 @@ static const std::vector<StagePreset> kPresets = {
     {"Mitchell Diff B", {{"diffusionAmount", .26}, {"diffusionRadius", 48},
         {"diffusionEmphasis", .5}, {"diffusionThreshold", .55}, {"diffusionVeil", .1},
         {"diffusionFine", .12}, {"diffusionTint", .06}}},
-    {"Scatter Linear", {{"diffusionAmount", .28}, {"diffusionRadius", 46},
+    {"Optical Linear", {{"diffusionAmount", .28}, {"diffusionRadius", 46},
         {"diffusionEmphasis", .72}, {"diffusionThreshold", .35}, {"diffusionVeil", .08},
         {"diffusionFine", .05}}},
-    {"Scatter Exponential", {{"diffusionAmount", .38}, {"diffusionRadius", 78},
+    {"Optical Exponential", {{"diffusionAmount", .38}, {"diffusionRadius", 78},
         {"diffusionEmphasis", .86}, {"diffusionThreshold", .28}, {"diffusionVeil", .05},
         {"diffusionFine", .02}}},
 };

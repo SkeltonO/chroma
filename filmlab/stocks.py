@@ -295,6 +295,9 @@ _ARCHIVE_NEGATIVES = (
     ("8518", "Super-F 8518 250T", .189, .19, -.026, .23),
     ("8572", "Super-F 8572 500T", .181, .27, -.031, .29),
     ("8532", "Fujicolor-A 8532 F-125T", .197, .22, -.016, .28),
+    ("5222", "Double-X 5222", .215, .30, 0.0, .18),
+    ("7266", "Tri-X 7266", .230, .38, 0.0, .20),
+    ("ektachrome_ecn2", "Ektachrome 100D (ECN-2)", .225, .14, -.018, .22),
 )
 # FilmLab interpretations of relative colour separation and roll-off.
 # Lower off-diagonal dye mixing preserves more chroma at the same print aim.
@@ -316,6 +319,8 @@ for code, label, slope, grain, bias, halo in _ARCHIVE_NEGATIVES:
                          neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05, toe=toe, shoulder=shoulder),
                          grain=grain, halation=halo, speed_balance=(bias * .65, 0., -bias * .65))
     DEFAULT_PRINT[key] = "fuji_3523xd" if fuji else "kodak_2383"
+NEGATIVE["kodak_5222"]["monochrome"] = True
+NEGATIVE["kodak_7266"]["monochrome"] = True
 
 # Print aim, shoulder and dye overlap vary independently from the negative.
 for code, label, slope, base, peak, overlap in (
