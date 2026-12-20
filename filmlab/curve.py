@@ -118,3 +118,25 @@ def adjust_density(x, density, curves, stage):
         delta = y[i] + t * (slopes[i] + t * (b + t * a))
         result[..., channel] = np.maximum(0., density[..., channel] + delta)
     return result
+
+
+def response_basis(stage, kind):
+    """Illustrative RGB response lobes at 400–720 nm, sampled every 40 nm."""
+    centres = {"negative": {"sensitivity": (640, 540, 460), "dye": (670, 550, 470)},
+               "print": {"sensitivity": (680, 560, 480), "dye": (650, 540, 480)}}
+    wavelengths = np.arange(400, 721, 40)
+    widths = np.array([56., 42., 40.]) if kind == "dye" else np.array([38., 32., 30.])
+    distance = wavelengths[None, :] - np.array(centres[stage][kind])[:, None]
+    return np.exp(-.5 * (distance / widths[:, None]) ** 2)
+
+
+def apply_response(rgb, curves, stage, kind):
+    """Project edits relative to a neutral RGB basis, leaving stock calibration intact."""
+    changes = (curves or {}).get(stage + "_" + kind)
+    if changes is None or not np.any(changes):
+        return rgb
+    base = response_basis(stage, kind)
+    delta = np.clip(base + changes, 0., 2.) - base
+    basis = response_basis("negative", "sensitivity")
+    weights = (delta @ basis.T) / (base * basis).sum(axis=1)[:, None]
+    return np.maximum(rgb @ (np.eye(3) + weights).T, 1e-8)

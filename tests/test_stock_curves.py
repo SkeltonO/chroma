@@ -51,3 +51,17 @@ class StockCurves(unittest.TestCase):
                     {"print": [[float("nan")]*9]*3}):
             with self.assertRaises(ValueError):
                 look.validate(dict(self.doc, curves=bad))
+
+    def test_response_edits_round_trip(self):
+        image = np.linspace(.12, .78, 96).reshape(4, 8, 3)
+        reference = look.apply(image, self.doc)
+        for stage in ("negative", "print"):
+            for kind in ("sensitivity", "dye"):
+                layers = np.zeros((3, 9))
+                layers[1, 4] = .2
+                self.doc["curves"] = {stage + "_" + kind: layers.tolist()}
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / "stock.json"
+                    look.save(self.doc, path)
+                    edited = look.apply(image, look.load(path))
+                    self.assertGreater(np.max(abs(edited - reference)), .001)

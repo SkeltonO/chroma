@@ -8,7 +8,7 @@ static BOOL localURL(NSURL *url) {
            url.port.integerValue <= 65535 && [url.path isEqual:@"/"];
 }
 
-@interface FilmLabWindow : NSObject <WKNavigationDelegate, NSWindowDelegate>
+@interface FilmLabWindow : NSObject <WKNavigationDelegate, WKUIDelegate, NSWindowDelegate>
 @property(nonatomic, strong) NSURL *url;
 @property(nonatomic, strong) NSPanel *panel;
 @property(nonatomic) BOOL failed;
@@ -23,8 +23,19 @@ static BOOL localURL(NSURL *url) {
     reply(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 
+- (void)webView:(WKWebView *)view runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))reply {
+    if (!frame.mainFrame || !localURL(view.URL)) { reply(nil); return; }
+    NSOpenPanel *picker = [NSOpenPanel openPanel];
+    picker.allowsMultipleSelection = NO;
+    [picker beginSheetModalForWindow:self.panel completionHandler:^(NSModalResponse result) {
+        reply(result == NSModalResponseOK ? picker.URLs : nil);
+    }];
+}
+
 - (void)windowWillClose:(NSNotification *)note {
     [NSApp stop:nil];
+    [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
 }
 
 - (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)nav
@@ -53,7 +64,7 @@ static BOOL localURL(NSURL *url) {
         backing:NSBackingStoreBuffered defer:NO];
     self.panel.delegate = self;
     self.panel.releasedWhenClosed = NO;
-    self.panel.title = @"FilmLab";
+    self.panel.title = [self.url.fragment isEqual:@"stock"] ? @"Film Stock Editor" : @"FilmLab";
     self.panel.floatingPanel = YES;
     self.panel.hidesOnDeactivate = NO;
     self.panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
@@ -65,6 +76,7 @@ static BOOL localURL(NSURL *url) {
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     WKWebView *view = [[WKWebView alloc] initWithFrame:rect configuration:config];
     view.navigationDelegate = self;
+    view.UIDelegate = self;
     self.panel.contentView = view;
     [view loadRequest:[NSURLRequest requestWithURL:self.url]];
     [self.panel makeKeyAndOrderFront:nil];

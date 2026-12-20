@@ -250,6 +250,79 @@ DEFAULT_PRINT = {
     "eterna_vivid_250d": "fuji_3513di",
 }
 
+# Freeze the original OFX choice indices. Archive profiles are creative
+# approximations, not measured sensitometry or third-party colour transforms.
+LEGACY_NEGATIVES = tuple(NEGATIVE)
+LEGACY_PRINTS = tuple(PRINT)
+# code, label, slope, grain, red/blue speed bias, halation
+_ARCHIVE_NEGATIVES = (
+    ("5260", "Vision2 5260 500T", .201, .22, -.046, .25),
+    ("5201", "Vision2 5201 50D", .194, .095, .008, .16),
+    ("5205", "Vision2 5205 250D", .187, .16, .013, .22),
+    ("5217", "Vision2 5217 200T", .184, .15, -.034, .20),
+    ("5218", "Vision2 5218 500T", .186, .24, -.042, .27),
+    ("5229", "Vision2 Expression 5229 500T", .163, .25, -.032, .28),
+    ("5298", "EXR 5298 500T", .201, .30, -.05, .30),
+    ("5287", "EXR 5287 200T", .176, .21, -.029, .24),
+    ("5293_1992", "EXR 5293 250T (1992)", .197, .22, -.036, .25),
+    ("5248_100t", "EXR 5248 100T", .193, .16, -.033, .20),
+    ("5245", "EXR 5245 50D", .208, .11, .021, .17),
+    ("5296", "EXR 5296 500T", .195, .32, -.044, .31),
+    ("5263", "Vision 5263 500T", .207, .26, -.052, .29),
+    ("5277", "Vision 5277 320T", .172, .22, -.037, .27),
+    ("5284", "Vision Expression 5284 500T", .169, .26, -.041, .28),
+    ("5620", "Primetime 5620 640T", .164, .33, -.056, .32),
+    ("5289", "Vision 5289 800T", .182, .36, -.062, .35),
+    ("5274", "Vision 5274 200T", .192, .19, -.032, .22),
+    ("5246", "Vision 5246 250D", .199, .20, .018, .24),
+    ("5279", "Vision 5279 500T", .198, .26, -.048, .29),
+    ("5247_1974", "Eastman 5247 100T (1974)", .202, .23, -.025, .29),
+    ("5293_1982", "Eastman 5293 250T (1982)", .196, .28, -.034, .31),
+    ("5247_1983", "Eastman 5247 125T (1983)", .194, .21, -.028, .26),
+    ("5294", "Eastman 5294 400T", .187, .34, -.039, .34),
+    ("5297", "Eastman 5297 250D", .193, .29, .025, .29),
+    ("5247_16d", "Eastman 5247 16D", .213, .20, .037, .34),
+    ("5248_1952", "Eastman 5248 25T (1952)", .21, .24, -.017, .35),
+    ("5250", "Eastman 5250 50D", .204, .23, .032, .32),
+    ("5251", "Eastman 5251 50T", .202, .25, -.019, .33),
+    ("5254", "Eastman 5254 100T", .191, .28, -.023, .34),
+    ("8543", "Eterna Vivid 8543 160T", .208, .14, -.027, .20),
+    ("8547", "Eterna Vivid 8547 500T", .204, .23, -.044, .27),
+    ("8553", "Eterna 8553 250T", .183, .16, -.019, .22),
+    ("8583", "Eterna 8583 400T", .17, .21, -.03, .26),
+    ("8592", "Reala 8592 500D", .174, .24, .014, .25),
+    ("8518", "Super-F 8518 250T", .189, .19, -.026, .23),
+    ("8572", "Super-F 8572 500T", .181, .27, -.031, .29),
+    ("8532", "Fujicolor-A 8532 F-125T", .197, .22, -.016, .28),
+)
+for code, label, slope, grain, bias, halo in _ARCHIVE_NEGATIVES:
+    fuji = code.startswith("8")
+    key = ("fuji_" if fuji else "kodak_") + code
+    NEGATIVE[key] = dict(label=("Fuji " if fuji else "Kodak ") + label,
+                         neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05),
+                         grain=grain, halation=halo, speed_balance=(bias * .65, 0., -bias * .65))
+    DEFAULT_PRINT[key] = "fuji_3523xd" if fuji else "kodak_2383"
+
+# Print aim, shoulder and dye overlap vary independently from the negative.
+for code, label, slope, base, peak, overlap in (
+    ("5386", "Eastman EXR 5386", .81, .05, 3.15, .055),
+    ("5384_1992", "Eastman 5384 (1992)", .79, .06, 3.04, .075),
+    ("5380", "Eastman LC 5380", .66, .08, 2.80, .09),
+    ("5384_1982", "Eastman 5384 (1982)", .77, .07, 2.98, .085),
+    ("5381_1972", "Eastman 5381 (1972)", .75, .08, 2.93, .094),
+    ("5385_1962", "Eastman 5385 (1962)", .78, .09, 2.88, .105),
+    ("5381_1950", "Eastman 5381 (1950)", .73, .11, 2.75, .12),
+    ("5382_1952", "Eastman 5382 (1952)", .76, .10, 2.82, .115),
+    ("2395", "Kodak Vision Teleprint 2395", .69, .06, 2.85, .065),
+    ("5385_1993", "Eastman LC 5385 (1993)", .68, .075, 2.86, .08),
+    ("3523xd", "Fuji Eterna-CP 3523XD", .84, .045, 3.22, .035),
+    ("3513d", "Fuji Eterna-CP 3513D", .755, .055, 3.01, .062),
+):
+    key = ("fuji_" if code.startswith("35") else "kodak_") + code
+    PRINT[key] = dict(label=label, prt=_prt(gamma=slope, dmin=base, dmax=peak,
+                      toe=.24+base, shoulder=.22+overlap), print_density=1.05,
+                      crosstalk=[[1., overlap, .02], [.04, 1., overlap], [.025, overlap, 1.]])
+
 STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
 
@@ -260,7 +333,12 @@ def all_stocks():
     The plugin menu lists this; the CLI accepts the same keys. Pairing is a
     first-class choice because a negative is not a look until it is printed.
     """
-    out = dict(STOCKS)
+    out = {k: STOCKS[k] for k in LEGACY_NEGATIVES}
+    out.update(STILLS)
+    for neg in LEGACY_NEGATIVES:
+        for prt in LEGACY_PRINTS:
+            out[f"{neg}@{prt}"] = compose(neg, prt)
+    out.update(STOCKS)
     for neg in NEGATIVE:
         for prt in PRINT:
             out[f"{neg}@{prt}"] = compose(neg, prt)

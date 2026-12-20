@@ -1091,12 +1091,14 @@ def chain(
     else:
         speed_balance = (np.asarray(stock["speed_balance"], dtype=np.float64)
                          + np.asarray(layer_speed, dtype=np.float64))
+        lin = C.apply_response(lin, curves, "negative", "sensitivity")
         x = np.log2(lin / 0.18) + speed_balance
         d_neg = C.adjust_density(x, C.curve(x, **neg), curves, "negative")
     # the dye set is the film's, not the input's: a scanned negative has already
     # been through it, and the C++ core applies it in every mode
     _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
     _m = interimage(_m, developer_competition)
+    d_neg = C.apply_response(d_neg, curves, "negative", "dye")
     d_neg = d_neg @ _m.T
     d_neg = bleach_bypass(d_neg, bleach, bleach_bias)
     if bleach and silver_tone:
@@ -1153,8 +1155,11 @@ def chain(
         + balance
         + np.asarray(stock.get("print_balance", (0.0, 0.0, 0.0)), dtype=np.float64)
     )
+    if curves and np.any(curves.get("print_sensitivity", 0)):
+        x_print = np.log2(C.apply_response(np.exp2(x_print), curves, "print", "sensitivity"))
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
     d_print = C.adjust_density(x_print, d_print, curves, "print")
+    d_print = C.apply_response(d_print, curves, "print", "dye")
     # retained silver in the print: the same mechanism as the negative's bypass,
     # applied to print density, so the print greys and firms rather than the neg
     d_print = bleach_bypass(d_print, prt_bleach)

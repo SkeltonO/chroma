@@ -1,5 +1,12 @@
 # FilmLab releases
 
+## [1.0.7] — 2026-12-20
+
+- Added 38 camera negatives and 12 prints as independently tuned approximations. Earlier menu positions stay fixed.
+- Added Daylight 2383, Tungsten Premier, Eterna Chrome, Night 3510, Eterna Pastel and Silver 2302.
+- Open a still and drag a split across the photographic preview to compare grades.
+- Dock the curve controls beside the viewer in wide windows.
+
 ## [1.0.6] — 2026-12-20
 
 - Open the nine-page panel from five film effects, with a floating macOS window.
