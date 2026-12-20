@@ -158,7 +158,7 @@ BLOCKS = [
           "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
           "digital path too, because a mist filter exists whether or not there is film."),
     ("h2", "Film Stock Editor"),
-    ("p", "Click Open Film Stock Editor in Camera and Film. Choose a stock, then Negative or Print and a layer. Drag density points, tilt with Amp or adjust Shift. Name and save the preset. Python 3 and NumPy are required."),
+    ("p", "Click Open Film Stock Editor in Camera and Film. Use Open still to load a photograph. Select Split and drag across the preview to compare. Choose Negative or Print, then a stock and a layer. Drag points in Sensitivity, Dye or HD. Use Preview to compare against the source. Name and save the preset. Python 3 and NumPy are required."),
     ("p", "The preview runs independently of your grade. Export to Resolve writes a 33-point colour LUT. Refresh LUTs and use it on a clean node. Grain and optical effects stay separate."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "

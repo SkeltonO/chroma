@@ -131,16 +131,25 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
 
     def test_every_stock_and_control_matches(self):
         worst, worst_at = 0.0, None
+        previous = None
         for idx, scenario, probe_i, got in self.rows:
             if scenario in STOCHASTIC:
                 continue
-            stock = stocks.get(self.names[idx])
-            kw = SCENARIOS[scenario]
-            want = pipeline.chain(
-                PROBES[probe_i][None, None, :], stock,
-                input_is_linear=False, display=False,
-                halation_amount=0, grain_amount=0, **kw,
-            )[0, 0]
+            # Non-spatial probes share a calibration for each scenario.
+            if previous != (idx, scenario):
+                previous = (idx, scenario)
+                batch = pipeline.chain(
+                    PROBES[None, :, :], stocks.get(self.names[idx]),
+                    input_is_linear=False, display=False, halation_amount=0,
+                    grain_amount=0, **SCENARIOS[scenario])[0]
+            if scenario in (7, 12):
+                # A spatial effect must see each isolated one-pixel plate.
+                want = pipeline.chain(
+                    PROBES[probe_i][None, None, :], stocks.get(self.names[idx]),
+                    input_is_linear=False, display=False, halation_amount=0,
+                    grain_amount=0, **SCENARIOS[scenario])[0, 0]
+            else:
+                want = batch[probe_i]
             err = float(np.abs(got - want).max())
             if err > worst:
                 worst, worst_at = err, (self.names[idx], scenario, probe_i)

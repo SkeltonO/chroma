@@ -251,7 +251,9 @@ def validate(look):
         raise ValueError("look name must be 1-128 printable ASCII characters on one line")
 
     curves = look.get("curves", {})
-    if not isinstance(curves, dict) or curves.keys() - {"negative", "print"}:
+    allowed = {stage + suffix for stage in ("negative", "print")
+               for suffix in ("", "_sensitivity", "_dye")}
+    if not isinstance(curves, dict) or curves.keys() - allowed:
         raise ValueError("curves must contain only negative and print stages")
     for stage, channels in curves.items():
         if not isinstance(channels, list) or len(channels) != 3:
@@ -410,7 +412,7 @@ def chain_kwargs(look):
     lamp = look.get("lamp") or {}
     return {
         "curves": {stage: layers for stage, layers in look.get("curves", {}).items()
-                   if s[stage]["enabled"]},
+                   if s[stage.split("_")[0]]["enabled"]},
         "exposure": float(neg["exposure"]) if neg_on else 0.0,
         "contrast": float(prt["contrast"]) if prt_on else 1.0,
         "push": float(neg["push"]) if neg_on else 0.0,

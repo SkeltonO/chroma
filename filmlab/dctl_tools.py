@@ -213,10 +213,13 @@ def _vec(v):
 def _neg_entries():
     """Every base that carries a negative curve."""
     out = []
-    for name in stocks.NEGATIVE:
+    for name in stocks.LEGACY_NEGATIVES:
         out.append((name, stocks.compose(name, stocks.DEFAULT_PRINT[name])))
     for name in ("portra400", "portra160", "ektar100", "gold200", "pro400h", "superia400", "hp5"):
         out.append((name, stocks.STILLS[name]))
+    for name in stocks.NEGATIVE:
+        if name not in stocks.LEGACY_NEGATIVES:
+            out.append((name, stocks.STOCKS[name]))
     return out
 
 

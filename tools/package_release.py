@@ -27,6 +27,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
             z.write('build/FilmLabWindow', root / 'Tools/FilmLabWindow')
         if platform.startswith('Windows'):
             z.write('ofx/LICENSE.md', root / 'Tools/OpenFX-LICENSE.md')
+        z.write("preview.png", root / "Tools/preview.png")
         z.write('packaging/Install FilmLab.command', root / 'Install FilmLab.command')
         launcher = 'FilmLab Panel.cmd' if platform.startswith('Windows') else 'FilmLab Panel.command'
         z.write(Path('packaging') / launcher, root / 'Tools' / launcher)
@@ -41,7 +42,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 29
+        assert sum(n.endswith('.dctl') for n in names) == 73
         for script in ('install.sh', 'install.ps1', 'install.cmd'):
             assert f'{root}/{script}' in names, script
     checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')

@@ -500,7 +500,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.6";
+static const char *kVersion = "1.0.7";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;

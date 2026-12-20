@@ -386,6 +386,12 @@ class PanelModel:
         linear = pipeline.decode_output(encoded, output)
         return np.clip(pipeline.linear_to_srgb(np.clip(linear, 0.0, 1.0)), 0.0, 1.0)
 
+    def editor_data(self):
+        return {"basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
+                          for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
+                "negative": {k: v["label"] for k, v in stocks.NEGATIVE.items()},
+                "print": {k: v["label"] for k, v in stocks.PRINT.items()}}
+
     def curves(self):
         return {**curve_points(self.look, 65), "offsets": self.look.get("curves", {})}
 
@@ -453,10 +459,10 @@ class PanelModel:
             return f"deleted {safe}"
         raise ValueError(f"unknown preset action {action!r}")
 
-    def thumbnail(self):
+    def thumbnail(self, source=False):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "t.png")
-            png.write(path, self.display_image())
+            png.write(path, np.rint(np.clip(self.image if source else self.display_image(), 0, 1)*255).astype(np.uint8))
             with open(path, "rb") as fh:
                 return base64.b64encode(fh.read()).decode("ascii")
 
@@ -532,34 +538,74 @@ PAGE = """<!doctype html>
  .row.dim{opacity:.35}
  .row.dim input,.row.dim select{pointer-events:none}
  h3{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:#777;margin:10px 0 3px}
- #fse-open{width:100%;margin:10px 0 4px;padding:6px;background:#3a2f1e;border-color:#6a5330;color:#ffd58a}
- #side{flex:none;padding-bottom:48px;background:#202327}
- #main{min-width:0;overflow:auto;padding:18px 18px 36px}
- #preview{max-height:36vh;object-fit:contain}
- #editor{width:min(100%,780px);background:#1c2024;border:1px solid #373e43;border-radius:9px;padding:12px;box-sizing:border-box}
- #chart{display:block;width:100%;max-height:37vh;touch-action:none;cursor:ns-resize}
- #editor select,#editor input{width:auto;min-width:0}
- .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
- .tools label{display:flex;align-items:center;gap:6px}
- button,select,input{accent-color:#efb764;border-radius:4px}
- button,select{padding:5px 8px}
- #stockSave,#fse-open{background:#efb764;color:#181818;border:0;font-weight:600}
- #plots{flex-wrap:wrap;justify-content:center;gap:14px}
- #plots:not([hidden]){display:flex}
+ body{background:#161616;color:#dedede;overflow:hidden;font-size:12px}
+ #side{box-sizing:border-box;width:clamp(320px,36vw,460px);flex:none;background:#242424;border-left:1px solid #393939;padding:14px 16px 42px;overflow:auto;order:2}
+ #main{min-width:0;flex-direction:column;background:#101010;padding-bottom:24px}
+ #bar{display:flex;align-items:center;gap:6px;align-self:stretch;background:#242424;border-bottom:1px solid #363636;padding:7px 10px;flex-wrap:wrap}
+ #bar span{margin-right:auto;color:#aaa;font-variant-numeric:tabular-nums}
+ #viewer{flex:1;min-height:0;width:100%;display:grid;place-items:center;overflow:hidden}
+ #frame{position:relative;touch-action:none}
+ #frame img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+ #source,#line{position:absolute;inset:0;pointer-events:none}
+ #line{width:1px;background:white;box-shadow:0 0 3px black}
+ #frame [hidden]{display:none}
+ #plots:not([hidden]){display:flex;gap:8px;padding:8px;background:#1c1c1c}
+ #plots>div{min-width:0}
+ #plots canvas{width:100%;height:auto}
+ #editor{background:#242424;box-sizing:border-box;padding:10px 18px 30px;overflow:auto;flex:1;min-width:0}
+ #editor:not([hidden]){display:flex;flex-direction:column;gap:8px}
+ #editor.withPreview{flex:1.45}
+ #main[hidden],#editor [hidden]{display:none}
+ .tools,.strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .strip{gap:0;background:#353535;border-radius:5px;overflow:hidden}
+ button,select,input{font:inherit;box-sizing:border-box;accent-color:#ff575e}
+ button,select,#stockName{border:0;border-radius:4px;background:#353535;color:#eee;padding:5px 10px}
+ button:hover{background:#484848}
+ button[aria-pressed=true],#stockSave{background:#ff575e;color:white}
+ #editor .strip button{font-weight:600;padding:5px 18px}
+ #editor select{width:auto;flex:1;min-width:110px}
+ #editor label{display:flex;align-items:center;gap:4px}
+ #editor h4{font-size:14px;margin:4px 0 0}
+ #chart{display:block;box-sizing:border-box;flex:1;min-height:245px;width:100%;border:0;touch-action:none;cursor:ns-resize}
+ #editor .meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px}
+ #editor .meters label{display:block;color:#bbb;font-size:11px;font-variant-numeric:tabular-nums}
+ #editor input[type=range]{appearance:none;-webkit-appearance:none;height:5px;border:0;background:linear-gradient(to right,#ff575e var(--value,50%),#393939 var(--value,50%));border-radius:3px;margin:9px 0 6px;display:block}
+ #editor input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;background:#ddd;width:16px;height:16px;border-radius:50%}
+ #editor input[type=range]::-moz-range-thumb{background:#ddd;width:16px;height:16px;border:0;border-radius:50%}
+ #editor footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px solid #393939}
+ #stockName{flex:1;background:#181818;min-width:90px}
+ #readout{display:flex;justify-content:space-between;font:11px Menlo,monospace;gap:8px;flex-wrap:wrap}
+ #msg{background:#202020;color:#bbb;font-size:11px;border-top:1px solid #333}
+ #msg.bad{color:#faa}
+ #fse-open{width:100%}
+ .cap,h2,h3{color:#aaa}
+ @media(max-width:800px){body{flex-direction:column}#main{flex:none;height:36vh;padding:0}#side,#editor{width:100%;flex:1}#plots{display:none!important}#editor .strip button{padding:5px 10px}}
 </style>
 %SIDEBAR%
-<div id="main" style="flex-direction:column;gap:10px">
- <img id="preview" src="data:image/png;base64,%THUMB%">
+<div id="main">
+ <div id="bar"><button id="openPlate">Open still…</button><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
+ <span id="size"></span><button id="original" aria-pressed="false">Original</button><button id="split" aria-pressed="false">Split</button></div>
+ <div id="viewer"><div id="frame">
+ <img id="preview" alt="Film preview" src="data:image/png;base64,%THUMB%">
+ <img id="source" hidden alt="Original" src="data:image/png;base64,%SOURCE%">
+ <div id="line" hidden></div></div></div>
  <section id="editor" hidden>
-  <div class="tools"><strong>Film Stock Editor</strong>
-   <select id="stage" aria-label="Film stage"><option value="negative">Negative</option><option value="print">Print</option></select>
-   <select id="layer" aria-label="Layer"><option value="0">Red</option><option value="1">Green</option><option value="2">Blue</option></select>
-   <button id="resetLayer">Reset layer</button><button id="closeEditor">Overview</button></div>
-  <canvas id="chart" width="780" height="368"></canvas>
-  <div class="cap">Density / exposure in stops · Drag a point vertically. Each layer allows ±1 density.</div>
-  <div class="tools"><label>Amp <input id="amp" type="range" min="0" max="2" step=".01" value="1"></label>
-  <label>Shift <input id="shift" type="range" min="-1" max="1" step=".005" value="0"></label></div>
-  <div class="tools"><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="cube">Export to Resolve</button></div><div class="cap">33-point colour LUT only. Refresh LUTs in Resolve and apply on a separate node.</div>
+  <div class="tools"><b>View</b><div class="strip" id="stages"></div>
+   <select hidden id="stage"><option value="negative">Negative</option><option value="print">Print</option></select>
+   <b>Chart</b><div class="strip" id="charts"></div>
+   <select hidden id="kind"><option value="sensitivity">Sensitivity</option><option value="dye">Dye</option><option selected value="hd">HD</option></select>
+   <label><input type="checkbox" id="showPreview">Preview</label>
+   <button id="closeEditor" style="margin-left:auto">Overview</button></div>
+  <div class="tools"><b>Look</b><select id="catalog" aria-label="Load look"></select>
+   <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
+  <h4 id="chartTitle"></h4>
+  <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
+  <div class="tools"><div class="strip" id="channels"></div>
+   <select hidden id="layer"><option value="2">B</option><option value="1">G</option><option value="0">R</option></select>
+   <b>Stock</b><select id="stockChoice" aria-label="Stage stock"></select>
+   <label><input type="checkbox" checked id="handles">Handles</label></div>
+  <div id="meters" class="meters"></div><div id="readout"></div>
+  <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="cube">Export to Resolve</button></footer>
  </section>
  <div id="plots">
    <div><div class="cap">Negative HD curve</div><canvas id="neg" width="300" height="150"></canvas></div>
@@ -650,65 +696,235 @@ function drawCurves(curves){
   drawPlot(document.getElementById('prt'), curves.print, [-3, 3], [0, 3]);
 }
 const byId = id => document.getElementById(id);
+const frame=byId('frame'), viewer=byId('viewer'), source=byId('source');
+document.body.append(byId('editor'));
+function fit(){
+  const w=preview.naturalWidth,h=preview.naturalHeight;
+  if(!w || !h)return;
+  if(!viewer.clientWidth)return;
+  const scale=Math.min((viewer.clientWidth-24)/w,(viewer.clientHeight-24)/h);
+  frame.style.width=w*scale+'px';frame.style.height=h*scale+'px';
+  byId('size').textContent=w+' × '+h;
+}
+new ResizeObserver(fit).observe(viewer);preview.onload=fit;fit();
+let mode='',wipe=50;
+function compare(next){
+  mode=next;
+  for(const id of ['split','original'])byId(id).setAttribute('aria-pressed',String(mode===id));
+  source.hidden=!mode;
+  source.style.clipPath=mode==='split'?'inset(0 '+(100-wipe)+'% 0 0)':'none';
+  byId('line').hidden=mode!=='split';byId('line').style.left=wipe+'%';
+  frame.style.cursor=mode==='split'?'ew-resize':'default';
+}
+for(const id of ['split','original'])byId(id).onclick=()=>compare(mode===id?'':id);
+function moveWipe(e){
+  const r=frame.getBoundingClientRect();
+  wipe=Math.max(0,Math.min(100,100*(e.clientX-r.left)/r.width));compare('split');
+}
+frame.onpointerdown=e=>{if(mode==='split'){frame.setPointerCapture(e.pointerId);moveWipe(e)}};
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))moveWipe(e)};
+byId('openPlate').onclick=()=>byId('file').click();
+byId('file').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  queue=queue.then(async()=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    try{
+      img.src=url;await img.decode();
+      const scale=Math.min(1,720/Math.max(img.width,img.height),Math.sqrt(248000/(img.width*img.height)));
+      const canvas=document.createElement('canvas');
+      const width=canvas.width=Math.max(1,Math.floor(img.width*scale));
+      const height=canvas.height=Math.max(1,Math.floor(img.height*scale));
+      const c=canvas.getContext('2d');c.drawImage(img,0,0,width,height);
+      const rgba=c.getImageData(0,0,width,height).data;
+      let rgb='';
+      for(let i=0;i<rgba.length;i+=4)rgb+=String.fromCharCode(rgba[i],rgba[i+1],rgba[i+2]);
+      const [status,body]=await post('/api/plate',{width,height,rgb:btoa(rgb)});
+      if(status!==200)throw Error(body.message);
+      source.src='data:image/png;base64,'+body.source;
+      preview.src='data:image/png;base64,'+body.thumbnail;
+      compare('');say(file.name);
+    }finally{URL.revokeObjectURL(url)}
+  }).catch(()=>say('Could not open still. Try a JPEG or PNG.',true));
+};
 const chart = byId('chart'), ctx = chart.getContext('2d');
-const colours = ['#ff8174','#81deb0','#82baff'];
-let stage='negative', channel=0, points, offsets={}, drag=null, pending=0;
-const layers=()=> offsets[stage] ||= Array.from({length:3},()=>Array(9).fill(0));
+const data=%DATA%;
+const colours=['#ff474c','#3dd956','#428cff'],dyes=['#1ac9d6','#e24fc7','#f3dc00'];
+let stage='negative',kind='hd',channel=2,points,offsets={},drag=null,pending=0;
+const key=()=>kind==='hd'?stage:stage+'_'+kind;
+const layers=()=>offsets[key()] ||= Array.from({length:3},()=>Array(9).fill(0));
 const samples=()=>points[stage==='negative'?'neg':'print'];
 const clamp=v=>Math.max(-1,Math.min(1,v));
+const spectral=()=>kind!=='hd';
+const ink=()=>kind==='dye'?dyes:colours;
+const names=()=>kind==='dye'?['Cyan','Mag','Yel']:['R','G','B'];
+const heightScale=()=>spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4;
+const stockField=document.querySelector('[data-path="stock"]');
+function stockMenu(){
+  const [neg,print]=stockField.value.split('@');
+  const menu=byId('stockChoice');menu.replaceChildren();
+  if(!data.negative[neg])menu.add(new Option(stockField.value,''));
+  for(const [code,label] of Object.entries(data[stage]))menu.add(new Option(label,code));
+  menu.value=(stage==='negative'?neg:print)||'';
+}
+byId('stockChoice').onchange=async e=>{
+  const pair=stockField.value.split('@');
+  if(!data.negative[pair[0]])pair[0]='vision3_500t';
+  pair[stage==='negative'?0:1]=e.target.value;
+  clearTimeout(pending);
+  const retained=JSON.parse(JSON.stringify(offsets));
+  for(const name in retained)if(name.split('_')[0]===stage)delete retained[name];
+  await commit('stock',pair.join('@'));
+  offsets=retained;
+  if(Object.keys(retained).length)await commit('curves',retained);
+  byId('catalog').value='';chooseLayer();
+};
 function plotEditor(){
-  const W=chart.width,H=chart.height, span=stage==='negative'?6:3;
-  ctx.fillStyle='#121518';ctx.fillRect(0,0,W,H);
-  ctx.font='15px monospace';ctx.fillStyle='#adb7bc';
-  for(let i=0;i<=8;i++){
-    const x=46+i*88, y=332-i*39;
-    ctx.strokeStyle='#30363a';ctx.beginPath();ctx.moveTo(x,20);ctx.lineTo(x,332);
-    ctx.moveTo(46,y);ctx.lineTo(750,y);ctx.stroke();
-    if(i%2===0){ctx.fillText(String((i-4)*span/4),x-7,355);ctx.fillText(String(i/2),18,y+5)}
+  if(!points||!chart.clientWidth)return;
+  const W=chart.clientWidth,H=chart.clientHeight,dpr=window.devicePixelRatio||1;
+  chart.width=Math.round(W*dpr);chart.height=Math.round(H*dpr);ctx.scale(dpr,dpr);
+  const span=stage==='negative'?6:3,top=heightScale();
+  const X=i=>12+(W-24)*i/64,Y=v=>H-26-(H-44)*v/top;
+  ctx.fillStyle='#121212';ctx.fillRect(0,0,W,H);
+  ctx.font='10px Menlo,monospace';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const x=X(i*16),y=Y(i*top/4);
+    ctx.strokeStyle=i===2?'#393939':'#262626';ctx.beginPath();
+    ctx.moveTo(x,0);ctx.lineTo(x,H-24);ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+    ctx.fillStyle='#919191';
+    if(!spectral()||i<4)ctx.fillText((i*top/4).toFixed(2),4,y-3);
+    ctx.fillText(spectral()?String(400+i*80):String((i-2)*span/2),x-9,spectral()?13:H-10);
   }
-  for(let c=0;c<3;c++){
-    ctx.strokeStyle=colours[c];ctx.lineWidth=c===channel?3:1;
-    ctx.beginPath(); samples().forEach((row,i)=>ctx.lineTo(46+704*i/64,332-78*row[c+1]));ctx.stroke();
+  if(spectral()){
+    const grad=ctx.createLinearGradient(0,0,W,0);
+    ['#310060','#153bda','#00acc2','#13cf32','#dde000','#ef5600','#ca0000','#500000'].forEach((c,i)=>grad.addColorStop(i/7,c));
+    ctx.fillStyle=grad;ctx.fillRect(0,H-19,W,19);
+    ctx.fillStyle='#fff';ctx.fillText('nm',W-26,H-6);
+  }else{ctx.fillStyle='#888';ctx.fillText('EXPOSURE (STOPS)',W-126,H-32)}
+  byId('readout').replaceChildren();
+  for(const c of [0,1,2].filter(i=>i!==channel).concat(channel)){
+    const v=spectral()?data.basis[key()][c].map((y,i)=>Math.max(0,y+layers()[c][i])):samples().filter((_,i)=>i%8===0).map(r=>r[c+1]);
+    const colour=ink()[c];
+    ctx.strokeStyle=colour;ctx.globalAlpha=c===channel?1:.34;ctx.lineWidth=c===channel?2:1;
+    ctx.beginPath();
+    for(let i=0;i<=64;i++){
+      const a=Math.min(7,Math.floor(i/8)),t=i/8-a;
+      const slope=j=>{
+        if(!j||j===8)return 0;
+        const l=v[j]-v[j-1],r=v[j+1]-v[j];
+        return l*r>0?2*l*r/(l+r):0;
+      };
+      const value=spectral()?v[a]+(v[a+1]-v[a])*t*t*(3-2*t)
+        +t*(1-t)*((1-t)*slope(a)-t*slope(a+1)):samples()[i][c+1];
+      ctx.lineTo(X(i),Y(value));
+    }
+    ctx.stroke();
+    if(c===channel&&byId('handles').checked)v.forEach((y,i)=>{
+      ctx.beginPath();ctx.arc(X(i*8),Y(y),4,0,Math.PI*2);ctx.fillStyle='#eee';ctx.fill();ctx.stroke();
+    });
+    const info=document.createElement('span');info.style.color=colour;info.style.order=2-c;
+    const peak=Math.max(...v);
+    info.textContent=names()[c]+'  '+(spectral()?'peak '+(400+40*v.indexOf(peak))+' nm  '+peak.toFixed(2):'D '+Math.min(...v).toFixed(2)+' – '+peak.toFixed(2));
+    byId('readout').append(info);
   }
-  ctx.lineWidth=1;
-  for(let i=0;i<9;i++){
-    ctx.beginPath();ctx.arc(46+i*88,332-78*samples()[i*8][channel+1],7,0,Math.PI*2);
-    ctx.fillStyle=colours[channel];ctx.fill();ctx.strokeStyle='#111';ctx.stroke();
+  ctx.globalAlpha=1;
+}
+new ResizeObserver(plotEditor).observe(chart);
+byId('handles').onchange=plotEditor;
+function strip(id,field){
+  const select=byId(field);byId(id).replaceChildren();
+  [...select.options].forEach((option,i)=>{
+    const b=document.createElement('button');b.textContent=field==='layer'?names()[2-i]:option.text;
+    b.setAttribute('aria-pressed',String(i===select.selectedIndex));
+    b.onclick=()=>{select.selectedIndex=i;chooseLayer()};byId(id).append(b);
+  });
+}
+function meters(){
+  const box=byId('meters');box.replaceChildren();
+  for(const control of ['amp','shift']){
+    for(const c of [2,1,0]){
+      const label=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output');
+      const amp=control==='amp',nm=!amp&&spectral();
+      label.append(names()[c]+' '+(amp?(spectral()?'Height':'Slope'):'Shift')+'  ',out,input);
+      input.type='range';input.min=amp?0:nm?-80:-1;input.max=amp?2:nm?80:1;input.step=nm?1:.01;
+      input.id=c===channel?control:control+c;input.value=amp?1:0;
+      function display(){out.value=Number(input.value).toFixed(nm?0:2)+(nm?' nm':'');input.style.setProperty('--value',100*(input.value-input.min)/(input.max-input.min)+'%')}
+      display();
+      let initial;
+      input.oninput=()=>{
+        display();const value=Number(input.value);
+        const base=spectral()?data.basis[key()][c]:null;
+        if(!initial)initial=layers()[c].slice();
+        const values=initial.map((v,i)=>{
+          if(!base)return v+(amp?(value-1)*(i-4)/4:value);
+          if(amp)return (base[i]+v)*value-base[i];
+          const x=Math.max(0,Math.min(8,i-value/40)),a=Math.min(7,Math.floor(x)),t=x-a;
+          return (base[a]+initial[a])*(1-t)+(base[a+1]+initial[a+1])*t-base[i];
+        });
+        updateLayer(values,c);
+      };
+      input.onchange=()=>{initial=null;input.value=amp?1:0;display()};
+      box.append(label);
+    }
+    const amp=control==='amp';
+    const path=amp?'stages.negative.exposure':'stages.print.power';
+    const real=document.querySelector('[data-path="'+path+'"]');
+    if(real){
+      const label=document.createElement('label'),slider=real.cloneNode(),out=document.createElement('output');
+      slider.removeAttribute('data-path');slider.value=real.value;out.value=Number(real.value).toFixed(2);
+      label.append(amp?'Exposure  ':'Printer power  ',out,slider);
+      function fill(){slider.style.setProperty('--value',100*(slider.value-slider.min)/(slider.max-slider.min)+'%')}
+      fill();
+      slider.oninput=()=>{fill();real.value=slider.value;out.value=Number(real.value).toFixed(2);real.dispatchEvent(new Event('input'))};
+      box.append(label);
+    }else box.append(document.createElement('div'));
   }
 }
 function chooseLayer(){
-  stage=byId('stage').value;channel=Number(byId('layer').value);
-  byId('amp').value=1;byId('shift').value=0;
-  delete byId('amp').dataset.prev;delete byId('shift').dataset.prev;
-  plotEditor();
+  stage=byId('stage').value;channel=Number(byId('layer').value);kind=byId('kind').value;
+  strip('stages','stage');strip('charts','kind');strip('channels','layer');
+  byId('chartTitle').textContent=byId('stage').selectedOptions[0].text+' '+(spectral()?byId('kind').selectedOptions[0].text:'HD Curve');
+  byId('responseNote').textContent=spectral()?'RGB approximation · 400–720 nm':'Density · exposure in stops';
+  stockMenu();meters();plotEditor();
 }
-byId('stage').onchange=byId('layer').onchange=chooseLayer;
+function previewMode(){
+  const show=byId('showPreview').checked;
+  byId('main').hidden=!show;byId('editor').classList.toggle('withPreview',show);
+}
+byId('showPreview').onchange=previewMode;
 function editStock(){
-  byId('editor').hidden=false; byId('plots').hidden=true;
-  chooseLayer();
+  byId('side').hidden=true;byId('editor').hidden=false;byId('plots').hidden=true;
+  previewMode();chooseLayer();
 }
 byId('fse-open').onclick=editStock;
-byId('closeEditor').onclick=()=>{ byId('editor').hidden=true;byId('plots').hidden=false; };
+byId('closeEditor').onclick=()=>{byId('main').hidden=false;byId('side').hidden=false;byId('editor').hidden=true;byId('plots').hidden=false};
 let queue=Promise.resolve();
 function commit(path,value){
   const snapshot=JSON.stringify({path,value});
   queue=queue.then(async()=>{
     const [status,body]=await post('/api/set',JSON.parse(snapshot));
     if(status!==200){say(body.message,true);return}
-    refresh(body);say(path==='curves'?'Stock preview updated':path+' = '+body.value);
+    refresh(body);say(path==='curves'?'Preview updated':path==='stock'?'Stock loaded':body.message);
   }).catch(()=>say('Preview failed. Check the panel connection.',true));
   return queue;
 }
-function updateLayer(values){
-  layers()[channel]=values.map(clamp);
+function updateLayer(values,c=channel){
+  const previous=layers()[c],next=values.map((v,i)=>spectral()?Math.max(-data.basis[key()][c][i],clamp(v)):clamp(v));
+  // Move the handles synchronously. The renderer supplies the calibrated spline.
+  if(!spectral())samples().forEach((row,i)=>{
+    const a=Math.min(7,Math.floor(i/8)),t=i/8-a;
+    row[c+1]+=(next[a]-previous[a])*(1-t)+(next[a+1]-previous[a+1])*t;
+  });
+  layers()[c]=next;
+  plotEditor();
   clearTimeout(pending);
   pending=setTimeout(()=>commit('curves',offsets),65);
 }
 chart.onpointerdown=e=>{
-  const box=chart.getBoundingClientRect(),i=Math.round(((e.clientX-box.left)*780/box.width-46)/88);
+  const box=chart.getBoundingClientRect(),i=Math.round((e.clientX-box.left-12)*8/(box.width-24));
   if(i<0||i>8)return;
   chart.setPointerCapture(e.pointerId);
-  drag={i,y:e.clientY,v:layers()[channel][i],scale:chart.height/box.height/78};
+  drag={i,y:e.clientY,v:layers()[channel][i],scale:heightScale()/(box.height-44)};
 };
 chart.onpointermove=e=>{
   if(!drag)return;
@@ -717,14 +933,6 @@ chart.onpointermove=e=>{
   updateLayer(copy);
 };
 chart.onlostpointercapture=()=>drag=null;
-for(const id of ['amp','shift']){
-  const el=byId(id);
-  el.oninput=()=>{
-    const prev=Number(el.dataset.prev ?? (id==='amp'?1:0)),v=Number(el.value);
-    updateLayer(layers()[channel].map((offset,i)=>offset+(v-prev)*(id==='amp'?(i-4)/4:1)));
-    el.dataset.prev=v;
-  };
-}
 byId('resetLayer').onclick=()=>{updateLayer(Array(9).fill(0));chooseLayer()};
 byId('cube').onclick=async()=>{
   clearTimeout(pending);await commit('curves',offsets);
@@ -736,6 +944,17 @@ byId('stockSave').onclick=async()=>{
   byId('pname').value=byId('stockName').value;
   await preset('save');
 };
+function listLooks(){
+  const menu=byId('catalog');
+  menu.replaceChildren(new Option('Load look…',''));
+  for(const opt of byId('preset').options)menu.append(opt.cloneNode(true));
+}
+listLooks();
+byId('catalog').onchange=async e=>{
+  const name=e.target.value;if(!name)return;
+  clearTimeout(pending);await queue;
+  byId('preset').value=name;await preset('load');
+};
 points=%CURVES%;offsets=points.offsets;drawCurves(points);
 if(location.hash==='#stock')editStock();
 if(location.hash==='#textures')document.querySelector('[data-path="textures.sync"]').scrollIntoView();
@@ -746,8 +965,11 @@ async function preset(action){
   if (!name) { say('pick or type a name first', true); return; }
   const [status, body] = await post('/api/preset', {action, name});
   if (status !== 200) { say(body.message, true); return; }
-  say(body.message);
-  if (action === 'load') { location.reload(); return; }
+  say(action==='load'?'Loaded '+byId('preset').selectedOptions[0].text:body.message);
+  if (action === 'load') {
+    offsets=body.curves.offsets;refresh(body);chooseLayer();
+    byId('catalog').value=name;return;
+  }
   refreshPresets(body.presets);
 }
 function refreshPresets(list){
@@ -757,6 +979,7 @@ function refreshPresets(list){
   list.forEach(p => { const o = document.createElement('option');
                       o.value = p.name; o.textContent = p.label; sel.appendChild(o); });
   if (keep) sel.value = keep;
+  listLooks();
 }
 document.getElementById('pload').onclick = () => preset('load');
 document.getElementById('psave').onclick = () => preset('save');
@@ -866,7 +1089,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("cache-control", "no-store")
         self.send_header(
             "content-security-policy",
-            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
+            "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; "
             "script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; "
             "form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
@@ -906,7 +1129,9 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             page = (PAGE.replace("%SIDEBAR%", _sidebar(self.model))
                         .replace("%THUMB%", self.model.thumbnail())
+                        .replace("%SOURCE%", self.model.thumbnail(source=True))
                         .replace("%CURVES%", json.dumps(self.model.curves()))
+                        .replace("%DATA%", json.dumps(self.model.editor_data()))
                         .replace("%TOKEN%", self.token))
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/state":
@@ -935,6 +1160,19 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(400, json.dumps({"message": "body must be JSON"}))
         if not isinstance(body, dict):
             return self._send(400, json.dumps({"message": "body must be a JSON object"}))
+        if self.path == "/api/plate":
+            w, h = body.get("width"), body.get("height")
+            try:
+                if not all(type(n) is int and 1 <= n <= 720 for n in (w, h)) or w*h > 250000:
+                    raise ValueError
+                data = base64.b64decode(body.get("rgb"), validate=True)
+                image = np.frombuffer(data, dtype=np.uint8).reshape(h, w, 3) / 255.
+            except (TypeError, ValueError):
+                return self._send(400, json.dumps({"message": "Invalid preview image"}))
+            self.model.image = image
+            self.model._render = None
+            return self._send(200, json.dumps({"thumbnail": self.model.thumbnail(),
+                                               "source": self.model.thumbnail(source=True)}))
         if self.path == "/api/set":
             if "path" not in body or not isinstance(body.get("path"), str):
                 return self._send(400, json.dumps({"message": "path is required"}))
@@ -955,6 +1193,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(400, json.dumps({"message": str(exc)}))
             return self._send(200, json.dumps({"message": message,
                                                "presets": self.model.presets(),
+                                               "controls": self.model.controls(),
                                                "thumbnail": self.model.thumbnail(),
                                                "curves": self.model.curves()}))
         if self.path == "/api/save":
@@ -974,7 +1213,11 @@ class _Handler(BaseHTTPRequestHandler):
 def serve(port=8765, host="127.0.0.1", stock="vision3_500t@kodak_2383", image=None,
           model=None):
     """Run the panel. Returns (server, thread) so a test can drive it."""
-    model = model or PanelModel(stock_name=stock, image=image)
+    if model is None:
+        model = PanelModel(stock_name=stock, image=image)
+        plate = os.path.join(os.path.dirname(os.path.dirname(__file__)), "preview.png")
+        if image is None and os.path.isfile(plate):
+            model.image = png.read(plate)
     handler = type("Handler", (_Handler,),
                    {"model": model, "token": secrets.token_urlsafe(24)})
     httpd = ThreadingHTTPServer((host, port), handler)

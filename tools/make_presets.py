@@ -53,6 +53,22 @@ PRESETS = [
     ('z-look-04-warm-print', 'vision3_250d@kodak_2383', {'stages.print.printer': [0.07, 0, -0.07], 'saturation': 0.92, 'name': 'Warm Print'}),
     ('z-look-02-print-timing', 'vision3_250d@kodak_2383', {'stages.print.printer': [0, 0, 0], 'textures.negative.grain.enabled': False, 'textures.negative.halation.enabled': False, 'name': 'Print Timing'}),
     ('z-look-07-fine-colour', 'vision3_250d@kodak_2383', {'textures.negative.grain.amount': 0.12, 'saturation': 1.06, 'name': 'Fine Colour'}),
+    ("z-look-10-daylight-2383", "vision3_50d@kodak_2383",
+     {"name": "Daylight 2383", "textures.negative.grain.amount": 0.07, "saturation": 1.04}),
+    ("z-look-11-tungsten-premier", "vision3_200t@kodak_2393",
+     {"name": "Tungsten Premier", "stages.print.contrast": 1.08, "saturation": 0.94}),
+    ("z-look-12-eterna-chrome", "eterna_vivid_250d@fuji_3513di",
+     {"name": "Eterna Chrome", "stages.print.contrast": 1.12, "saturation": 1.14,
+      "stages.print.printer": [0.025, 0.015, -0.04]}),
+    ("z-look-13-night-3510", "vision3_500t@fuji_3510",
+     {"name": "Night 3510", "stages.negative.push": 1.0, "saturation": 0.82,
+      "stages.print.printer": [-0.055, 0.01, 0.045], "textures.negative.grain.amount": 0.32}),
+    ("z-look-14-eterna-pastel", "eterna_250d@kodak_2383",
+     {"name": "Eterna Pastel", "stages.negative.push": -0.75, "stages.print.contrast": 0.9,
+      "saturation": 0.8, "textures.negative.grain.amount": 0.13}),
+    ("z-look-15-silver-2302", "vision3_500t@kodak_2302",
+     {"name": "Silver 2302", "stages.print.contrast": 1.16, "saturation": 0.,
+      "textures.negative.grain.amount": 0.36}),
 ]
 
 

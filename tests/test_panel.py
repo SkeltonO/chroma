@@ -271,6 +271,14 @@ class TestPanelServer(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("message", body)
 
+    def test_preview_plate_validates_size_and_pixels(self):
+        for w, rgb in [(721, "AAAA"), (2, "AAAA"), (1, "???")]:
+            status, _ = self._post("/api/plate", {"width": w, "height": 1, "rgb": rgb})
+            self.assertEqual(status, 400)
+        status, body = self._post("/api/plate", {"width": 2, "height": 1, "rgb": "/wAAAP8A"})
+        self.assertEqual(status, 200)
+        self.assertNotEqual(body["source"], body["thumbnail"])
+
     def test_preset_traversal_is_refused_by_the_endpoint(self):
         status, body = self._post("/api/preset", {"action": "save", "name": "../evil"})
         self.assertEqual(status, 400)
