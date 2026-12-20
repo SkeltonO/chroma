@@ -1,5 +1,11 @@
 # FilmLab releases
 
+## [1.0.6] — 2026-12-20
+
+- Open the nine-page panel from five film effects, with a floating macOS window.
+- Edit RGB negative and print density curves, save looks and export colour LUTs.
+- Preview and save output colour spaces in look documents.
+
 ## [1.0.5] — 2026-12-19
 
 - Grouped Camera and Film, Development, Print and Output, and texture controls.

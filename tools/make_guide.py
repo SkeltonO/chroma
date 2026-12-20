@@ -157,15 +157,9 @@ BLOCKS = [
           "thing: halation is light scattered in the base, weighted toward red and driven by bright "
           "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
           "digital path too, because a mist filter exists whether or not there is film."),
-    ("h2", "The panel"),
-    ("mono", [
-        "python3 -m filmlab panel          look-dev surface in a browser",
-        "python3 -m filmlab panel --image  render a plate instead of the chart",
-    ]),
-    ("p", "The panel mirrors these pages, renders through the same engine and saves the same look "
-          "document, so a look you build there is the look the plugin loads. Every change is validated "
-          "before it is applied and logged either way, so a rejected edit says why instead of quietly "
-          "doing something else."),
+    ("h2", "Film Stock Editor"),
+    ("p", "Click Open Film Stock Editor in Camera and Film. Choose a stock, then Negative or Print and a layer. Drag density points, tilt with Amp or adjust Shift. Name and save the preset. Python 3 and NumPy are required."),
+    ("p", "The preview runs independently of your grade. Export to Resolve writes a 33-point colour LUT. Refresh LUTs and use it on a clean node. Grain and optical effects stay separate."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
           "was built from: toe softness, shoulder softness and base density, once for the negative and "

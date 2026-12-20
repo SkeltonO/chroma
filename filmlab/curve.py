@@ -4,7 +4,7 @@ Density as a function of log2 exposure (stops from mid-grey). Built from a
 straight line soft-clipped at both ends, so the toe and shoulder come out the
 way film does: exponential toe, straight-line section, rolled shoulder.
 
-Monotonicity is guaranteed: softmin/softmax of an increasing function against a
+Before optional artistic offsets, monotonicity is guaranteed: softmin/softmax of an increasing function against a
 constant has derivative w * f' >= 0.
 """
 
@@ -86,3 +86,35 @@ def calibrate_speed(d_neg, prt, target_density):
 
 def density_to_linear(d):
     return np.power(10.0, -d)
+
+
+def adjust_density(x, density, curves, stage):
+    """Add per-layer density offsets after stock calibration, before dye mixing.
+
+    Piecewise cubic Hermite interpolation uses harmonic-mean slopes where
+    adjacent offsets rise or fall together, zero at extrema and the endpoints.
+    Outside the editable range the nearest offset stays constant. A chart
+    shares one x axis, while an image has a separate exposure per channel.
+    """
+    if not curves or stage not in curves:
+        return density
+    extent = {"negative": 6., "print": 3.}[stage]
+    result = density.copy()
+    for channel, offsets in enumerate(curves[stage]):
+        if not any(offsets):
+            continue
+        y = np.asarray(offsets, dtype=np.float64)
+        d = np.diff(y)
+        slopes = np.zeros(9)
+        product = d[:-1] * d[1:]
+        np.divide(2 * product, d[:-1] + d[1:], out=slopes[1:-1], where=product > 0)
+        axis = x if x.ndim < density.ndim else x[..., channel]
+        u = np.clip((axis + extent) * (4 / extent), 0., 8.)
+        i = np.minimum(u.astype(np.intp), 7)
+        t = u - i
+        # Evaluate each segment in Horner form.
+        a = slopes[i] + slopes[i+1] - 2*d[i]
+        b = d[i] - slopes[i] - a
+        delta = y[i] + t * (slopes[i] + t * (b + t * a))
+        result[..., channel] = np.maximum(0., density[..., channel] + delta)
+    return result

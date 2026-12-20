@@ -39,6 +39,61 @@ def linear_to_srgb(v):
     return np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
 
 
+# ---------------------------------------------------------------- output spaces
+#
+# The counterpart of the input transfers: the finished print can leave in the
+# timeline's own encoding instead of sRGB, so no downstream CST is needed.
+# These mirror filmlab::encodeTimeline in filmlab_core.h.
+
+OUTPUTS = ("srgb", "linear", "rec709_gamma24", "davinci_intermediate", "acescct")
+
+
+def decode_output(encoded, output="srgb"):
+    """Inverse of `encode_output`: back to linear Rec.709 light.
+
+    The panel renders the look in its chosen output space and uses this to show
+    the same colours on screen whatever the output encoding is.
+    """
+    if output not in OUTPUTS:
+        raise ValueError(f"unknown output space {output!r}; expected one of {OUTPUTS}")
+    v = np.asarray(encoded, dtype=np.float64)
+    if output == "srgb":
+        return srgb_to_linear(v)
+    if output == "linear":
+        return v
+    if output == "rec709_gamma24":
+        return np.power(np.clip(v, 0.0, None), 2.4)
+    if output == "davinci_intermediate":
+        dwg = np.where(v > DI_BREAK,
+                       np.power(2.0, v / DI_C - DI_B) - DI_A,
+                       v / DI_M)
+        return SP.to_rec709(np.clip(dwg, 0.0, None), "davinci_wide")
+    ap1 = np.where(v <= ACESCCT_BREAK,
+                   (v - ACESCCT_B) / ACESCCT_A,
+                   np.power(2.0, np.clip(v, -50.0, 50.0) * ACESCCT_C - ACESCCT_D))
+    return SP.to_rec709(ap1, "aces_ap1")
+
+
+def encode_output(linear, output="srgb"):
+    """Encode finished print transmittance for the timeline or the next node."""
+    if output not in OUTPUTS:
+        raise ValueError(f"unknown output space {output!r}; expected one of {OUTPUTS}")
+    v = np.clip(np.asarray(linear, dtype=np.float64), 0.0, None)
+    if output == "srgb":
+        return linear_to_srgb(v)
+    if output == "linear":
+        return v
+    if output == "rec709_gamma24":
+        return np.power(v, 1.0 / 2.4)
+    if output == "davinci_intermediate":
+        dwg = np.clip(SP.from_rec709(v, "davinci_wide"), 0.0, None)
+        return np.where(dwg <= 0.00262409, dwg * DI_M,
+                        (np.log2(dwg + DI_A) + DI_B) * DI_C)
+    ap1 = np.clip(SP.from_rec709(v, "aces_ap1"), 0.0, None)
+    return np.where(ap1 <= 0.0078125, ACESCCT_A * ap1 + ACESCCT_B,
+                    (np.log2(ap1) + ACESCCT_D) / ACESCCT_C)
+
+
 # ---------------------------------------------------------------- input transfers
 #
 # The chain wants scene light. A host may hand over any of these instead, and
@@ -661,6 +716,7 @@ def finish_display(
     amount=1.0,
     source=None,
     display=True,
+    output=None,
 ):
     """Everything after the print density: the second, spatial texture pass.
 
@@ -712,7 +768,9 @@ def finish_display(
             raise ValueError("finish_display needs source when amount != 1.0")
         out = np.clip(source * (1.0 - amount) + out * amount, 0.0, 1.0)
 
-    return linear_to_srgb(out) if display else out
+    if output is None:
+        return linear_to_srgb(out) if display else out
+    return encode_output(out, output)
 
 
 def chain(
@@ -814,6 +872,8 @@ def chain(
     input_transfer=None,
     input_is_linear=False,
     display=True,
+    curves=None,
+    output=None,
     stop_after=None,
 ):
     """Render RGB through the film chain.
@@ -908,6 +968,7 @@ def chain(
 
     if input_transfer is None:
         input_transfer = "linear" if input_is_linear else "srgb"
+    out_enc = output if output is not None else ("srgb" if display else "linear")
     lin = decode_transfer(rgb, input_transfer)
 
     if test_pattern:
@@ -952,7 +1013,7 @@ def chain(
             highlight_softness=highlight_softness,
             amount=amount,
             source=look,
-            display=display,
+            output=out_enc,
         )
 
     # ---- two texture groups. A group value wins over its pre-3.0 alias, and a
@@ -1031,7 +1092,7 @@ def chain(
         speed_balance = (np.asarray(stock["speed_balance"], dtype=np.float64)
                          + np.asarray(layer_speed, dtype=np.float64))
         x = np.log2(lin / 0.18) + speed_balance
-        d_neg = C.curve(x, **neg)
+        d_neg = C.adjust_density(x, C.curve(x, **neg), curves, "negative")
     # the dye set is the film's, not the input's: a scanned negative has already
     # been through it, and the C++ core applies it in every mode
     _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
@@ -1059,7 +1120,7 @@ def chain(
     if processing_mode == 1:
         # show the developed negative: its transmittance, not the print
         neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
-        return linear_to_srgb(neg_view) if display else neg_view
+        return encode_output(neg_view, out_enc)
 
     # printer power is the master print light; the per-channel lights are trims
     # on it, so the two add in the same log-exposure space
@@ -1093,6 +1154,7 @@ def chain(
         + np.asarray(stock.get("print_balance", (0.0, 0.0, 0.0)), dtype=np.float64)
     )
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
+    d_print = C.adjust_density(x_print, d_print, curves, "print")
     # retained silver in the print: the same mechanism as the negative's bypass,
     # applied to print density, so the print greys and firms rather than the neg
     d_print = bleach_bypass(d_print, prt_bleach)
@@ -1135,7 +1197,7 @@ def chain(
         amount=amount,
         # blend in linear light against the source as it entered the chain
         source=np.clip(lin, 0.0, 1.0),
-        display=display,
+        output=out_enc,
     )
 
 

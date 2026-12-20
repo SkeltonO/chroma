@@ -21,10 +21,12 @@ def _lattice(size):
     return np.stack([r, gg, b], axis=-1).reshape(-1, 3)
 
 
-def to_cube(stock_name, path, size=33, look=None):
+def to_cube(stock_name, path, size=33, look=None, *, resolve=False):
     """Write a 3D LUT of the colour transform, spatial stages disabled."""
     stock = stocks.get(stock_name)
     grid = _lattice(size)
+    if resolve:  # Resolve .cube traversal increments red first.
+        grid = grid[:, ::-1]
 
     if look is not None:
         kwargs = look_mod.chain_kwargs(look)
@@ -33,6 +35,11 @@ def to_cube(stock_name, path, size=33, look=None):
     kwargs.pop("input_is_linear", None)
     kwargs["halation_amount"] = 0.0
     kwargs["grain_amount"] = 0.0
+    if resolve:
+        kwargs.update(neg_halation_amount=0., neg_grain_amount=0., prt_halation_amount=0.,
+                      prt_grain_amount=0., mtf_acutance=0., mtf_softness=0.,
+                      prt_mtf_acutance=0., prt_mtf_softness=0., light_wrap_amount=0.,
+                      diffusion_amount=0., mtf_pressure=0., test_pattern=0)
 
     # chain wants HxWx3; pack the lattice into one row of size*size pixels
     packed = grid.reshape(size * size, size, 3)
