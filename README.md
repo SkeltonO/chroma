@@ -41,7 +41,7 @@ linear light
 
 The negative and the print each carry their own texture — grain in density,
 halation on the light that reaches the emulsion — and `Sync Neg/Print` gangs
-them so one set does the work, as PhotoChemist's module structure does. The
+them so one set does the work, as a modular photochemical pipeline does. The
 print's halation is spatial, so it runs as a second whole-frame pass rather than
 inside the per-pixel function.
 
@@ -198,7 +198,7 @@ portra400  portra160  ektar100  gold200  pro400h  superia400  hp5
 **Cinema** includes 45 negatives and 17 prints. The archive adds 38 camera
 profiles and 12 prints, including year-specific variants. These are FilmLab
 interpretations with independently chosen parameters. The
-[Genesis catalogue](https://cullenkellycolor.com/genesis) provided the stock
+Public motion-picture and still-film datasheets provided the stock
 names. No third-party curves or measured fits are implied. Run
 `python3 -m filmlab list` for the full list. The original choices are
 
@@ -260,7 +260,7 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
+| **FilmLab Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with light wrap, grain, push/pull, bleach, interlayer. |
 | **FilmLab Studio** | 94 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
 | **FilmLab Lab** | 114 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 

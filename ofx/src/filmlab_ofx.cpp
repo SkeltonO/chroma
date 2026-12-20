@@ -843,7 +843,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PMTF_R, "Print MTF radius (px)", 1.2, 0.0, 8.0, 0.1);
 
 
-    // PhotoChemist's Input Condition: squeeze the scene into the stock's window
+    // Input Condition: squeeze the scene into the stock's window
     defineDouble(set, P_IN_RANGE, "Scene range (stops)", 0.0, 0.0, 20.0, 0.5);
     defineDouble(set, P_TG_RANGE, "Stock range (stops)", 0.0, 0.0, 14.0, 0.5);
     defineDouble(set, P_PIVOT, "Rescale pivot", 0.18, 0.01, 1.0, 0.01);
@@ -943,7 +943,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     // Pages follow the grading order. Keep the primary controls together.
     std::vector<const char *> quick = {
-        P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
+        P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
         P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
         P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
         P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
@@ -953,7 +953,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     std::vector<const char *> io = {
         P_MODE, P_FILTER, P_TESTPAT, P_LINEAR, P_OUTPUT,
     };
-    // Input Condition is its own group, as it is in PhotoChemist: the rescale
+    // Input Condition is its own group: the rescale
     // is a scene-wide decision, not an I/O setting
     std::vector<const char *> condition = {P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE};
     if (stage != FilmStage::Combined) {
