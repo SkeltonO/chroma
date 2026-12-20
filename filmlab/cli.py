@@ -281,7 +281,8 @@ def main(argv=None):
     a.add_argument("--seed", type=int, default=None)
 
     pn = sub.add_parser("panel", help="open the look-dev panel in a browser")
-    pn.add_argument("--port", type=int, default=8765)
+    pn.add_argument("--port", type=int)
+    pn.add_argument("--editor", choices=("stock", "textures"))
     pn.add_argument("--stock", default="vision3_500t@kodak_2383")
     pn.add_argument("--image", help="a plate to render instead of the built-in chart")
     pn.add_argument("--no-browser", action="store_true")
@@ -416,10 +417,15 @@ def main(argv=None):
     if args.cmd == "panel":
         from . import panel
 
-        httpd, _ = panel.serve(port=args.port, stock=args.stock, image=args.image)
-        url = f"http://127.0.0.1:{args.port}/"
+        httpd, _ = panel.serve(port=args.port if args.port is not None else (0 if args.editor else 8765), stock=args.stock, image=args.image)
+        url = f"http://127.0.0.1:{httpd.server_port}/" + ("#" + args.editor if args.editor else "")
         print(f"FilmLab panel on {url}  (ctrl-c to stop)")
         if not args.no_browser:
+            from .panel_window import run_window
+            if run_window(url):
+                httpd.shutdown()
+                httpd.server_close()
+                return 0
             import webbrowser
             webbrowser.open(url)
         try:

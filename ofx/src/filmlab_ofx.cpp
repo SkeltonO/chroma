@@ -22,6 +22,7 @@
 #include <limits>
 #include <string>
 #include "filmlab_rows.h"
+#include "filmlab_editor.h"
 #include <vector>
 
 #include "ofxCore.h"
@@ -499,7 +500,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.5";
+static const char *kVersion = "1.0.6";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -608,6 +609,20 @@ static void describeStagePages(OfxParamSetHandle set, FilmStage stage) {
 
 }
 
+static constexpr const char *P_OPEN_STOCK = "open_film_stock_editor";
+static constexpr const char *P_OPEN_TEXTURES = "open_textures_editor";
+
+static void editorButton(OfxParamSetHandle set, const char *id, const char *label,
+                         const char *parent) {
+    OfxPropertySetHandle props = nullptr;
+    if (gParam->paramDefine(set, kOfxParamTypePushButton, id, &props) != kOfxStatOK || !props) return;
+    gProp->propSetString(props, kOfxPropLabel, 0, label);
+    gProp->propSetString(props, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(props, kOfxParamPropHint, 0,
+        "Open the installed FilmLab companion. Edits are saved as looks outside this node.");
+    gProp->propSetInt(props, kOfxParamPropEvaluateOnChange, 0, 0);
+}
+
 static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stage) {
     struct DescribeScope {
         FilmStage previous;
@@ -634,6 +649,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             gProp->propSetInt(props, kOfxParamPropGroupOpen, 0, index < 3);
         }
     }
+
+    editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
+                 stageParent(stage, P_STOCK));
+    editorButton(set, P_OPEN_TEXTURES, "Open Texture Editor",
+                 stageParent(stage, stage == FilmStage::Print ? P_PRG_ON : P_GR_ON));
 
     std::vector<const char *> presets, stocks;
     std::vector<std::string> adjustedLabels;
@@ -1443,6 +1463,13 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
             char *name = nullptr;
             if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
+                const bool stockButton = !std::strcmp(name, P_OPEN_STOCK);
+                if (stockButton || !std::strcmp(name, P_OPEN_TEXTURES)) {
+                    char *reason = nullptr;
+                    if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
+                        !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
+                    return filmlab::launchEditor(stockButton) ? kOfxStatOK : kOfxStatFailed;
+                }
                 OfxParamSetHandle set = nullptr;
                 gEffect->getParamSet(instance, &set);
 

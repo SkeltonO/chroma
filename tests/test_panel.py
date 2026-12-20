@@ -22,10 +22,14 @@ class TestPanelModel(unittest.TestCase):
     def test_controls_cover_every_page(self):
         model = panel.PanelModel()
         pages = {c["page"] for c in model.controls()}
-        self.assertEqual(pages, {"Film", "Development", "Print", "Textures"})
+        self.assertEqual(pages, {
+            "1 · Film and Development", "2 · Input Condition",
+            "3 · Film Development", "4 · Print", "5 · Textures", "6 · Diffusion",
+            "7 · Stock Lab", "8 · Digital Look", "9 · Input / Output"})
         paths = [c["path"] for c in model.controls()]
         self.assertIn("stages.negative.push", paths)
         self.assertIn("textures.print.grain.amount", paths)
+        self.assertIn("output", paths)
         self.assertEqual(len(paths), len(set(paths)), "a control is listed twice")
 
     def test_every_control_can_be_moved_and_reverted(self):
@@ -37,22 +41,63 @@ class TestPanelModel(unittest.TestCase):
                 # a fresh panel per control: moving one control must not depend on
                 # what the previous one did (amount 0 would hide everything after it)
                 model = panel.PanelModel()
+                path = c["path"]
                 # some controls are gated: the print stage does nothing while
                 # Sync is on, and a blur radius does nothing at zero amount.
                 # Satisfy the gate, then the control must move the picture.
-                if c["path"].startswith("textures.print."):
+                if path.startswith("textures.print."):
                     model.set("textures.sync", False)
-                if c["path"] == "diffusion.radius":
+                if "light_wrap." in path and not path.endswith(".enabled"):
+                    model.set("textures.negative.light_wrap.enabled", True)
+                if "halation." in path and not path.endswith(".enabled"):
+                    model.set("textures.negative.halation.enabled", True)
+                    if path.startswith("textures.print."):
+                        model.set("textures.print.halation.enabled", True)
+                if "grain." in path and not path.endswith(".enabled"):
+                    model.set("textures.negative.grain.enabled", True)
+                    if path.startswith("textures.print."):
+                        model.set("textures.print.grain.enabled", True)
+                if "mtf." in path or path == "textures.mtf_pressure":
+                    model.set("textures.negative.mtf.acutance", 0.8)
+                    model.set("textures.negative.mtf.softness", 0.2)
+                    if path.startswith("textures.print."):
+                        model.set("textures.print.mtf.acutance", 0.8)
+                        model.set("textures.print.mtf.softness", 0.2)
+                if path in ("diffusion.radius",):
                     model.set("diffusion.amount", 0.5)
+                if path.startswith("stages.print.bleach_bias") or path == "stages.print.silver_tone":
+                    model.set("stages.print.bleach", 0.5)
+                    model.set("bleach", 0.5)
+                if path == "bleach":
+                    model.set("bleach", 0.5)
+                if path.startswith("condition."):
+                    model.set("condition.input_range", 6.0)
+                    model.set("condition.target_range", 3.0)
+                if path.startswith("lamp."):
+                    model.set("lamp.ceiling", 20.0)
+                    model.set("lamp.softness", 0.5)
+                    model.set("stages.print.printer_points.0", 50.0)
+                    model.set("stages.print.printer_points.1", 25.0)
+                    model.set("stages.print.printer_points.2", 25.0)
+                if path.startswith("digital."):
+                    model.set("mode", 3)
+                    model.set("digital.contrast", 1.5)
+                    model.set("digital.pivot", 0.18)
+                if path.startswith("test_pattern"):
+                    pass
+                c = next(item for item in model.controls() if item["path"] == path)
                 before = model.render().copy()
                 if c["kind"] == "bool":
                     value = not c["value"]
+                elif c["kind"] == "choice":
+                    other = next(o["value"] for o in c["options"] if o["value"] != c["value"])
+                    value = other
                 else:
                     value = c["min"] if c["value"] != c["min"] else c["max"]
-                ok, message, _ = model.set(c["path"], value)
-                self.assertTrue(ok, f"{c['path']}: {message}")
+                ok, message, _ = model.set(path, value)
+                self.assertTrue(ok, f"{path}: {message}")
                 self.assertFalse(np.allclose(model.render(), before),
-                                 f"{c['path']} changed nothing")
+                                 f"{path} changed nothing")
 
     def test_an_invalid_change_is_refused_and_named(self):
         model = panel.PanelModel()

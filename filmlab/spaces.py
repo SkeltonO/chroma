@@ -67,9 +67,20 @@ _TO_REC709["aces_ap1"] = np.array([
 ])
 
 
+_FROM_REC709 = {name: np.linalg.inv(m) for name, m in _TO_REC709.items()}
+
+
 def to_rec709(rgb, space):
     """Linear RGB in `space` -> linear RGB on Rec.709 primaries."""
     m = _TO_REC709.get(space)
+    if m is None:
+        raise ValueError(f"unknown working space {space!r}")
+    return np.asarray(rgb, dtype=np.float64) @ m.T
+
+
+def from_rec709(rgb, space):
+    """Linear RGB on Rec.709 primaries -> linear RGB in `space` primaries."""
+    m = _FROM_REC709.get(space)
     if m is None:
         raise ValueError(f"unknown working space {space!r}")
     return np.asarray(rgb, dtype=np.float64) @ m.T

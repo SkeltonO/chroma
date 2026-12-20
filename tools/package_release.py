@@ -1,5 +1,6 @@
 """Package previously built macOS, Linux and Windows OFX artifacts."""
 from hashlib import sha256
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from filmlab import __version__
@@ -7,6 +8,7 @@ from filmlab import __version__
 root = Path(f'FilmLab-v{__version__}')
 out = Path('build/releases') / root
 out.mkdir(parents=True, exist_ok=True)
+subprocess.run(["/bin/sh", "packaging/build-panel.sh"], check=True)
 checksums = []
 for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win64'),
                          ('Linux-x86_64', 'cross/Linux-x86-64')]:
@@ -21,6 +23,8 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
         for f in files + sorted(Path('dctl').glob('*.dctl')):
             z.write(f, root / f)
+        if platform.startswith('macOS'):
+            z.write('build/FilmLabWindow', root / 'Tools/FilmLabWindow')
         if platform.startswith('Windows'):
             z.write('ofx/LICENSE.md', root / 'Tools/OpenFX-LICENSE.md')
         z.write('packaging/Install FilmLab.command', root / 'Install FilmLab.command')
