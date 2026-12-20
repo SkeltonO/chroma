@@ -1329,7 +1329,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     gProp->propGetString(dstImg, kOfxImageEffectPropPreMultiplication, 0, &dstAlphaMode);
     const bool multiplyOutput = dstBpp == 4 && dstAlphaMode &&
         std::strcmp(dstAlphaMode, kOfxImagePreMultiplied) == 0;
-    std::vector<float> buf(pixels * 3);
+    static thread_local std::vector<float> buf;
+    buf.resize(pixels * 3);
     // the look is blended against the source as it entered the chain, which only
     // the per-pixel pass has, so it is carried to the second pass when needed
     const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
