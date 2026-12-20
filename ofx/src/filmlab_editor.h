@@ -21,8 +21,12 @@ extern char **environ;
 
 namespace filmlab {
 // Paths are supplied as a working directory or a positional argument, never
-// interpolated into commands. Only the two fixed editor modes are accepted.
-inline bool launchEditor(bool stock) {
+// interpolated into commands. Only generated stock identifiers are passed.
+inline bool launchEditor(bool stock, bool printStage, const char *key) {
+    std::string id(key ? key : "");
+    if (id.empty() || id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_@") != std::string::npos)
+        return false;
+    std::string mode = !stock ? "textures" : printStage ? "print" : "stock";
 #ifdef _WIN32
     const auto local = _wgetenv(L"LOCALAPPDATA");
     const auto custom = _wgetenv(L"FILMLAB_DATA_DIR");
@@ -41,7 +45,9 @@ inline bool launchEditor(bool stock) {
     };
     for (const auto &path : launchers) {
         std::wstring cmd = L"py.exe -3 -E -m filmlab panel --editor ";
-        cmd += stock ? L"stock" : L"textures";
+        cmd.append(mode.begin(), mode.end());
+        cmd += L" --stock ";
+        cmd.append(id.begin(), id.end());
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION child{};
@@ -73,10 +79,9 @@ inline bool launchEditor(bool stock) {
     char shell[] = "/bin/sh", flag[] = "-c";
     char script[] = "cd \"$1\" || exit 1; "
                     "for py in /usr/local/bin/python3 /opt/homebrew/bin/python3 /usr/bin/python3; do "
-                    "if [ -x \"$py\" ]; then \"$py\" -E -m filmlab panel --editor \"$2\" </dev/null & exit 0; fi; "
+                    "if [ -x \"$py\" ]; then \"$py\" -E -m filmlab panel --editor \"$2\" --stock \"$3\" </dev/null & exit 0; fi; "
                     "done; exit 1";
-    char film[] = "stock", texture[] = "textures";
-    char *args[] = {shell, flag, script, shell, dir.data(), stock ? film : texture, nullptr};
+    char *args[] = {shell, flag, script, shell, dir.data(), mode.data(), id.data(), nullptr};
     pid_t pid;
     if (posix_spawn(&pid, shell, nullptr, nullptr, args, env)) return false;
     int status = 0;

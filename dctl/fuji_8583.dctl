@@ -1,5 +1,5 @@
 // FilmLab — Fuji Eterna 8583 400T / Fuji Eterna-CP 3523XD
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -19,37 +19,37 @@
 #define NEG_DMAX_R  3.0500000f
 #define NEG_DMAX_G  3.0500000f
 #define NEG_DMAX_B  3.0500000f
-#define NEG_TOE_R   0.1500000f
-#define NEG_TOE_G   0.1500000f
-#define NEG_TOE_B   0.1500000f
-#define NEG_SH_R    0.2000000f
-#define NEG_SH_G    0.2000000f
-#define NEG_SH_B    0.2000000f
+#define NEG_TOE_R   0.2400000f
+#define NEG_TOE_G   0.2400000f
+#define NEG_TOE_B   0.2400000f
+#define NEG_SH_R    0.2800000f
+#define NEG_SH_G    0.2800000f
+#define NEG_SH_B    0.2800000f
 #define NEG_SPEED   -5.0000000f
-#define NEG_SB_R    -0.0195000f
+#define NEG_SB_R    -0.0076172f
 #define NEG_SB_G    0.0000000f
-#define NEG_SB_B    0.0195000f
+#define NEG_SB_B    0.0076172f
 
 #define PRT_GAMMA   0.8400000f
 #define PRT_DMIN    0.0450000f
 #define PRT_DMAX    3.2200000f
 #define PRT_TOE     0.2850000f
 #define PRT_SHOULDER 0.2550000f
-#define PRT_SPEED   -4.070519f
+#define PRT_SPEED   -4.117101f
 #define GAIN        2.019633f
-#define PB0 -0.0100342f
-#define PB1 -0.0000000f
-#define PB2 0.0100394f
+#define PB0 -0.0038106f
+#define PB1 0.0000000f
+#define PB2 0.0038123f
 
-#define M00 0.9478673f
-#define M01 0.0331754f
-#define M02 0.0189573f
-#define M10 0.0372093f
-#define M11 0.9302326f
-#define M12 0.0325581f
-#define M20 0.0235849f
-#define M21 0.0330189f
-#define M22 0.9433962f
+#define M00 0.9644597f
+#define M01 0.0226166f
+#define M02 0.0129238f
+#define M10 0.0255177f
+#define M11 0.9521542f
+#define M12 0.0223280f
+#define M20 0.0161027f
+#define M21 0.0225437f
+#define M22 0.9613536f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)

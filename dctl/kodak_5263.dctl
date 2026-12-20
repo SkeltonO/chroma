@@ -1,5 +1,5 @@
 // FilmLab — Kodak Vision 5263 500T / Kodak 2383
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -10,9 +10,9 @@
 
 #define MONO 0
 
-#define NEG_GAMMA_R 0.2070000f
-#define NEG_GAMMA_G 0.2070000f
-#define NEG_GAMMA_B 0.2070000f
+#define NEG_GAMMA_R 0.1870000f
+#define NEG_GAMMA_G 0.1870000f
+#define NEG_GAMMA_B 0.1870000f
 #define NEG_DMIN_R  0.2190000f
 #define NEG_DMIN_G  0.2190000f
 #define NEG_DMIN_B  0.2190000f
@@ -35,11 +35,11 @@
 #define PRT_DMAX    3.1000000f
 #define PRT_TOE     0.3000000f
 #define PRT_SHOULDER 0.2800000f
-#define PRT_SPEED   -4.785777f
+#define PRT_SPEED   -4.455611f
 #define GAIN        2.066677f
-#define PB0 -0.0212084f
-#define PB1 -0.0000000f
-#define PB2 0.0205951f
+#define PB0 -0.0190801f
+#define PB1 0.0000000f
+#define PB2 0.0185310f
 
 #define M00 0.9259259f
 #define M01 0.0555556f

@@ -1,5 +1,5 @@
 // FilmLab — Fuji Reala 8592 500D / Fuji Eterna-CP 3523XD
-// FilmLab 1.0.7 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.0.8 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
@@ -10,9 +10,9 @@
 
 #define MONO 0
 
-#define NEG_GAMMA_R 0.1740000f
-#define NEG_GAMMA_G 0.1740000f
-#define NEG_GAMMA_B 0.1740000f
+#define NEG_GAMMA_R 0.1990000f
+#define NEG_GAMMA_G 0.1990000f
+#define NEG_GAMMA_B 0.1990000f
 #define NEG_DMIN_R  0.2160000f
 #define NEG_DMIN_G  0.2160000f
 #define NEG_DMIN_B  0.2160000f
@@ -35,21 +35,21 @@
 #define PRT_DMAX    3.2200000f
 #define PRT_TOE     0.2850000f
 #define PRT_SHOULDER 0.2550000f
-#define PRT_SPEED   -4.136347f
+#define PRT_SPEED   -4.548008f
 #define GAIN        2.019633f
-#define PB0 0.0048004f
-#define PB1 0.0000000f
-#define PB2 -0.0048009f
+#define PB0 0.0056204f
+#define PB1 -0.0000000f
+#define PB2 -0.0056208f
 
-#define M00 0.9478673f
-#define M01 0.0331754f
-#define M02 0.0189573f
-#define M10 0.0372093f
-#define M11 0.9302326f
-#define M12 0.0325581f
-#define M20 0.0235849f
-#define M21 0.0330189f
-#define M22 0.9433962f
+#define M00 0.9583593f
+#define M01 0.0264986f
+#define M02 0.0151421f
+#define M10 0.0298324f
+#define M11 0.9440642f
+#define M12 0.0261034f
+#define M20 0.0188562f
+#define M21 0.0263987f
+#define M22 0.9547451f
 
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)

@@ -16,6 +16,7 @@ Standard library only. No build step, no dependency, no network beyond loopback.
 """
 
 import base64
+import copy
 import hmac
 import html
 import io
@@ -594,7 +595,7 @@ PAGE = """<!doctype html>
    <select hidden id="stage"><option value="negative">Negative</option><option value="print">Print</option></select>
    <b>Chart</b><div class="strip" id="charts"></div>
    <select hidden id="kind"><option value="sensitivity">Sensitivity</option><option value="dye">Dye</option><option selected value="hd">HD</option></select>
-   <label><input type="checkbox" id="showPreview">Preview</label>
+   <label><input type="checkbox" id="showPreview" checked>Preview</label>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
   <div class="tools"><b>Look</b><select id="catalog" aria-label="Load look"></select>
    <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
@@ -704,7 +705,7 @@ function fit(){
   if(!viewer.clientWidth)return;
   const scale=Math.min((viewer.clientWidth-24)/w,(viewer.clientHeight-24)/h);
   frame.style.width=w*scale+'px';frame.style.height=h*scale+'px';
-  byId('size').textContent=w+' × '+h;
+  byId('size').textContent=(source.naturalWidth||w)+' × '+(source.naturalHeight||h);
 }
 new ResizeObserver(fit).observe(viewer);preview.onload=fit;fit();
 let mode='',wipe=50;
@@ -758,20 +759,21 @@ const clamp=v=>Math.max(-1,Math.min(1,v));
 const spectral=()=>kind!=='hd';
 const ink=()=>kind==='dye'?dyes:colours;
 const names=()=>kind==='dye'?['Cyan','Mag','Yel']:['R','G','B'];
-const heightScale=()=>spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4;
+const heightScale=()=>drag?.top ?? (spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4);
 const stockField=document.querySelector('[data-path="stock"]');
 function stockMenu(){
   const [neg,print]=stockField.value.split('@');
   const menu=byId('stockChoice');menu.replaceChildren();
   if(!data.negative[neg])menu.add(new Option(stockField.value,''));
   for(const [code,label] of Object.entries(data[stage]))menu.add(new Option(label,code));
-  menu.value=(stage==='negative'?neg:print)||'';
+  menu.value=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
+  byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
 }
 byId('stockChoice').onchange=async e=>{
   const pair=stockField.value.split('@');
   if(!data.negative[pair[0]])pair[0]='vision3_500t';
   pair[stage==='negative'?0:1]=e.target.value;
-  clearTimeout(pending);
+  clearTimeout(pending);pending=0;
   const retained=JSON.parse(JSON.stringify(offsets));
   for(const name in retained)if(name.split('_')[0]===stage)delete retained[name];
   await commit('stock',pair.join('@'));
@@ -779,10 +781,53 @@ byId('stockChoice').onchange=async e=>{
   if(Object.keys(retained).length)await commit('curves',retained);
   byId('catalog').value='';chooseLayer();
 };
+// Three two-axis controls for the dark end, midpoint and bright end.
+const zones=[['Toe','Dmin'],['Speed','Gamma'],['Shoulder','Dmax']];
+let pucks=[],paint=0;
+function schedulePlot(){
+  if(!paint)paint=requestAnimationFrame(()=>{paint=0;plotEditor()});
+}
+function puckPosition(z,values){
+  const i=1+3*z;
+  const slope=(values[i+1]-values[i-1])/2;
+  return z===1?[-values[i],slope]:[slope,values[i]];
+}
+function drawPucks(W,H){
+  pucks=[];
+  if(spectral()||!byId('handles').checked)return;
+  const w=Math.min(138,W*.22),h=Math.min(118,H*.30);
+  for(let z=0;z<3;z++){
+    const x=W*(.15+.35*z),y=H*(.67-.21*z);
+    pucks.push({x,y,w,h,z});
+    ctx.setLineDash([3,3]);ctx.strokeStyle='#777';ctx.lineWidth=1;
+    ctx.strokeRect(x-w/2,y-h/2,w,h);ctx.setLineDash([]);
+    ctx.fillStyle='#ccc';ctx.font='10px Menlo,monospace';
+    ctx.fillText(zones[z][0]+' →',x-w/2,y+h/2+12);
+    ctx.fillText(zones[z][1]+' ↑',x-w/2,y-h/2-5);
+    for(const c of [0,1,2].filter(c=>c!==channel).concat(channel)){
+      const [dx,dy]=puckPosition(z,layers()[c]);
+      ctx.beginPath();ctx.arc(x+dx*w/2,y-dy*h/2,c===channel?6:4,0,Math.PI*2);
+      ctx.fillStyle=c===channel?'white':colours[c];ctx.fill();
+      ctx.strokeStyle=colours[c];ctx.lineWidth=2;ctx.stroke();
+    }
+  }
+}
+function spline(v,x){
+  const i=Math.min(7,Math.floor(x)),t=x-i;
+  const slope=j=>{
+    if(!j||j===8)return 0;
+    const l=v[j]-v[j-1],r=v[j+1]-v[j];
+    return l*r>0?2*l*r/(l+r):0;
+  };
+  return v[i]+(v[i+1]-v[i])*t*t*(3-2*t)
+    +t*(1-t)*((1-t)*slope(i)-t*slope(i+1));
+}
 function plotEditor(){
   if(!points||!chart.clientWidth)return;
   const W=chart.clientWidth,H=chart.clientHeight,dpr=window.devicePixelRatio||1;
-  chart.width=Math.round(W*dpr);chart.height=Math.round(H*dpr);ctx.scale(dpr,dpr);
+  if(chart.width!==Math.round(W*dpr))chart.width=Math.round(W*dpr);
+  if(chart.height!==Math.round(H*dpr))chart.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   const span=stage==='negative'?6:3,top=heightScale();
   const X=i=>12+(W-24)*i/64,Y=v=>H-26-(H-44)*v/top;
   ctx.fillStyle='#121212';ctx.fillRect(0,0,W,H);
@@ -808,14 +853,7 @@ function plotEditor(){
     ctx.strokeStyle=colour;ctx.globalAlpha=c===channel?1:.34;ctx.lineWidth=c===channel?2:1;
     ctx.beginPath();
     for(let i=0;i<=64;i++){
-      const a=Math.min(7,Math.floor(i/8)),t=i/8-a;
-      const slope=j=>{
-        if(!j||j===8)return 0;
-        const l=v[j]-v[j-1],r=v[j+1]-v[j];
-        return l*r>0?2*l*r/(l+r):0;
-      };
-      const value=spectral()?v[a]+(v[a+1]-v[a])*t*t*(3-2*t)
-        +t*(1-t)*((1-t)*slope(a)-t*slope(a+1)):samples()[i][c+1];
+      const value=spectral()?spline(v,i/8):samples()[i][c+1];
       ctx.lineTo(X(i),Y(value));
     }
     ctx.stroke();
@@ -827,7 +865,7 @@ function plotEditor(){
     info.textContent=names()[c]+'  '+(spectral()?'peak '+(400+40*v.indexOf(peak))+' nm  '+peak.toFixed(2):'D '+Math.min(...v).toFixed(2)+' – '+peak.toFixed(2));
     byId('readout').append(info);
   }
-  ctx.globalAlpha=1;
+  ctx.globalAlpha=1;drawPucks(W,H);
 }
 new ResizeObserver(plotEditor).observe(chart);
 byId('handles').onchange=plotEditor;
@@ -850,20 +888,20 @@ function meters(){
       input.id=c===channel?control:control+c;input.value=amp?1:0;
       function display(){out.value=Number(input.value).toFixed(nm?0:2)+(nm?' nm':'');input.style.setProperty('--value',100*(input.value-input.min)/(input.max-input.min)+'%')}
       display();
-      let initial;
+      let initial,start=Number(input.value);
       input.oninput=()=>{
         display();const value=Number(input.value);
         const base=spectral()?data.basis[key()][c]:null;
         if(!initial)initial=layers()[c].slice();
         const values=initial.map((v,i)=>{
-          if(!base)return v+(amp?(value-1)*(i-4)/4:value);
-          if(amp)return (base[i]+v)*value-base[i];
-          const x=Math.max(0,Math.min(8,i-value/40)),a=Math.min(7,Math.floor(x)),t=x-a;
+          if(!base)return v+(value-start)*(amp?(i-4)/4:1);
+          if(amp)return (base[i]+v)*(1+value-start)-base[i];
+          const x=Math.max(0,Math.min(8,i-(value-start)/40)),a=Math.min(7,Math.floor(x)),t=x-a;
           return (base[a]+initial[a])*(1-t)+(base[a+1]+initial[a+1])*t-base[i];
         });
         updateLayer(values,c);
       };
-      input.onchange=()=>{initial=null;input.value=amp?1:0;display()};
+      input.onchange=()=>{initial=null;start=Number(input.value);finishCurve()};
       box.append(label);
     }
     const amp=control==='amp';
@@ -898,49 +936,87 @@ function editStock(){
 }
 byId('fse-open').onclick=editStock;
 byId('closeEditor').onclick=()=>{byId('main').hidden=false;byId('side').hidden=false;byId('editor').hidden=true;byId('plots').hidden=false};
-let queue=Promise.resolve();
+let queue=Promise.resolve(),revision=0,draftBusy=false,draftWanted=false;
+async function draftPreview(){
+  if(byId('main').hidden)return;
+  draftWanted=true;
+  if(draftBusy)return;
+  draftBusy=true;
+  const generation=revision;
+  try{
+    while(draftWanted&&generation===revision){
+      draftWanted=false;
+      const [status,body]=await post('/api/draft',{curves:offsets});
+      if(status===200&&generation===revision)preview.src='data:image/png;base64,'+body.thumbnail;
+    }
+  }catch{ /* The final render still runs if a transient draft fails. */ }
+  finally{draftBusy=false;if(draftWanted)draftPreview()}
+}
+function finishCurve(){
+  if(!pending)return queue;
+  clearTimeout(pending);pending=0;
+  return commit('curves',offsets);
+}
+
 function commit(path,value){
+  const generation=++revision;
+  draftWanted=false;
   const snapshot=JSON.stringify({path,value});
   queue=queue.then(async()=>{
     const [status,body]=await post('/api/set',JSON.parse(snapshot));
     if(status!==200){say(body.message,true);return}
+    if(path==='curves'&&(generation!==revision||pending))return;
     refresh(body);say(path==='curves'?'Preview updated':path==='stock'?'Stock loaded':body.message);
   }).catch(()=>say('Preview failed. Check the panel connection.',true));
   return queue;
 }
 function updateLayer(values,c=channel){
   const previous=layers()[c],next=values.map((v,i)=>spectral()?Math.max(-data.basis[key()][c][i],clamp(v)):clamp(v));
-  // Move the handles synchronously. The renderer supplies the calibrated spline.
+  // Match curve.adjust_density while the full preview is rendering.
   if(!spectral())samples().forEach((row,i)=>{
-    const a=Math.min(7,Math.floor(i/8)),t=i/8-a;
-    row[c+1]+=(next[a]-previous[a])*(1-t)+(next[a+1]-previous[a+1])*t;
+    row[c+1]+=spline(next,i/8)-spline(previous,i/8);
   });
   layers()[c]=next;
-  plotEditor();
+  schedulePlot();
   clearTimeout(pending);
-  pending=setTimeout(()=>commit('curves',offsets),65);
+  pending=setTimeout(finishCurve,140);
+  draftPreview();
+}
+function hitPuck(x,y){
+  return pucks.find(p=>Math.abs(x-p.x)<=p.w/2+4&&Math.abs(y-p.y)<=p.h/2+4);
 }
 chart.onpointerdown=e=>{
-  const box=chart.getBoundingClientRect(),i=Math.round((e.clientX-box.left-12)*8/(box.width-24));
+  if(drag||e.button!==0)return;
+  const box=chart.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+  const puck=hitPuck(x,y),i=Math.round((x-12)*8/(box.width-24));
   if(i<0||i>8)return;
   chart.setPointerCapture(e.pointerId);
-  drag={i,y:e.clientY,v:layers()[channel][i],scale:heightScale()/(box.height-44)};
+  drag={id:e.pointerId,i,x:e.clientX,y:e.clientY,initial:layers()[channel].slice(),
+        top:heightScale(),height:box.height-44,puck};
 };
 chart.onpointermove=e=>{
-  if(!drag)return;
-  const copy=layers()[channel].slice();
-  copy[drag.i]=clamp(drag.v+(drag.y-e.clientY)*drag.scale);
+  if(!drag){chart.style.cursor=hitPuck(e.offsetX,e.offsetY)?'move':'ns-resize';return}
+  if(e.pointerId!==drag.id)return;
+  const copy=drag.initial.slice(),factor=e.shiftKey ? .2 : 1;
+  const dx=(e.clientX-drag.x)*factor,dy=(drag.y-e.clientY)*factor;
+  if(drag.puck){
+    const {w,h,z}=drag.puck,i=1+3*z;
+    // Midpoint shifts horizontally, slope vertically. End zones invert
+    // those roles so vertical motion raises the minimum or maximum.
+    const lift=z===1?-2*dx/w:2*dy/h,tilt=z===1?2*dy/h:2*dx/w;
+    copy[i-1]+=lift-tilt;copy[i]+=lift;copy[i+1]+=lift+tilt;
+  }else copy[drag.i]+=dy*drag.top/drag.height;
   updateLayer(copy);
 };
-chart.onlostpointercapture=()=>drag=null;
+chart.onlostpointercapture=()=>{drag=null;finishCurve();schedulePlot()};
 byId('resetLayer').onclick=()=>{updateLayer(Array(9).fill(0));chooseLayer()};
 byId('cube').onclick=async()=>{
-  clearTimeout(pending);await commit('curves',offsets);
+  clearTimeout(pending);pending=0;await commit('curves',offsets);
   const [status,body]=await post('/api/preset',{action:'cube',name:byId('stockName').value});
   say(body.message,status!==200);
 };
 byId('stockSave').onclick=async()=>{
-  clearTimeout(pending);await commit('curves',offsets);
+  clearTimeout(pending);pending=0;await commit('curves',offsets);
   byId('pname').value=byId('stockName').value;
   await preset('save');
 };
@@ -952,11 +1028,12 @@ function listLooks(){
 listLooks();
 byId('catalog').onchange=async e=>{
   const name=e.target.value;if(!name)return;
-  clearTimeout(pending);await queue;
+  clearTimeout(pending);pending=0;revision++;draftWanted=false;await queue;
   byId('preset').value=name;await preset('load');
 };
 points=%CURVES%;offsets=points.offsets;drawCurves(points);
-if(location.hash==='#stock')editStock();
+if(location.hash==='#print')byId('stage').value='print';
+if(location.hash==='#stock'||location.hash==='#print')editStock();
 if(location.hash==='#textures')document.querySelector('[data-path="textures.sync"]').scrollIntoView();
 
 async function preset(action){
@@ -1160,6 +1237,17 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(400, json.dumps({"message": "body must be JSON"}))
         if not isinstance(body, dict):
             return self._send(400, json.dumps({"message": "body must be a JSON object"}))
+        if self.path == "/api/draft":
+            # An in-flight drag must never replace the saved look or its render.
+            draft = copy.copy(self.model)
+            draft.log = []
+            step = max(1, (max(draft.image.shape[:2]) + 199) // 200)
+            draft.image = draft.image[::step, ::step]
+            try:
+                draft.set("curves", body.get("curves"))
+                return self._send(200, json.dumps({"thumbnail": draft.thumbnail()}))
+            except (TypeError, ValueError, KeyError):
+                return self._send(400, json.dumps({"message": "Invalid draft curves"}))
         if self.path == "/api/plate":
             w, h = body.get("width"), body.get("height")
             try:
