@@ -1,11 +1,49 @@
 #include <cassert>
 #include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
 
 // Exercise the same optical functions the OFX Lens factory renders.
 #include "filmlab_ofx.cpp"
 
 using filmlab_lens::Frame;
 using filmlab_lens::Settings;
+
+static void testPresets() {
+    const auto &presets = filmlab_lens::kPresets;
+    assert(presets.size() == 54);
+    const char *firstFive[] = {
+        "Vintage Spherical", "Swirled Edges", "Soft Highlight Diffusion",
+        "Warm Glass", "Refracted Edges",
+    };
+    for (int i = 0; i < 5; ++i)
+        assert(std::strcmp(presets[i].label, firstFive[i]) == 0);
+    std::set<std::string> labels;
+    for (const auto &preset : presets) {
+        assert(preset.label && *preset.label);
+        assert(labels.insert(preset.label).second);
+        assert(!preset.values.empty());
+        for (const auto &entry : preset.values) {
+            bool found = false;
+            for (const auto &control : filmlab_lens::kControls) {
+                if (std::strcmp(entry.first, control.name) == 0) {
+                    found = true;
+                    assert(entry.second >= control.minimum && entry.second <= control.maximum);
+                }
+            }
+            assert(found);
+        }
+    }
+    std::set<std::string> names;
+    for (const auto &control : filmlab_lens::kControls) {
+        assert(control.name && *control.name && control.label && *control.label);
+        assert(names.insert(control.name).second);
+        assert(control.minimum < control.maximum);
+        assert(control.initial >= control.minimum && control.initial <= control.maximum);
+        assert(control.increment > 0.0f);
+    }
+}
 
 static float changeInAmplitude(float wavelength, const Settings &settings) {
     constexpr int width = 512, height = 16;
@@ -91,6 +129,7 @@ static void testHighlightFringe() {
 
 int main() {
     assert(Settings{}.identity());
+    testPresets();
     testOpticalContrast();
     testHighlightFringe();
     std::puts("Lens optics: frequency bands, alpha-normalized contrast and controlled fringe OK");

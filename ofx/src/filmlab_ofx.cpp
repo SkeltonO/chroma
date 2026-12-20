@@ -500,7 +500,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.8";
+static const char *kVersion = "1.1.0";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -1603,6 +1603,8 @@ static int selectedStagePreset(OfxParamSetHandle set, OfxPropertySetHandle in, c
 
 #include "filmlab_lens.h"
 #include "filmlab_lookdev_ofx.h"
+#include "filmlab_glass.h"
+#include "filmlab_diffusion.h"
 
 static OfxStatus entryLight(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
     gDepth = 0;
@@ -1634,6 +1636,8 @@ static OfxPlugin gPlugins[] = {
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, entryLookDev},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, entryNegative},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, entryPrint},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.glass", 1, 0, setHost, entryGlass},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.diffusion", 1, 0, setHost, entryDiffusion},
 };
 
 extern "C" {
