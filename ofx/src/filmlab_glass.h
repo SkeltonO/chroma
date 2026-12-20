@@ -287,8 +287,10 @@ static void applyGlass(const Frame &source, Frame &out, const Settings &settings
     const float ca = settings.aberration / 100.0f;
     const bool refract = dispScale > 1e-5f;
 
-    std::vector<float> coverage(count, 1.0f);
-    Frame refracted = source;
+    static thread_local std::vector<float> coverage;
+    coverage.assign(count, 1.0f);
+    static thread_local Frame refracted(1, 1);
+    refracted = source;
 
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
