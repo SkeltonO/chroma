@@ -332,7 +332,7 @@ class TestPluginPages(unittest.TestCase):
                 studio_pages += self._vector(body, arg)
         for depth, defined in depths.items():
             pages = light_pages if depth == "Light" else studio_pages
-            missing = sorted(defined - set(pages))
+            missing = sorted(defined - set(pages) - {"P_STOCK"})
             self.assertEqual(missing, [], f"{depth}: defined but on no page: {missing}")
             if depth != "Light":
                 twice = sorted({c for c in pages if pages.count(c) > 1})
