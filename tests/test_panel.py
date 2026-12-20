@@ -271,6 +271,14 @@ class TestPanelServer(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("message", body)
 
+    def test_draft_does_not_commit_edits(self):
+        before = self._get("/api/state")
+        status, body = self._post("/api/draft", {"curves": {"negative": [[.1]*9]*3}})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["thumbnail"])
+        self.assertEqual(before, self._get("/api/state"))
+        self.assertEqual(self._post("/api/draft", {"curves": 1})[0], 400)
+
     def test_preview_plate_validates_size_and_pixels(self):
         for w, rgb in [(721, "AAAA"), (2, "AAAA"), (1, "???")]:
             status, _ = self._post("/api/plate", {"width": w, "height": 1, "rgb": rgb})
