@@ -79,9 +79,6 @@ NEGATIVE_SOURCE = {
     "fuji_8518": ("modelled", None),
     "fuji_8572": ("modelled", None),
     "fuji_8532": ("modelled", None),
-    "kodak_5222": ("modelled", None),
-    "kodak_7266": ("modelled", None),
-    "kodak_ektachrome_ecn2": ("modelled", None),
 }
 
 PRINT_SOURCE = {

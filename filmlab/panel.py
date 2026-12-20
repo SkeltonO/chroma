@@ -1,6 +1,6 @@
 """The FilmLab panel: a look-dev surface that is ours, not the host's.
 
-OpenFX plugins cannot draw their own window, so FilmLab ships an external
+OpenFX plugins cannot draw their own window, so PhotoChemist ships an external
 app beside the plugin. This is ours: a local page that mirrors the plugin's
 pages, renders through the same engine, and writes the same look document the
 presets are built from.

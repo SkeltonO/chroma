@@ -1,6 +1,6 @@
 """FilmLab — pure-math film emulation. No LUTs, no tables."""
 
-__version__ = "1.1.0"
+__version__ = "1.0.8"
 
 from . import curve, png, pipeline, stocks  # noqa: F401
 from .pipeline import chain, render  # noqa: F401
