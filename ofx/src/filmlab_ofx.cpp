@@ -51,6 +51,8 @@ static constexpr const char *P_OUTPUT = "outputEncoding";
 
 static const char *P_PRESET = "preset";
 static const char *P_STOCK = "stock";
+static const char *P_NEG_STOCK = "negativeStock";
+static const char *P_PRINT_STOCK = "printStock";
 static const char *P_AMOUNT = "amount";
 static const char *P_SATURATION = "saturation";
 static const char *P_COMP = "printExposureCompensation";
@@ -541,7 +543,7 @@ struct StagePage {
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
-        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE}},
+        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE}},
         {"filmDevelop", "Development", {P_COMP, P_CONTRAST, P_PUSH, P_DEVCOMP, P_SATURATION,
             P_BLEACH, P_DEVFOG, P_SILVERTONE, P_BBR, P_BBG, P_BBB, P_MIDEXP}},
         {"filmPrint", "Print and Output", {P_OUTPUT, P_GANG, P_PP_R, P_PP_G, P_PP_B,
@@ -565,7 +567,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     };
     if (stage == FilmStage::Combined) return combined;
     static const std::vector<StagePage> negativePages = {
-        {"negativeInput", "Input", {P_PRESET, P_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
+        {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
         {"negativeDevelopment", "Negative Development",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP, P_MIDEXP, P_BLEACH, P_SILVERTONE,
@@ -579,7 +581,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     };
     static const std::vector<StagePage> printPages = {
         {"printStock", "Print and Printer Lights",
-         {P_PRESET, P_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
+         {P_PRESET, P_PRINT_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
           P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
           P_PRT_SHOULDER, P_PRT_BASE, P_PRT_BLEACH, P_SCREEN}},
         {"printTextures", "Print Textures",
@@ -685,8 +687,48 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         OfxParamHandle sp = getParam(set, P_STOCK);
         if (sp) {
             OfxPropertySetHandle spp = nullptr;
-            if (gParam->paramGetPropertySet(sp, &spp) == kOfxStatOK && spp)
+            if (gParam->paramGetPropertySet(sp, &spp) == kOfxStatOK && spp) {
                 gProp->propSetInt(spp, kOfxParamPropDefault, 0, defaultStock);
+                gProp->propSetInt(spp, kOfxParamPropSecret, 0, 1);
+            }
+        }
+        // Build separate Negative and Print choice lists from kStocks.
+        static std::vector<std::string> negNames, prtNames;
+        static std::vector<int> stockNegIdx(kStockCount, 0), stockPrtIdx(kStockCount, 0);
+        if (negNames.empty()) {
+            auto indexOf = [](std::vector<std::string> &vec, const std::string &val) -> int {
+                for (int j = 0; j < (int)vec.size(); ++j)
+                    if (vec[j] == val) return j;
+                vec.push_back(val);
+                return (int)vec.size() - 1;
+            };
+            for (int i = 0; i < kStockCount; ++i) {
+                std::string lbl(kStocks[i].label);
+                size_t sep = lbl.find(" / ");
+                std::string neg = (sep != std::string::npos) ? lbl.substr(0, sep) : lbl;
+                std::string prt = (sep != std::string::npos) ? lbl.substr(sep + 3) : "";
+                stockNegIdx[i] = indexOf(negNames, neg);
+                stockPrtIdx[i] = indexOf(prtNames, prt);
+            }
+        }
+        std::vector<const char *> negPtrs, prtPtrs;
+        for (const auto &s : negNames) negPtrs.push_back(s.c_str());
+        for (const auto &s : prtNames) prtPtrs.push_back(s.c_str());
+        defineChoice(set, P_NEG_STOCK, "Negative stock", (int)negPtrs.size(), negPtrs.data());
+        defineChoice(set, P_PRINT_STOCK, "Print stock", (int)prtPtrs.size(), prtPtrs.data());
+        if (OfxParamHandle np = getParam(set, P_NEG_STOCK)) {
+            OfxPropertySetHandle npp = nullptr;
+            if (gParam->paramGetPropertySet(np, &npp) == kOfxStatOK && npp) {
+                gProp->propSetInt(npp, kOfxParamPropDefault, 0, stockNegIdx[defaultStock]);
+                if (stage == FilmStage::Print) gProp->propSetInt(npp, kOfxParamPropSecret, 0, 1);
+            }
+        }
+        if (OfxParamHandle pp = getParam(set, P_PRINT_STOCK)) {
+            OfxPropertySetHandle ppp = nullptr;
+            if (gParam->paramGetPropertySet(pp, &ppp) == kOfxStatOK && ppp) {
+                gProp->propSetInt(ppp, kOfxParamPropDefault, 0, stockPrtIdx[defaultStock]);
+                if (stage == FilmStage::Negative) gProp->propSetInt(ppp, kOfxParamPropSecret, 0, 1);
+            }
         }
     }
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
@@ -725,7 +767,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_DIFF_AMT, "Diffusion", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
         addPage(set, "pageFilm", "Film",
-                {P_PRESET, P_STOCK, P_AMOUNT});
+                {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
                 {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION});
         addPage(set, "pageLights", "Printer Points",
@@ -1475,7 +1517,41 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     return filmlab::launchEditor(stockButton, stage == FilmStage::Print, kStockKeys[selected])
                         ? kOfxStatOK : kOfxStatFailed;
                 }
-                if (!std::strcmp(name, P_STOCK) && stage != FilmStage::Print) {
+                if (!std::strcmp(name, P_NEG_STOCK) || !std::strcmp(name, P_PRINT_STOCK)) {
+                    char *reason = nullptr;
+                    if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
+                        reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
+                        const int negIdx = intOf(set, P_NEG_STOCK, 0);
+                        const int prtIdx = intOf(set, P_PRINT_STOCK, 0);
+                        // Find matching stock in kStocks
+                        std::vector<std::string> negs, prts;
+                        for (int i = 0; i < kStockCount; ++i) {
+                            std::string lbl(kStocks[i].label);
+                            size_t sep = lbl.find(" / ");
+                            std::string n = (sep != std::string::npos) ? lbl.substr(0, sep) : lbl;
+                            std::string p = (sep != std::string::npos) ? lbl.substr(sep + 3) : "";
+                            if (std::find(negs.begin(), negs.end(), n) == negs.end()) negs.push_back(n);
+                            if (std::find(prts.begin(), prts.end(), p) == prts.end()) prts.push_back(p);
+                        }
+                        if (negIdx >= 0 && negIdx < (int)negs.size() &&
+                            prtIdx >= 0 && prtIdx < (int)prts.size()) {
+                            std::string target = prts[prtIdx].empty() ? negs[negIdx] : (negs[negIdx] + " / " + prts[prtIdx]);
+                            int matched = -1;
+                            for (int i = 0; i < kStockCount; ++i) {
+                                if (target == kStocks[i].label) { matched = i; break; }
+                            }
+                            if (matched >= 0) {
+                                setIfExists(set, P_STOCK, matched);
+                                if (stage != FilmStage::Print) {
+                                    setIfExists(set, P_GR_AMT, double(kStocks[matched].grain));
+                                    setIfExists(set, P_HAL_AMT, double(kStocks[matched].halation));
+                                    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1))
+                                        mirrorTextures(set);
+                                }
+                            }
+                        }
+                    }
+                } else if (!std::strcmp(name, P_STOCK) && stage != FilmStage::Print) {
                     // Only a deliberate menu change loads texture defaults.
                     // Preset application, animation and project restore keep authored values.
                     char *reason = nullptr;
