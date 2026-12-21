@@ -93,6 +93,17 @@ int main() {
         {filmlab::kDepthFloat, 4, "float", 0.0},
     };
 
+    // Resolve expands intermediate source depths into supported OFX buffers.
+    for (int bits=8; bits<=16; ++bits) {
+        const int maxCode = (1 << bits)-1;
+        const int depth = bits==8 ? filmlab::kDepthByte : filmlab::kDepthShort;
+        for (int code=0; code<=maxCode; ++code) {
+            alignas(float) char cell[4]{};
+            filmlab::packChan(cell,0,depth,float(code)/maxCode);
+            if (std::lround(filmlab::unpackChan(cell,0,depth)*maxCode)!=code) return 1;
+        }
+    }
+    std::puts("8 through 16 bit source code round trips OK");
     int failures = 0;
     for (auto &c : cases) {
         for (size_t i = 0; i < n; ++i) {

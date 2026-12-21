@@ -261,15 +261,20 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
+    // Retain the counterpart for saved grades and preset calibration only.
+    if ((describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
+        (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
+        gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);
     for (int i = 0; i < count; ++i)
         gProp->propSetString(p, kOfxParamPropChoiceOption, i, options[i]);
 }
 
 static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
-                         double def, double lo, double hi, double inc) {
+                         double def, double lo, double hi, double inc,
+                         const char *group = nullptr) {
     OfxPropertySetHandle p = nullptr;
-    const char *parent = stageParent(describeStage, name);
+    const char *parent = group ? group : stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
     if (gParam->paramDefine(set, kOfxParamTypeDouble, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
@@ -502,7 +507,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.1.0";
+static const char *kVersion = "1.1.1";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -991,11 +996,14 @@ static bool isNegTextureControl(const char *name) {
 
 // ---------------------------------------------------------------- presets
 
-static int selectedStock(OfxParamSetHandle set) {
+static int selectedStock(OfxParamSetHandle set, FilmStage stage = FilmStage::Combined) {
     int n = intOf(set, P_NEG_STOCK, 3);
     int p = intOf(set, P_PRINT_STOCK, 0);
     if (n < 0 || n >= int(std::size(kNegativeMenu))) n = 3;
     if (p < 0 || p >= int(std::size(kPrintMenu))) p = 0;
+    // Fixed photo finishes have no selectable paper. A Print node must
+    // still respond to its visible menu after loading a still preset.
+    if (stage == FilmStage::Print && n >= kCinemaCount && p != 0) n = 3;
     return kStockPairs[n][p];
 }
 
@@ -1058,7 +1066,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     } restore{activeRender};
     activeRender = {set, stage, time};
 
-    int choice = selectedStock(set);
+    int choice = selectedStock(set, stage);
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
 
@@ -1422,7 +1430,7 @@ static void setHost(OfxHost *host) {
 }
 
 // Only switches update widget state. Slider drags never traverse the whole panel.
-static void refreshControls(OfxParamSetHandle set, const char *changed = nullptr) {
+static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
     auto matches = [&](const char *id) { return !changed || !std::strcmp(changed, id); };
     auto enable = [&](bool on, std::initializer_list<const char *> ids) {
@@ -1433,7 +1441,7 @@ static void refreshControls(OfxParamSetHandle set, const char *changed = nullptr
                 gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
         }
     };
-    if (matches(P_NEG_STOCK)) {
+    if (stage == FilmStage::Combined && matches(P_NEG_STOCK)) {
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
     }
@@ -1471,7 +1479,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 setIfExists(set, P_PRINT_STOCK, kStockMenus[old][1]);
                 setIfExists(set, "stock", kLegacyCount);
             }
-            refreshControls(set);
+            refreshControls(set, stage);
             return kOfxStatOK;
         }
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
@@ -1492,7 +1500,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
-                    const int selected = selectedStock(set);
+                    const int selected = selectedStock(set, stage);
                     if (selected < 0 || selected >= kStockCount) return kOfxStatFailed;
                     return filmlab::launchEditor(stockButton, stage == FilmStage::Print, kStockKeys[selected])
                         ? kOfxStatOK : kOfxStatFailed;
@@ -1501,7 +1509,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     // Only a deliberate menu change loads texture defaults.
                     // Preset application, animation and project restore keep authored values.
                     char *reason = nullptr;
-                    const int selected = selectedStock(set);
+                    const int selected = selectedStock(set, stage);
                     if (selected >= 0 && selected < kStockCount &&
                         gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
                         reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
@@ -1590,7 +1598,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 }
                 const bool batch = !strcmp(name,P_PRESET) || !strcmp(name,P_TEX_FORMAT) ||
                     !strcmp(name,P_GAUGE) || !strcmp(name,P_HAL_GAUGE) || !strcmp(name,P_PRG_GAUGE);
-                refreshControls(set, batch ? nullptr : name);
+                refreshControls(set, stage, batch ? nullptr : name);
             }
             return kOfxStatOK;
         }

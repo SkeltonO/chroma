@@ -58,6 +58,29 @@ int main() {
         assert(pair >= 0 && pair < kStockCount);
         assert(!std::strcmp(kStocks[i].label, kStocks[pair].label));
     }
+    {
+        using namespace filmlab_lookdev_ofx;
+        for (int mode=1; mode<=6; ++mode)
+            for (float x : {0.f,.18f,.5f,1.f})
+                for (float v : curveSample(x,mode,Params{})) assert(std::isfinite(v));
+        for (int encoding : {2,3,4})
+            for (float v : {-.01f,0.f,.18f,1.f,3.f})
+                assert(std::abs(decodeLog(encodeLog(v,encoding),encoding)-v)<1e-5f);
+        Params p;
+        p.densityAxis[0]=1;
+        filmlab::prepareLookDev(p);
+        float red[]={1,0,0}, cyan[]={0,1,1};
+        filmlab::applyLookDev(red,p);
+        filmlab::applyLookDev(cyan,p);
+        assert(red[0]==.5f && cyan[1]==2.f);
+        assert(filmlab::lookRange(1,0)==0 && filmlab::lookRange(-1,0)==1);
+        p={};
+        p.split=.8f;
+        p.neutralWidth=1.f;
+        float neutral[]={.18f,.18f,.18f};
+        filmlab::applyLookDev(neutral,p);
+        assert(neutral[0]==.18f && neutral[1]==neutral[2]);
+    }
     // Output transforms run after projection, before alpha premultiplication.
     const float samples[][3] = {{0,0,0}, {.001f,.002f,.003f}, {.18f,.18f,.18f},
                                 {.12f,.73f,.28f}, {2.f,.3f,.01f}};
@@ -89,7 +112,10 @@ int main() {
         *out = (OfxParamSetHandle)&names;
         return kOfxStatOK;
     };
+    static std::set<std::string> hidden;
+    static std::string defining;
     params.paramDefine = [](OfxParamSetHandle, const char *, const char *id, OfxPropertySetHandle *out) {
+        defining = id;
         assert(names.insert(id).second);
         *out = (OfxPropertySetHandle)&names;
         return kOfxStatOK;
@@ -104,12 +130,18 @@ int main() {
         return kOfxStatOK;
     };
     props.propSetDouble = [](OfxPropertySetHandle, const char *, int, double) { return kOfxStatOK; };
-    props.propSetInt = [](OfxPropertySetHandle, const char *, int, int) { return kOfxStatOK; };
+    props.propSetInt = [](OfxPropertySetHandle, const char *key, int, int value) {
+        if (!strcmp(key,kOfxParamPropSecret) && value) hidden.insert(defining);
+        return kOfxStatOK;
+    };
     for (int depth : {0, 1, 2, 3, 4}) {
         gDepth = std::min(depth, 2);
         names.clear();
+        hidden.clear();
         auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
         assert(describeInContext(nullptr, stage) == kOfxStatOK);
+        assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
+        assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
     }
     params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
