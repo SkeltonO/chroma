@@ -189,18 +189,17 @@ out = pipeline.chain(img, stocks.get("vision3_500t@fuji_3510"), exposure=0.3)
 
 ## Stocks
 
-**Stills** — a film and the minilab that printed it, as one fixed look:
+Choose **Negative stock** first, then **Print stock**. Use the same pair on
+both nodes when splitting development and printing. FilmLab offers 63 camera
+profiles including filtered variants, 26 prints and papers, and 63 fixed
+photo finishes. A fixed finish disables the print menu.
 
-```
-portra400  portra160  ektar100  gold200  pro400h  superia400  hp5
-```
-
-**Cinema** includes 45 negatives and 17 prints. The archive adds 38 camera
-profiles and 12 prints, including year-specific variants. These are FilmLab
-interpretations with independently chosen parameters. The
-[Genesis catalogue](https://cullenkellycolor.com/genesis) provided the stock
-names. No third-party curves or measured fits are implied. Run
-`python3 -m filmlab list` for the full list. The original choices are
+The expanded catalog uses independent FilmLab approximations. Stock names
+come from local Genesis and PhotoChemist menus and the published
+[FilmBox catalog](https://videovillage.com/filmbox/). These profiles do not
+reproduce vendor transforms. Photo, slide and instant finishes use simplified
+variations of FilmLab's Portra and HP5 models. Run `python3 -m filmlab list`
+for the full list. The original choices are
 
 ```
 negatives:   vision3_50d  vision3_200t  vision3_250d  vision3_500t
@@ -401,6 +400,16 @@ For a modular look, use these consecutive Color nodes:
    edge cast, coma, bokeh, bloom, fringing, or optical contrast. Set its encoding to the incoming scene-linear
    Rec.709 or sRGB signal. For camera log footage, use an upstream CST to linear
    Rec.709 when the Lens effect is active.
+
+   Under **Aperture**, use Full-frame defocus to soften the centre and Edge
+   bokeh to increase blur toward the corners. Aspect ratio stretches bright
+   points horizontally above 1 and vertically below 1. Cat-eye compression
+   flattens the aperture radially toward the edges. Highlight emphasis gives
+   bright points more weight. Detail levels 0, 1 and 2 use 12, 24 and 48
+   samples per pixel. Use 0 for previews. Distortion crop compensation at
+   100% scales the frame to cover outward radial displacement. The optics
+   are procedural approximations and do not require a depth map.
+
 2. **FilmLab Look Development** is an optional grade before negative exposure.
    It adjusts exposure, pivoted contrast, saturation, colour density, warmth and
    tint, RGB shadow/midtone/highlight trims, and six hue-selective density bands.

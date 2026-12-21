@@ -16,6 +16,7 @@ struct Settings {
     float distortion = 0.0f, outerDistortion = 0.0f, aberration = 0.0f;
     float vignette = 0.0f, castRed = 0.0f, castBlue = 0.0f;
     float coma = 0.0f, bokeh = 0.0f, swirl = 0.0f;
+    float defocus = 0, stretch = 1, catEye = 0, highlights = 0, detail = 0, autoFit = 0;
     float fringe = 0.0f, fringeThreshold = 0.55f, fringeRadius = 0.25f, fringeTint = 1.0f;
     float contrastLow = 0.0f, contrastMid = 0.0f, contrastHigh = 0.0f;
     float bloom = 0.0f, bloomThreshold = 1.0f, bloomRadius = 1.0f;
@@ -24,7 +25,7 @@ struct Settings {
         return mix == 0.0f ||
             (zoom == 1.0f && distortion == 0.0f && outerDistortion == 0.0f &&
              aberration == 0.0f && vignette == 0.0f && castRed == 0.0f && castBlue == 0.0f &&
-             coma == 0.0f && bokeh == 0.0f && fringe == 0.0f && bloom == 0.0f &&
+             coma == 0.0f && bokeh == 0.0f && defocus == 0.0f && fringe == 0.0f && bloom == 0.0f &&
              contrastLow == 0.0f && contrastMid == 0.0f && contrastHigh == 0.0f);
     }
 };
@@ -50,6 +51,12 @@ constexpr Control kControls[] = {
     {"lensComa", "Highlight coma (%)", &Settings::coma, 0, 0, 2, .01f},
     {"lensBokeh", "Edge bokeh radius (%)", &Settings::bokeh, 0, 0, 3, .01f},
     {"lensSwirl", "Bokeh swirl", &Settings::swirl, 0, -1, 1, .01f},
+    {"lensDefocus", "Full-frame defocus (%)", &Settings::defocus, 0, 0, 2, .01f},
+    {"lensStretch", "Aperture aspect ratio", &Settings::stretch, 1, .5f, 2, .01f},
+    {"lensCatEye", "Cat-eye compression", &Settings::catEye, 0, 0, 1, .01f},
+    {"lensHighlights", "Bokeh highlight emphasis", &Settings::highlights, 0, 0, 1, .01f},
+    {"lensDetail", "Aperture detail", &Settings::detail, 0, 0, 2, 1},
+    {"lensFit", "Distortion crop compensation", &Settings::autoFit, 0, 0, 1, .01f},
     {"lensFringe", "Highlight fringe amount", &Settings::fringe, 0, 0, 1, .01f},
     {"lensFringeThreshold", "Fringe threshold (linear)", &Settings::fringeThreshold, .55f, 0, 8, .05f},
     {"lensFringeRadius", "Fringe radius (%)", &Settings::fringeRadius, .25f, .05f, 2, .05f},
@@ -396,9 +403,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         defineDouble(set, control.name, control.label, control.initial,
                      control.minimum, control.maximum, control.increment);
     addPage(set, "lensGeometry", "Geometry", {"lensPreset", "lensEncoding", "lensMix", "lensCentreX",
-            "lensCentreY", "lensZoom", "lensDistortion", "lensOuterDistortion"});
-    addPage(set, "lensGlass", "Glass", {"lensAberration", "lensVignette", "lensCastRed",
-            "lensCastBlue", "lensComa", "lensBokeh", "lensSwirl"});
+            "lensCentreY", "lensZoom", "lensDistortion", "lensOuterDistortion", "lensFit"});
+    addPage(set, "lensGlass", "Optics", {"lensAberration", "lensVignette", "lensCastRed",
+            "lensCastBlue", "lensComa"});
+    addPage(set, "lensAperture", "Aperture", {"lensBokeh", "lensSwirl", "lensDefocus",
+            "lensStretch", "lensCatEye", "lensHighlights", "lensDetail"});
     addPage(set, "lensLight", "Scattered light", {"lensFringe", "lensFringeThreshold",
             "lensFringeRadius", "lensFringeTint", "lensBloom", "lensBloomThreshold", "lensBloomRadius"});
     addPage(set, "lensContrast", "Optical contrast", {"lensContrastLow", "lensContrastMid",
@@ -553,6 +562,59 @@ static void applyHighlightFringe(Frame &frame, const Settings &settings, float p
     }
 }
 
+// Maximise the radial scale over the actual field, including an off-axis centre.
+static float cropFactor(const Settings &s, float limit) {
+    auto scale = [&](float t) { return 1.f + t*(s.distortion + t*s.outerDistortion); };
+    float peak = std::max(1.f, scale(limit));
+    if (s.outerDistortion < 0.f)
+        peak = std::max(peak, scale(std::clamp(-.5f*s.distortion/s.outerDistortion, 0.f, limit)));
+    return 1.f + s.autoFit * (peak - 1.f);
+}
+
+struct Aperture {
+    // Opposite pairs keep the centre of light fixed, also on animated shots.
+    std::array<std::array<float,2>, 48> points;
+    int count;
+    float stretch;
+
+    explicit Aperture(const Settings &s) : count(12 << int(std::round(s.detail))),
+                                          stretch(std::sqrt(s.stretch)) {
+        for (int i=0; i<count/2; ++i) {
+            const float angle = 2.39996323f * i;
+            const float r = std::sqrt((2*i+1.f)/count);
+            points[2*i] = {r*std::cos(angle), r*std::sin(angle)};
+            points[2*i+1] = {-points[2*i][0], -points[2*i][1]};
+        }
+    }
+
+    template<class Sample>
+    Pixel gather(Sample &sample, float x, float y, float dx, float dy, float par,
+                 float radius, float field, const Settings &s) const {
+        const float d2 = dx*dx + dy*dy;
+        const float radial = (1.f - .65f*s.swirl*field) * (1.f - .75f*s.catEye*field);
+        const float tangent = 1.f + .65f*s.swirl*field;
+        // Project onto the radial axis without rotating the pattern at the centre.
+        const float k = d2 > 0 ? (radial-tangent)/d2 : 0.f;
+        Pixel sum{};
+        float total = 0;
+        for (int i=0; i<count; ++i) {
+            const auto [u,v] = points[i];
+            const float along = k * (u*dx + v*dy);
+            auto p = sample(x + radius*stretch*(tangent*u + along*dx)/par,
+                            y + radius*(tangent*v + along*dy)/stretch);
+            float weight = 1.f;
+            if (s.highlights > 0 && p[3] > 1e-6f) {
+                const float bright = std::max(0.f, luminance(p)/p[3] - .5f);
+                weight += 4.f*s.highlights * (bright/(1.f+bright));
+            }
+            for (int c=0;c<4;++c) sum[c] += weight*p[c];
+            total += weight;
+        }
+        for (float &v:sum) v /= total;
+        return sum;
+    }
+};
+
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args,
                         OfxTime time, const Settings &settings) {
     OfxImageClipHandle sourceClip = nullptr, outputClip = nullptr;
@@ -617,14 +679,19 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
     const float centreY = halfH * (1.0f + settings.centreY);
     const float pixelUnit = std::min(width * par, (float)height) / 100.0f;
 
-    for (int y = 0; y < height; ++y) {
-        if (gEffect->abort(instance)) return kOfxStatOK;
+    const Aperture aperture(settings);
+    const float maxX = halfW + std::abs(centreX - halfW);
+    const float maxY = halfH + std::abs(centreY - halfH);
+    const float maxR2 = (maxX*maxX*par*par + maxY*maxY) / (halfDiagonal*halfDiagonal);
+    const float zoom = settings.zoom * cropFactor(settings, maxR2);
+    auto draw = [&](int first, int last) {
+      for (int y = first; y < last; ++y) {
         for (int x = 0; x < width; ++x) {
             const float dx = x - centreX, dy = y - centreY;
             const float r2 = (dx * dx * par * par + dy * dy) / (halfDiagonal * halfDiagonal);
             const float field = std::min(r2, 1.0f);
             const float scale = (1.0f + r2 * (settings.distortion + settings.outerDistortion * r2)) /
-                                settings.zoom;
+                                zoom;
             const float sx = centreX + dx * scale, sy = centreY + dy * scale;
             const float chromaticOffset = settings.aberration * pixelUnit * field / halfDiagonal;
             auto sampleLens = [&](float sampleX, float sampleY) {
@@ -637,24 +704,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
                 }
                 return pixel;
             };
-            Pixel pixel = sampleLens(sx, sy);
-
-            if (settings.bokeh > 0.0f && field > 0.0f) {
-                const float radius = pixelUnit * settings.bokeh * field;
-                const float angle = std::atan2(dy, dx * par);
-                const float rx = std::cos(angle), ry = std::sin(angle);
-                const float radial = radius * (1.0f - settings.swirl * 0.65f * field);
-                const float tangent = radius * (1.0f + settings.swirl * 0.65f * field);
-                Pixel sum = pixel;
-                for (int tap = 0; tap < 8; ++tap) {
-                    const float theta = tap * 0.7853981634f;
-                    const float u = radial * std::cos(theta), v = tangent * std::sin(theta);
-                    const auto sample = sampleLens(sx + (u * rx - v * ry) / par,
-                                                   sy + u * ry + v * rx);
-                    for (int c = 0; c < 4; ++c) sum[c] += sample[c];
-                }
-                for (int c = 0; c < 4; ++c) pixel[c] = sum[c] / 9.0f;
-            }
+            const float radius = pixelUnit * (settings.defocus + settings.bokeh * field);
+            Pixel pixel = radius > 0.f
+                ? aperture.gather(sampleLens, sx, sy, dx * par, dy, par, radius, field, settings)
+                : sampleLens(sx, sy);
 
             if (settings.coma > 0.0f && field > 0.0f) {
                 const float offset = settings.coma * pixelUnit * field / halfDiagonal;
@@ -674,6 +727,14 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
             pixel[2] *= std::exp2(edge + settings.castBlue * field);
             result.at(x, y) = pixel;
         }
+      }
+    };
+    // Synchronous bands keep host cancellation on the calling thread.
+    for (int first = 0; first < height; first += 256) {
+        if (gEffect->abort(instance)) return kOfxStatOK;
+        const int rows = std::min(256, height - first);
+        auto band = [&](int lo, int hi) { draw(first + lo, first + hi); };
+        filmlab::runRows(width, rows, band);
     }
 
     if (gEffect->abort(instance)) return kOfxStatOK;

@@ -1,6 +1,7 @@
 // Headless OFX checks for parameter sampling and UI actions.
 #include "filmlab_ofx.cpp"
 #include <cassert>
+#include <set>
 #include <cstdarg>
 
 static double points[3] = {24, 26, 28};
@@ -30,7 +31,33 @@ static OfxStatus assign(OfxParamHandle handle, ...) {
     va_end(args);
     return kOfxStatOK;
 }
+static OfxStatus readChoice(OfxParamHandle h, ...) {
+    va_list args;
+    va_start(args, h);
+    *va_arg(args, int *) = *reinterpret_cast<int *>(h);
+    va_end(args);
+    return kOfxStatOK;
+}
+static OfxStatus assignChoice(OfxParamHandle h, ...) {
+    va_list args;
+    va_start(args, h);
+    *reinterpret_cast<int *>(h) = va_arg(args, int);
+    va_end(args);
+    return kOfxStatOK;
+}
 int main() {
+    for (auto stage : {FilmStage::Combined, FilmStage::Negative, FilmStage::Print}) {
+        for (auto id : {P_NEG_STOCK, P_PRINT_STOCK}) {
+            assert(stageParent(stage, id));
+            for (const auto &page : stagePages(stage)) assert(std::strcmp(page.name, id));
+        }
+    }
+    for (int i = 0; i < kStockCount; ++i) {
+        const auto &menu = kStockMenus[i];
+        int pair = kStockPairs[menu[0]][menu[1]];
+        assert(pair >= 0 && pair < kStockCount);
+        assert(!std::strcmp(kStocks[i].label, kStocks[pair].label));
+    }
     // Output transforms run after projection, before alpha premultiplication.
     const float samples[][3] = {{0,0,0}, {.001f,.002f,.003f}, {.18f,.18f,.18f},
                                 {.12f,.73f,.28f}, {2.f,.3f,.01f}};
@@ -52,6 +79,39 @@ int main() {
     gParam = &params;
     gEffect = &effect;
     gProp = &props;
+    // Resolve shares one namespace for groups, pages and parameter IDs.
+    static std::set<std::string> names;
+    effect.clipDefine = [](OfxImageEffectHandle, const char *, OfxPropertySetHandle *out) {
+        *out = (OfxPropertySetHandle)&names;
+        return kOfxStatOK;
+    };
+    effect.getParamSet = [](OfxImageEffectHandle, OfxParamSetHandle *out) {
+        *out = (OfxParamSetHandle)&names;
+        return kOfxStatOK;
+    };
+    params.paramDefine = [](OfxParamSetHandle, const char *, const char *id, OfxPropertySetHandle *out) {
+        assert(names.insert(id).second);
+        *out = (OfxPropertySetHandle)&names;
+        return kOfxStatOK;
+    };
+    params.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *out, OfxPropertySetHandle *) {
+        *out = names.count(id) ? (OfxParamHandle)&names : nullptr;
+        return *out ? kOfxStatOK : kOfxStatFailed;
+    };
+    params.paramGetPropertySet = [](OfxParamHandle, OfxPropertySetHandle *) { return kOfxStatFailed; };
+    props.propSetString = [](OfxPropertySetHandle, const char *key, int, const char *value) {
+        if (!strcmp(key, kOfxParamPropParent)) assert(names.count(value));
+        return kOfxStatOK;
+    };
+    props.propSetDouble = [](OfxPropertySetHandle, const char *, int, double) { return kOfxStatOK; };
+    props.propSetInt = [](OfxPropertySetHandle, const char *, int, int) { return kOfxStatOK; };
+    for (int depth : {0, 1, 2, 3, 4}) {
+        gDepth = std::min(depth, 2);
+        names.clear();
+        auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
+        assert(describeInContext(nullptr, stage) == kOfxStatOK);
+        assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
+    }
     params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
         *h = nullptr;
         int i = 0;
@@ -123,4 +183,33 @@ int main() {
         coarse += fabs(sample(x,3.f)-sample(x+1,3.f));
     }
     assert(coarse < fine);
+
+    static int negative, print, legacy;
+    params.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *out, OfxPropertySetHandle *) {
+        *out = (OfxParamHandle)(!strcmp(id, P_NEG_STOCK) ? &negative :
+                                !strcmp(id, P_PRINT_STOCK) ? &print :
+                                !strcmp(id, "stock") ? &legacy : nullptr);
+        return *out ? kOfxStatOK : kOfxStatFailed;
+    };
+    props.propGetString = [](OfxPropertySetHandle, const char *key, int, char **value) {
+        assert(!strcmp(key, kOfxParamPropType));
+        *value = const_cast<char *>(kOfxParamTypeChoice);
+        return kOfxStatOK;
+    };
+    props.propSetInt = [](OfxPropertySetHandle, const char *, int, int) { return kOfxStatOK; };
+    params.paramSetValue = assignChoice;
+    params.paramGetValue = readChoice;
+    for (int i = 0; i < kLegacyCount; ++i) {
+        legacy = i;
+        assert(commonEntry(kOfxActionCreateInstance, nullptr, nullptr, nullptr) == kOfxStatOK);
+        assert(legacy == kLegacyCount);
+        assert(!strcmp(kStocks[selectedStock(set)].label, kStocks[i].label));
+    }
+    for (negative = -1; negative <= int(std::size(kNegativeMenu)); ++negative)
+        for (print = -1; print <= int(std::size(kPrintMenu)); ++print) {
+            int index = selectedStock(set);
+            assert(index >= 0 && index < kStockCount);
+            assert(index == kStockPairs[negative < 0 || negative >= int(std::size(kNegativeMenu)) ? 3 : negative]
+                                       [print < 0 || print >= int(std::size(kPrintMenu)) ? 0 : print]);
+        }
 }

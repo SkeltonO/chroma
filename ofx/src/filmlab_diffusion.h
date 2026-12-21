@@ -206,8 +206,10 @@ static inline float luminance(const Pixel &p) {
 static std::vector<float> blurredPlane(const std::vector<float> &plane,
                                        const std::vector<float> &alpha, int width, int height,
                                        float sigma) {
-    std::vector<float> p = plane, a = alpha;
+    std::vector<float> p = plane;
     filmlab::blurPlane(p, height, width, sigma);
+    if (alpha.empty()) return p;
+    auto a = alpha;
     filmlab::blurPlane(a, height, width, sigma);
     for (size_t i = 0; i < p.size(); ++i) p[i] = a[i] > 1e-6f ? p[i] / a[i] : 0.0f;
     return p;
@@ -233,6 +235,11 @@ static void applyDiffusion(const Frame &source, Frame &out, const Settings &sett
     std::vector<float> alpha(count);
     for (size_t i = 0; i < count; ++i) alpha[i] = source.pixels[i][3];
 
+    // Opaque footage needs no coverage convolution.
+    const std::vector<float> opaque;
+    const auto &coverage = std::all_of(alpha.begin(), alpha.end(),
+        [](float a) { return a == 1.f; }) ? opaque : alpha;
+
     if (amount > 0.0f) {
         const float u = 1.0f - emphasis;
         const float wideSigma = radius;
@@ -240,19 +247,19 @@ static void applyDiffusion(const Frame &source, Frame &out, const Settings &sett
         Frame diffused(width, height);
         for (size_t i = 0; i < count; ++i) diffused.pixels[i] = {0, 0, 0, alpha[i]};
 
-        std::vector<float> drive(count), plane(count), wide, tight;
+        std::vector<float> drive(count), driveAtSource(count), wide, tight;
+        // Subtract the same light we spread, keeping flat highlights stable.
+        for (size_t i = 0; i < count; ++i) {
+            const float lum = luminance(source.pixels[i]);
+            const float gain = lum > threshold ? (lum - threshold) / std::max(lum, 1e-6f) : 0.f;
+            driveAtSource[i] = u + emphasis * gain;
+        }
         for (int c = 0; c < 3; ++c) {
-            for (size_t i = 0; i < count; ++i) {
-                const Pixel &p = source.pixels[i];
-                const float lum = luminance(p);
-                const float gain = lum > threshold
-                    ? std::max(0.0f, lum - threshold) / std::max(lum, 1e-6f) : 0.0f;
-                const float emission = p[c] * gain;
-                drive[i] = (u * p[c] + (1.0f - u) * emission) * alpha[i];
-            }
-            wide = blurredPlane(drive, alpha, width, height, wideSigma);
+            for (size_t i = 0; i < count; ++i)
+                drive[i] = driveAtSource[i] * source.pixels[i][c] * alpha[i];
+            wide = blurredPlane(drive, coverage, width, height, wideSigma);
             if (fine > 0.0f) {
-                tight = blurredPlane(drive, alpha, width, height, fineSigma);
+                tight = blurredPlane(drive, coverage, width, height, fineSigma);
                 for (size_t i = 0; i < count; ++i)
                     diffused.pixels[i][c] = wide[i] * (1.0f - fine) + tight[i] * fine;
             } else {
@@ -266,7 +273,8 @@ static void applyDiffusion(const Frame &source, Frame &out, const Settings &sett
             for (int c = 0; c < 3; ++c)
                 p[c] = (lum + (p[c] - lum) * satGain) * tintGain[c];
             for (int c = 0; c < 3; ++c)
-                out.pixels[i][c] = source.pixels[i][c] * (1.0f - amount * u) + amount * p[c];
+                out.pixels[i][c] = source.pixels[i][c] +
+                    amount * (p[c] - driveAtSource[i] * source.pixels[i][c]);
         }
     }
 
@@ -277,13 +285,13 @@ static void applyDiffusion(const Frame &source, Frame &out, const Settings &sett
         std::vector<float> plane(count), blended;
         for (int c = 0; c < 3; ++c) {
             for (size_t i = 0; i < count; ++i) plane[i] = source.pixels[i][c] * alpha[i];
-            blended = blurredPlane(plane, alpha, width, height, veilSigma);
+            blended = blurredPlane(plane, coverage, width, height, veilSigma);
             for (size_t i = 0; i < count; ++i) haze.pixels[i][c] = blended[i] * tintGain[c];
         }
         for (size_t i = 0; i < count; ++i)
             for (int c = 0; c < 3; ++c)
-                out.pixels[i][c] = out.pixels[i][c] * (1.0f - 0.15f * veil) +
-                                   0.35f * veil * haze.pixels[i][c] + 0.03f * veil;
+                out.pixels[i][c] = out.pixels[i][c] * (1.0f - 0.35f * veil) +
+                                   0.35f * veil * haze.pixels[i][c];
     }
 
     if (settings.mix < 1.0f) {

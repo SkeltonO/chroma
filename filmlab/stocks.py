@@ -20,6 +20,8 @@ density per stop. A negative's gamma is therefore roughly a third of the
 density-per-log-E contrast figure the datasheets quote.
 """
 
+import copy
+
 NEG = dict(speed=-5.00, gamma=0.18, dmin=0.20, dmax=2.60, toe=0.15, shoulder=0.20)
 PRT = dict(gamma=0.72, dmin=0.06, dmax=3.00, toe=0.30, shoulder=0.25)
 
@@ -337,6 +339,102 @@ for code, label, slope, base, peak, overlap in (
                       toe=.24+base, shoulder=.22+overlap), print_density=1.05,
                       crosstalk=[[1., overlap, .02], [.04, 1., overlap], [.025, overlap, 1.]])
 
+# Preserve the entire 1.1 menu before appending new profiles.
+_ORIGINAL_NEGATIVES = tuple(NEGATIVE)
+_ORIGINAL_STILLS = STILLS.copy()
+_ORIGINAL_PRINTS = tuple(PRINT)
+
+# Modeled print and paper responses. No vendor profile data is embedded.
+for key, label, slope, base, peak, overlap in (
+    ("kodak_5383", "Eastman Color Print 5383", .765, .08, 2.94, .087),
+    ("supra_endura", "Kodak Supra Endura", .73, .06, 2.43, .075),
+    ("portrait_endura", "Kodak Portrait Endura", .67, .07, 2.36, .09),
+    ("premier_endura", "Kodak Premier Endura", .78, .05, 2.53, .06),
+    ("kodak_edge", "Kodak Edge", .71, .075, 2.34, .083),
+    ("ultra_endura", "Kodak Ultra Endura", .81, .045, 2.58, .05),
+    ("crystal_archive_ii", "Fuji Crystal Archive II", .74, .055, 2.47, .066),
+    ("kodak_2383_b", "Kodak 2383 B", .78, .055, 3.14, .064),
+    ("kodak_3_2383", "Kodak 3.0 2383", .795, .05, 3.18, .058),
+):
+    PRINT[key] = dict(label=label, prt=_prt(gamma=slope, dmin=base, dmax=peak),
+                      print_density=.82 if peak < 2.7 else 1.05,
+                      crosstalk=[[1., overlap, .02], [.04, 1., overlap], [.025, overlap, 1.]])
+
+
+# FilmLab approximations. Each row specifies slope, grain and red speed bias.
+for key, label, slope, grain, bias in (
+    ("kodak_5212", "Kodak Vision2 5212 100T", .192, .13, .012),
+    ("vision3_200d", "Vision3 200D", .188, .15, .007),
+    ("kodak_3_250d", "Kodak 3.0 250D", .19, .145, .011),
+    ("kodak_5299", "Kodak Vision2 HD Scan 5299", .166, .25, .009),
+    ("kodak_5230", "Kodak Vision2 Indie 5230", .184, .28, .015),
+    ("kodak_5231", "Kodak Plus-X 5231", .22, .16, 0),
+    ("kodak_5222", "Kodak Double-X 5222", .215, .30, 0),
+    ("kodak_7266", "Kodak Tri-X 7266", .23, .38, 0),
+    ("ektachrome_ecn2", "Ektachrome 100D (ECN-2)", .225, .14, -.018),
+    ("fuji_8552", "Fuji Super-F 8552 250D", .19, .18, -.018),
+    ("fuji_8624", "Fuji Super-F 8624 250D", .186, .20, -.024),
+    ("fuji_8621", "Fuji Super-F 8621 64D", .194, .11, -.012),
+    ("fuji_8622", "Fuji Super-F 8622 64D", .198, .13, -.019),
+    ("fuji_8672", "Fuji Super-F 8672 500T", .18, .28, -.028),
+):
+    mono = key in {"kodak_5231", "kodak_5222", "kodak_7266"}
+    NEGATIVE[key] = dict(label=label, neg=_neg(gamma=slope, dmax=3.05),
+                         grain=grain, halation=.14 + grain * .5, monochrome=mono,
+                         speed_balance=(bias, 0., -bias))
+    DEFAULT_PRINT[key] = "kodak_2302" if mono else (
+        "fuji_3523xd" if key.startswith("fuji") else "kodak_2383")
+
+# Photo interpretations use a fixed built-in finish like the original stills.
+# Label, relative contrast and grain, colour bias (None for silver images).
+for label, contrast, texture, warmth in (
+    ("Kodak Krome 64", 1.31, .56, .041), ("Fuji 400", 1.06, 1.13, -.023),
+    ("CineStill 800T", .96, 1.4, -.05), ("CineStill 400D", 1.02, 1., .02),
+    ("CineStill 50D", 1.08, .55, .01), ("Portra 800", .95, 1.3, .03),
+    ("Vista 400", 1.06, 1.2, .035), ("ProImage 100", .98, .7, .02),
+    ("ColorPlus 200", 1.05, .9, .05), ("UltraMax 400", 1.09, 1.1, .04),
+    ("UltraMax 800", 1.04, 1.5, .045), ("Fujicolor 200", 1.03, .9, -.025),
+    ("Ilfocolor 400", 1.04, 1.18, .014), ("DCF 100", 1.1, .76, -.01),
+    ("Lomo Color 100", 1.12, .8, .05), ("Aerocolor 100", 1.14, .62, .06),
+    ("Phoenix", 1.32, 1.35, .12), ("Prestige 200", 1.02, .88, -.01),
+    ("Centuria 200", 1.04, .94, .018), ("Vista 200", 1.07, .89, .03),
+    ("Venus 800", .98, 1.48, -.03), ("Color92", .93, 1.12, .052),
+    ("Ektachrome C41", 1.3, .74, -.06), ("Purple XR", 1.16, 1.1, -.09),
+    ("Redscale XR", 1.12, 1.14, .35), ("Delight Art 100", 1.13, .8, .09),
+    ("Metropolis XR", .93, 1.3, -.04), ("XP2 400", .90, .65, None),
+    ("Ektachrome E6", 1.25, .63, -.015), ("Velvia 100", 1.35, .58, .03),
+    ("Velvia 50", 1.4, .49, .04), ("Provia 100F", 1.21, .6, -.012),
+    ("Elite Chrome 100 Expired", 1.15, .9, .069), ("Instax Color", 1.16, .84, -.04),
+    ("Instax Monochrome", 1.14, .74, None), ("Delta 400", .98, .78, None),
+    ("T-MAX 400", 1.04, .72, None), ("Tri-X 400", 1.08, 1.05, None),
+    ("Arista Ultra 400", 1.05, 1.1, None), ("Pan 400", 1.02, .97, None),
+    ("Fomapan 400", 1.11, 1.16, None), ("Retro 400S", 1.18, .9, None),
+    ("StreetPan 400", 1.2, .95, None), ("Holga 400", 1.09, 1.24, None),
+    ("T-MAX 3200", .96, 1.6, None), ("Delta 3200", .91, 1.72, None),
+    ("Acros 100II", 1.02, .43, None), ("FP4 125", 1.06, .58, None),
+    ("T-MAX 100", 1.1, .46, None), ("PanF 50", 1.16, .4, None),
+    ("SFX 200", 1.12, .87, None), ("CineStill XX 250", 1.07, .93, None),
+    ("Delta 100", 1.13, .48, None), ("Ortho 80", 1.24, .52, None),
+    ("Fomapan 100", 1.19, .68, None), ("Monolit 64", 1.28, .47, None),
+):
+    profile = copy.deepcopy(STILLS["hp5" if warmth is None else "portra400"])
+    profile["label"] = label
+    profile["grain"] *= texture
+    profile["prt"]["gamma"] *= contrast
+    if warmth is not None:
+        profile["speed_balance"] = (warmth, 0., -warmth)
+    if label.startswith("CineStill") and warmth is not None:
+        profile["halation"] = .7
+    STILLS[label.lower().replace(" ", "").replace("-", "")] = profile
+
+# Filtered variants keep the original curve and adapt channel speeds.
+for source, label in (("vision3_200t", "Vision3 200T"), ("vision3_500t", "Vision3 500T"),
+                      ("kodak_5247_1974", "Eastman 47"), ("kodak_5293_1982", "Eastman 93")):
+    original = NEGATIVE[source]
+    r, g, b = original["speed_balance"]
+    NEGATIVE[source + "_85"] = dict(original, label=label + " + 85", speed_balance=(r + .045, g, b - .08))
+    DEFAULT_PRINT[source + "_85"] = DEFAULT_PRINT[source]
+
 STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
 
@@ -348,9 +446,13 @@ def all_stocks():
     first-class choice because a negative is not a look until it is printed.
     """
     out = {k: STOCKS[k] for k in LEGACY_NEGATIVES}
-    out.update(STILLS)
+    out.update(_ORIGINAL_STILLS)
     for neg in LEGACY_NEGATIVES:
         for prt in LEGACY_PRINTS:
+            out[f"{neg}@{prt}"] = compose(neg, prt)
+    out.update({k: STOCKS[k] for k in _ORIGINAL_NEGATIVES})
+    for neg in _ORIGINAL_NEGATIVES:
+        for prt in _ORIGINAL_PRINTS:
             out[f"{neg}@{prt}"] = compose(neg, prt)
     out.update(STOCKS)
     for neg in NEGATIVE:
