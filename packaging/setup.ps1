@@ -11,7 +11,7 @@ $form.MaximizeBox = $false
 $form.Font = New-Object Drawing.Font('Segoe UI',10)
 $label = New-Object Windows.Forms.Label
 $label.SetBounds(24,22,450,92)
-$label.Text = "Install FilmLab for DaVinci Resolve`r`n`r`nClose Resolve first. Setup includes 7 OpenFX effects, 29 DCTLs, presets, Python tools and the illustrated guide."
+$label.Text = "Install FilmLab for DaVinci Resolve`r`n`r`nClose Resolve first. Setup includes 8 OpenFX effects, 147 DCTLs, presets, Python tools and the illustrated guide."
 $check = New-Object Windows.Forms.CheckBox
 $check.SetBounds(24,115,452,32)
 $check.Text = 'Include OpenFX for all users (administrator required)'

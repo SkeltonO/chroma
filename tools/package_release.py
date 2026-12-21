@@ -37,12 +37,12 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
             f = Path('filmlab/_defusedxml') / name
             z.write(f, root / 'Tools' / f)
         for f in bundle.rglob('*'):
-            if f.is_file() and f.name in ('FilmLab.ofx', 'Info.plist'):
+            if f.is_file() and f.name in ('FilmLab.ofx', 'Info.plist', 'CodeResources'):
                 z.write(f, root / f.relative_to(bundle.parent))
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 73
+        assert sum(n.endswith('.dctl') for n in names) == 147
         for script in ('install.sh', 'install.ps1', 'install.cmd'):
             assert f'{root}/{script}' in names, script
     checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')

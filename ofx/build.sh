@@ -41,13 +41,17 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>FilmLab</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>1.1.0</string>
-    <key>CFBundleVersion</key>               <string>1.1.0</string>
+    <key>CFBundleShortVersionString</key>    <string>1.1.1</string>
+    <key>CFBundleVersion</key>               <string>1.1.1</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
 </plist>
 PLIST
+
+# Sign the finished universal bundle before any host loads it.
+codesign --force --sign - "$BUNDLE"
+codesign --verify --strict "$BUNDLE"
 
 # smoke test: does the bundle export the OFX entry points and describe itself
 $CC -std=c++17 -O2 -I ofx/include -o "$OUT/test_load" ofx/src/test_load.cpp -ldl
@@ -64,10 +68,6 @@ $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_controls" ofx/src/tes
 # Lens frequency and fringing checks on synthetic images.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_lens" ofx/src/test_lens.cpp
 "$OUT/test_lens"
-
-# Virtual glass: preset validity, refraction, aberration, focus and reflection.
-$CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_glass" ofx/src/test_glass.cpp
-"$OUT/test_glass"
 
 # Diffusion: preset validity, emphasis, falloff, veil, tint and saturation.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_diffusion" ofx/src/test_diffusion.cpp

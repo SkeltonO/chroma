@@ -127,7 +127,37 @@ static void testHighlightFringe() {
     assert(belowThreshold.pixels == original.pixels);
 }
 
+static void testAperture() {
+    using namespace filmlab_lens;
+    Settings s;
+    s.defocus = .2f;
+    assert(!s.identity());
+    s.distortion = .4f;
+    s.outerDistortion = -.4f;
+    s.autoFit = 1;
+    assert(std::abs(cropFactor(s, 1) - 1.1f) < 1e-6f);
+    for (int level : {0,1,2}) {
+        s.detail = float(level);
+        s.stretch = 1.8f;
+        s.catEye = .65f;
+        s.swirl = .5f;
+        Aperture aperture(s);
+        assert(aperture.count == (12 << level));
+        auto gradient = [](float x, float y) { return Pixel{x,y,.125f,.5f}; };
+        auto p = aperture.gather(gradient,3,4,12,6,1.33f,5,.8f,s);
+        assert(std::abs(p[0]-3)<1e-5f && std::abs(p[1]-4)<1e-5f);
+        assert(p[2]==.125f && p[3]==.5f);
+        auto split = [](float x, float) { return Pixel{x>0 ? 4.f : 0.f,0,0,1}; };
+        auto plain = aperture.gather(split,0,0,0,0,1,3,0,s);
+        s.highlights=1;
+        auto lit = aperture.gather(split,0,0,0,0,1,3,0,s);
+        assert(lit[0]>plain[0] && lit[0]<4 && lit[3]==1);
+        s.highlights=0;
+    }
+}
+
 int main() {
+    testAperture();
     assert(Settings{}.identity());
     testPresets();
     testOpticalContrast();

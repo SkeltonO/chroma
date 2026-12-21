@@ -50,7 +50,8 @@ static constexpr const char *P_OUTPUT = "outputEncoding";
 // ---------------------------------------------------------------- param names
 
 static const char *P_PRESET = "preset";
-static const char *P_STOCK = "stock";
+static const char *P_NEG_STOCK = "negativeStock";
+static const char *P_PRINT_STOCK = "printStock";
 static const char *P_AMOUNT = "amount";
 static const char *P_SATURATION = "saturation";
 static const char *P_COMP = "printExposureCompensation";
@@ -253,22 +254,27 @@ static void addPage(OfxParamSetHandle set, const char *name, const char *label,
 static thread_local FilmStage describeStage = FilmStage::Combined;
 
 static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
-                         int count, const char **options) {
+                         int count, const char *const *options, int initial = 0) {
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
-    gProp->propSetInt(p, kOfxParamPropDefault, 0, 0);
+    // Retain the counterpart for saved grades and preset calibration only.
+    if ((describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
+        (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
+        gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
+    gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);
     for (int i = 0; i < count; ++i)
         gProp->propSetString(p, kOfxParamPropChoiceOption, i, options[i]);
 }
 
 static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
-                         double def, double lo, double hi, double inc) {
+                         double def, double lo, double hi, double inc,
+                         const char *group = nullptr) {
     OfxPropertySetHandle p = nullptr;
-    const char *parent = stageParent(describeStage, name);
+    const char *parent = group ? group : stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
     if (gParam->paramDefine(set, kOfxParamTypeDouble, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
@@ -371,7 +377,8 @@ struct Hint {
 static const Hint kHints[] = {
     {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined FilmLab node."},
     {P_OUTPUT, "Match the next node or timeline. Legacy keeps the original output. An explicit selection overrides the legacy linear switch."},
-    {P_STOCK, "The camera negative on the print stock it was printed to."},
+    {P_NEG_STOCK, "Choose a camera negative or a still film with its own finish."},
+    {P_PRINT_STOCK, "Choose the print for a cinema negative. Still films have a fixed finish."},
     {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
     {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
     {P_COMP, "After development, one stop doubles projected light without changing negative density."},
@@ -500,7 +507,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.1.0";
+static const char *kVersion = "1.1.1";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -541,7 +548,7 @@ struct StagePage {
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
-        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE}},
+        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE}},
         {"filmDevelop", "Development", {P_COMP, P_CONTRAST, P_PUSH, P_DEVCOMP, P_SATURATION,
             P_BLEACH, P_DEVFOG, P_SILVERTONE, P_BBR, P_BBG, P_BBB, P_MIDEXP}},
         {"filmPrint", "Print and Output", {P_OUTPUT, P_GANG, P_PP_R, P_PP_G, P_PP_B,
@@ -565,7 +572,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     };
     if (stage == FilmStage::Combined) return combined;
     static const std::vector<StagePage> negativePages = {
-        {"negativeInput", "Input", {P_PRESET, P_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
+        {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
         {"negativeDevelopment", "Negative Development",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP, P_MIDEXP, P_BLEACH, P_SILVERTONE,
@@ -578,8 +585,8 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
           P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
     };
     static const std::vector<StagePage> printPages = {
-        {"printStock", "Print and Printer Lights",
-         {P_PRESET, P_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
+        {"printStockGroup", "Print and Printer Lights",
+         {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
           P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
           P_PRT_SHOULDER, P_PRT_BASE, P_PRT_BLEACH, P_SCREEN}},
         {"printTextures", "Print Textures",
@@ -651,11 +658,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
-                 stageParent(stage, P_STOCK));
+                 stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
     editorButton(set, P_OPEN_TEXTURES, "Open Texture Editor",
                  stageParent(stage, stage == FilmStage::Print ? P_PRG_ON : P_GR_ON));
 
-    std::vector<const char *> presets, stocks;
+    std::vector<const char *> presets;
     std::vector<std::string> adjustedLabels;
     adjustedLabels.reserve(kPresetCount);
     presets.push_back("Custom");
@@ -667,7 +674,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             presets.push_back(kPresets[i].name);
         }
     }
-    for (int i = 0; i < kStockCount; ++i) stocks.push_back(kStocks[i].label);
     defineChoice(set, P_LINEAR, "Input colour space", 9,
                  (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
                                   "DaVinci Intermediate", "ACEScct / AP1",
@@ -677,18 +683,18 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1"});
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
-    defineChoice(set, P_STOCK, "Negative / print", (int)stocks.size(), stocks.data());
-    {
-        int defaultStock = 0;
-        for (int i = 0; i < kStockCount; ++i)
-            if (std::strcmp(kStocks[i].label, "Kodak Vision3 500T / Kodak 2383") == 0) defaultStock = i;
-        OfxParamHandle sp = getParam(set, P_STOCK);
-        if (sp) {
-            OfxPropertySetHandle spp = nullptr;
-            if (gParam->paramGetPropertySet(sp, &spp) == kOfxStatOK && spp)
-                gProp->propSetInt(spp, kOfxParamPropDefault, 0, defaultStock);
-        }
+    // Old projects stored one choice index. Keep its original range hidden
+    // and migrate once, before the host starts rendering the instance.
+    OfxPropertySetHandle legacy = nullptr;
+    if (gParam->paramDefine(set, kOfxParamTypeChoice, "stock", &legacy) == kOfxStatOK && legacy) {
+        gProp->propSetInt(legacy, kOfxParamPropSecret, 0, 1);
+        for (int i = 0; i < kLegacyCount; ++i)
+            gProp->propSetString(legacy, kOfxParamPropChoiceOption, i, kStocks[i].label);
+        gProp->propSetString(legacy, kOfxParamPropChoiceOption, kLegacyCount, "Separate menus");
+        gProp->propSetInt(legacy, kOfxParamPropDefault, 0, kLegacyCount);
     }
+    defineChoice(set, P_NEG_STOCK, "Negative stock", std::size(kNegativeMenu), kNegativeMenu, 3);
+    defineChoice(set, P_PRINT_STOCK, "Print stock", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
 
     defineDouble(set, P_COMP, "Exposure compensation (stops)", 0.0, -4.0, 4.0, 0.01);
@@ -725,7 +731,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_DIFF_AMT, "Diffusion", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
         addPage(set, "pageFilm", "Film",
-                {P_PRESET, P_STOCK, P_AMOUNT});
+                {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
                 {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION});
         addPage(set, "pageLights", "Printer Points",
@@ -901,7 +907,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     // Pages follow the grading order. Keep the primary controls together.
     std::vector<const char *> quick = {
-        P_PRESET, P_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
+        P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
         P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
         P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
         P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
@@ -990,10 +996,24 @@ static bool isNegTextureControl(const char *name) {
 
 // ---------------------------------------------------------------- presets
 
+static int selectedStock(OfxParamSetHandle set, FilmStage stage = FilmStage::Combined) {
+    int n = intOf(set, P_NEG_STOCK, 3);
+    int p = intOf(set, P_PRINT_STOCK, 0);
+    if (n < 0 || n >= int(std::size(kNegativeMenu))) n = 3;
+    if (p < 0 || p >= int(std::size(kPrintMenu))) p = 0;
+    // Fixed photo finishes have no selectable paper. A Print node must
+    // still respond to its visible menu after loading a still preset.
+    if (stage == FilmStage::Print && n >= kCinemaCount && p != 0) n = 3;
+    return kStockPairs[n][p];
+}
+
 static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
     if (index <= 0 || index >= kPresetCount) return;
     const FilmPreset &pr = kPresets[index];
-    if (pr.stockIndex >= 0) setIfExists(set, P_STOCK, pr.stockIndex);
+    if (pr.stockIndex >= 0 && pr.stockIndex < kStockCount) {
+        setIfExists(set, P_NEG_STOCK, kStockMenus[pr.stockIndex][0]);
+        setIfExists(set, P_PRINT_STOCK, kStockMenus[pr.stockIndex][1]);
+    }
     setIfExists(set, P_EXPOSURE, pr.exposure);
     setIfExists(set, P_PUSH, pr.push);
     setIfExists(set, P_CONTRAST, pr.contrast);
@@ -1046,7 +1066,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     } restore{activeRender};
     activeRender = {set, stage, time};
 
-    int choice = intOf(set, P_STOCK, 0);
+    int choice = selectedStock(set, stage);
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
 
@@ -1410,7 +1430,7 @@ static void setHost(OfxHost *host) {
 }
 
 // Only switches update widget state. Slider drags never traverse the whole panel.
-static void refreshControls(OfxParamSetHandle set, const char *changed = nullptr) {
+static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
     auto matches = [&](const char *id) { return !changed || !std::strcmp(changed, id); };
     auto enable = [&](bool on, std::initializer_list<const char *> ids) {
@@ -1421,6 +1441,10 @@ static void refreshControls(OfxParamSetHandle set, const char *changed = nullptr
                 gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
         }
     };
+    if (stage == FilmStage::Combined && matches(P_NEG_STOCK)) {
+        const int n = intOf(set, P_NEG_STOCK, 3);
+        enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
+    }
     if (matches(P_HAL_ON))
         enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_THR,P_HAL_WR,P_HAL_WG,P_HAL_WB});
     if (matches(P_WRAP_ON))
@@ -1449,7 +1473,13 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) {
             OfxParamSetHandle set = nullptr;
             gEffect->getParamSet(instance, &set);
-            refreshControls(set);
+            const int old = intOf(set, "stock", kLegacyCount);
+            if (old >= 0 && old < kLegacyCount) {
+                setIfExists(set, P_NEG_STOCK, kStockMenus[old][0]);
+                setIfExists(set, P_PRINT_STOCK, kStockMenus[old][1]);
+                setIfExists(set, "stock", kLegacyCount);
+            }
+            refreshControls(set, stage);
             return kOfxStatOK;
         }
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
@@ -1470,16 +1500,16 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
-                    const int selected = intOf(set, P_STOCK, -1);
+                    const int selected = selectedStock(set, stage);
                     if (selected < 0 || selected >= kStockCount) return kOfxStatFailed;
                     return filmlab::launchEditor(stockButton, stage == FilmStage::Print, kStockKeys[selected])
                         ? kOfxStatOK : kOfxStatFailed;
                 }
-                if (!std::strcmp(name, P_STOCK) && stage != FilmStage::Print) {
+                if (!std::strcmp(name, P_NEG_STOCK) && stage != FilmStage::Print) {
                     // Only a deliberate menu change loads texture defaults.
                     // Preset application, animation and project restore keep authored values.
                     char *reason = nullptr;
-                    const int selected = intOf(set, P_STOCK, -1);
+                    const int selected = selectedStock(set, stage);
                     if (selected >= 0 && selected < kStockCount &&
                         gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
                         reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
@@ -1568,7 +1598,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 }
                 const bool batch = !strcmp(name,P_PRESET) || !strcmp(name,P_TEX_FORMAT) ||
                     !strcmp(name,P_GAUGE) || !strcmp(name,P_HAL_GAUGE) || !strcmp(name,P_PRG_GAUGE);
-                refreshControls(set, batch ? nullptr : name);
+                refreshControls(set, stage, batch ? nullptr : name);
             }
             return kOfxStatOK;
         }
@@ -1603,7 +1633,6 @@ static int selectedStagePreset(OfxParamSetHandle set, OfxPropertySetHandle in, c
 
 #include "filmlab_lens.h"
 #include "filmlab_lookdev_ofx.h"
-#include "filmlab_glass.h"
 #include "filmlab_diffusion.h"
 
 static OfxStatus entryLight(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
@@ -1636,7 +1665,6 @@ static OfxPlugin gPlugins[] = {
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, entryLookDev},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, entryNegative},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, entryPrint},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.glass", 1, 0, setHost, entryGlass},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.diffusion", 1, 0, setHost, entryDiffusion},
 };
 

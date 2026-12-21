@@ -1,5 +1,13 @@
 # FilmLab releases
 
+## [1.1.1] — 2026-12-21
+
+- Choose **Negative stock** and **Print stock** independently. Negative offers negative stocks only, Print offers print stocks only, and Light, Studio and Lab offer both. Saved choices and parameter indices are preserved.
+- Expanded the catalogue to 63 camera profiles, 26 prints and 63 fixed photo finishes, with independently modelled FilmLab approximations alongside the original profiles.
+- Grouped Look Development into collapsible sections with Enable bypass, Reset section, signed masks, axes, split tone, split saturation and output curve display.
+- Refined Lens profiles and aperture controls. Corrected Diffusion energy conservation. Retired FilmLab Glass.
+- Updated the guide, package metadata and 147 DCTLs. The 1.1.1 build replaces 1.1.0.
+
 ## [1.0.8] — 2026-12-20
 
 - Both editors open the stock selected in Resolve. Print opens on its own tab.

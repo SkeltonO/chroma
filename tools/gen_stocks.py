@@ -186,6 +186,27 @@ def main():
     for key in table:
         lines.append(f'    "{key}",\n')
     lines.append('};\nstatic_assert(sizeof(kStockKeys)/sizeof(*kStockKeys) == kStockCount, "stock keys");\n')
+    # Generate menus from stable keys, independent of display punctuation.
+    negatives = {**stocks.NEGATIVE, **stocks.STILLS}
+    prints = stocks.PRINT
+    lines.append("static constexpr int kLegacyCount = 817;\n")
+    lines.append(f"static constexpr int kCinemaCount = {len(stocks.NEGATIVE)};\n")
+    indices = {key: i for i, key in enumerate(table)}
+    for name, options in (("Negative", negatives), ("Print", prints)):
+        lines.append(f"static const char *const k{name}Menu[] = {{\n")
+        for option in options.values():
+            lines.append(f'    "{option["label"]}",\n')
+        lines.append("};\n")
+    lines.append("static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {\n")
+    for key in negatives:
+        row = [indices.get(f"{key}@{prt}", indices[key]) for prt in prints]
+        lines.append("    {" + ", ".join(map(str, row)) + "},\n")
+    lines.append("};\nstatic constexpr int kStockMenus[][2] = {\n")
+    for key, profile in table.items():
+        n = list(negatives).index(profile.get("negative", key))
+        p = list(prints).index(profile.get("print_stock", "kodak_2383"))
+        lines.append(f"    {{{n}, {p}}},\n")
+    lines.append("};\n")
     lines.append(_presets_block(root))
 
     with open(out_path, "w") as f:

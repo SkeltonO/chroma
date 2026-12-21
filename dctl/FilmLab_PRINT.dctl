@@ -1,5 +1,5 @@
 // FilmLab — PRINT
-// FilmLab 1.1.0 · Negative density in (0..1 = density / 4), scene-linear out.
+// FilmLab 1.1.1 · Negative density in (0..1 = density / 4), scene-linear out.
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //
@@ -32,7 +32,7 @@ __DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, f
     return softmax(softmin(straight, dmax, shoulder), dmin, toe);
 }
 
-DEFINE_UI_PARAMS(STOCK, Print stock, DCTLUI_SLIDER_INT, 0, 0, 16, 1)
+DEFINE_UI_PARAMS(STOCK, Print stock, DCTLUI_SLIDER_INT, 0, 0, 25, 1)
 DEFINE_UI_PARAMS(CONTRAST, Print contrast, DCTLUI_SLIDER_FLOAT, 1.0f, 0.4f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
@@ -119,6 +119,42 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             break;
         case 16:  // fuji_3513d
             g = 0.75500f; dmin = 0.05500f; dmax = 3.01000f; toe = 0.29500f; sh = 0.28200f;
+            aim = 1.05000f;
+            break;
+        case 17:  // kodak_5383
+            g = 0.76500f; dmin = 0.08000f; dmax = 2.94000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 1.05000f;
+            break;
+        case 18:  // supra_endura
+            g = 0.73000f; dmin = 0.06000f; dmax = 2.43000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 19:  // portrait_endura
+            g = 0.67000f; dmin = 0.07000f; dmax = 2.36000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 20:  // premier_endura
+            g = 0.78000f; dmin = 0.05000f; dmax = 2.53000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 21:  // kodak_edge
+            g = 0.71000f; dmin = 0.07500f; dmax = 2.34000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 22:  // ultra_endura
+            g = 0.81000f; dmin = 0.04500f; dmax = 2.58000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 23:  // crystal_archive_ii
+            g = 0.74000f; dmin = 0.05500f; dmax = 2.47000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 24:  // kodak_2383_b
+            g = 0.78000f; dmin = 0.05500f; dmax = 3.14000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 1.05000f;
+            break;
+        case 25:  // kodak_3_2383
+            g = 0.79500f; dmin = 0.05000f; dmax = 3.18000f; toe = 0.30000f; sh = 0.25000f;
             aim = 1.05000f;
             break;
         default: break;

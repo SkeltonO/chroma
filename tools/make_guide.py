@@ -40,8 +40,8 @@ BLOCKS = [
     ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
           "running Resolve will not see the bundle until it restarts. DCTLs appear after "
           "Project Settings > Colour Management > Refresh LUTs."),
-    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Nine effects are "
-          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print, Glass and Diffusion."),
+    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Eight effects are "
+          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print and Diffusion."),
     ("h2", "Where the installer puts things"),
     ("mono", [
         "macOS    /Library/OFX/Plugins/FilmLab.ofx.bundle",
@@ -65,7 +65,7 @@ BLOCKS = [
     ("h2", "FilmLab Light  /  Set the strength"),
     ("fig", "look"),
     ("caption", "Source, 50% Look amount and 100% Look amount. Check the shadow under the chin before committing to the stronger mix."),
-    ("p", "For an sRGB source, choose a stock and set Look amount to 100% while judging the exposure. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
+    ("p", "For an sRGB source, choose Negative stock, then Print stock (still films have a fixed finish), and set Look amount to 100% while judging the exposure. Negative offers only negative stocks and Print only print stocks; pick each independently. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
     ("fig", "stocks"),
     ("caption", "Vision3 500T with Kodak 2383, Portra 400 and HP5. Compare the cheek highlights and the folds in the jacket."),
     ("p", "Use the same stock across a scene. Match individual shots with Exposure before changing contrast or texture. Bypass the node to check skin and shadow detail."),
@@ -86,16 +86,16 @@ BLOCKS = [
     ("p", "Place Lens before the film stages. Match its encoding to the incoming image. Reset to neutral and look for straight edges near the corners before adjusting distortion."),
     ("fig", "lens"),
     ("caption", "Clockwise from top left: original street, distortion with falloff, edge fringing with outer distortion, and a softer vignette with swirl."),
-    ("p", "Adjust geometry first, then check the corners for empty borders. Inspect small lights at full size for colour separation. Add falloff last so you can judge it against the subject. FilmLab Lens includes 54 presets (original, vintage cine, and Lomography-inspired approximations)."),
-    ("h2", "FilmLab Glass & Diffusion  /  Optical FX"),
-    ("p", "FilmLab Glass adds shaped-glass refraction (cone, prism, reeded, diopter, split field), chromatic aberration, aperture blur, focus shift, and highlight boost. FilmLab Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
+    ("p", "Start with one of 54 profiles. Use crop compensation to fit distorted corners. Defocus softens the centre too. Stretch the aperture for oval lights and use cat-eye compression near the edges. Aperture detail 0, 1 and 2 use 12, 24 and 48 samples."),
+    ("h2", "FilmLab Diffusion  /  Optical FX"),
+    ("p", "FilmLab Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
     ("h2", "FilmLab Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
-    ("p", "Place this optional node before Negative. Keep its encoding consistent with the previous node. Set the contrast pivot near the tone you want to hold steady. Compare the result through the final Print node."),
+    ("p", "Match Working space to the clip. Enable switches bypass whole sections without losing trims. Reset section restores one group. Negative masks select lows, positive masks select highs. Set Show curve to Off before exporting."),
     ("page", None),
     ("h1", "FilmLab Negative  /  Develop the image"),
-    ("p", "Add Negative and Print on consecutive serial nodes. Start with Vision3 500T and Kodak 2383 on both. Match the Negative input setting to the upstream signal. Adjust exposure while viewing Print."),
+    ("p", "Add Negative and Print on consecutive serial nodes. Choose Vision3 500T on Negative and Kodak 2383 on Print. Match the Negative input setting to the upstream signal. Adjust exposure while viewing Print."),
     ("fig", "stages"),
     ("caption", "Source, simulated negative preview and final print. The middle panel visualises the negative. The actual OFX connection carries raw optical density in float RGB."),
     ("p", "Keep the link floating point. A display transform, LUT or ordinary grading node between the pair can clip or reinterpret density. Put scene corrections before Negative."),
@@ -141,10 +141,10 @@ BLOCKS = [
           "it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then apply it on a "
           "clean node. Grain and the optical effects stay separate, in the plugin. Python 3 with "
           "NumPy is required."),
-    ("p", "The catalogue holds 45 negatives and 17 prints, with 29 presets. The 38 archive profiles "
-          "and 12 archive prints are independently modelled approximations of the published stocks, "
-          "not measured copies, and the editor says so where the curves are an RGB projection "
-          "rather than a nine-sample fit."),
+    ("p", "The catalogue holds 63 camera profiles and 26 prints, with 29 presets. The expanded "
+          "FilmLab approximations cover FilmBox, Genesis and PhotoChemist names and are "
+          "independently modelled, not measured copies. The editor says so where the curves are "
+          "an RGB projection rather than a nine-sample fit."),
     ("h2", "Limits worth knowing"),
     ("p", "The preview is a still, not your clip: it does not follow the Resolve viewer, so judge "
           "the curve on a frame you choose rather than on the shot you are grading. Wavelength "
