@@ -335,7 +335,8 @@ class PanelModel:
     def __init__(self, stock_name="vision3_500t@kodak_2383", image=None, presets_dir=None):
         self.look = look_mod.from_stock(stock_name)
         self.image = chart() if image is None else self._load_image(image)
-        self.presets_dir = presets_dir or PRESET_DIR
+        self.presets_dir = presets_dir or os.path.expanduser("~/.filmlab/presets")
+        self.factory_dir = None if presets_dir else PRESET_DIR
         self.log = []
         self._render = None
 
@@ -397,29 +398,50 @@ class PanelModel:
         return {**curve_points(self.look, 65), "offsets": self.look.get("curves", {})}
 
     def presets(self):
-        if not os.path.isdir(self.presets_dir):
-            return []
-        out = []
-        for name in sorted(os.listdir(self.presets_dir)):
-            if not name.endswith(".json"):
+        out = {}
+        for folder in (self.factory_dir, self.presets_dir):
+            if not folder or not os.path.isdir(folder):
                 continue
-            path = os.path.join(self.presets_dir, name)
-            try:
-                doc = look_mod.load(path)
-            except (OSError, ValueError, KeyError):
-                continue
-            out.append({"name": name[:-5], "label": doc["name"],
-                        "stock": look_mod.stock_name(doc)})
-        return out
+            for name in sorted(os.listdir(folder)):
+                if not name.endswith(".json"):
+                    continue
+                try:
+                    doc = look_mod.load(os.path.join(folder, name))
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue
+                out[name] = {"name": name[:-5], "label": doc["name"],
+                             "stock": look_mod.stock_name(doc)}
+        return list(out.values())
 
-    def preset(self, action, name):
-        """Load, save or delete a look in the preset library the plugin builds from."""
-        safe = str(name)
-        # a preset is one file inside the library: reject anything that is not a
-        # plain name rather than silently rewriting it
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", safe):
-            raise ValueError("preset name must start with a letter or digit and use only letters, digits, dots, dashes and underscores (max 64)")
+    def preset(self, action, name, document=None):
+        """Keep personal looks separate from installed presets across upgrades."""
+        safe = str(name).strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}", safe) or safe.endswith("."):
+            raise ValueError("preset name must start with a letter or digit and use letters, digits, spaces, dots, dashes or underscores (max 64)")
         path = os.path.join(self.presets_dir, safe + ".json")
+        if action == "load" and not os.path.exists(path) and self.factory_dir:
+            path = os.path.join(self.factory_dir, safe + ".json")
+        if action in ("save", "export", "import"):
+            doc = copy.deepcopy(look_mod.validate(document) if action == "import" else self.look)
+            doc["name"] = safe
+            if action == "export":
+                path = os.path.expanduser("~/Downloads/FilmLab-" + safe + ".json")
+            folder = os.path.dirname(path)
+            os.makedirs(folder, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=folder) as staging:
+                temp = os.path.join(staging, "look.json")
+                look_mod.save(doc, temp)
+                if action == "save":
+                    os.replace(temp, path)
+                else:
+                    try:
+                        os.link(temp, path)
+                    except FileExistsError:
+                        raise ValueError("File already exists. Choose another preset name.") from None
+            if action == "import":
+                self.preset("load", safe)
+                return f"Imported {safe}"
+            return f"Exported {path}" if action == "export" else f"Saved {safe}"
         if action == "cube":
             from .export_lut import to_cube
             if sys.platform == "darwin":
@@ -449,16 +471,28 @@ class PanelModel:
             self.look = overlay(look_mod.from_stock(look_mod.stock_name(saved)), saved)
             self._render = None
             return f"loaded {safe}"
-        if action == "save":
-            os.makedirs(self.presets_dir, exist_ok=True)
-            doc = json.loads(json.dumps(self.look))
-            doc["name"] = safe
-            look_mod.save(doc, path)
-            return f"saved {safe}"
         if action == "delete":
             os.remove(path)
             return f"deleted {safe}"
         raise ValueError(f"unknown preset action {action!r}")
+
+    def draft_preview(self, curves, edits):
+        """Render a reduced plate without changing the active look or cache."""
+        draft = copy.copy(self)
+        draft.log = []
+        step = max(1, (max(self.image.shape[:2]) + 199) // 200)
+        draft.image = self.image[::step, ::step]
+        draft.set("curves", curves)
+        sliders = {c["path"] for c in CONTROLS if c["kind"] == "float"}
+        if not isinstance(edits, dict) or not edits.keys() <= sliders:
+            raise ValueError("unknown draft slider")
+        for path, value in edits.items():
+            if type(value) not in (float, int) or not np.isfinite(float(value)):
+                raise ValueError("invalid draft number")
+            ok, message, _ = draft.set(path, value)
+            if not ok:
+                raise ValueError(message)
+        return {"thumbnail": draft.thumbnail(), "curves": draft.curves()}
 
     def thumbnail(self, source=False):
         with tempfile.TemporaryDirectory() as d:
@@ -584,7 +618,7 @@ PAGE = """<!doctype html>
 </style>
 %SIDEBAR%
 <div id="main">
- <div id="bar"><button id="openPlate">Open still…</button><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
+ <div id="bar"><button id="resolveFrame" title="Capture the graded Resolve viewer once. Bypass existing looks first to avoid applying them twice.">Use Resolve frame</button><button id="openPlate">Open still…</button><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
  <span id="size"></span><button id="original" aria-pressed="false">Original</button><button id="split" aria-pressed="false">Split</button></div>
  <div id="viewer"><div id="frame">
  <img id="preview" alt="Film preview" src="data:image/png;base64,%THUMB%">
@@ -606,7 +640,9 @@ PAGE = """<!doctype html>
    <b>Stock</b><select id="stockChoice" aria-label="Stage stock"></select>
    <label><input type="checkbox" checked id="handles">Handles</label></div>
   <div id="meters" class="meters"></div><div id="readout"></div>
-  <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="cube">Export to Resolve</button></footer>
+  <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
+  <button id="stockImport">Import JSON</button><input hidden type="file" id="stockFile" accept=".json,application/json">
+  <button id="cube">Export to Resolve</button></footer>
  </section>
  <div id="plots">
    <div><div class="cap">Negative HD curve</div><canvas id="neg" width="300" height="150"></canvas></div>
@@ -664,6 +700,11 @@ document.querySelectorAll('[data-path]').forEach(el => {
   const kind = el.dataset.kind;
   const num = document.querySelector(`[data-num="${path}"]`);
   let timer = null;
+  const flush = () => {
+    if (!timer) return;
+    clearTimeout(timer);timer=null;
+    const value=previewEdits[path];delete previewEdits[path];send(value);
+  };
   const send = value => commit(path,value);
   if (kind === 'bool') el.onchange = () => send(el.checked);
   else if (kind === 'stock') el.onchange = () => send(el.value);
@@ -671,8 +712,10 @@ document.querySelectorAll('[data-path]').forEach(el => {
   else {
     el.oninput = () => { clearTimeout(timer); const v = parseFloat(el.value);
                          if (num) num.value = v.toFixed(3);
-                         timer = setTimeout(() => send(v), 60); };
-    if (num) num.onchange = () => { el.value = num.value; send(parseFloat(num.value)); };
+                         previewEdits[path]=v;schedulePlot();draftPreview();
+                         timer = setTimeout(flush, 180); };
+    el.onchange = flush;
+    if (num) num.onchange = () => { clearTimeout(timer);timer=null;delete previewEdits[path];el.value = num.value; send(parseFloat(num.value)); };
   }
 });
 function drawPlot(cv, pts, xr, yr){
@@ -724,6 +767,19 @@ function moveWipe(e){
 }
 frame.onpointerdown=e=>{if(mode==='split'){frame.setPointerCapture(e.pointerId);moveWipe(e)}};
 frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))moveWipe(e)};
+byId('resolveFrame').onclick=()=>{
+  const button=byId('resolveFrame');
+  button.disabled=true;
+  finishCurve();
+  queue=queue.then(async()=>{
+    say('Capturing the current Resolve viewer…');
+    const [status,body]=await post('/api/resolve-frame',{});
+    if(status!==200)throw Error(body.message);
+    source.src='data:image/png;base64,'+body.source;
+    preview.src='data:image/png;base64,'+body.thumbnail;
+    compare('');say('Resolve still loaded. Capture again to change frames.');
+  }).catch(error=>say(error.message,true)).finally(()=>{button.disabled=false});
+};
 byId('openPlate').onclick=()=>byId('file').click();
 byId('file').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
@@ -845,7 +901,16 @@ function plotEditor(){
     ['#310060','#153bda','#00acc2','#13cf32','#dde000','#ef5600','#ca0000','#500000'].forEach((c,i)=>grad.addColorStop(i/7,c));
     ctx.fillStyle=grad;ctx.fillRect(0,H-19,W,19);
     ctx.fillStyle='#fff';ctx.fillText('nm',W-26,H-6);
-  }else{ctx.fillStyle='#888';ctx.fillText('EXPOSURE (STOPS)',W-126,H-32)}
+  }else{
+    ctx.fillStyle='#888';ctx.fillText('EXPOSURE (STOPS)',W-126,H-32);
+    // Shift the exposure reference, keeping the stock's own HD curve fixed.
+    const path=stage==='negative'?'stages.negative.exposure':'stages.print.power';
+    const stops=Number(document.querySelector(selectors(path).path)?.value||0);
+    const x=X(32+32*stops/span);
+    ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#ccc';
+    ctx.beginPath();ctx.moveTo(x,16);ctx.lineTo(x,H-25);ctx.stroke();ctx.restore();
+    ctx.fillStyle='#ccc';ctx.fillText(stops.toFixed(2)+' st',x+4,12);
+  }
   byId('readout').replaceChildren();
   for(const c of [0,1,2].filter(i=>i!==channel).concat(channel)){
     const v=spectral()?data.basis[key()][c].map((y,i)=>Math.max(0,y+layers()[c][i])):samples().filter((_,i)=>i%8===0).map(r=>r[c+1]);
@@ -914,6 +979,7 @@ function meters(){
       function fill(){slider.style.setProperty('--value',100*(slider.value-slider.min)/(slider.max-slider.min)+'%')}
       fill();
       slider.oninput=()=>{fill();real.value=slider.value;out.value=Number(real.value).toFixed(2);real.dispatchEvent(new Event('input'))};
+      slider.onchange=()=>real.dispatchEvent(new Event('change'));
       box.append(label);
     }else box.append(document.createElement('div'));
   }
@@ -936,6 +1002,7 @@ function editStock(){
 }
 byId('fse-open').onclick=editStock;
 byId('closeEditor').onclick=()=>{byId('main').hidden=false;byId('side').hidden=false;byId('editor').hidden=true;byId('plots').hidden=false};
+const previewEdits=Object.create(null);
 let queue=Promise.resolve(),revision=0,draftBusy=false,draftWanted=false;
 async function draftPreview(){
   if(byId('main').hidden)return;
@@ -946,8 +1013,12 @@ async function draftPreview(){
   try{
     while(draftWanted&&generation===revision){
       draftWanted=false;
-      const [status,body]=await post('/api/draft',{curves:offsets});
-      if(status===200&&generation===revision)preview.src='data:image/png;base64,'+body.thumbnail;
+      const [status,body]=await post('/api/draft',{curves:offsets,edits:previewEdits});
+      if(status===200&&generation===revision){
+        preview.src='data:image/png;base64,'+body.thumbnail;
+        // Never rewind a local puck while an older image is in flight.
+        if(!draftWanted&&!pending){points=body.curves;drawCurves(points);schedulePlot()}
+      }
     }
   }catch{ /* The final render still runs if a transient draft fails. */ }
   finally{draftBusy=false;if(draftWanted)draftPreview()}
@@ -965,8 +1036,8 @@ function commit(path,value){
   queue=queue.then(async()=>{
     const [status,body]=await post('/api/set',JSON.parse(snapshot));
     if(status!==200){say(body.message,true);return}
-    if(path==='curves'&&(generation!==revision||pending))return;
-    refresh(body);say(path==='curves'?'Preview updated':path==='stock'?'Stock loaded':body.message);
+    if(path!=='stock'&&(generation!==revision||pending||Object.keys(previewEdits).length))return;
+    refresh(body);say(path==='curves'?'Preview updated':path==='stock'?'Stock loaded':body.message);return true;
   }).catch(()=>say('Preview failed. Check the panel connection.',true));
   return queue;
 }
@@ -1010,15 +1081,40 @@ chart.onpointermove=e=>{
 };
 chart.onlostpointercapture=()=>{drag=null;finishCurve();schedulePlot()};
 byId('resetLayer').onclick=()=>{updateLayer(Array(9).fill(0));chooseLayer()};
-byId('cube').onclick=async()=>{
-  clearTimeout(pending);pending=0;await commit('curves',offsets);
-  const [status,body]=await post('/api/preset',{action:'cube',name:byId('stockName').value});
-  say(body.message,status!==200);
-};
-byId('stockSave').onclick=async()=>{
-  clearTimeout(pending);pending=0;await commit('curves',offsets);
-  byId('pname').value=byId('stockName').value;
-  await preset('save');
+async function stockAction(action,document){
+  const name=byId('stockName').value.trim();
+  if(!name){say('Enter a stock preset name first.',true);byId('stockName').focus();return}
+  clearTimeout(pending);pending=0;
+  if(action==='import'){revision++;draftWanted=false;await queue}
+  else if(!await commit('curves',offsets))return;
+  say('Working…');
+  const [status,body]=await post('/api/preset',{action,name,document});
+  if(status!==200){say(body.message,true);return}
+  if(action==='save'||action==='import'){
+    refreshPresets(body.presets);
+    if(action==='import'){offsets=body.curves.offsets;refresh(body);chooseLayer()}
+    byId('preset').value=byId('catalog').value=byId('pname').value=name;
+  }
+  say(body.message);
+}
+byId('cube').onclick=()=>stockAction('cube');
+byId('stockSave').onclick=()=>stockAction('save');
+byId('stockExport').onclick=()=>stockAction('export');
+byId('stockImport').onclick=()=>byId('stockFile').click();
+byId('stockFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>900000){say('Choose a FilmLab look under 900 KB.',true);return}
+    const doc=JSON.parse(await file.text());
+    const base=String(doc.name||'Imported look').replace(/[^a-zA-Z0-9 ._-]/g,'-')
+      .replace(/^[^a-zA-Z0-9]+/,'').slice(0,64).replace(/[ .]+$/,'')||'Imported look';
+    const used=new Set(Array.from(byId('preset').options,o=>o.value.toLowerCase()));
+    let name=base,n=2;
+    while(used.has(name.toLowerCase()))name=base.slice(0,56)+' '+n++;
+    byId('stockName').value=name;
+    await stockAction('import',doc);
+  }catch(err){say('Could not import this FilmLab look. '+err.message,true)}
 };
 function listLooks(){
   const menu=byId('catalog');
@@ -1045,7 +1141,7 @@ async function preset(action){
   say(action==='load'?'Loaded '+byId('preset').selectedOptions[0].text:body.message);
   if (action === 'load') {
     offsets=body.curves.offsets;refresh(body);chooseLayer();
-    byId('catalog').value=name;return;
+    byId('stockName').value=byId('catalog').value=name;return;
   }
   refreshPresets(body.presets);
 }
@@ -1238,16 +1334,21 @@ class _Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self._send(400, json.dumps({"message": "body must be a JSON object"}))
         if self.path == "/api/draft":
-            # An in-flight drag must never replace the saved look or its render.
-            draft = copy.copy(self.model)
-            draft.log = []
-            step = max(1, (max(draft.image.shape[:2]) + 199) // 200)
-            draft.image = draft.image[::step, ::step]
             try:
-                draft.set("curves", body.get("curves"))
-                return self._send(200, json.dumps({"thumbnail": draft.thumbnail()}))
-            except (TypeError, ValueError, KeyError):
-                return self._send(400, json.dumps({"message": "Invalid draft curves"}))
+                data = self.model.draft_preview(body.get("curves"), body.get("edits", {}))
+                return self._send(200, json.dumps(data))
+            except (TypeError, ValueError, KeyError, IndexError, OverflowError):
+                return self._send(400, json.dumps({"message": "Invalid preview edit"}))
+        if self.path == "/api/resolve-frame":
+            from .resolve_frame import capture
+            try:
+                image = capture()
+            except ValueError as exc:
+                return self._send(400, json.dumps({"message": str(exc)}))
+            self.model.image = image
+            self.model._render = None
+            return self._send(200, json.dumps({"thumbnail": self.model.thumbnail(),
+                                               "source": self.model.thumbnail(source=True)}))
         if self.path == "/api/plate":
             w, h = body.get("width"), body.get("height")
             try:
@@ -1276,8 +1377,8 @@ class _Handler(BaseHTTPRequestHandler):
                                                "controls": self.model.controls()}))
         if self.path == "/api/preset":
             try:
-                message = self.model.preset(body.get("action"), body.get("name") or "")
-            except (OSError, ValueError, KeyError) as exc:
+                message = self.model.preset(body.get("action"), body.get("name") or "", body.get("document"))
+            except (OSError, ValueError, KeyError, TypeError, OverflowError) as exc:
                 return self._send(400, json.dumps({"message": str(exc)}))
             return self._send(200, json.dumps({"message": message,
                                                "presets": self.model.presets(),

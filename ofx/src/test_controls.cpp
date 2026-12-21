@@ -45,7 +45,25 @@ static OfxStatus assignChoice(OfxParamHandle h, ...) {
     va_end(args);
     return kOfxStatOK;
 }
+static void testWorkingSpaces() {
+    using filmlab_lens::opticalWorkingMode;
+    static_assert(opticalWorkingMode(0) == 0 && opticalWorkingMode(1) == 1);
+    static_assert(opticalWorkingMode(-1) == 0 && opticalWorkingMode(5) == 0);
+    for (int index = 2; index <= 4; ++index) {
+        const int mode = opticalWorkingMode(index);
+        assert(mode == index + 3);
+        float rgb[] = {1.5f, .18f, -.05f};
+        filmlab::encodeWorking(rgb, mode);
+        assert(rgb[0] != 1.5f);
+        filmlab::decodeWorking(rgb, mode);
+        assert(std::abs(rgb[0]-1.5f) < 1e-4f);
+        assert(std::abs(rgb[1]-.18f) < 1e-4f);
+        assert(std::abs(rgb[2]+.05f) < 1e-4f);
+    }
+}
+
 int main() {
+    testWorkingSpaces();
     for (auto stage : {FilmStage::Combined, FilmStage::Negative, FilmStage::Print}) {
         for (auto id : {P_NEG_STOCK, P_PRINT_STOCK}) {
             assert(stageParent(stage, id));
@@ -143,6 +161,17 @@ int main() {
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
+        for (auto id : {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD})
+            assert(names.count(id) && !hidden.count(id));
+        assert(bool(names.count(P_PRINT_PUSH)) == (stage != FilmStage::Negative));
+        assert(bool(names.count(P_CHART)) == (stage != FilmStage::Print));
+        if (depth > 0) {
+            for (auto id : {P_NEG_MIX_R,P_NEG_SPREAD_G,P_NEG_INTERACTION_B})
+                assert(bool(names.count(id)) == (stage != FilmStage::Print));
+            for (auto id : {P_PRINT_MIX_R,P_PRINT_SPREAD_G,P_PRINT_INTERACTION_B})
+                assert(bool(names.count(id)) == (stage != FilmStage::Negative));
+            assert(names.count(P_MTF_PRESSURE));
+        }
     }
     params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
         *h = nullptr;

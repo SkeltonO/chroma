@@ -1,6 +1,6 @@
 # FilmLab
 
-Pure-math film emulation. No LUTs, no lookup tables, no cube files. Every pixel
+Film emulation with parametric stock curves and spectral response data. Every pixel
 is evaluated against the physical chain — negative emulsion, dye crosstalk,
 printer lights, print stock, halation, grain — so every stage is a knob you can
 turn instead of a preset you accept.
@@ -13,6 +13,14 @@ catalogue of 63 camera profiles and 26 prints, a grouped Look Development panel
 with section bypass and reset, refined Lens controls and a corrected Diffusion
 stage. FilmLab Glass has been retired. Existing grades, indices and DCTL
 filenames are preserved.
+
+## Development build
+
+[Digital Negative Space](docs/digital-negative-space.md) adds an optional
+81-band film process, grey-calibrated split nodes, shared colour-space choices,
+RGB texture controls and reference charts. These changes are separate from the
+published 1.1.1 installers. See the [reference comparison](docs/reference-controls.md)
+for measured and unverified features.
 
 ## Grading with the OFX controls
 

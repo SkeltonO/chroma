@@ -147,8 +147,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
     defineStagePresets(set, "lookPreset", kPresets);
-    const char *encodings[] = {"Scene-linear Rec.709", "sRGB", "ACEScct", "DaVinci Intermediate", "ARRI LogC3"};
-    defineChoice(set, "lookEncoding", "Working space", 5, encodings);
+    const char *encodings[] = {"Scene-linear Rec.709", "sRGB", "ACEScct", "DaVinci Intermediate", "ARRI LogC3",
+                               "ACEScct / AP1", "DaVinci Intermediate / Wide Gamut", "ACES2065-1 / AP0"};
+    defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
     const char *plots[] = {"Off", "Net RGB", "Contrast", "Split tone", "Saturation", "Density", "Hue"};
     defineChoice(set,"lookPlot","Show curve",7,plots);
@@ -297,9 +298,11 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in) 
                     for (float &value : rgb) value /= alpha;
                 if (altered) {
                     if (encoding == 1) filmlab::srgbToLinear(rgb, rgb, 3);
-                    if (encoding >= 2) for (float &v : rgb) v = decodeLog(v,encoding);
+                    if (encoding >= 5 && encoding <= 7) filmlab::decodeWorking(rgb, encoding);
+                    else if (encoding >= 2 && encoding <= 4) for (float &v : rgb) v = decodeLog(v,encoding);
                     filmlab::applyLookDev(rgb, params);
-                    if (encoding >= 2) for (float &v : rgb) v = encodeLog(v,encoding);
+                    if (encoding >= 5 && encoding <= 7) filmlab::encodeWorking(rgb, encoding);
+                    else if (encoding >= 2 && encoding <= 4) for (float &v : rgb) v = encodeLog(v,encoding);
                     if (encoding == 1) filmlab::linearToSrgb(rgb, rgb, 3);
                 }
                 if (dst.premultiplied)

@@ -95,6 +95,8 @@ struct Calibration {
     float speed;
     float gain;
     float balance[3];
+    float midDensity[3];
+    float printAnchor;
 };
 
 // Re-solved every render. This is why the OFX plugin can offer Contrast and the
@@ -178,6 +180,10 @@ inline Calibration calibrate(const FilmStock &s, float contrast, float push = 0.
     c.speed = (float)calibrate_speed(dMid[1], ps, target);
     const double xTarget = x_for_density(target, ps, c.speed);
     for (int i = 0; i < 3; ++i) c.balance[i] = (float)(xTarget + 3.321928094887362 * dMid[i]);
+    // DNS carries density relative to the negative's own grey reference.
+    // The print solves for its own target, independent of the camera stock.
+    for (int i = 0; i < 3; ++i) c.midDensity[i] = float(dMid[i]);
+    c.printAnchor = float(x_for_density(target, ps, 0.0));
     c.gain = (float)(0.18 / std::pow(10.0, -target));
     return c;
 }
@@ -216,6 +222,13 @@ constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
 
 struct Params {
+    int spectral;
+    int extendedOutput;
+    float dyeSeparation;
+    float printPush;
+    float negMix[3], printMix[3];   // grain trims, zero is stock response
+    float negSpread[3], printSpread[3]; // halation radius offsets in stops
+    float negInteraction[3], printInteraction[3];
     float printSaturation;  // linear-light colour around projected luminance
     float exposure;      // stops
     float contrast;
@@ -399,7 +412,7 @@ inline float davinciIntermediateToLinear(float v) {
 constexpr int kFirstCameraSpace = 4;
 constexpr int kCameraSpaceCount = 5;
 
-inline void decodeCameraSpace(const float *in, float *out, int transfer) {
+inline void decodeCameraSpace(const float *in, float *out, int transfer, bool signedInput = false) {
     // Matrices derived from the published primaries in filmlab/spaces.py.
     constexpr float matrices[kCameraSpaceCount][3][3] = {
         {{1.705050000f, -0.621790000f, -0.083260000f},
@@ -420,7 +433,7 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer) {
     };
     float linear[3];
     for (int c = 0; c < 3; ++c) {
-        const float v = std::max(0.0f, in[c]);
+        const float v = signedInput ? in[c] : std::max(0.0f, in[c]);
         float decoded;
         switch (transfer - kFirstCameraSpace) {
         case 0:
@@ -445,12 +458,13 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer) {
             decoded = expm1f(v * (2.302585093f / 0.224282f)) / 155.975327f - 0.01f;
             break;
         }
-        linear[c] = std::max(0.0f, decoded);
+        linear[c] = signedInput ? decoded : std::max(0.0f, decoded);
     }
     const auto &matrix = matrices[transfer - kFirstCameraSpace];
-    for (int c = 0; c < 3; ++c)
-        out[c] = std::max(0.0f, matrix[c][0] * linear[0] +
-                               matrix[c][1] * linear[1] + matrix[c][2] * linear[2]);
+    for (int c = 0; c < 3; ++c) {
+        const float v = matrix[c][0]*linear[0] + matrix[c][1]*linear[1] + matrix[c][2]*linear[2];
+        out[c] = signedInput ? v : std::max(0.0f, v);
+    }
 }
 
 // outputEncoding indices 0..2 retain the original OFX contract.
@@ -479,6 +493,38 @@ inline void encodeTimeline(const float *rgb, float *out, int output) {
         else
             out[c] = v <= 0.0078125f ? 10.54023774f*v + 0.072905534f
                 : (log2f(v) + 9.72f) / 17.52f;
+    }
+}
+
+// Shared in-place timeline transforms for optics, look development and film.
+// AP0 -> AP1 from ACES chromaticities, then the same D60 adaptation used above.
+// Keep signed components and headroom up to the physical exposure boundary.
+inline void convertAP0(float *rgb, bool inverse) {
+    constexpr float transforms[2][3][3] = {
+        {{2.52168457f,-1.13412825f,-.38755632f},
+         {-.27648753f,1.37272810f,-.09624057f},
+         {-.01537313f,-.15297732f,1.16835045f}},
+        {{.43963383f,.38298642f,.17737974f},
+         {.08977838f,.81343584f,.09678578f},
+         {.01753978f,.11154610f,.87091412f}}
+    };
+    const float r = rgb[0], g = rgb[1], b = rgb[2];
+    for (int i = 0; i < 3; ++i) {
+        const auto &row = transforms[inverse][i];
+        rgb[i] = row[0]*r + row[1]*g + row[2]*b;
+    }
+}
+
+inline void decodeWorking(float *rgb, int mode) {
+    if (mode == 7) convertAP0(rgb, false);
+    else if (mode == 5 || mode == 6) decodeCameraSpace(rgb, rgb, mode - 1, true);
+}
+
+inline void encodeWorking(float *rgb, int mode) {
+    if (mode == 7) convertAP0(rgb, true);
+    else if (mode == 5 || mode == 6) {
+        const float input[3] = {rgb[0], rgb[1], rgb[2]};
+        encodeTimeline(input, rgb, mode == 5 ? 5 : 4);
     }
 }
 
@@ -554,6 +600,24 @@ inline void packChan(char *row, int i, int depth, float v) {
 
 // Lab printer points -> stops of print exposure. A higher point is more light,
 // which prints denser and darker: the direction the README and the guide state.
+#include "dns_tables.h"
+
+// Beer-Lambert transmission through three overlapping dye layers. The first
+// pass exposes print layers. The second observes the developed print under D65.
+// A common density adds a neutral attenuation at every wavelength.
+inline void transmitBands(const float *density, float *result, int offset) {
+    float r = 0.f, g = 0.f, b = 0.f;
+    for (int j = 0; j < 81; ++j) {
+        const float d = density[0]*kBands[j][offset] + density[1]*kBands[j][offset+1]
+                      + density[2]*kBands[j][offset+2];
+        const float t = exp2f(-kLog2_10 * d);
+        r += t*kBands[j][offset+3];
+        g += t*kBands[j][offset+4];
+        b += t*kBands[j][offset+5];
+    }
+    result[0] = r; result[1] = g; result[2] = b;
+}
+
 inline float printerStops(float points) { return (points - 25.0f) / 12.0f; }
 
 // Map the scene's stops into the stock's window before exposure.
@@ -594,13 +658,22 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
     }
     spill /= 3.0f;
 
+    float transmitted[3];
+    if (p.spectral) transmitBands(dm, transmitted, 0);
     float dp[3];
     for (int i = 0; i < 3; ++i) {
         const float lights = lights3[i] + spill;
-        const float xp = -kLog2_10 * dm[i] + lights + c.balance[i] + p.printBalance[i];
+        const float xp = (p.spectral ? log2f(fmaxf(transmitted[i], 1e-12f)) + c.printAnchor + lights
+                                     : -kLog2_10 * dm[i] + lights + c.balance[i]) + p.printBalance[i];
         const float dminEff = s.prtDmin + p.screenBase + p.prtDminOffset;
-        dp[i] = curve(xp, c.speed, s.prtGamma, dminEff, s.prtDmax,
+        dp[i] = curve(xp, p.spectral ? 0.f : c.speed, s.prtGamma, dminEff, s.prtDmax,
                       s.prtToe * p.prtToeScale, s.prtShoulder * p.prtShoulderScale);
+    }
+
+    const float meanPrint = (dp[0] + dp[1] + dp[2]) / 3.f;
+    for (int i = 0; i < 3; ++i) {
+        dp[i] += p.printInteraction[i] * (dp[i] - meanPrint);
+        dp[i] += p.printPush * (.15f * (dp[i] - s.printDensity) + .03f);
     }
 
     // retained silver in the print, before grain: it replaces dye with a
@@ -633,11 +706,25 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
             float tp = (dp[i] - dminP) / spanP;
             tp = tp < 0.0f ? 0.0f : (tp > 1.0f ? 1.0f : tp);
             const float env = (1.0f - p.prtGrainDensity) + p.prtGrainDensity * 4.0f * tp * (1.0f - tp);
-            dp[i] += p.prtGrain * (0.06f * env) * ((1.0f - pc) * mc + pc * mm2[i]) * pNorm;
+            dp[i] += p.prtGrain * (0.06f * env) * ((1.0f - pc) * mc + pc * mm2[i]) * pNorm * (1.f + p.printMix[i]);
         }
     }
 
-    for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dp[i]) * c.gain;
+    if (p.spectral) {
+        transmitBands(dp, out, 6);
+        if (p.dyeSeparation > 0.f && !s.monochrome) {
+            // Correct only the shared model's overlap. Keep signed output for
+            // wide-gamut timelines and preserve neutral transmittance.
+            const float r = out[0], g = out[1], b = out[2];
+            for (int i = 0; i < 3; ++i) {
+                const float isolated = kSeparation[i][0]*r + kSeparation[i][1]*g + kSeparation[i][2]*b;
+                out[i] += p.dyeSeparation * (isolated - out[i]);
+            }
+        }
+        for (int i = 0; i < 3; ++i) out[i] *= c.gain;
+    } else {
+        for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dp[i]) * c.gain;
+    }
 }
 
 // One pixel through negative -> crosstalk -> grain -> print.
@@ -676,14 +763,17 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         }
         for (int i = 0; i < 3; ++i) lin[i] = pc[i];
     }
-    for (int i = 0; i < 3; ++i) lin[i] = fmaxf(lin[i] * p.wb[i] * k, 1e-8f);
+    for (int i = 0; i < 3; ++i) {
+        lin[i] *= p.wb[i] * k;
+        if (!p.spectral) lin[i] = fmaxf(lin[i], 1e-8f);
+    }
 
     // the source the look is blended against: after white balance and exposure,
     // which is what the Python engine uses too
     const float source[3] = {lin[0], lin[1], lin[2]};
     if (sourceOut) {
         for (int i = 0; i < 3; ++i)
-            sourceOut[i] = source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+            sourceOut[i] = p.extendedOutput ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
     }
 
     if (p.processingMode == 3) {
@@ -694,6 +784,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         return;
     }
 
+    if (p.spectral && p.processingMode != 2) {
+        // Linear spectral reconstruction and sensitivity integration commute.
+        for (int i = 0; i < 3; ++i)
+            lin[i] = fmaxf(1e-8f, kCapture[i][0]*source[0] + kCapture[i][1]*source[1]
+                                   + kCapture[i][2]*source[2]);
+    }
     const float sbReal[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
     const float sb[3] = {sbReal[0], sbReal[1], sbReal[2]};
     const float ng[3] = {s.negGamma.r, s.negGamma.g, s.negGamma.b};
@@ -734,6 +830,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     dm[0] = d[0] * i00 + d[1] * i01 + d[2] * i02;
     dm[1] = d[0] * i10 + d[1] * i11 + d[2] * i12;
     dm[2] = d[0] * i20 + d[1] * i21 + d[2] * i22;
+    for (int i = 0; i < 3; ++i) dm[i] += p.negInteraction[i] * (dm[i] - d[i]);
 
     if (p.bleach > 0.0f) {
         const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;
@@ -766,7 +863,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             float t = (dm[i] - (ndn[i] + dminLift)) / span;
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
             const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
-            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - gc) * nc + gc * nn[i]) * grainNorm;
+            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - gc) * nc + gc * nn[i]) * grainNorm * (1.f + p.negMix[i]);
         }
     }
 
@@ -787,6 +884,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dm[i]);
         softHighlight(out, p.highlightSoftness);
         return;
+    }
+
+    if (p.spectral) {
+        for (int i = 0; i < 3; ++i) dm[i] -= c.midDensity[i];
     }
 
     if (p.processingMode == kModeDevelopedDensity) {
@@ -852,7 +953,8 @@ inline void blurPlane(std::vector<float> &buf, int h, int w, float sigma) {
 
 // Adds the red-weighted bloom to an interleaved RGB float image in place.
 inline void halation(std::vector<float> &rgb, int h, int w, float amount, float threshold,
-                     float radius, bool mono, const float *weights = nullptr) {
+                     float radius, bool mono, const float *weights = nullptr,
+                     const float *spread = nullptr) {
     if (!std::isfinite(amount) || !std::isfinite(radius) || amount <= 0.0f || radius <= 0.0f)
         return;
     const float sigma = fmaxf(radius / 2.0f, 1e-3f);
@@ -868,7 +970,8 @@ inline void halation(std::vector<float> &rgb, int h, int w, float amount, float 
             if (plane[i] > 0.0f) any = true;
         }
         if (!any) continue;
-        blurPlane(plane, h, w, sigma);
+        const float scale = spread && !mono ? exp2f(spread[c]) : 1.f;
+        blurPlane(plane, h, w, sigma * scale);
         for (size_t i = 0; i < plane.size(); ++i) rgb[i * 3 + c] += amount * weight[c] * plane[i];
     }
 }
@@ -941,7 +1044,7 @@ inline void projectPixel(float *q, const Params &p) {
         const float sc = 1.0f + p.chromaExpansion * head;
         for (int c = 0; c < 3; ++c) {
             q[c] = yl + (q[c] - yl) * sc;
-            q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+            if (!p.extendedOutput) q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
         }
     }
 
@@ -958,7 +1061,7 @@ inline void projectPixel(float *q, const Params &p) {
                             : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
     }
 
-    softHighlight(q, p.highlightSoftness);
+    if (!p.extendedOutput) softHighlight(q, p.highlightSoftness);
 }
 
 inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
@@ -999,7 +1102,7 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
 
     if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f)
         halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
-                 p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights);
+                 p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights, p.printSpread);
 
     // the print's own modulation response, in the same order the negative uses:
     // bleed first, then the adjacency overshoot and roll-off
@@ -1018,7 +1121,7 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
         if (blend) {
             for (int c = 0; c < 3; ++c) {
                 q[c] = (*source)[i + c] * (1.0f - p.amount) + q[c] * p.amount;
-                q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+                if (!p.extendedOutput) q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
             }
         }
 
