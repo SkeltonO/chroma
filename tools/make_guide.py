@@ -195,6 +195,9 @@ BLOCKS = [
           "thing: halation is light scattered in the base, weighted toward red and driven by bright "
           "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
           "digital path too, because a mist filter exists whether or not there is film."),
+    ("h2", "Digital Negative Space"),
+    ("p", "Enable the 81-band process on a combined node or on both Negative and Print. Keep the two nodes adjacent. The negative sends grey-relative densities to Print. Dye separation compensates colour overlap. Use a display transform after ACES2065-1 output. Turn reference charts off before delivery."),
+    ("p", "Use Resolve frame captures a graded still for local preview. Save preset keeps your editable look. Export JSON writes a portable copy in Downloads. Import JSON restores it. The companion and exported LUT do not render the OFX spectral process."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
           "was built from: toe softness, shoulder softness and base density, once for the negative and "
