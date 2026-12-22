@@ -1,0 +1,16 @@
+{
+  "candidate": "Unpublished macOS live editor fix",
+  "source_commit": "1cd2f931cd85bdcfd2df87701a2309148ec4a05a",
+  "sha256": {
+    "FilmLab-Guide.pdf": "864c4591211f68d11ea259ec5f3867567e4a849386256de867945e1da657da80",
+    "FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz": "0b13777bbcdb013101c75af8af2162eff4c8b8aba7d4a8897f483309f39f709a",
+    "FilmLab-v1.3.0-Linux-x86_64.zip": "72118b3a4a1800b4a2000491639d6ddce602a86d4768c18996d0185e349c9378",
+    "FilmLab-v1.3.0-Natural-extras.zip": "1cb55ccd9a78a3a68096f274c42e47c36a9744d1d93b300b9dc69d2687758fba",
+    "FilmLab-v1.3.0-Windows-x64-Setup.zip": "dd9f396c56b90b45cb74427269f15322d8799c467f2cf34aea9a540596e90e27",
+    "FilmLab-v1.3.0-Windows-x64.zip": "6c2213442df1682fdcd831e0baf45779fd4047e2a9e584823c74b9ca5cec9bc8",
+    "FilmLab-v1.3.0-macOS-universal.pkg": "61957bfa6781fb35ffd524668dd6b7ad03123d166a688297d4588dffd2aec5db",
+    "FilmLab-v1.3.0-macOS-universal.zip": "51e181d20b3f4d287ae9b8aef7bf1e3e1b55ea7620f24ac9a3d47b2030d0bb46",
+    "GUI-SHA256SUMS.txt": "6a4e905ce64b4228c1e442d2693c762ef66e769da9b5afb038e990c511b8327b",
+    "SHA256SUMS.txt": "6b05c4a9cd44b2bd6c8dab025cb465b9ee096a220cc1299e5ca855420df0a0cb"
+  }
+}
