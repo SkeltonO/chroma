@@ -28,40 +28,40 @@ static const Module modules[] = {
     {"lookGroupCurve", "Curve", "lookEnableCurve", "lookResetCurve", {
         TRIM("lookContrast", "Contrast", contrast, 0.1, 3),
         TRIM("lookPivot", "Pivot", pivot, 0.01, 1),
-        TRIM("lookBlack", "Black point", black, -0.1, 0.1),
-        TRIM("lookWhite", "White point", white, 0.5, 2),
-        TRIM("lookToeLength", "Toe length (stops)", toeLength, 0.25, 8),
-        TRIM("lookToe", "Toe strength", toe, 0, 1),
-        TRIM("lookShoulderLength", "Shoulder length (stops)", shoulderLength, 0.25, 8),
-        TRIM("lookShoulder", "Shoulder strength", shoulder, 0, 1),
-        TRIM("lookPreserveColor", "Preserve color", preserveColor, 0, 1),
+        TRIM("lookBlack", "Black Point", black, -0.1, 0.1),
+        TRIM("lookWhite", "White Point", white, 0.5, 2),
+        TRIM("lookToeLength", "Toe Length", toeLength, 0.25, 8),
+        TRIM("lookToe", "Toe Strength", toe, 0, 1),
+        TRIM("lookShoulderLength", "Shoulder Length", shoulderLength, 0.25, 8),
+        TRIM("lookShoulder", "Shoulder Strength", shoulder, 0, 1),
+        TRIM("lookPreserveColor", "Preserve Color", preserveColor, 0, 1),
     }},
-    {"lookGroupSplit", "Split tone", "lookEnableSplit", "lookResetSplit", {
-        TRIM("lookSplit", "Split strength", split, 0, 1),
-        TRIM("lookShadowHue", "Shadow hue (degrees)", shadowHue, 0, 360),
-        TRIM("lookHighlightHue", "Highlight hue (degrees)", highlightHue, 0, 360),
-        TRIM("lookSplitBalance", "Split pivot (stops)", splitBalance, -3, 3),
+    {"lookGroupSplit", "Split", "lookEnableSplit", "lookResetSplit", {
+        TRIM("lookSplit", "Split Strength", split, 0, 1),
+        TRIM("lookShadowHue", "Shadow Hue", shadowHue, 0, 360),
+        TRIM("lookHighlightHue", "Highlight Hue", highlightHue, 0, 360),
+        TRIM("lookSplitBalance", "Pivot", splitBalance, -3, 3),
         TRIM("lookSplitWidth", "Transition (stops)", splitWidth, 0.25, 6),
-        TRIM("lookNeutralWidth", "Neutral width (stops)", neutralWidth, 0, 3),
-        TRIM("lookSplitBias", "Low vs high", splitBias, -1, 1),
-        TRIM("lookLowSubtract", "Subtractive low", lowSubtract, 0, 1),
-        TRIM("lookHighSubtract", "Subtractive high", highSubtract, 0, 1),
-        TRIM("lookSplitMask", "Sat mask (low to high)", splitMask, -1, 1),
+        TRIM("lookNeutralWidth", "Neutral Segment Width", neutralWidth, 0, 3),
+        TRIM("lookSplitBias", "Lo vs Hi Strength", splitBias, -1, 1),
+        TRIM("lookLowSubtract", "Subtractive Lo", lowSubtract, 0, 1),
+        TRIM("lookHighSubtract", "Subtractive Hi", highSubtract, 0, 1),
+        TRIM("lookSplitMask", "Sat Mask", splitMask, -1, 1),
     }},
     {"lookGroupSat", "Saturation", "lookEnableSat", "lookResetSat", {
-        TRIM("lookChromaLo", "Low sat strength", chromaSat[0], 0, 2),
-        TRIM("lookChromaMid", "Mid sat strength", chromaSat[1], 0, 2),
-        TRIM("lookChromaHi", "High sat strength", chromaSat[2], 0, 2),
-        TRIM("lookSaturation", "Master saturation", saturation, 0, 2),
-        TRIM("lookSatAxis0", "Red vs cyan", satAxis[0], -1, 1),
-        TRIM("lookSatAxis1", "Green vs magenta", satAxis[1], -1, 1),
-        TRIM("lookSatAxis2", "Blue vs yellow", satAxis[2], -1, 1),
-        TRIM("lookSatMask", "Luma mask (low to high)", satMask, -1, 1),
+        TRIM("lookChromaLo", "Lo Sat Strength", chromaSat[0], 0, 2),
+        TRIM("lookChromaMid", "Mid Sat Strength", chromaSat[1], 0, 2),
+        TRIM("lookChromaHi", "Hi Sat Strength", chromaSat[2], 0, 2),
+        TRIM("lookSaturation", "Master Sat Strength", saturation, 0, 2),
+        TRIM("lookSatAxis0", "Red vs Cyan", satAxis[0], -1, 1),
+        TRIM("lookSatAxis1", "Green vs Magenta", satAxis[1], -1, 1),
+        TRIM("lookSatAxis2", "Blue vs Yellow", satAxis[2], -1, 1),
+        TRIM("lookSatMask", "Lum Mask", satMask, -1, 1),
         FLAG("lookSatOn0", "Enable Red/Cyan Sat", satOn[0]),
         FLAG("lookSatOn1", "Enable Green/Magenta Sat", satOn[1]),
         FLAG("lookSatOn2", "Enable Blue/Yellow Sat", satOn[2]),
-        FLAG("lookSatInvert", "Invert luma mask", invert[0]),
-        FLAG("lookSatHighlight", "Highlight mode", highlightMask[0]),
+        FLAG("lookSatInvert", "Invert Lum Mask", invert[0]),
+        FLAG("lookSatHighlight", "Highlight Mode", highlightMask[0]),
         TRIM("lookSatRed", "Red", hueSat[0], -1, 1),
         TRIM("lookSatGreen", "Green", hueSat[1], -1, 1),
         TRIM("lookSatBlue", "Blue", hueSat[2], -1, 1),
@@ -69,23 +69,23 @@ static const Module modules[] = {
         TRIM("lookSatMagenta", "Magenta", hueSat[4], -1, 1),
         TRIM("lookSatYellow", "Yellow", hueSat[5], -1, 1),
     }},
-    {"lookGroupSplitSat", "Split saturation", "lookEnableSplitSat", "lookResetSplitSat", {
+    {"lookGroupSplitSat", "Split Saturation", "lookEnableSplitSat", "lookResetSplitSat", {
         TRIM("lookLowSat", "Shadows", lowSat, 0, 2),
         TRIM("lookMidSat", "Midtones", midSat, 0, 2),
         TRIM("lookHighSat", "Highlights", highSat, 0, 2),
     }},
     {"lookGroupDensity", "Density", "lookEnableDensity", "lookResetDensity", {
         TRIM("lookDensity", "Colour density", density, -1, 1),
-        TRIM("lookFocus", "Chroma focus", focus, 0.25, 4),
-        TRIM("lookDensityAxis0", "Red vs cyan", densityAxis[0], -1, 1),
-        TRIM("lookDensityAxis1", "Green vs magenta", densityAxis[1], -1, 1),
-        TRIM("lookDensityAxis2", "Blue vs yellow", densityAxis[2], -1, 1),
-        TRIM("lookDensityMask", "Luma mask (low to high)", densityMask, -1, 1),
+        TRIM("lookFocus", "Focus", focus, 0.25, 4),
+        TRIM("lookDensityAxis0", "Red vs Cyan", densityAxis[0], -1, 1),
+        TRIM("lookDensityAxis1", "Green vs Magenta", densityAxis[1], -1, 1),
+        TRIM("lookDensityAxis2", "Blue vs Yellow", densityAxis[2], -1, 1),
+        TRIM("lookDensityMask", "Lum Mask", densityMask, -1, 1),
         FLAG("lookDensityOn0", "Enable Red/Cyan Density", densityOn[0]),
         FLAG("lookDensityOn1", "Enable Green/Magenta Density", densityOn[1]),
         FLAG("lookDensityOn2", "Enable Blue/Yellow Density", densityOn[2]),
-        FLAG("lookDensityInvert", "Invert luma mask", invert[1]),
-        FLAG("lookDensityHighlight", "Highlight mode", highlightMask[1]),
+        FLAG("lookDensityInvert", "Invert Lum Mask", invert[1]),
+        FLAG("lookDensityHighlight", "Highlight Mode", highlightMask[1]),
         TRIM("lookHueRed", "Red (stops)", hueDensity[0], -2, 2),
         TRIM("lookHueGreen", "Green (stops)", hueDensity[1], -2, 2),
         TRIM("lookHueBlue", "Blue (stops)", hueDensity[2], -2, 2),
@@ -95,16 +95,16 @@ static const Module modules[] = {
     }},
     {"lookGroupHue", "Hue", "lookEnableHue", "lookResetHue", {
         TRIM("lookRotation", "Master hue (degrees)", rotation, -180, 180),
-        TRIM("lookShiftRed", "Red (degrees)", hueShift[0], -60, 60),
-        TRIM("lookShiftGreen", "Green (degrees)", hueShift[1], -60, 60),
-        TRIM("lookShiftBlue", "Blue (degrees)", hueShift[2], -60, 60),
-        TRIM("lookShiftCyan", "Cyan (degrees)", hueShift[3], -60, 60),
-        TRIM("lookShiftMagenta", "Magenta (degrees)", hueShift[4], -60, 60),
-        TRIM("lookShiftYellow", "Yellow (degrees)", hueShift[5], -60, 60),
+        TRIM("lookShiftRed", "Red", hueShift[0], -60, 60),
+        TRIM("lookShiftGreen", "Green", hueShift[1], -60, 60),
+        TRIM("lookShiftBlue", "Blue", hueShift[2], -60, 60),
+        TRIM("lookShiftCyan", "Cyan", hueShift[3], -60, 60),
+        TRIM("lookShiftMagenta", "Magenta", hueShift[4], -60, 60),
+        TRIM("lookShiftYellow", "Yellow", hueShift[5], -60, 60),
         TRIM("lookHueFocus", "Focus", hueFocus, 0, 4),
-        TRIM("lookHueMask", "Luma mask (low to high)", hueMask, -1, 1),
-        FLAG("lookHueInvert", "Invert luma mask", invert[2]),
-        FLAG("lookHueHighlight", "Highlight mode", highlightMask[2]),
+        TRIM("lookHueMask", "Lum Mask", hueMask, -1, 1),
+        FLAG("lookHueInvert", "Invert Lum Mask", invert[2]),
+        FLAG("lookHueHighlight", "Highlight Mode", highlightMask[2]),
     }},
     {"lookGroupShadow", "Shadows RGB", "lookEnableShadow", "lookResetShadow", {
         TRIM("lookShadowR", "Red (stops)", shadow[0], -2, 2),
@@ -127,11 +127,11 @@ static const Module modules[] = {
 
 struct Preview { int section, mode; const char *id, *label; };
 static constexpr Preview previews[] = {
-    {1,2,"lookShowContrast","Show contrast curve"},
-    {2,3,"lookShowSplit","Show split curve"},
-    {3,4,"lookShowSat","Show sat curve"},
-    {5,5,"lookShowDensity","Show density curve"},
-    {6,6,"lookShowHue","Show hue curve"},
+    {1,2,"lookShowContrast","Show Contrast Curve"},
+    {2,3,"lookShowSplit","Show Split Curve"},
+    {3,4,"lookShowSat","Show Sat Curve"},
+    {5,5,"lookShowDensity","Show Density Curve"},
+    {6,6,"lookShowHue","Show Hue Curve"},
 };
 
 static const std::vector<StagePreset> kPresets = {
@@ -194,22 +194,25 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
                                "ACEScct / AP1", "DaVinci Intermediate / Wide Gamut", "ACES2065-1 / AP0"};
     defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
-    const char *plots[] = {"Off", "Net RGB", "Contrast", "Split tone", "Saturation", "Density", "Hue"};
+    const char *plots[] = {"Off", "Net RGB", "Contrast", "Split", "Saturation", "Density", "Hue"};
     defineChoice(set,"lookPlot","Show curve",7,plots);
     addPage(set,"lookGeneral","Look Development",{"lookPreset","lookEncoding","lookAmount","lookPlot"});
     Params defaults;
-    for (const auto &module : modules) {
+    // Preserve descriptor order for stored presets. Put the six grading
+    // sections first in the host, with balancing tools below them.
+    for (int index : {1,2,3,4,5,6,0,7,8,9}) {
+        const auto &module=modules[index];
         const std::string label = std::string("Enable ") + module.label;
         defineBool(set,module.enabled,label.c_str(),1);
         OfxPropertySetHandle group = nullptr;
         if (gParam->paramDefine(set,kOfxParamTypeGroup,module.group,&group)!=kOfxStatOK || !group)
             return kOfxStatFailed;
         gProp->propSetString(group,kOfxPropLabel,0,module.label);
-        gProp->propSetInt(group,kOfxParamPropGroupOpen,0,&module == modules || &module == modules+1);
+        gProp->propSetInt(group,kOfxParamPropGroupOpen,0,index==1 || index==2);
         std::vector<const char *> children = {module.enabled,module.reset};
         OfxPropertySetHandle reset = nullptr;
         if (gParam->paramDefine(set,kOfxParamTypePushButton,module.reset,&reset)==kOfxStatOK && reset) {
-            gProp->propSetString(reset,kOfxPropLabel,0,"Reset section");
+            gProp->propSetString(reset,kOfxPropLabel,0,"Reset");
             gProp->propSetString(reset,kOfxParamPropParent,0,module.group);
         }
         auto checkbox = [&](const char *id,const char *label,int def) {
@@ -223,10 +226,30 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
             checkbox(preview.id,preview.label,0);
             children.push_back(preview.id);
         }
-        for (auto &c : module.controls) {
+        std::vector<const Control *> ordered;
+        for (auto &c : module.controls) ordered.push_back(&c);
+        if (index==1) std::rotate(ordered.begin()+1,ordered.begin()+2,ordered.end());
+        if (index==2) std::rotate(ordered.begin()+3,ordered.begin()+6,ordered.begin()+7);
+        if (index==6) std::rotate(ordered.begin(),ordered.begin()+1,ordered.end());
+        const char *extra=index==1 ? "lookCurveFine" : index==3 ? "lookSatFine" :
+                          index==5 ? "lookDensityFine" : index==6 ? "lookHueFine" : nullptr;
+        const char *parent=module.group;
+        for (auto control : ordered) {
+            auto &c=*control;
+            if (extra && (!strcmp(c.name,"lookPivot") || !strcmp(c.name,"lookSatRed") ||
+                          !strcmp(c.name,"lookHueRed") || !strcmp(c.name,"lookRotation"))) {
+                OfxPropertySetHandle detail=nullptr;
+                if (gParam->paramDefine(set,kOfxParamTypeGroup,extra,&detail)==kOfxStatOK && detail) {
+                    gProp->propSetString(detail,kOfxPropLabel,0,index==1 ? "Pivot" :
+                                         index==6 ? "Master Hue" : "Individual Colors");
+                    gProp->propSetString(detail,kOfxParamPropParent,0,module.group);
+                    gProp->propSetInt(detail,kOfxParamPropGroupOpen,0,0);
+                    parent=extra;
+                }
+            }
             if (c.toggle) checkbox(c.name,c.label,int(c.value(defaults)));
             else defineDouble(set,c.name,c.label,c.value(defaults),c.minimum,c.maximum,
-                         c.maximum >= 60 ? .1 : .001, module.group);
+                              c.maximum>60 ? .1 : .001,parent);
             children.push_back(c.name);
         }
 
@@ -355,13 +378,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
     }
     std::vector<std::array<float,3>> curve;
     const int width=src.bounds.x2-src.bounds.x1, height=src.bounds.y2-src.bounds.y1;
-    const int bands=plot==4 ? 3 : 1;
-    const int thickness=std::max(1,int(std::round(height*.014f)));
+    const int bands=plot==4 ? 12 : 1;
+    const int stripHeight=std::max(1,int(std::round(height*(plot==4 ? .033f : .011f))));
     if (plot>0 && plot<=6 && width>1 && height>1 && right>left) {
         curve.reserve((right-left)*bands);
         for (int band=0;band<bands;++band)
             for (int x=left;x<right;++x)
-                curve.push_back(curveSample(float(x-src.bounds.x1)/(width-1),plot,params,bands==1 ? 1.f : .2f+.4f*band));
+                curve.push_back(curveSample(float(x-src.bounds.x1)/(width-1),plot,params,bands==1 ? 1.f : float(band)/(bands-1)));
     }
     filmlab::prepareLookDev(params);
     for (int y = bottom; y < top; ++y) {
@@ -392,17 +415,17 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
                 if (dst.premultiplied)
                     for (float &value : rgb) value *= alpha;
             }
-            const int strip=y-src.bounds.y1-(height-bands*thickness)/2;
+            const int strip=y-src.bounds.y1-(height-stripHeight)/2;
             if (!curve.empty() && plot>=4) {
-                if (strip>=0 && strip<bands*thickness) {
-                    const auto &color=curve[(strip/thickness)*(right-left)+x-left];
+                if (strip>=0 && strip<stripHeight) {
+                    const auto &color=curve[(strip*bands/stripHeight)*(right-left)+x-left];
                     for (int c=0;c<3;++c) rgb[c]=color[c]*(dst.premultiplied?alpha:1.f);
                 }
             } else if (!curve.empty()) {
                 float line[3];
                 for (int c=0;c<3;++c) {
                     const float distance=std::abs((y-src.bounds.y1)-curve[x-left][c]*(height-1));
-                    line[c]=std::clamp(1.f+.001f*height-distance,0.f,1.f);
+                    line[c]=std::clamp(.65f+.00065f*std::max(width,height)-distance,0.f,1.f);
                 }
                 if (plot==2) {
                     for (float stop : {-params.toeLength,params.shoulderLength}) {

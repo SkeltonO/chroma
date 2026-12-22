@@ -27,6 +27,7 @@ import secrets
 import tempfile
 import sys
 import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
@@ -391,7 +392,9 @@ class PanelModel:
     def editor_data(self):
         return {"basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
                           for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
-                "negative": {k: v["label"] for k, v in stocks.NEGATIVE.items()},
+                "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks._ORIGINAL_STILLS}.items()},
+                "stills": list(stocks._ORIGINAL_STILLS),
+                "categories": {k: stocks.stock_category(k) for k in (*stocks.STOCKS, *stocks.PRINT)},
                 "print": {k: v["label"] for k, v in stocks.PRINT.items()}}
 
     def curves(self):
@@ -410,7 +413,8 @@ class PanelModel:
                 except (OSError, ValueError, KeyError, TypeError):
                     continue
                 out[name] = {"name": name[:-5], "label": doc["name"],
-                             "stock": look_mod.stock_name(doc), "custom": folder == self.presets_dir}
+                             "stock": look_mod.stock_name(doc), "custom": folder == self.presets_dir,
+                             "category": stocks.stock_category(look_mod.stock_name(doc))}
         return list(out.values())
 
     def preset(self, action, name, document=None, *, size=33, new_name=None):
@@ -689,6 +693,7 @@ PAGE = """<!doctype html>
    <b>Chart</b><div class="strip" id="charts"></div>
    <select hidden id="kind"><option value="sensitivity">Sensitivity</option><option value="dye">Dye</option><option selected value="hd">HD</option></select>
    <label><input type="checkbox" id="showPreview" checked>Preview</label>
+   <label id="liveLabel" hidden title="Send stocks, curves, exposure and printer power to the launching Resolve node."><input id="liveNode" type="checkbox" checked><span id="liveStatus" role="status">Live stock</span></label>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
   <div class="tools"><b>Look</b><select id="catalog" aria-label="Load look"></select>
    <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
@@ -769,6 +774,7 @@ function refresh(body){
     drawCurves(points);plotEditor();
   }
   if (body.controls) syncControls(body.controls);
+  if(body.message==='stock loaded')sendStock();
 }
 document.querySelectorAll('[data-path]').forEach(el => {
   const path = el.dataset.path;
@@ -788,9 +794,10 @@ document.querySelectorAll('[data-path]').forEach(el => {
     el.oninput = () => { clearTimeout(timer); const v = parseFloat(el.value);
                          if (num) num.value = v.toFixed(3);
                          previewEdits[path]=v;schedulePlot();draftPreview();
+                         if(isNodeTrim(path))sendStock();
                          timer = setTimeout(flush, 180); };
     el.onchange = flush;
-    if (num) num.onchange = () => { clearTimeout(timer);timer=null;delete previewEdits[path];el.value = num.value; send(parseFloat(num.value)); };
+    if (num) num.onchange = () => { clearTimeout(timer);timer=null;delete previewEdits[path];el.value = num.value; send(parseFloat(num.value)).then(ok=>{if(ok&&isNodeTrim(path))sendStock()}); };
   }
 });
 function drawPlot(cv, pts, xr, yr){
@@ -892,16 +899,25 @@ const ink=()=>kind==='dye'?dyes:colours;
 const names=()=>kind==='dye'?['Cyan','Mag','Yel']:['R','G','B'];
 const heightScale=()=>drag?.top ?? (spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4);
 const stockField=document.querySelector('[data-path="stock"]');
+function grouped(menu,items){
+  for(const name of ['Cine','Photo','B&W','Old Cine']){
+    const group=document.createElement('optgroup');group.label=name;
+    for(const [category,option] of items)if(category===name)group.append(option);
+    if(group.children.length)menu.append(group);
+  }
+}
 function stockMenu(){
   const [neg,print]=stockField.value.split('@');
   const menu=byId('stockChoice');menu.replaceChildren();
-  if(!data.negative[neg])menu.add(new Option(stockField.value,''));
-  for(const [code,label] of Object.entries(data[stage]))menu.add(new Option(label,code));
+  if(stage==='print'&&!print)menu.add(new Option('Choose print…',''));
+  grouped(menu,Object.entries(data[stage]).map(([code,label])=>[data.categories[code],new Option(label,code)]));
   menu.value=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
   byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
 }
 byId('stockChoice').onchange=async e=>{
-  const stockPath='stock.'+stage, value=e.target.value;
+  const value=e.target.value;
+  if(!value)return;
+  const stockPath=data.stills.includes(value)?'stock':'stock.'+stage;
   // Commit the previous layer before changing stocks, including its last drag.
   const editor=byId('editor');
   editor.inert=true;
@@ -1124,7 +1140,7 @@ function updateLayer(values,c=channel){
   if(!spectral())samples().forEach((row,i)=>{
     row[c+1]+=spline(next,i/8)-spline(previous,i/8);
   });
-  layers()[c]=next;
+  layers()[c]=next;sendStock();
   schedulePlot();
   clearTimeout(pending);
   pending=setTimeout(finishCurve,220);
@@ -1169,10 +1185,58 @@ async function stockAction(action,document){
   if(status!==200){say(body.message,true);return}
   if(action==='save'||action==='import'){
     refreshPresets(body.presets);
-    if(action==='import'){byId('masterText').hidden=true;offsets=body.curves.offsets;refresh(body);chooseLayer()}
+    if(action==='import'){byId('masterText').hidden=true;offsets=body.curves.offsets;refresh(body);chooseLayer();sendStock()}
     byId('preset').value=byId('catalog').value=byId('pname').value=name;manageLooks();
   }
   say(body.message);
+}
+const linked=%LIVE%;
+const isNodeTrim=path=>path==='stages.negative.exposure'||path==='stages.print.power';
+let sendTimer=0,sending=false,dirty=false,waitingSince=0;
+function sendStock(){
+  if(!linked||!byId('liveNode').checked)return;
+  dirty=true;
+  if(!sendTimer&&!sending)sendTimer=setTimeout(exchangeNode,65);
+}
+async function exchangeNode(){
+  clearTimeout(sendTimer);sendTimer=0;
+  const toggle=byId('liveNode'),label=byId('liveStatus');
+  if(!toggle.checked||sending)return;
+  sending=true;
+  const trim=path=>Number(document.querySelector(selectors(path).path).value);
+  const payload=dirty?{stock:stockField.value,curves:offsets,master:masterCurves(),
+                       exposure:trim('stages.negative.exposure'),power:trim('stages.print.power')}:{};
+  dirty=false;
+  try{
+    const [code,state]=await post('/api/live',payload);
+    if(!toggle.checked)return;
+    if(code!==200)throw Error();
+    if(state.detached){
+      label.textContent='Node detached';toggle.checked=false;toggle.disabled=true;return;
+    }
+    if(state.sequence>state.ack){
+      waitingSince ||= Date.now();
+      label.textContent=Date.now()-waitingSince>2500?'Node not responding':'Sending stock…';
+    }else{
+      waitingSince=0;
+      label.textContent=state.sequence?'Stock applied':'Live stock';
+    }
+  }catch{
+    if(toggle.checked){
+      toggle.checked=false;dirty=false;
+      label.textContent='Link paused · check to retry';
+    }
+  }
+  finally{sending=false;if(dirty)sendStock()}
+}
+if(linked){
+  byId('liveLabel').hidden=false;
+  byId('liveNode').onchange=e=>{
+    byId('liveStatus').textContent=e.target.checked?'Sending stock…':'Stock paused';
+    if(e.target.checked)sendStock();
+    else{clearTimeout(sendTimer);sendTimer=0;dirty=false}
+  };
+  setInterval(()=>{if(!sendTimer)exchangeNode()},500);
 }
 function masterCurves(){
   // OFX expects the six HD layers in negative then print RGB order.
@@ -1252,7 +1316,7 @@ byId('deleteLook').onclick=()=>changeSaved('delete');
 function listLooks(){
   const menu=byId('catalog');
   menu.replaceChildren(new Option('Load look…',''));
-  for(const opt of byId('preset').options)menu.append(opt.cloneNode(true));
+  grouped(menu,Array.from(byId('preset').options,opt=>[opt.dataset.category,opt.cloneNode(true)]));
   manageLooks();
 }
 listLooks();
@@ -1274,7 +1338,7 @@ async function preset(action){
   if (status !== 200) { say(body.message, true); return; }
   say(action==='load'?'Loaded '+byId('preset').selectedOptions[0].text:body.message);
   if (action === 'load') {
-    byId('masterText').hidden=true;offsets=body.curves.offsets;refresh(body);chooseLayer();
+    byId('masterText').hidden=true;offsets=body.curves.offsets;refresh(body);chooseLayer();sendStock();
     byId('stockName').value=byId('catalog').value=name;manageLooks();return;
   }
   refreshPresets(body.presets);
@@ -1284,7 +1348,7 @@ function refreshPresets(list){
   const keep = sel.value;
   sel.innerHTML = '';
   list.forEach(p => { const o = document.createElement('option');
-                      o.value = p.name; o.dataset.custom=Number(p.custom); o.textContent = p.label; sel.appendChild(o); });
+                      o.value = p.name; o.dataset.category=p.category; o.dataset.custom=Number(p.custom); o.textContent = p.label; sel.appendChild(o); });
   if (keep) sel.value = keep;
   listLooks();
 }
@@ -1358,7 +1422,7 @@ def _sidebar(model):
                 f'<input type="number" step="{_esc(c["step"])}" '
                 f'value="{float(c["value"]):.3f}" '
                 f'data-num="{_esc(path)}"{dis}></div>')
-    opts = "".join(f'<option data-custom="{int(p["custom"])}" value="{_esc(p["name"])}">{_esc(p["label"])}</option>'
+    opts = "".join(f'<option data-category="{_esc(p["category"])}" data-custom="{int(p["custom"])}" value="{_esc(p["name"])}">{_esc(p["label"])}</option>'
                    for p in model.presets())
     rows.insert(0, '<button id="fse-open">Film Stock Editor…</button>')
     rows.append(''
@@ -1376,6 +1440,55 @@ def _sidebar(model):
 
 
 MAX_BODY = 1 << 20
+
+
+class LiveNode:
+    """One private mailbox per launching node. Only the native host applies edits."""
+
+    def __init__(self, directory, model):
+        self.root = Path(directory)
+        self.sequence = 0
+        self.lock = threading.Lock()
+        with (self.root / "initial.json").open(encoding="utf8") as file:
+            initial = json.load(file)
+        look = look_mod.from_stock(initial["stock"])
+        look["curves"] = initial.get("curves", {})
+        look["stages"]["negative"]["exposure"] = initial.get("exposure", 0.)
+        look["stages"]["print"]["power"] = initial.get("power", 0.)
+        model.look = look_mod.validate(look)
+        model._render = None
+
+    def exchange(self, body):
+        with self.lock:
+            if not self.root.is_dir():
+                return {"detached": True}
+            if body:
+                stock, curves, master = body["stock"], body["curves"], body["master"]
+                if not isinstance(stock, str) or not re.fullmatch("[a-zA-Z0-9_@]+", stock):
+                    raise ValueError("Invalid stock")
+                look_mod.validate({**look_mod.from_stock(stock), "curves": curves})
+                if (not isinstance(master, str) or len(master) > 4096
+                        or not re.fullmatch(r"FL[12] [0-9.eE+ -]+", master)):
+                    raise ValueError("Invalid master")
+                values = [float(v) for v in master[4:].split()]
+                if (len(values) != (54 if master.startswith("FL1 ") else 90)
+                        or any(not abs(v) <= (1 if i < 54 else 16) for i, v in enumerate(values))):
+                    raise ValueError("Invalid curve data")
+                exposure, power = body["exposure"], body["power"]
+                if any(type(v) not in (float, int) or not abs(v) <= limit
+                       for v, limit in ((exposure, 4), (power, 2))):
+                    raise ValueError("Invalid exposure or printer power")
+                raw = json.dumps(curves, separators=(",", ":"), allow_nan=False)
+                seq = self.sequence + 1
+                pending = self.root / "update.tmp"
+                pending.write_text(f"{seq}\n{stock}\n{master}\n{raw}\n{exposure} {power}\n", encoding="ascii")
+                os.replace(pending, self.root / "update")
+                self.sequence = seq
+            try:
+                ack = int((self.root / "ack").read_text(encoding="ascii"))
+            except (FileNotFoundError, ValueError):
+                ack = 0
+            return {"sequence": self.sequence, "ack": ack}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -1439,6 +1552,7 @@ class _Handler(BaseHTTPRequestHandler):
                         .replace("%SOURCE%", self.model.thumbnail(source=True))
                         .replace("%CURVES%", json.dumps(self.model.curves()))
                         .replace("%DATA%", json.dumps(self.model.editor_data()))
+                        .replace("%LIVE%", json.dumps(self.live is not None))
                         .replace("%TOKEN%", self.token))
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/state":
@@ -1467,6 +1581,12 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(400, json.dumps({"message": "body must be JSON"}))
         if not isinstance(body, dict):
             return self._send(400, json.dumps({"message": "body must be a JSON object"}))
+        if self.path == "/api/live" and self.live is not None:
+            try:
+                result = self.live.exchange(body)
+            except (OSError, ValueError, KeyError, TypeError, OverflowError):
+                return self._send(400, json.dumps({"message": "Node update failed"}))
+            return self._send(200, json.dumps(result))
         if self.path == "/api/draft":
             try:
                 data = self.model.draft_preview(body.get("curves"), body.get("edits", {}))
@@ -1542,9 +1662,21 @@ def serve(port=8765, host="127.0.0.1", stock="vision3_500t@kodak_2383", image=No
         plate = os.path.join(os.path.dirname(os.path.dirname(__file__)), "preview.png")
         if image is None and os.path.isfile(plate):
             model.image = png.read(plate)
+    directory = os.environ.get("FILMLAB_LIVE_DIR")
+    live = LiveNode(directory, model) if directory else None
     handler = type("Handler", (_Handler,),
-                   {"model": model, "token": secrets.token_urlsafe(24)})
-    httpd = ThreadingHTTPServer((host, port), handler)
+                   {"model": model, "live": live, "token": secrets.token_urlsafe(24)})
+    class PanelServer(ThreadingHTTPServer):
+        def shutdown(self):
+            super().shutdown()
+            if live:
+                with live.lock:
+                    try:
+                        (live.root / "closed").touch()
+                    except FileNotFoundError:
+                        pass  # The launching node already detached.
+
+    httpd = PanelServer((host, port), handler)
     httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()

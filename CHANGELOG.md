@@ -1,5 +1,9 @@
 # FilmLab releases
 
+## [1.2.1] — 2026-12-22
+
+FilmLab 1.2.1 adds live stock editing on macOS. Open Film Stock Editor from a connected FilmLab film node. Leave Live stock checked to send curves, stock choices, exposure and printer power. The local preview is independent. Windows and Linux retain Copy master curves. Look Development adds revised Curve, Split, Saturation and Hue controls. Existing stocks are grouped by family in the editor.
+
 ## [1.2.0] — 2026-12-22
 
 FilmLab 1.2.0 adds optional 81-band Digital Negative Space, a responsive stock editor and reusable grades.

@@ -52,3 +52,47 @@ class LivePreviewTests(unittest.TestCase):
                     offsets = [[.15]*9, [0]*9, [0]*9]
                     model.set("curves", {stage+suffix: offsets})
                     self.assertNotEqual(base, model.thumbnail())
+
+
+class NodeLinkTests(unittest.TestCase):
+    def test_handshake_and_close(self):
+        import json
+        import os
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from filmlab.panel import serve
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"FILMLAB_LIVE_DIR": folder}):
+            root = Path(folder)
+            stock = "vision3_500t@fuji_3510"
+            curves = {"negative": [[.12]*9]*3}
+            (root/"initial.json").write_text(json.dumps({"stock": stock, "curves": curves, "exposure": .75, "power": -.25}))
+            model = PanelModel()
+            server, _ = serve(port=0, model=model)
+            try:
+                link = server.RequestHandlerClass.live
+                self.assertEqual(model.look["stock"]["print"], "fuji_3510")
+                self.assertEqual(model.look["curves"], curves)
+                self.assertEqual(link.exchange({}), {"sequence": 0, "ack": 0})
+                self.assertFalse((root/"update").exists())
+                data = {"stock": stock, "curves": curves, "exposure": .5, "power": -.2, "master": "FL1 "+" ".join(["0.12"]*27+["0"]*27)}
+                self.assertEqual(link.exchange(data)["sequence"], 1)
+                lines = (root/"update").read_text().splitlines()
+                self.assertEqual(lines[:3], ["1", stock, data["master"]])
+                self.assertEqual(json.loads(lines[3]), curves)
+                self.assertEqual(lines[4], "0.5 -0.2")
+                self.assertEqual(model.look["stages"]["negative"]["exposure"], .75)
+                self.assertEqual(model.look["stages"]["print"]["power"], -.25)
+                with self.assertRaises(ValueError):
+                    link.exchange({**data, "exposure": 5})
+                (root/"ack").write_text("1")
+                self.assertEqual(link.exchange({})["ack"], 1)
+                for bad in ("FL1 0", "FL1 "+"100 "*54, data["master"]+"\ninjection"):
+                    with self.assertRaises(ValueError):
+                        link.exchange({**data, "master": bad})
+                self.assertEqual(link.exchange({**data, "master": "FL2 "+"0 "*90})["sequence"], 2)
+            finally:
+                server.shutdown()
+                server.server_close()
+            self.assertTrue((root/"closed").exists())
