@@ -82,9 +82,9 @@ Owner: A=colour-science, B=spectral, C=engine, D=resolve, E=cross-host, F=qa-per
 | ID | Title | Priority | Owner | Deps | Status | Evidence | Blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-601 | Consolidate documentation (README, quick-start, install, host matrix, CM guide, user manual, tech arch, math spec, calibration, provenance, preset spec, dev guide, build, testing, benchmarks, troubleshooting, limitations, security, contributing, changelog, release notes, migration) | Critical | H | T-111 | open | — | none |
-| T-602 | Prepare installation packages for each platform/host | High | G | T-501..T-505 | in-progress | release/evidence/RC2-audit.json | Resolve RC 2 packages verified. Signing and native testing open |
-| T-603 | Generate checksums and release manifests | High | G | T-602 | in-progress | release/evidence/RC2-manifest.json | RC 2 digests verified. Regenerate for stable |
-| T-604 | Produce release candidate | High | C | T-601..T-603 | in-progress | release/evidence/RC2.md | RC 2 released for testing. Production gates open |
+| T-602 | Prepare installation packages for each platform/host | High | G | T-501..T-505 | in-progress | release/evidence/RC2-audit.json | Resolve RC 3 packages verified. Signing and native testing open |
+| T-603 | Generate checksums and release manifests | High | G | T-602 | in-progress | release/evidence/RC3-manifest.json | RC 3 package digests verified. Regenerate for stable |
+| T-604 | Produce release candidate | High | C | T-601..T-603 | in-progress | release/evidence/RC2.md | RC 3 prepared for testing. Production gates open |
 
 ## Phase 7 — Independent and human acceptance
 
