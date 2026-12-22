@@ -1,10 +1,10 @@
 // FilmLab — NEG
-// FilmLab 1.2.1 · Scene-linear in, negative density out (0..1 = density / 4).
+// FilmLab 1.2.2 · Scene-linear in, negative density out (0..1 = density / 4).
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //
 // Pair with FilmLab_PRINT. Record what stock the negative is:
-// vision3_50d, vision3_200t, vision3_250d, vision3_500t, eterna_250d, eterna_500t, eterna_vivid_250d, portra400, portra160, ektar100, gold200, pro400h, superia400, hp5, kodak_5260, kodak_5201, kodak_5205, kodak_5217, kodak_5218, kodak_5229, kodak_5298, kodak_5287, kodak_5293_1992, kodak_5248_100t, kodak_5245, kodak_5296, kodak_5263, kodak_5277, kodak_5284, kodak_5620, kodak_5289, kodak_5274, kodak_5246, kodak_5279, kodak_5247_1974, kodak_5293_1982, kodak_5247_1983, kodak_5294, kodak_5297, kodak_5247_16d, kodak_5248_1952, kodak_5250, kodak_5251, kodak_5254, fuji_8543, fuji_8547, fuji_8553, fuji_8583, fuji_8592, fuji_8518, fuji_8572, fuji_8532, kodak_5212, vision3_200d, kodak_3_250d, kodak_5299, kodak_5230, kodak_5231, kodak_5222, kodak_7266, ektachrome_ecn2, fuji_8552, fuji_8624, fuji_8621, fuji_8622, fuji_8672, vision3_200t_85, vision3_500t_85, kodak_5247_1974_85, kodak_5293_1982_85
+// vision3_50d, vision3_200t, vision3_250d, vision3_500t, eterna_250d, eterna_500t, eterna_vivid_250d, portra400, portra160, ektar100, gold200, pro400h, superia400, hp5, kodak_5260, kodak_5201, kodak_5205, kodak_5217, kodak_5218, kodak_5229, kodak_5298, kodak_5287, kodak_5293_1992, kodak_5248_100t, kodak_5245, kodak_5296, kodak_5263, kodak_5277, kodak_5284, kodak_5620, kodak_5289, kodak_5274, kodak_5246, kodak_5279, kodak_5247_1974, kodak_5293_1982, kodak_5247_1983, kodak_5294, kodak_5297, kodak_5247_16d, kodak_5248_1952, kodak_5250, kodak_5251, kodak_5254, fuji_8543, fuji_8547, fuji_8553, fuji_8583, fuji_8592, fuji_8518, fuji_8572, fuji_8532, kodak_5212, vision3_200d, kodak_3_250d, kodak_5299, kodak_5230, kodak_5231, kodak_5222, kodak_7266, ektachrome_ecn2, fuji_8552, fuji_8624, fuji_8621, fuji_8622, fuji_8672, fuji_8563, vision3_200t_85, vision3_500t_85, kodak_5247_1974_85, kodak_5293_1982_85
 
 #define LOG2_10 3.321928094887362f
 
@@ -32,7 +32,7 @@ __DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, f
     return softmax(softmin(straight, dmax, shoulder), dmin, toe);
 }
 
-DEFINE_UI_PARAMS(STOCK, Stock, DCTLUI_SLIDER_INT, 0, 0, 69, 1)
+DEFINE_UI_PARAMS(STOCK, Stock, DCTLUI_SLIDER_INT, 0, 0, 70, 1)
 DEFINE_UI_PARAMS(EXPOSURE, Exposure, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(PUSH, Push, DCTLUI_SLIDER_FLOAT, 0.0f, -3.0f, 3.0f, 0.1f)
 DEFINE_UI_PARAMS(CONTRAST, Layer contrast trim, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
@@ -650,7 +650,16 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
             s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
             break;
-        case 66:  // vision3_200t_85
+        case 66:  // fuji_8563
+            sb0 = -0.01000f; sb1 = 0.00000f; sb2 = 0.03000f;
+            sp = -5.00000f;
+            ng0 = 0.18200f; ng1 = 0.18200f; ng2 = 0.18200f;
+            n0 = 0.20000f; n1 = 0.20000f; n2 = 0.20000f;
+            x0 = 3.02000f; x1 = 3.02000f; x2 = 3.02000f;
+            t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
+            s0 = 0.22000f; s1 = 0.22000f; s2 = 0.22000f;
+            break;
+        case 67:  // vision3_200t_85
             sb0 = 0.03500f; sb1 = 0.00000f; sb2 = -0.03000f;
             sp = -5.00000f;
             ng0 = 0.19000f; ng1 = 0.19000f; ng2 = 0.19000f;
@@ -659,7 +668,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
             s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
             break;
-        case 67:  // vision3_500t_85
+        case 68:  // vision3_500t_85
             sb0 = 0.00500f; sb1 = 0.00000f; sb2 = -0.02000f;
             sp = -5.00000f;
             ng0 = 0.19000f; ng1 = 0.19000f; ng2 = 0.19000f;
@@ -668,7 +677,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
             s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
             break;
-        case 68:  // kodak_5247_1974_85
+        case 69:  // kodak_5247_1974_85
             sb0 = 0.02875f; sb1 = 0.00000f; sb2 = -0.06375f;
             sp = -5.00000f;
             ng0 = 0.20200f; ng1 = 0.20200f; ng2 = 0.20200f;
@@ -677,7 +686,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             t0 = 0.15000f; t1 = 0.15000f; t2 = 0.15000f;
             s0 = 0.20000f; s1 = 0.20000f; s2 = 0.20000f;
             break;
-        case 69:  // kodak_5293_1982_85
+        case 70:  // kodak_5293_1982_85
             sb0 = 0.02290f; sb1 = 0.00000f; sb2 = -0.05790f;
             sp = -5.00000f;
             ng0 = 0.19600f; ng1 = 0.19600f; ng2 = 0.19600f;

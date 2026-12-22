@@ -472,6 +472,27 @@ class TestCinemaStocks(unittest.TestCase):
                 self.assertTrue(np.all(np.isfinite(out)), f"{neg}@{prt}")
 
 
+
+class TestCatalogueFreeze(unittest.TestCase):
+    def test_original_817_keys_keep_their_order(self):
+        import hashlib
+
+        keys = list(stocks.all_stocks())[:817]
+        self.assertEqual(keys[0], "vision3_50d")
+        self.assertEqual(keys[816], "fuji_8532@fuji_3513d")
+        self.assertEqual(hashlib.sha256("\n".join(keys).encode()).hexdigest(),
+                         "7f924bb2a45d3e1486957e70f3069cd28d67576b6756108b4590399cc2ba3e72")
+
+    def test_new_reference_stocks_are_available(self):
+        self.assertIn("ilfobrom_galerie_fb1k", stocks.PRINT)
+        for key in ("fuji_8563", "portra800_push1",
+                    "portra800_push2", "verita200d", "fujifilmc200",
+                    "fujifilmxtra400", "kodakektachrome100", "violetshift",
+                    "kodakchrome100", "fujivelvet100", "fujichrome100f",
+                    "eastmanxx2302"):
+            self.assertIn(key, stocks.STOCKS)
+        self.assertIn("eastmanxx2302", stocks.STILLS)
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -67,6 +67,8 @@ The [sampled data](../tools/data/cie_d65_5nm.csv) combine CIE 2019 [colour-match
 
 Choose **Use Resolve frame** to capture a still from the active timeline with local scripting enabled. It includes the viewer grade. Bypass any processing you do not want baked into the still. **Open still** works without Resolve. Drag a control to update the local preview and release for the full preview. Use Original or Split to compare.
 
+On macOS, launch **Open Film Stock Editor** from a FilmLab node on the active clip's node tree for live updates. **Live stock** sends stock, curves, exposure and printer power to that node while the editor's local preview stays independent. If the toolbar says **Preview only**, the editor was started from Tools directly and cannot reach Resolve. If it says **Node not responding**, check that the launching FilmLab node is on the active timeline and that the playhead is over its clip. Switch the editor or timeline only if you need that node's monitor output; otherwise Copy master curves still transfers edits manually.
+
 - **Save preset** stores an editable look under `~/.filmlab/presets`. Saving the same personal name replaces it. Reload from **Load look**.
 - **Export JSON** writes an editable look to `~/Downloads/FilmLab-<name>.json`. A recipient can use **Import JSON** to add it to their own library.
 - **Export to Resolve** writes a colour LUT. Refresh the Resolve LUT list to see it. A LUT cannot carry spatial effects such as halation and grain.

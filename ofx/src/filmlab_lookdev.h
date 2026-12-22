@@ -12,12 +12,15 @@ struct LookDevParams {
     float invert[3]={}, highlightMask[3]={};
     float satAxis[3] = {}, densityAxis[3] = {};
     float satMask = 0, densityMask = 0, hueMask = 0, splitMask = 0;
+    float splitInvert = 0, splitHighlight = 0;
     float splitWidth = 3, neutralWidth = 0, splitBias = 0, lowSubtract = 0, highSubtract = 0;
+    float splitCurveStart = 0, splitCurveEnd = 1, splitFloorDiverge = 0, splitPeakDiverge = 0;
     float mix = 1.f;
     float toe = 0, shoulder = 0, black = 0, white = 1;
     float rotation = 0, hueShift[6] = {}, hueSat[6] = {};
     float split = 0, shadowHue = 215, highlightHue = 40, splitBalance = 0;
     float lowSat = 1, midSat = 1, highSat = 1, focus = 1;
+    float splitSatGain = 1, splitSatPivot = .5f, splitSatLoHi = .5f;
     float toeLength = 3, shoulderLength = 3;
     float exposure = 0.0f;   // stops
     float contrast = 1.0f;
@@ -110,8 +113,15 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
     const float highlights = lookDevSmoothstep(stops / 3.0f);
     const float midtones = 1.f - shadows - highlights;
     float sat = params.saturation;
-    const float splitSat = (1.f + shadows*(params.lowSat-1.f) + midtones*(params.midSat-1.f) +
-                                     highlights*(params.highSat-1.f));
+    const float splitStops = stops - (params.splitSatPivot - .5f) * 6.f;
+    const float satShadows = lookDevSmoothstep(-splitStops / 3.0f);
+    const float satHighlights = lookDevSmoothstep(splitStops / 3.0f);
+    const float satMidtones = 1.f - satShadows - satHighlights;
+    const float splitSatDelta =
+        satShadows*(2.f*params.splitSatLoHi)*(params.lowSat-1.f) +
+        satMidtones*(params.midSat-1.f) +
+        satHighlights*(2.f*(1.f-params.splitSatLoHi))*(params.highSat-1.f);
+    const float splitSat = 1.f + params.splitSatGain * splitSatDelta;
     float degrees = params.rotation;
     const auto nonzero = [](float x) { return x != 0; };
     if (std::any_of(params.hueShift, params.hueShift+6, nonzero) ||
@@ -140,13 +150,23 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         const float weight=lookRange(amount,range);
         return params.invert[i] ? 1-weight : weight;
     };
-    if (params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2]) {
-        const float weight=params.highlightMask[0] ? mask(0,params.satMask) :
-            params.highlightMask[1] ? mask(1,params.densityMask) : mask(2,params.hueMask);
+    if (params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2] ||
+        params.splitHighlight) {
+        float weight;
+        if (params.highlightMask[0]) weight=mask(0,params.satMask);
+        else if (params.highlightMask[1]) weight=mask(1,params.densityMask);
+        else if (params.highlightMask[2]) weight=mask(2,params.hueMask);
+        else {
+            const float peak=std::max({rgb[0],rgb[1],rgb[2],0.f});
+            const float floor=std::min({rgb[0],rgb[1],rgb[2]});
+            const float chroma=peak>0 ? std::clamp((peak-floor)/peak,0.f,1.f) : 0.f;
+            weight=lookRange(params.splitMask,chroma);
+            if (params.splitInvert) weight=1.f-weight;
+        }
         std::fill_n(rgb,3,weight);
         return;
     }
-    sat = splitSat * std::max(0.f, 1.f + (sat-1.f)*mask(0,params.satMask));
+    sat = std::max(0.f, splitSat) * std::max(0.f, 1.f + (sat-1.f)*mask(0,params.satMask));
     degrees *= mask(2,params.hueMask);
     for (int c = 0; c < 3; ++c) {
         const float value = rgb[c] * toneGain;
@@ -175,9 +195,21 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
     const float densityGain = std::exp2(-density * (params.focus == 1 ? chroma : std::pow(chroma, params.focus)));
 
     const float relative = stops-params.splitBalance;
-    const float lo = lookDevSmoothstep((-relative-params.neutralWidth)/params.splitWidth);
-    const float hi = lookDevSmoothstep((relative-params.neutralWidth)/params.splitWidth);
-    const float strength = params.split * lookRange(params.splitMask,chroma);
+    const float splitPosition = std::clamp(.5f + relative / 6.f, 0.f, 1.f);
+    const float curveEdge = .05f;
+    const float curveStart = params.splitFloorDiverge > 0 ? 0.f : params.splitCurveStart;
+    const float curveEnd = params.splitPeakDiverge > 0 ? 1.f : params.splitCurveEnd;
+    const float curveMask = curveEnd > curveStart
+        ? lookDevSmoothstep((splitPosition - curveStart + curveEdge) / curveEdge) *
+          lookDevSmoothstep((curveEnd + curveEdge - splitPosition) / curveEdge)
+        : 0.f;
+    const float lo = lookDevSmoothstep((-relative-params.neutralWidth)/params.splitWidth) * curveMask;
+    const float hi = lookDevSmoothstep((relative-params.neutralWidth)/params.splitWidth) * curveMask;
+    const float splitMaskWeight = lookRange(params.splitMask,chroma);
+    const float strength = params.split *
+        (params.splitInvert ? 1.f - splitMaskWeight : splitMaskWeight);
+    const float floorDiverge = 1.f + params.splitFloorDiverge;
+    const float peakDiverge = 1.f + params.splitPeakDiverge;
     const float balance[3] = {params.warmth + params.tint * 0.5f, -params.tint,
                               -params.warmth + params.tint * 0.5f};
     for (int c = 0; c < 3; ++c) {
@@ -185,8 +217,8 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         if (params.split != 0) {
             const float low = std::cos((params.shadowHue - 120*c)*.01745329252f);
             const float high = std::cos((params.highlightHue - 120*c)*.01745329252f);
-            tint = strength * (lo*(1.f-params.splitBias)*(low-params.lowSubtract) +
-                               hi*(1.f+params.splitBias)*(high-params.highSubtract));
+            tint = strength * (lo*(1.f-params.splitBias)*(low-params.lowSubtract)*floorDiverge +
+                               hi*(1.f+params.splitBias)*(high-params.highSubtract)*peakDiverge);
         }
         const float trim = tint + balance[c] + params.shadow[c] * shadows +
                            params.midtone[c] * midtones + params.highlight[c] * highlights;

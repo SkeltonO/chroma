@@ -61,6 +61,7 @@ NEGATIVE_SOURCE = {
     "eterna_500t": ("modelled", "KB-0707E"),
     "eterna_vivid_250d": ("modelled", "KB-0707E"),
     # Creative approximations. No measured manufacturer curves.
+    "fuji_8563": ("modelled", "KB-0707E"),
     "kodak_5260": ("modelled", None),
     "kodak_5201": ("modelled", None),
     "kodak_5205": ("modelled", None),
@@ -119,6 +120,7 @@ PRINT_SOURCE = {
     "fuji_3513di": ("modelled", "KB-0707E"),
     "kodak_2302": ("modelled", None),
     # Creative approximations. No measured manufacturer curves.
+    "ilfobrom_galerie_fb1k": ("modelled", None),
     "kodak_5386": ("modelled", None),
     "kodak_5384_1992": ("modelled", None),
     "kodak_5380": ("modelled", None),
@@ -191,6 +193,17 @@ STILL_SOURCE = {
     "ortho80": ("modelled", None),
     "fomapan100": ("modelled", None),
     "monolit64": ("modelled", None),
+    "portra800_push1": ("modelled", None),
+    "portra800_push2": ("modelled", None),
+    "verita200d": ("modelled", None),
+    "fujifilmc200": ("modelled", None),
+    "fujifilmxtra400": ("modelled", None),
+    "kodakektachrome100": ("modelled", None),
+    "violetshift": ("modelled", None),
+    "kodakchrome100": ("modelled", None),
+    "fujivelvet100": ("modelled", None),
+    "fujichrome100f": ("modelled", None),
+    "eastmanxx2302": ("modelled", None),
 
     "portra400": ("measured", "E-4050"),
     "portra160": ("measured", "E-4051"),

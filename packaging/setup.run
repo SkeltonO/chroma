@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 command -v zenity >/dev/null || { echo "Install Zenity or run ./install.sh" >&2; exit 1; }
 choice=$(zenity --list --radiolist --title="FilmLab Setup" --width=540 --height=300 \
-    --text="Close Resolve first. Both options include 147 DCTLs, presets, tools and the guide." \
+    --text="Close Resolve first. Both options include 159 DCTLs, presets, tools and the guide." \
     --column=Select --column=Components TRUE "Full installation including OpenFX (sudo)" FALSE "User files only")
 case "$choice" in
     Full*) set -- ;;

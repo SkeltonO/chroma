@@ -40,13 +40,19 @@ static const Module modules[] = {
         TRIM("lookSplit", "Split Strength", split, 0, 1),
         TRIM("lookShadowHue", "Shadow Hue", shadowHue, 0, 360),
         TRIM("lookHighlightHue", "Highlight Hue", highlightHue, 0, 360),
-        TRIM("lookSplitBalance", "Pivot", splitBalance, -3, 3),
-        TRIM("lookSplitWidth", "Transition (stops)", splitWidth, 0.25, 6),
-        TRIM("lookNeutralWidth", "Neutral Segment Width", neutralWidth, 0, 3),
         TRIM("lookSplitBias", "Lo vs Hi Strength", splitBias, -1, 1),
+        TRIM("lookSplitBalance", "Pivot", splitBalance, -3, 3),
         TRIM("lookLowSubtract", "Subtractive Lo", lowSubtract, 0, 1),
         TRIM("lookHighSubtract", "Subtractive Hi", highSubtract, 0, 1),
+        TRIM("lookNeutralWidth", "Neutral Segment Width", neutralWidth, 0, 3),
+        TRIM("lookSplitWidth", "Transition (stops)", splitWidth, 0.25, 6),
+        TRIM("lookSplitCurveStart", "Curve Start", splitCurveStart, 0, 1),
+        TRIM("lookSplitCurveEnd", "Curve End", splitCurveEnd, 0, 1),
+        TRIM("lookSplitFloorDiverge", "Floor Divergence", splitFloorDiverge, 0, 1),
+        TRIM("lookSplitPeakDiverge", "Peak Divergence", splitPeakDiverge, 0, 1),
         TRIM("lookSplitMask", "Sat Mask", splitMask, -1, 1),
+        FLAG("lookSplitInvert", "Invert Sat Mask", splitInvert),
+        FLAG("lookSplitHighlight", "Highlight Mode", splitHighlight),
     }},
     {"lookGroupSat", "Saturation", "lookEnableSat", "lookResetSat", {
         TRIM("lookChromaLo", "Lo Sat Strength", chromaSat[0], 0, 2),
@@ -70,20 +76,23 @@ static const Module modules[] = {
         TRIM("lookSatYellow", "Yellow", hueSat[5], -1, 1),
     }},
     {"lookGroupSplitSat", "Split Saturation", "lookEnableSplitSat", "lookResetSplitSat", {
+        TRIM("lookSplitSatStrength", "Strength", splitSatGain, 0, 2),
+        TRIM("lookSplitSatPivot", "Pivot", splitSatPivot, 0, 1),
+        TRIM("lookSplitSatLoHi", "Lo vs Hi", splitSatLoHi, 0, 1),
         TRIM("lookLowSat", "Shadows", lowSat, 0, 2),
         TRIM("lookMidSat", "Midtones", midSat, 0, 2),
         TRIM("lookHighSat", "Highlights", highSat, 0, 2),
     }},
     {"lookGroupDensity", "Density", "lookEnableDensity", "lookResetDensity", {
-        TRIM("lookDensity", "Colour density", density, -1, 1),
-        TRIM("lookFocus", "Focus", focus, 0.25, 4),
+        TRIM("lookDensity", "Density", density, -1, 1),
         TRIM("lookDensityAxis0", "Red vs Cyan", densityAxis[0], -1, 1),
         TRIM("lookDensityAxis1", "Green vs Magenta", densityAxis[1], -1, 1),
         TRIM("lookDensityAxis2", "Blue vs Yellow", densityAxis[2], -1, 1),
-        TRIM("lookDensityMask", "Lum Mask", densityMask, -1, 1),
+        TRIM("lookFocus", "Focus", focus, 0.25, 4),
         FLAG("lookDensityOn0", "Enable Red/Cyan Density", densityOn[0]),
         FLAG("lookDensityOn1", "Enable Green/Magenta Density", densityOn[1]),
         FLAG("lookDensityOn2", "Enable Blue/Yellow Density", densityOn[2]),
+        TRIM("lookDensityMask", "Lum Mask", densityMask, -1, 1),
         FLAG("lookDensityInvert", "Invert Lum Mask", invert[1]),
         FLAG("lookDensityHighlight", "Highlight Mode", highlightMask[1]),
         TRIM("lookHueRed", "Red (stops)", hueDensity[0], -2, 2),
@@ -195,7 +204,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
     const char *plots[] = {"Off", "Net RGB", "Contrast", "Split", "Saturation", "Density", "Hue"};
-    defineChoice(set,"lookPlot","Show curve",7,plots);
+    defineChoice(set,"lookPlot","Show plot",7,plots);
     addPage(set,"lookGeneral","Look Development",{"lookPreset","lookEncoding","lookAmount","lookPlot"});
     Params defaults;
     // Preserve descriptor order for stored presets. Put the six grading
@@ -229,7 +238,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
         std::vector<const Control *> ordered;
         for (auto &c : module.controls) ordered.push_back(&c);
         if (index==1) std::rotate(ordered.begin()+1,ordered.begin()+2,ordered.end());
-        if (index==2) std::rotate(ordered.begin()+3,ordered.begin()+6,ordered.begin()+7);
         if (index==6) std::rotate(ordered.begin(),ordered.begin()+1,ordered.end());
         const char *extra=index==1 ? "lookCurveFine" : index==3 ? "lookSatFine" :
                           index==5 ? "lookDensityFine" : index==6 ? "lookHueFine" : nullptr;
@@ -349,6 +357,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
     };
     if (cube) {
         for (float &mask : params.highlightMask) mask=0;
+        params.splitHighlight=0;
         filmlab::prepareLookDev(params);
         auto v=filmlab_cube::grid();
         if (altered) for (size_t i=0;i<v.size();i+=3) grade(v.data()+i);
