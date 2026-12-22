@@ -46,12 +46,12 @@ Owner: A=colour-science, B=spectral, C=engine, D=resolve, E=cross-host, F=qa-per
 
 | ID | Title | Priority | Owner | Deps | Status | Evidence | Blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-301 | Validate OFX against supported Resolve versions (colour-managed, non-CM, ACES) | Critical | D | T-202 | open | — | Resolve restart pending |
+| T-301 | Validate OFX against supported Resolve versions (colour-managed, non-CM, ACES) | Critical | D | T-202 | in-progress | release/evidence/RC2-host.md | Resolve restarted and binary mapped. Managed, ACES and node render tests pending in an isolated project |
 | T-302 | Test serial/parallel nodes, group/timeline nodes, multiple instances, duplication, copy/paste | High | D | T-301 | open | — | none |
 | T-303 | Test stills, PowerGrade, preset loading, parameter animation, save/reopen, migration, undo/redo | High | D | T-301 | open | — | none |
 | T-304 | Test playback, scrubbing, render cache, proxy, offline/final export, resolutions, frame rates, alpha | High | D | T-301 | open | — | none |
 | T-305 | Test GPU resource management, multi-GPU | Medium | D | T-301 | open | — | multi-GPU hardware |
-| T-306 | Human photographic acceptance test package | Critical | H | T-301..T-305 | open | — | qualified human colourist |
+| T-306 | Human photographic acceptance test package | Critical | H | T-301..T-305 | in-progress | release/evidence/RC2-host.md | Local blind packet prepared. Independent review and broader coverage pending |
 
 ## Phase 4 — Cross-host integration
 
@@ -59,38 +59,38 @@ Owner: A=colour-science, B=spectral, C=engine, D=resolve, E=cross-host, F=qa-per
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-401 | Premiere Pro: obtain Adobe SDK, compile, install, exercise inside Premiere | Critical | E | T-202 | blocked | — | Adobe SDK not available; Xcode full install needed |
 | T-402 | Premiere: colour management, sequence working spaces, log footage, HDR/SDR, Lumetri, keyframes, playback, AME export | High | E | T-401 | blocked | — | T-401 |
-| T-403 | Final Cut Pro: FxPlug SDK, Metal, Motion template integration | High | E | T-202 | open | — | FxPlug SDK availability |
-| T-404 | Lightroom Classic: plugin architecture, external editor round-trip, TIFF exchange | Medium | E | T-202 | open | — | LR Classic SDK |
-| T-405 | Capture One: plugin API, external editor, ICC characterisation, styles | Medium | E | T-202 | open | — | Capture One SDK |
+| T-403 | Final Cut Pro: FxPlug SDK, Metal, Motion template integration | High | E | T-202 | blocked | release/evidence/RC2-host.md | Final Cut and FxPlug development environment unavailable |
+| T-404 | Lightroom Classic: plugin architecture, external editor round-trip, TIFF exchange | Medium | E | T-202 | in-progress | release/evidence/RC2-host.md | TIFF exchange tested standalone. Lightroom Classic round trip pending |
+| T-405 | Capture One: plugin API, external editor, ICC characterisation, styles | Medium | E | T-202 | in-progress | release/evidence/RC2-host.md | TIFF exchange tested standalone. Capture One round trip pending |
 
 ## Phase 5 — Cross-platform hardening
 
 | ID | Title | Priority | Owner | Deps | Status | Evidence | Blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-501 | macOS Apple Silicon build verified | High | G | T-202 | open | — | none |
-| T-502 | macOS Intel build verified | High | G | T-202 | open | — | Intel hardware |
-| T-503 | Windows x64 build verified | High | G | T-202 | open | — | Windows hardware/SDK |
+| T-501 | macOS Apple Silicon build verified | High | G | T-202 | verified | release/evidence/RC2-host.md | Apple Silicon build and load only |
+| T-502 | macOS Intel build verified | High | G | T-202 | in-progress | release/evidence/RC2-host.md | Universal binary checked. Intel hardware required |
+| T-503 | Windows x64 build verified | High | G | T-202 | in-progress | release/evidence/RC2-audit.json | Windows x64 cross-built. Native run pending |
 | T-504 | Windows ARM build (if justified) | Medium | G | T-503 | open | — | ARM hardware |
-| T-505 | Linux x86-64 build verified | High | G | T-202 | open | — | Linux hardware |
+| T-505 | Linux x86-64 build verified | High | G | T-202 | in-progress | release/evidence/RC2-audit.json | Linux x86-64 cross-built. Native run pending |
 | T-506 | Generic OFX host evaluation (Nuke, Fusion, Baselight, VEGAS) | Medium | E | T-501 | open | — | host licences |
-| T-507 | Performance benchmarking (1080p/4K/6K/8K, CPU/GPU, memory, latency, startup) | High | F | T-501 | open | — | M1 Pro target hardware |
-| T-508 | Security audit (dependency scanning, licence compatibility, SBOM, secrets) | Critical | G | T-501 | open | — | none |
-| T-509 | Reliability engineering (NaN/inf, div by zero, buffer bounds, alpha, threads, GPU loss, cancellation) | High | F | T-501 | open | — | none |
+| T-507 | Performance benchmarking (1080p/4K/6K/8K, CPU/GPU, memory, latency, startup) | High | F | T-501 | in-progress | release/evidence/RC2-benchmark.txt | Standalone 1080p through 8K measured. In-host throughput open |
+| T-508 | Security audit (dependency scanning, licence compatibility, SBOM, secrets) | Critical | G | T-501 | in-progress | release/evidence/RC2-audit.json | Payload checks only. Full dependency review open |
+| T-509 | Reliability engineering (NaN/inf, div by zero, buffer bounds, alpha, threads, GPU loss, cancellation) | High | F | T-501 | in-progress | release/evidence/RC2-host.md | Four sanitizer programs passed. Cancellation and GPU loss open |
 
 ## Phase 6 — Documentation and release candidate
 
 | ID | Title | Priority | Owner | Deps | Status | Evidence | Blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-601 | Consolidate documentation (README, quick-start, install, host matrix, CM guide, user manual, tech arch, math spec, calibration, provenance, preset spec, dev guide, build, testing, benchmarks, troubleshooting, limitations, security, contributing, changelog, release notes, migration) | Critical | H | T-111 | open | — | none |
-| T-602 | Prepare installation packages for each platform/host | High | G | T-501..T-505 | open | — | signing credentials |
-| T-603 | Generate checksums and release manifests | High | G | T-602 | open | — | none |
-| T-604 | Produce release candidate | High | C | T-601..T-603 | open | — | all phase gates |
+| T-602 | Prepare installation packages for each platform/host | High | G | T-501..T-505 | in-progress | release/evidence/RC2-audit.json | Resolve RC 2 packages verified. Signing and native testing open |
+| T-603 | Generate checksums and release manifests | High | G | T-602 | in-progress | release/evidence/RC2-manifest.json | RC 2 digests verified. Regenerate for stable |
+| T-604 | Produce release candidate | High | C | T-601..T-603 | in-progress | release/evidence/RC2.md | RC 2 released for testing. Production gates open |
 
 ## Phase 7 — Independent and human acceptance
 
 | ID | Title | Priority | Owner | Deps | Status | Evidence | Blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-701 | Prepare independent reviewer package (installers, reference images, workflows, methodology, limitations, feedback forms, benchmark instructions) | High | H | T-604 | open | — | none |
+| T-701 | Prepare independent reviewer package (installers, reference images, workflows, methodology, limitations, feedback forms, benchmark instructions) | High | H | T-604 | in-progress | release/evidence/RC2-host.md | Local packet only. Approval required before distribution |
 | T-702 | Human photographic acceptance completed (qualified colourist) | Critical | H | T-306, T-701 | open | — | owner approval to engage colourist |
 | T-703 | Independent assessment outreach (owner approval required before contact) | Medium | H | T-701 | open | — | owner approval |
 

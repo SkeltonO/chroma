@@ -1,0 +1,12 @@
+{
+  "FilmLab-Guide.pdf": "digest only",
+  "FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz": "digest and 7 source files matched",
+  "FilmLab-v1.3.0-Linux-x86_64.zip": "digest and 7 source files matched",
+  "FilmLab-v1.3.0-Natural-extras.zip": "digest and 2 source files matched",
+  "FilmLab-v1.3.0-Windows-x64-Setup.zip": "digest and 7 source files matched",
+  "FilmLab-v1.3.0-Windows-x64.zip": "digest and 7 source files matched",
+  "FilmLab-v1.3.0-macOS-universal.pkg": "digest and 7 source files matched",
+  "FilmLab-v1.3.0-macOS-universal.zip": "digest and 7 source files matched",
+  "GUI-SHA256SUMS.txt": "digest only",
+  "SHA256SUMS.txt": "digest only"
+}

@@ -14,7 +14,7 @@ int main() {
 #endif
     p.grain = 0;
     auto cal = calibrate(stock, p.contrast, p.push);
-    for (int w : {1920,3840}) {
+    for (int w : {1920,3840,6144,7680}) {
         int h = w*9/16;
         std::vector<float> source(size_t(w)*h*3), reference;
         for (size_t i=0;i<source.size();++i) source[i]=(i*37%1021)/800.f;
