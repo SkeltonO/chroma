@@ -89,7 +89,8 @@ class TestStockSharing(unittest.TestCase):
             model.preset("rename", "First", new_name="Second")
             self.assertEqual(model.look["stages"]["negative"]["push"], 1.)
             self.assertFalse((Path(folder)/"First.json").exists())
-            self.assertTrue(model.presets()[1]["custom"])
+            self.assertEqual([(item["name"], item["custom"]) for item in model.presets()],
+                             [("Second", True), ("Factory", False)])
             model.preset("save", "Second")
             model.preset("load", "Second")
             self.assertEqual(model.look["stages"]["negative"]["push"], 1.)
