@@ -150,6 +150,8 @@ class TestOfxCoreMatchesEngine(unittest.TestCase):
                     grain_amount=0, **SCENARIOS[scenario])[0, 0]
             else:
                 want = batch[probe_i]
+            self.assertTrue(np.isfinite(got).all() and np.isfinite(want).all(),
+                            (idx, scenario, probe_i, got, want))
             err = float(np.abs(got - want).max())
             if err > worst:
                 worst, worst_at = err, (self.names[idx], scenario, probe_i)

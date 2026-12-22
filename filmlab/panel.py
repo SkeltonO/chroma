@@ -34,7 +34,7 @@ import numpy as np
 
 from . import look as look_mod
 from . import curve as C
-from . import pipeline, png, stocks
+from . import pipeline, png, stocks, provenance
 
 # (page, path into the look document, label, kind, min, max, step, extra)
 # The pages follow the plugin's own order, so a control sits where a colourist
@@ -71,7 +71,7 @@ CONTROLS = (
     [dict(page=_P1, path="stock", label="Negative / print", kind="stock")]
     + [_f(_P1, "amount", "Look amount", 0.0, 1.0, 0.01),
        _f(_P1, "stages.negative.exposure", "Exposure (stops)", -4.0, 4.0, 0.01),
-       _f(_P1, "stages.print.contrast", "Print contrast", 0.4, 2.0, 0.01),
+       _f(_P1, "stages.print.contrast", "Print contrast (negative gamma)", 0.4, 2.0, 0.01),
        _f(_P1, "stages.negative.push", "Development push / pull", -3.0, 3.0, 0.1),
        _f(_P1, "bleach", "Bleach bypass", 0.0, 1.0, 0.01),
        _f(_P1, "saturation", "Interlayer coupling", 0.0, 2.0, 0.01),
@@ -178,6 +178,7 @@ CONTROLS = (
        _f(_P8, "digital.pivot", "Digital pivot", 0.01, 1.0, 0.01)]
     # ---- 9. Input / Output
     + [_c(_P9, "mode", "Processing mode", list(enumerate(_MODES)), number=True),
+       _c(_P9, "rendering", "Rendering", [("legacy", "Legacy"), ("natural-v1", "Natural v1")]),
        _c(_P9, "input", "Input colour space", list(zip(pipeline.TRANSFERS, _INPUT_LABELS))),
        _c(_P9, "output", "Output colour space", list(zip(pipeline.OUTPUTS, _OUTPUT_LABELS))),
        _c(_P9, "filter", "Camera filter", list(zip(pipeline.FILTERS, _FILTERS))),
@@ -271,6 +272,8 @@ def chart(width=THUMB_WIDTH, height=None):
 
 
 def _get(doc, path):
+    if path == "rendering":
+        return doc.get(path, "legacy")
     node = doc
     for key in path.split("."):
         if isinstance(node, list):
@@ -379,9 +382,8 @@ class PanelModel:
     def render(self):
         """The current look, rendered. Cached until something changes."""
         if self._render is None:
-            self._render = np.clip(pipeline.chain(
-                self.image, stocks.get(look_mod.stock_name(self.look)),
-                **look_mod.chain_kwargs(self.look)), 0.0, 1.0)
+            result = look_mod.apply(self.image, self.look)
+            self._render = result if self.look.get("rendering") == "natural-v1" else np.clip(result, 0., 1.)
         return self._render
 
     def display_image(self):
@@ -390,11 +392,17 @@ class PanelModel:
         output = self.look.get("output", "srgb")
         if output == "srgb":
             return encoded
-        linear = pipeline.decode_output(encoded, output)
+        natural = self.look.get("rendering") == "natural-v1"
+        linear = pipeline.decode_output(encoded, output, signed=natural)
+        if natural and output in ("linear", "acescct", "davinci_intermediate"):
+            linear = pipeline.natural_display(linear)
         return np.clip(pipeline.linear_to_srgb(np.clip(linear, 0.0, 1.0)), 0.0, 1.0)
 
     def editor_data(self):
-        return {"basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
+        sources = {**provenance.STILL_SOURCE, **provenance.NEGATIVE_SOURCE, **provenance.PRINT_SOURCE}
+        return {"evidence": {k: ("Fitted H&D" if status == "measured" else "Modelled")
+                             + (f" · {pub}" if pub else "") for k, (status, pub) in sources.items()},
+                "basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
                           for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
                 "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks.STILLS}.items()},
                 "stills": list(stocks.STILLS),
@@ -706,7 +714,7 @@ PAGE = """<!doctype html>
   <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
   <div class="tools"><div class="strip" id="channels"></div>
    <select hidden id="layer"><option value="2">B</option><option value="1">G</option><option value="0">R</option></select>
-   <b>Stock</b><input type="search" id="stockFilter" placeholder="Filter…" aria-label="Filter stocks" style="max-width:110px"><select id="stockChoice" aria-label="Stage stock"></select>
+   <b>Stock</b><input type="search" id="stockFilter" placeholder="Filter…" aria-label="Filter stocks" style="max-width:110px"><select id="stockChoice" aria-label="Stage stock"></select><span class="cap" id="stockEvidence"></span>
    <label><input type="checkbox" checked id="handles">Handles</label></div>
   <div id="meters" class="meters"></div><div id="readout"></div>
   <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
@@ -923,6 +931,7 @@ function stockMenu(){
     .map(([code,label])=>[data.categories[code],new Option(label,code)]));
   const wanted=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
   menu.value=Array.from(menu.options).some(o=>o.value===wanted)?wanted:'';
+  byId('stockEvidence').textContent=data.evidence[wanted]||'';
   byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
 }
 byId('stockFilter').oninput=stockMenu;

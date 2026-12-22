@@ -48,7 +48,7 @@ def linear_to_srgb(v):
 OUTPUTS = ("srgb", "linear", "rec709_gamma24", "davinci_intermediate", "acescct")
 
 
-def decode_output(encoded, output="srgb"):
+def decode_output(encoded, output="srgb", *, signed=False):
     """Inverse of `encode_output`: back to linear Rec.709 light.
 
     The panel renders the look in its chosen output space and uses this to show
@@ -67,18 +67,20 @@ def decode_output(encoded, output="srgb"):
         dwg = np.where(v > DI_BREAK,
                        np.power(2.0, v / DI_C - DI_B) - DI_A,
                        v / DI_M)
-        return SP.to_rec709(np.clip(dwg, 0.0, None), "davinci_wide")
+        return SP.to_rec709(dwg if signed else np.maximum(dwg, 0.0), "davinci_wide")
     ap1 = np.where(v <= ACESCCT_BREAK,
                    (v - ACESCCT_B) / ACESCCT_A,
                    np.power(2.0, np.clip(v, -50.0, 50.0) * ACESCCT_C - ACESCCT_D))
     return SP.to_rec709(ap1, "aces_ap1")
 
 
-def encode_output(linear, output="srgb"):
+def encode_output(linear, output="srgb", *, signed=False):
     """Encode finished print transmittance for the timeline or the next node."""
     if output not in OUTPUTS:
         raise ValueError(f"unknown output space {output!r}; expected one of {OUTPUTS}")
-    v = np.clip(np.asarray(linear, dtype=np.float64), 0.0, None)
+    v = np.asarray(linear, dtype=np.float64)
+    if not signed or output in ("srgb", "rec709_gamma24"):
+        v = np.maximum(v, 0.0)
     if output == "srgb":
         return linear_to_srgb(v)
     if output == "linear":
@@ -86,12 +88,16 @@ def encode_output(linear, output="srgb"):
     if output == "rec709_gamma24":
         return np.power(v, 1.0 / 2.4)
     if output == "davinci_intermediate":
-        dwg = np.clip(SP.from_rec709(v, "davinci_wide"), 0.0, None)
+        dwg = SP.from_rec709(v, "davinci_wide")
+        if not signed:
+            dwg = np.maximum(dwg, 0.0)
         return np.where(dwg <= 0.00262409, dwg * DI_M,
-                        (np.log2(dwg + DI_A) + DI_B) * DI_C)
-    ap1 = np.clip(SP.from_rec709(v, "aces_ap1"), 0.0, None)
+                        (np.log2(np.maximum(dwg + DI_A, 1e-30)) + DI_B) * DI_C)
+    ap1 = SP.from_rec709(v, "aces_ap1")
+    if not signed:
+        ap1 = np.maximum(ap1, 0.0)
     return np.where(ap1 <= 0.0078125, ACESCCT_A * ap1 + ACESCCT_B,
-                    (np.log2(ap1) + ACESCCT_D) / ACESCCT_C)
+                    (np.log2(np.maximum(ap1, 1e-30)) + ACESCCT_D) / ACESCCT_C)
 
 
 # ---------------------------------------------------------------- input transfers
@@ -129,9 +135,11 @@ _SPACE_TRANSFER = {
 }
 
 
-def _decode_log(v, transfer):
+def _decode_log(v, transfer, *, signed=False):
     """The log/gamma inverse alone, primaries untouched."""
-    x = np.maximum(np.asarray(v, dtype=np.float64), 0.0)
+    x = np.asarray(v, dtype=np.float64)
+    if not signed:
+        x = np.maximum(x, 0.0)
     if transfer == "acescct":
         with np.errstate(invalid="ignore"):
             log_branch = (x - ACESCCT_B) / ACESCCT_A
@@ -147,22 +155,24 @@ def _decode_log(v, transfer):
     if transfer == "slog3":
         return SP.slog3_to_linear(x)
     if transfer == "log3g10":
-        return SP.log3g10_to_linear(x)
+        return SP.log3g10_to_linear(x, signed=signed)
     raise ValueError(f"unknown log transfer {transfer!r}")
 
 
-def decode_transfer(v, transfer="srgb"):
+def decode_transfer(v, transfer="srgb", *, signed=False):
     """Scene linear light from the space the source was encoded with."""
     if transfer == "linear":
         return np.asarray(v, dtype=np.float64)
     if transfer == "srgb":
         return srgb_to_linear(v)
     if transfer == "acescct" or transfer == "davinci_intermediate":
-        return _decode_log(v, transfer)
+        return _decode_log(v, transfer, signed=signed)
     space = _SPACE_TRANSFER.get(transfer)
     if space is None:
         raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
     log, primaries = space
+    if signed:
+        return SP.to_rec709(_decode_log(v, log, signed=True), primaries)
     lin = np.maximum(_decode_log(v, log), 0.0)
     return np.maximum(SP.to_rec709(lin, primaries), 0.0)
 
@@ -477,7 +487,7 @@ def printer_stops(points):
     return np.asarray([(float(p) - 25.0) / 12.0 for p in points], dtype=np.float64)
 
 
-def condition_exposure(lin, input_range, target_range, pivot=0.18, saturation_aware=1.0):
+def condition_exposure(lin, input_range, target_range, pivot=0.18, saturation_aware=1.0, *, signed=False):
     """Map the scene's stops into the stock's usable window.
 
     A 16-stop HDR capture throws away most of a negative's shoulder. Compressing
@@ -487,8 +497,11 @@ def condition_exposure(lin, input_range, target_range, pivot=0.18, saturation_aw
     if not input_range or not target_range or input_range <= 0:
         return lin
     scale = float(target_range) / float(input_range)
-    x = np.log2(np.maximum(lin, 1e-8) / pivot) * scale
+    magnitude = np.abs(lin) if signed else lin
+    x = np.log2(np.maximum(magnitude, 1e-8) / pivot) * scale
     per_channel = pivot * np.power(2.0, x)
+    if signed:
+        per_channel *= np.sign(lin)
 
     # Per-channel rescaling stretches each layer by its own factor, which
     # exaggerates colour as the range compresses. At full awareness the scene's
@@ -497,8 +510,12 @@ def condition_exposure(lin, input_range, target_range, pivot=0.18, saturation_aw
     if a <= 0.0:
         return per_channel
     y = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
+    if signed:
+        y = np.abs(y)
     y_scaled = pivot * np.power(2.0, np.log2(np.maximum(y, 1e-8) / pivot) * scale)
     ratio = (y_scaled / np.maximum(y, 1e-8))[..., None]
+    if signed:
+        ratio = np.where(y[..., None] <= 1e-8, 1., ratio)
     return per_channel * (1.0 - a) + lin * ratio * a
 
 
@@ -541,7 +558,7 @@ def camera_filter(lin, name):
     return lin * np.asarray(gain, dtype=np.float64)
 
 
-def digital_contrast_curve(rgb, contrast=1.0, pivot=0.18):
+def digital_contrast_curve(rgb, contrast=1.0, pivot=0.18, *, signed=False):
     """An S-free contrast about a pivot, in log light.
 
     The digital path has no negative curve to lean on, so it gets its own
@@ -553,11 +570,13 @@ def digital_contrast_curve(rgb, contrast=1.0, pivot=0.18):
     if c == 1.0:
         return rgb
     p = max(float(pivot), 1e-6)
+    if signed:
+        return np.sign(rgb) * p * np.power(np.abs(rgb) / p, c)
     x = np.log2(np.maximum(np.asarray(rgb, dtype=np.float64), 1e-8) / p) * c
     return p * np.power(2.0, x)
 
 
-def diffusion(rgb, amount, radius):
+def diffusion(rgb, amount, radius, *, bounded=True):
     """Veiling diffusion: a wide, neutral blur mixed back over the frame.
 
     This is not halation. Halation is light scattered in the film base, weighted
@@ -568,8 +587,8 @@ def diffusion(rgb, amount, radius):
     a = float(np.clip(amount, 0.0, 1.0))
     if a <= 0.0 or radius <= 0:
         return rgb
-    return np.clip(rgb * (1.0 - a) + _gauss_blur(rgb, float(radius), mode="edge") * a,
-                   0.0, 1.0)
+    mixed = rgb * (1.0 - a) + _gauss_blur(rgb, float(radius), mode="edge") * a
+    return np.clip(mixed, 0.0, 1.0) if bounded else mixed
 
 
 def projector(rgb, power, light):
@@ -580,14 +599,15 @@ def projector(rgb, power, light):
     return rgb * (p * np.asarray(light, dtype=np.float64))
 
 
-def black_point(rgb, amount):
+def black_point(rgb, amount, *, bounded=True):
     """Lift or crush the floor. The control colourists reach for first."""
     if amount == 0.0:
         return rgb
     a = float(amount)
     if a > 0:                      # lift: add a floor, like a faded print
         return rgb * (1.0 - a) + a
-    return np.clip((rgb + a) / max(1.0 + a, 1e-6), 0.0, 1.0)   # crush: scale from 0
+    crushed = (rgb + a) / max(1.0 + a, 1e-6)
+    return np.clip(crushed, 0.0, 1.0) if bounded else crushed
 
 
 def blue_yellow(rgb, amount):
@@ -693,9 +713,25 @@ def _pick(new, old, default):
     return default
 
 
+def natural_display(rgb):
+    """Natural v1 SDR shoulder and constant-luminance chroma fit in linear 709."""
+    rgb = np.asarray(rgb, dtype=np.float64)
+    y = rgb @ np.array([.2126, .7152, .0722])
+    y = np.maximum(y[..., None], 0.)
+    t = np.maximum(y - .18, 0.)
+    mapped = np.minimum(y, .18) + .82 * t / (.82 + t)
+    scaled = rgb * np.divide(mapped, y, out=np.zeros_like(y), where=y > 0)
+    delta = scaled - mapped
+    fit = np.ones_like(delta)
+    np.divide(-mapped, delta, out=fit, where=scaled < 0)
+    np.divide(1 - mapped, delta, out=fit, where=scaled > 1)
+    return np.clip(mapped + delta * fit.min(axis=-1, keepdims=True), 0., 1.)
+
+
 def finish_display(
     rgb_print,
     *,
+    natural_v1=False,
     prt_halation_amount=0.0,
     prt_halation_radius=9.0,
     prt_halation_threshold=0.55,
@@ -731,9 +767,10 @@ def finish_display(
     projector, chroma expansion, blue-vs-yellow, black point, the soft
     highlight roll-off, the blend over the source, and the encode.
     """
-    out = digital_contrast_curve(rgb_print, digital_contrast, digital_pivot)
+    extended = natural_v1 and output in ("linear", "acescct", "davinci_intermediate")
+    out = digital_contrast_curve(rgb_print, digital_contrast, digital_pivot, signed=natural_v1)
     if diffusion_amount > 0:
-        out = diffusion(out, diffusion_amount, diffusion_radius)
+        out = diffusion(out, diffusion_amount, diffusion_radius, bounded=not natural_v1)
 
     if prt_halation_amount > 0:
         out = halation(out, prt_halation_amount, threshold=prt_halation_threshold,
@@ -754,11 +791,14 @@ def finish_display(
             # expand by a fraction of the available headroom, so 1.0 means "as
             # far as this pixel can go without clipping" and 0.5 half of that
             scale = 1.0 + float(chroma_expansion) * np.clip(room - 1.0, 0.0, 3.0)
-        out = np.clip(y + offset * scale, 0.0, 1.0)
+        out = y + offset * scale
+        if not natural_v1:
+            out = np.clip(out, 0.0, 1.0)
 
     out = blue_yellow(out, blue_yellow_amount)
-    out = black_point(out, output_black)
-    out = soft_highlight(out, highlight_softness)
+    out = black_point(out, output_black, bounded=not natural_v1)
+    if not extended:
+        out = natural_display(out) if natural_v1 else soft_highlight(out, highlight_softness)
 
     if amount != 1.0:
         # the source is the scene light the chain started from; without it the
@@ -766,17 +806,20 @@ def finish_display(
         # different picture than the caller asked for
         if source is None:
             raise ValueError("finish_display needs source when amount != 1.0")
-        out = np.clip(source * (1.0 - amount) + out * amount, 0.0, 1.0)
+        out = source * (1.0 - amount) + out * amount
+        if not extended:
+            out = np.clip(out, 0.0, 1.0)
 
     if output is None:
         return linear_to_srgb(out) if display else out
-    return encode_output(out, output)
+    return encode_output(out, output, signed=extended)
 
 
 def chain(
     rgb,
     stock,
     *,
+    natural_v1=False,
     exposure=0.0,
     wb=(1.0, 1.0, 1.0),
     printer=(0.0, 0.0, 0.0),
@@ -969,7 +1012,7 @@ def chain(
     if input_transfer is None:
         input_transfer = "linear" if input_is_linear else "srgb"
     out_enc = output if output is not None else ("srgb" if display else "linear")
-    lin = decode_transfer(rgb, input_transfer)
+    lin = decode_transfer(rgb, input_transfer, signed=natural_v1)
 
     if test_pattern:
         # three vertical bands: -1 stop, 18% grey, +1 stop
@@ -989,18 +1032,19 @@ def chain(
 
     if input_range and target_range:
         lin = condition_exposure(lin, input_range, target_range, condition_pivot,
-                                 saturation_aware)
+                                 saturation_aware, signed=natural_v1)
 
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
 
+    blend_source = lin if natural_v1 else None
     if processing_mode == 3:
         # Fully digital: no negative, no print, no textures. The graded result is
         # the scene light after exposure, white balance, filter and conditioning,
         # shaped by the finishing controls - a look-dev surface that does not
         # pretend to be film.
-        look = np.clip(lin, 0.0, 1.0)
+        look = lin if natural_v1 else np.clip(lin, 0.0, 1.0)
         return finish_display(
-            look,
+            look, natural_v1=natural_v1,
             digital_contrast=digital_contrast,
             digital_pivot=digital_pivot,
             diffusion_amount=diffusion_amount,
@@ -1076,7 +1120,8 @@ def chain(
         )
     p_mtf = float(mtf_pressure)
     lin = apply_mtf(lin, mtf_acutance * p_mtf, mtf_softness * p_mtf, mtf_radius)
-    lin = np.clip(lin, 1e-8, None)
+    if not natural_v1:
+        lin = np.clip(lin, 1e-8, None)
 
     neg, prt, speed, gain, balance = _calibrate(
         stock, contrast, push, dev_fog, print_density_trim,
@@ -1092,7 +1137,7 @@ def chain(
         speed_balance = (np.asarray(stock["speed_balance"], dtype=np.float64)
                          + np.asarray(layer_speed, dtype=np.float64))
         lin = C.apply_response(lin, curves, "negative", "sensitivity")
-        x = np.log2(lin / 0.18) + speed_balance
+        x = np.log2(np.maximum(lin, 1e-8) / 0.18) + speed_balance
         d_neg = C.adjust_density(x, C.curve(x, **neg), curves, "negative")
     # the dye set is the film's, not the input's: a scanned negative has already
     # been through it, and the C++ core applies it in every mode
@@ -1121,7 +1166,11 @@ def chain(
 
     if processing_mode == 1:
         # show the developed negative: its transmittance, not the print
-        neg_view = soft_highlight(C.density_to_linear(d_neg), highlight_softness)
+        neg_view = C.density_to_linear(d_neg)
+        if not natural_v1:
+            neg_view = soft_highlight(neg_view, highlight_softness)
+        elif out_enc in ("srgb", "rec709_gamma24"):
+            neg_view = natural_display(neg_view)
         return encode_output(neg_view, out_enc)
 
     # printer power is the master print light; the per-channel lights are trims
@@ -1183,7 +1232,7 @@ def chain(
         return out
 
     return finish_display(
-        out,
+        out, natural_v1=natural_v1,
         prt_halation_amount=0.0 if texture_sync else prt_hal["amount"],
         prt_halation_radius=prt_hal["radius"],
         prt_halation_threshold=prt_hal["threshold"],
@@ -1201,7 +1250,7 @@ def chain(
         highlight_softness=highlight_softness,
         amount=amount,
         # blend in linear light against the source as it entered the chain
-        source=np.clip(lin, 0.0, 1.0),
+        source=blend_source if natural_v1 else np.clip(lin, 0.0, 1.0),
         output=out_enc,
     )
 

@@ -113,10 +113,10 @@ def slog3_to_linear(v):
     return np.where(x >= cut, log_branch, lin_branch)
 
 
-def log3g10_to_linear(v):
-    """RED Log3G10, inverted. Below black the curve is clamped, not extrapolated."""
+def log3g10_to_linear(v, *, signed=False):
+    """RED Log3G10, inverted. Legacy clamps below black. Signed mode mirrors the OFX inverse."""
     x = np.asarray(v, dtype=np.float64)
     with np.errstate(invalid="ignore", over="ignore"):
         lin = np.expm1(x * np.log(10.0) / 0.224282) / 155.975327 - 0.01
-    return np.maximum(lin, 0.0)
+    return lin if signed else np.maximum(lin, 0.0)
 

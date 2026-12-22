@@ -54,9 +54,9 @@ inline OfxStatus write(const std::string &base,const std::vector<float> &v, int 
     return kOfxStatOK;
 }
 
-inline void decode(float *rgb,int transfer,bool spectral) {
+inline void decode(float *rgb,int transfer,bool signedCamera) {
     if (transfer==9) filmlab::decodeWorking(rgb,7);
-    else if (spectral && transfer>=filmlab::kFirstCameraSpace &&
+    else if (signedCamera && transfer>=filmlab::kFirstCameraSpace &&
              transfer<filmlab::kFirstCameraSpace+filmlab::kCameraSpaceCount)
         filmlab::decodeCameraSpace(rgb,rgb,transfer,true);
     else filmlab::decodeTransfer(rgb,rgb,3,transfer);
@@ -74,7 +74,7 @@ inline OfxStatus film(const std::string &base, const FilmStock &stock, const fil
     for (size_t i=0;i<v.size();i+=3) {
         float *q=v.data()+i;
         if (stage!=FilmStage::Print) {
-            decode(q,transfer,p.spectral);
+            decode(q,transfer,p.spectral || p.naturalV1);
             filmlab::foldMono(stock,q);
         }
         filmlab::renderPixel(stock,cal,p,q[0],q[1],q[2],0,0,q,blend ? source.data()+i : nullptr);

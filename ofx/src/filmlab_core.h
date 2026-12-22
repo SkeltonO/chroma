@@ -227,6 +227,7 @@ struct Params {
     float response[36]; // negative sensitivity, dye, then print sensitivity, dye
     float knots[54]; // negative then print, nine offsets per RGB layer
     int spectral;
+    int naturalV1;
     int extendedOutput;
     float dyeSeparation;
     float printPush;
@@ -575,6 +576,36 @@ inline void softHighlight(float *rgb, float softness) {
     }
 }
 
+// Natural v1 maps only display-bound light. Preserve the Rec.709
+// luminance axis, then shorten the chroma vector until it fits the RGB cube.
+inline void naturalDisplay(float *q) {
+    const float y = .2126f*q[0] + .7152f*q[1] + .0722f*q[2];
+    if (!(y > 0.f)) {
+        q[0] = q[1] = q[2] = 0.f;
+        return;
+    }
+    const float t = y - .18f;
+    const float mapped = t > 0.f ? .18f + .82f*t/(.82f+t) : y;
+    const float gain = mapped/y;
+    float fit = 1.f;
+    for (int i=0; i<3; ++i) {
+        q[i] *= gain;
+        if (q[i] < 0.f) {
+            const float limit = mapped/(mapped-q[i]);
+            if (limit < fit) fit = limit;
+        } else if (q[i] > 1.f) {
+            const float limit = (1.f-mapped)/(q[i]-mapped);
+            if (limit < fit) fit = limit;
+        }
+    }
+    if (fit < 1.f) {
+        for (int i=0; i<3; ++i) {
+            const float v = mapped + fit*(q[i]-mapped);
+            q[i] = v < 0.f ? 0.f : (v > 1.f ? 1.f : v);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- bit depth
 // OFX hands over the host's native depth. Declaring Float/Short/Byte support
 // means all three must be read correctly: a float-only reader turns 8-bit
@@ -817,16 +848,22 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     for (int i = 0; i < 3; ++i) lin[i] *= p.filmFilter[i];
     if (p.inputRange > 0.0f && p.targetRange > 0.0f) {
         float pc[3];
-        for (int i = 0; i < 3; ++i)
-            pc[i] = conditionExposure(lin[i], p.inputRange, p.targetRange, p.conditionPivot);
+        for (int i = 0; i < 3; ++i) {
+            const float v = lin[i];
+            if (p.naturalV1 && v <= 0.f)
+                pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
+            else
+                pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+        }
         const float aware = p.saturationAware < 0.0f ? 0.0f
                           : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
         if (aware > 0.0f) {
             // rescale luminance and let every channel keep its ratio to it,
             // instead of stretching each layer by its own factor
             const float y = 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
-            const float ys = conditionExposure(y, p.inputRange, p.targetRange, p.conditionPivot);
-            const float ratio = ys / fmaxf(y, 1e-8f);
+            const float magnitude = p.naturalV1 && y < 0.f ? -y : y;
+            const float ys = conditionExposure(magnitude, p.inputRange, p.targetRange, p.conditionPivot);
+            const float ratio = p.naturalV1 && magnitude <= 1e-8f ? 1.f : ys / fmaxf(magnitude, 1e-8f);
             for (int i = 0; i < 3; ++i)
                 pc[i] = pc[i] * (1.0f - aware) + lin[i] * ratio * aware;
         }
@@ -834,7 +871,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
     for (int i = 0; i < 3; ++i) {
         lin[i] *= p.wb[i] * k;
-        if (!p.spectral) lin[i] = fmaxf(lin[i], 1e-8f);
+        if (!p.spectral && !p.naturalV1) lin[i] = fmaxf(lin[i], 1e-8f);
     }
 
     // the source the look is blended against: after white balance and exposure,
@@ -842,22 +879,24 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     const float source[3] = {lin[0], lin[1], lin[2]};
     if (sourceOut) {
         for (int i = 0; i < 3; ++i)
-            sourceOut[i] = p.extendedOutput ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+            sourceOut[i] = (p.extendedOutput || p.naturalV1) ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
     }
 
     if (p.processingMode == 3) {
         // fully digital: no negative, no print, no textures. The finishing pass
         // shapes the light directly.
         for (int i = 0; i < 3; ++i)
-            out[i] = lin[i] < 0.0f ? 0.0f : (lin[i] > 1.0f ? 1.0f : lin[i]);
+            out[i] = p.naturalV1 ? lin[i] : lin[i] < 0.0f ? 0.0f : (lin[i] > 1.0f ? 1.0f : lin[i]);
         return;
     }
 
     if (p.spectral && p.processingMode != 2) {
         // Linear spectral reconstruction and sensitivity integration commute.
-        for (int i = 0; i < 3; ++i)
-            lin[i] = fmaxf(1e-8f, kCapture[i][0]*source[0] + kCapture[i][1]*source[1]
-                                   + kCapture[i][2]*source[2]);
+        for (int i = 0; i < 3; ++i) {
+            const float capture = kCapture[i][0]*source[0] + kCapture[i][1]*source[1]
+                                + kCapture[i][2]*source[2];
+            lin[i] = p.naturalV1 ? capture : fmaxf(1e-8f, capture);
+        }
     }
     if ((p.responseMask & 1) && p.processingMode!=2) stockResponse(p,0,lin);
     const float sbReal[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
@@ -880,6 +919,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
             d[i] = v * 4.0f;
         } else {
+            if (p.naturalV1) lin[i] = fmaxf(1e-8f, lin[i]);
             const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
             d[i] = curve(x, s.negSpeed,
                          ng[i] * p.contrast * gammaScale * p.layerGamma[i],
@@ -954,7 +994,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     if (p.processingMode == 1) {
         // show the developed negative rather than the print
         for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dm[i]);
-        softHighlight(out, p.highlightSoftness);
+        if (!p.naturalV1) softHighlight(out, p.highlightSoftness);
+        else if (!p.extendedOutput) naturalDisplay(out);
         return;
     }
 
@@ -1116,7 +1157,7 @@ inline void projectPixel(float *q, const Params &p) {
         const float sc = 1.0f + p.chromaExpansion * head;
         for (int c = 0; c < 3; ++c) {
             q[c] = yl + (q[c] - yl) * sc;
-            if (!p.extendedOutput) q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
+            if (!p.extendedOutput && !p.naturalV1) q[c] = q[c] < 0.0f ? 0.0f : (q[c] > 1.0f ? 1.0f : q[c]);
         }
     }
 
@@ -1133,7 +1174,10 @@ inline void projectPixel(float *q, const Params &p) {
                             : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
     }
 
-    if (!p.extendedOutput) softHighlight(q, p.highlightSoftness);
+    if (!p.extendedOutput) {
+        if (p.naturalV1) naturalDisplay(q);
+        else softHighlight(q, p.highlightSoftness);
+    }
 }
 
 inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
@@ -1152,8 +1196,12 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
     // the digital path's contrast; inert at 1.0, so the film modes never see it
     if (p.digitalContrast != 1.0f) {
         const float piv = p.digitalPivot > 1e-6f ? p.digitalPivot : 1e-6f;
-        for (size_t i = 0; i < rgb.size(); ++i)
-            rgb[i] = piv * exp2f(log2f(fmaxf(rgb[i], 1e-8f) / piv) * p.digitalContrast);
+        for (float &v : rgb) {
+            if (p.naturalV1)
+                v = std::copysign(piv * powf(std::abs(v) / piv, p.digitalContrast), v);
+            else
+                v = piv * exp2f(log2f(fmaxf(v, 1e-8f) / piv) * p.digitalContrast);
+        }
     }
 
     // optical diffusion: a wide neutral blur, mixed back in. Optics, not
