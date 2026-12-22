@@ -1,5 +1,11 @@
 # FilmLab releases
 
+## [1.2.2] — 2026-12-22
+
+FilmLab 1.2.2 expands the reference catalogue with Fuji Eterna 8563 250D, Ilford Ilfobrom Galerie FB 1K and eleven still finishes: Kodak Portra 800 Push 1 and Push 2, Kodak Verita 200D, Fujifilm C200, Fujifilm X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji Chrome 100F and Eastman XX / Kodak 2302. Selectors group stocks by family with readable labels and search, and the stock editor lists every still film. The stock editor labels preview-only sessions so a disconnected editor is obvious; live stock updates require launching it from a FilmLab node on the active clip. Look Development closes Contour v2.1.6 parity gaps across Split, Split Saturation, Density, Saturation and Hue controls. Existing 817 stock keys and saved parameter IDs are preserved.
+
+- Updated the guide, package metadata and 159 DCTLs.
+
 ## [1.2.1] — 2026-12-22
 
 FilmLab 1.2.1 adds live stock editing on macOS. Open Film Stock Editor from a connected FilmLab film node. Leave Live stock checked to send curves, stock choices, exposure and printer power. The local preview is independent. Windows and Linux retain Copy master curves. Look Development adds revised Curve, Split, Saturation and Hue controls. Existing stocks are grouped by family in the editor.

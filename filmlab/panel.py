@@ -356,9 +356,13 @@ class PanelModel:
         for c in CONTROLS:
             path = c["path"]
             if c["kind"] == "stock":
+                options = list(stocks.all_stocks())
                 out.append({"page": c["page"], "path": path, "label": c["label"],
                             "kind": "stock", "value": look_mod.stock_name(self.look),
-                            "options": list(stocks.all_stocks()), "active": True})
+                            "options": options,
+                            "labels": {k: stocks.get(k)["label"] for k in options},
+                            "categories": {k: stocks.stock_category(k) for k in options},
+                            "active": True})
                 continue
             item = {"page": c["page"], "path": path, "label": c["label"],
                     "kind": c["kind"], "value": _get(self.look, path),
@@ -392,8 +396,8 @@ class PanelModel:
     def editor_data(self):
         return {"basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
                           for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
-                "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks._ORIGINAL_STILLS}.items()},
-                "stills": list(stocks._ORIGINAL_STILLS),
+                "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks.STILLS}.items()},
+                "stills": list(stocks.STILLS),
                 "categories": {k: stocks.stock_category(k) for k in (*stocks.STOCKS, *stocks.PRINT)},
                 "print": {k: v["label"] for k, v in stocks.PRINT.items()}}
 
@@ -694,6 +698,7 @@ PAGE = """<!doctype html>
    <select hidden id="kind"><option value="sensitivity">Sensitivity</option><option value="dye">Dye</option><option selected value="hd">HD</option></select>
    <label><input type="checkbox" id="showPreview" checked>Preview</label>
    <label id="liveLabel" hidden title="Send stocks, curves, exposure and printer power to the launching Resolve node."><input id="liveNode" type="checkbox" checked><span id="liveStatus" role="status">Live stock</span></label>
+   <span id="previewOnly" class="cap" title="Open Film Stock Editor from a FilmLab node on the active clip to update Resolve.">Preview only · open from a FilmLab node to grade Resolve</span>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
   <div class="tools"><b>Look</b><select id="catalog" aria-label="Load look"></select>
    <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
@@ -701,7 +706,7 @@ PAGE = """<!doctype html>
   <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
   <div class="tools"><div class="strip" id="channels"></div>
    <select hidden id="layer"><option value="2">B</option><option value="1">G</option><option value="0">R</option></select>
-   <b>Stock</b><select id="stockChoice" aria-label="Stage stock"></select>
+   <b>Stock</b><input type="search" id="stockFilter" placeholder="Filter…" aria-label="Filter stocks" style="max-width:110px"><select id="stockChoice" aria-label="Stage stock"></select>
    <label><input type="checkbox" checked id="handles">Handles</label></div>
   <div id="meters" class="meters"></div><div id="readout"></div>
   <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
@@ -902,7 +907,9 @@ const stockField=document.querySelector('[data-path="stock"]');
 function grouped(menu,items){
   for(const name of ['Cine','Photo','B&W','Old Cine']){
     const group=document.createElement('optgroup');group.label=name;
-    for(const [category,option] of items)if(category===name)group.append(option);
+    const entries=items.filter(([category])=>category===name)
+      .sort((a,b)=>a[1].text.localeCompare(b[1].text));
+    for(const [category,option] of entries)group.append(option);
     if(group.children.length)menu.append(group);
   }
 }
@@ -910,9 +917,29 @@ function stockMenu(){
   const [neg,print]=stockField.value.split('@');
   const menu=byId('stockChoice');menu.replaceChildren();
   if(stage==='print'&&!print)menu.add(new Option('Choose print…',''));
-  grouped(menu,Object.entries(data[stage]).map(([code,label])=>[data.categories[code],new Option(label,code)]));
-  menu.value=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
+  const filter=(byId('stockFilter')?.value||'').trim().toLowerCase();
+  grouped(menu,Object.entries(data[stage])
+    .filter(([code,label])=>!filter||label.toLowerCase().includes(filter)||code.toLowerCase().includes(filter))
+    .map(([code,label])=>[data.categories[code],new Option(label,code)]));
+  const wanted=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
+  menu.value=Array.from(menu.options).some(o=>o.value===wanted)?wanted:'';
   byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
+}
+byId('stockFilter').oninput=stockMenu;
+const sidebarStock=document.querySelector('#side select[data-kind="stock"]');
+const sidebarFilter=document.querySelector('.stock-filter');
+if(sidebarStock&&sidebarFilter){
+  sidebarFilter.oninput=()=>{
+    const query=sidebarFilter.value.trim().toLowerCase();
+    for(const group of sidebarStock.querySelectorAll('optgroup')){
+      let visible=0;
+      for(const option of group.querySelectorAll('option')){
+        const match=!query||option.text.toLowerCase().includes(query)||option.value.toLowerCase().includes(query);
+        option.hidden=!match;if(match)visible++;
+      }
+      group.hidden=!visible;
+    }
+  };
 }
 byId('stockChoice').onchange=async e=>{
   const value=e.target.value;
@@ -1231,6 +1258,7 @@ async function exchangeNode(){
 }
 if(linked){
   byId('liveLabel').hidden=false;
+  byId('previewOnly').hidden=true;
   byId('liveNode').onchange=e=>{
     byId('liveStatus').textContent=e.target.checked?'Sending stock…':'Stock paused';
     if(e.target.checked)sendStock();
@@ -1394,11 +1422,26 @@ def _sidebar(model):
         dis = "" if active else " disabled"
         row_attr = f'data-row="{_esc(path)}"'
         if c["kind"] == "stock":
-            opts = "".join(f'<option value="{_esc(o)}"{" selected" if o == c["value"] else ""}>'
-                           f'{_esc(o)}</option>'
-                           for o in c["options"])
+            labels = c.get("labels", {})
+            categories = c.get("categories", {})
+            by_group = {}
+            for key in c["options"]:
+                by_group.setdefault(categories.get(key, "Cine"), []).append(key)
+            opts = []
+            for group in ("Cine", "Photo", "B&W", "Old Cine"):
+                items = sorted(by_group.get(group, []),
+                               key=lambda key: (labels.get(key, key).lower(), key))
+                if not items:
+                    continue
+                inner = "".join(
+                    f'<option value="{_esc(key)}"'
+                    f'{" selected" if key == c["value"] else ""}>'
+                    f'{_esc(labels.get(key, key))}</option>' for key in items)
+                opts.append(f'<optgroup label="{_esc(group)}">{inner}</optgroup>')
             rows.append(f'<div class="{cls}" {row_attr}><label>{_esc(c["label"])}</label>'
-                        f'<select data-path="stock" data-kind="stock"{dis}>{opts}</select></div>')
+                        f'<input type="search" class="stock-filter" data-filter="stock" '
+                        f'placeholder="Filter stocks…" aria-label="Filter stocks">'
+                        f'<select data-path="stock" data-kind="stock"{dis}>{"".join(opts)}</select></div>')
         elif c["kind"] == "bool":
             checked = " checked" if c["value"] else ""
             rows.append(f'<div class="{cls}" {row_attr}><label><input type="checkbox" '

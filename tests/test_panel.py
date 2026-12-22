@@ -143,6 +143,26 @@ class TestPanelModel(unittest.TestCase):
         ys = [v[1] for v in a]
         self.assertEqual(ys, sorted(ys), "the HD curve must be monotone")
 
+    def test_editor_exposes_every_still_and_grouped_selectors(self):
+        model = panel.PanelModel("portra800_push1")
+        data = model.editor_data()
+        self.assertEqual(set(data["stills"]), set(stocks.STILLS))
+        self.assertEqual(set(data["negative"]), set(stocks.NEGATIVE) | set(stocks.STILLS))
+        self.assertEqual(set(data["print"]), set(stocks.PRINT))
+        self.assertTrue(all(k in data["categories"] for k in (*stocks.STOCKS, *stocks.PRINT)))
+        stock = next(c for c in model.controls() if c["kind"] == "stock")
+        self.assertEqual(stock["labels"]["portra800_push1"], "Kodak Portra 800 Push 1")
+        self.assertEqual(stock["categories"]["eastmanxx2302"], "B&W")
+        sidebar = panel._sidebar(model)
+        self.assertIn('<optgroup label="B&amp;W">', sidebar)
+        self.assertIn("Kodak Portra 800 Push 1", sidebar)
+        self.assertIn('value="portra800_push1" selected', sidebar)
+        self.assertIn('id="stockFilter"', panel.PAGE)
+        self.assertIn("stockFilter", panel.PAGE)
+        self.assertIn('id="previewOnly"', panel.PAGE)
+        self.assertIn("Preview only", panel.PAGE)
+        self.assertIn("byId('previewOnly').hidden=true", panel.PAGE)
+
     def test_preset_library_round_trip(self):
         with tempfile.TemporaryDirectory() as d:
             model = panel.PanelModel("portra400", presets_dir=d)

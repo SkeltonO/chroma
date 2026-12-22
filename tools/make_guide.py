@@ -147,7 +147,7 @@ BLOCKS = [
           "it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then apply it on a "
           "clean node. Grain and the optical effects stay separate, in the plugin. Python 3 with "
           "NumPy is required."),
-    ("p", "The catalogue holds 63 camera profiles and 26 prints, with 29 presets. The expanded "
+    ("p", "The catalogue holds 64 camera profiles and 27 prints, with 29 presets. The expanded "
           "FilmLab approximations cover FilmBox, Genesis and PhotoChemist names and are "
           "independently modelled, not measured copies. The editor says so where the curves are "
           "an RGB projection rather than a nine-sample fit."),

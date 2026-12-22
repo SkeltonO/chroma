@@ -157,6 +157,121 @@ int main() {
         float neutral[]={.18f,.18f,.18f};
         filmlab::applyLookDev(neutral,p);
         assert(neutral[0]==.18f && neutral[1]==neutral[2]);
+
+        // Contour parity: control IDs, labels, order and neutral defaults.
+        auto findModule=[](const char *group)->const Module& {
+            for (const auto &m : modules) if (!std::strcmp(m.group,group)) return m;
+            assert(false);
+            return modules[0];
+        };
+        Params defaults;
+        assert(defaults.splitCurveStart==0.f && defaults.splitCurveEnd==1.f);
+        assert(defaults.splitFloorDiverge==0.f && defaults.splitPeakDiverge==0.f);
+        assert(defaults.splitInvert==0.f && defaults.splitHighlight==0.f);
+        assert(defaults.splitSatGain==1.f && defaults.splitSatPivot==.5f &&
+               defaults.splitSatLoHi==.5f);
+        {
+            const auto &split=findModule("lookGroupSplit");
+            const char *ids[] = {"lookSplit","lookShadowHue","lookHighlightHue",
+                "lookSplitBias","lookSplitBalance","lookLowSubtract","lookHighSubtract",
+                "lookNeutralWidth","lookSplitWidth","lookSplitCurveStart","lookSplitCurveEnd",
+                "lookSplitFloorDiverge","lookSplitPeakDiverge","lookSplitMask",
+                "lookSplitInvert","lookSplitHighlight"};
+            const char *labels[] = {"Split Strength","Shadow Hue","Highlight Hue",
+                "Lo vs Hi Strength","Pivot","Subtractive Lo","Subtractive Hi",
+                "Neutral Segment Width","Transition (stops)","Curve Start","Curve End",
+                "Floor Divergence","Peak Divergence","Sat Mask","Invert Sat Mask",
+                "Highlight Mode"};
+            assert(split.controls.size()==std::size(ids));
+            for (size_t i=0;i<split.controls.size();++i) {
+                assert(!std::strcmp(split.controls[i].name,ids[i]));
+                assert(!std::strcmp(split.controls[i].label,labels[i]));
+            }
+            const auto &splitSat=findModule("lookGroupSplitSat");
+            const char *splitSatIds[] = {"lookSplitSatStrength","lookSplitSatPivot",
+                "lookSplitSatLoHi","lookLowSat","lookMidSat","lookHighSat"};
+            const char *splitSatLabels[] = {"Strength","Pivot","Lo vs Hi",
+                "Shadows","Midtones","Highlights"};
+            assert(splitSat.controls.size()==std::size(splitSatIds));
+            for (size_t i=0;i<splitSat.controls.size();++i) {
+                assert(!std::strcmp(splitSat.controls[i].name,splitSatIds[i]));
+                assert(!std::strcmp(splitSat.controls[i].label,splitSatLabels[i]));
+            }
+            const auto &density=findModule("lookGroupDensity");
+            assert(!std::strcmp(density.controls[0].name,"lookDensity"));
+            assert(!std::strcmp(density.controls[0].label,"Density"));
+            assert(!std::strcmp(density.controls[1].label,"Red vs Cyan"));
+            assert(!std::strcmp(density.controls[2].label,"Green vs Magenta"));
+            assert(!std::strcmp(density.controls[3].label,"Blue vs Yellow"));
+            assert(!std::strcmp(density.controls[4].name,"lookFocus"));
+            assert(!std::strcmp(density.controls[5].name,"lookDensityOn0"));
+            assert(!std::strcmp(density.controls[5].label,"Enable Red/Cyan Density"));
+            assert(!std::strcmp(density.controls[6].label,"Enable Green/Magenta Density"));
+            assert(!std::strcmp(density.controls[7].label,"Enable Blue/Yellow Density"));
+        }
+        bool showSat=false, showHue=false;
+        for (const auto &preview : previews) {
+            if (!std::strcmp(preview.id,"lookShowSat")) {
+                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve"));
+            }
+            if (!std::strcmp(preview.id,"lookShowHue")) {
+                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve"));
+            }
+        }
+        assert(showSat && showHue);
+        {
+            float identity[]={.12f,.73f,.28f}, original[]={.12f,.73f,.28f};
+            filmlab::applyLookDev(identity,defaults);
+            for (int c=0;c<3;++c) assert(identity[c]==original[c]);
+        }
+        // Curve Start/End bound the split window; divergence and mask flags alter it.
+        Params splitParams;
+        splitParams.split=.8f;
+        float splitDark[]={.05f,.05f,.05f}, darkStart[]={.05f,.05f,.05f};
+        filmlab::applyLookDev(splitDark,splitParams);
+        Params bounded=splitParams; bounded.splitCurveStart=.5f;
+        filmlab::applyLookDev(darkStart,bounded);
+        assert(std::abs(splitDark[0]-darkStart[0])>1e-4f);
+        float bright[]={.8f,.8f,.8f}, brightEnd[]={.8f,.8f,.8f};
+        filmlab::applyLookDev(bright,splitParams);
+        bounded=splitParams; bounded.splitCurveEnd=.5f;
+        filmlab::applyLookDev(brightEnd,bounded);
+        assert(std::abs(bright[0]-brightEnd[0])>1e-4f);
+        float darkFloor[]={.05f,.05f,.05f}, brightPeak[]={.8f,.8f,.8f};
+        Params floorParams=splitParams; floorParams.splitFloorDiverge=.5f;
+        filmlab::applyLookDev(darkFloor,floorParams);
+        assert(std::abs(darkFloor[0]-splitDark[0])>1e-4f);
+        Params peakParams=splitParams; peakParams.splitPeakDiverge=.5f;
+        filmlab::applyLookDev(brightPeak,peakParams);
+        assert(std::abs(brightPeak[0]-bright[0])>1e-4f);
+        Params maskParams; maskParams.split=.8f; maskParams.splitMask=.5f;
+        float colored[]={.8f,.4f,.4f}, inverted[]={.8f,.4f,.4f};
+        filmlab::applyLookDev(colored,maskParams);
+        Params invertParams=maskParams; invertParams.splitInvert=1;
+        filmlab::applyLookDev(inverted,invertParams);
+        assert(std::abs(colored[0]-inverted[0])>1e-4f);
+        float highlighted[]={.8f,.4f,.4f};
+        Params highlightParams=maskParams; highlightParams.splitHighlight=1;
+        filmlab::applyLookDev(highlighted,highlightParams);
+        assert(highlighted[0]==highlighted[1] && highlighted[1]==highlighted[2]);
+        // Split Saturation Strength, Pivot and Lo vs Hi.
+        Params lowParams; lowParams.lowSat=1.5f;
+        float satFull[]={.10f,.04f,.01f}, satOff[]={.10f,.04f,.01f};
+        filmlab::applyLookDev(satFull,lowParams);
+        Params noStrength=lowParams; noStrength.splitSatGain=0;
+        filmlab::applyLookDev(satOff,noStrength);
+        assert(std::abs(satFull[0]-satOff[0])>1e-4f);
+        Params baseSat; baseSat.lowSat=1.5f; baseSat.highSat=.5f;
+        float satA[]={.36f,.18f,.09f}, satB[]={.36f,.18f,.09f};
+        filmlab::applyLookDev(satA,baseSat);
+        Params pivotSat=baseSat; pivotSat.splitSatPivot=.8f;
+        filmlab::applyLookDev(satB,pivotSat);
+        assert(std::abs(satA[0]-satB[0])>1e-4f);
+        float loA[]={.08f,.03f,.01f}, loB[]={.08f,.03f,.01f};
+        filmlab::applyLookDev(loA,baseSat);
+        Params loParams=baseSat; loParams.splitSatLoHi=.1f;
+        filmlab::applyLookDev(loB,loParams);
+        assert(std::abs(loA[0]-loB[0])>1e-4f);
     }
     // Output transforms run after projection, before alpha premultiplication.
     const float samples[][3] = {{0,0,0}, {.001f,.002f,.003f}, {.18f,.18f,.18f},

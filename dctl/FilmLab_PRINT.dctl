@@ -1,5 +1,5 @@
 // FilmLab — PRINT
-// FilmLab 1.2.1 · Negative density in (0..1 = density / 4), scene-linear out.
+// FilmLab 1.2.2 · Negative density in (0..1 = density / 4), scene-linear out.
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //
@@ -32,7 +32,7 @@ __DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, f
     return softmax(softmin(straight, dmax, shoulder), dmin, toe);
 }
 
-DEFINE_UI_PARAMS(STOCK, Print stock, DCTLUI_SLIDER_INT, 0, 0, 25, 1)
+DEFINE_UI_PARAMS(STOCK, Print stock, DCTLUI_SLIDER_INT, 0, 0, 26, 1)
 DEFINE_UI_PARAMS(CONTRAST, Print contrast, DCTLUI_SLIDER_FLOAT, 1.0f, 0.4f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
@@ -156,6 +156,10 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         case 25:  // kodak_3_2383
             g = 0.79500f; dmin = 0.05000f; dmax = 3.18000f; toe = 0.30000f; sh = 0.25000f;
             aim = 1.05000f;
+            break;
+        case 26:  // ilfobrom_galerie_fb1k
+            g = 0.82000f; dmin = 0.06000f; dmax = 2.55000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
             break;
         default: break;
     }

@@ -212,7 +212,7 @@ PRINT = {
         crosstalk=[[1.00, 0.06, 0.03], [0.05, 1.00, 0.05], [0.03, 0.07, 1.00]],
     ),
     "kodak_2302": dict(
-        label="Kodak 2302 (B&W print)",
+        label="Kodak 2302",
         prt=_prt(gamma=0.850, dmin=0.04, dmax=2.90, toe=0.24, shoulder=0.26),
         print_density=0.95,
         crosstalk=[[1.00, 0.00, 0.00], [0.00, 1.00, 0.00], [0.00, 0.00, 1.00]],
@@ -349,7 +349,7 @@ for key, label, slope, base, peak, overlap in (
     ("kodak_5383", "Eastman Color Print 5383", .765, .08, 2.94, .087),
     ("supra_endura", "Kodak Supra Endura", .73, .06, 2.43, .075),
     ("portrait_endura", "Kodak Portrait Endura", .67, .07, 2.36, .09),
-    ("premier_endura", "Kodak Premier Endura", .78, .05, 2.53, .06),
+    ("premier_endura", "Kodak Professional Endura Premier", .78, .05, 2.53, .06),
     ("kodak_edge", "Kodak Edge", .71, .075, 2.34, .083),
     ("ultra_endura", "Kodak Ultra Endura", .81, .045, 2.58, .05),
     ("crystal_archive_ii", "Fuji Crystal Archive II", .74, .055, 2.47, .066),
@@ -426,6 +426,25 @@ for label, contrast, texture, warmth in (
     if label.startswith("CineStill") and warmth is not None:
         profile["halation"] = .7
     STILLS[label.lower().replace(" ", "").replace("-", "")] = profile
+STILLS["portra800"]["label"] = "Kodak Portra 800"
+STILLS["kodakkrome64"]["label"] = "Kodak Kodachrome 64"
+
+# Missing reference catalogue profiles. Appended after the frozen legacy menu.
+NEGATIVE["fuji_8563"] = dict(
+    label="Fuji Eterna 8563 250D",
+    neg=_neg(gamma=0.182, dmin=0.20, dmax=3.02, toe=0.15, shoulder=0.22),
+    grain=0.16, halation=0.24, speed_balance=(-0.01, 0.0, 0.03),
+)
+DEFAULT_PRINT["fuji_8563"] = "fuji_3513di"
+
+_PRINT_NEW = (
+    ("ilfobrom_galerie_fb1k", "Ilford Ilfobrom Galerie FB 1K", .82, .06, 2.55, .04),
+)
+for key, label, slope, base, peak, overlap in _PRINT_NEW:
+    PRINT[key] = dict(label=label, prt=_prt(gamma=slope, dmin=base, dmax=peak),
+                      print_density=.82,
+                      crosstalk=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                      monochrome=True)
 
 # Filtered variants keep the original curve and adapt channel speeds.
 for source, label in (("vision3_200t", "Vision3 200T"), ("vision3_500t", "Vision3 500T"),
@@ -434,6 +453,30 @@ for source, label in (("vision3_200t", "Vision3 200T"), ("vision3_500t", "Vision
     r, g, b = original["speed_balance"]
     NEGATIVE[source + "_85"] = dict(original, label=label + " + 85", speed_balance=(r + .045, g, b - .08))
     DEFAULT_PRINT[source + "_85"] = DEFAULT_PRINT[source]
+
+# Additional reference catalogue stills, appended after existing menus.
+for source, key, label, contrast, texture, balance in (
+    ("portra800", "portra800_push1", "Kodak Portra 800 Push 1", 1.08, 1.12, (0.03, 0.0, -0.03)),
+    ("portra800", "portra800_push2", "Kodak Portra 800 Push 2", 1.16, 1.24, (0.05, 0.0, -0.05)),
+    ("portra400", "verita200d", "Kodak Verita 200D", 1.02, 0.86, (0.01, 0.0, -0.02)),
+    ("fujicolor200", "fujifilmc200", "Fujifilm C200", 1.0, 0.92, (-0.02, 0.0, 0.02)),
+    ("superia400", "fujifilmxtra400", "Fujifilm X-Tra 400", 1.03, 1.05, (0.0, 0.0, 0.03)),
+    ("ektachromee6", "kodakektachrome100", "Kodak Ektachrome 100", 1.04, 0.90, (-0.01, 0.0, 0.01)),
+    ("purplexr", "violetshift", "Violet Shift (Lomography)", 1.0, 1.0, (-0.03, 0.02, 0.01)),
+    ("ektachromee6", "kodakchrome100", "Kodak Chrome 100", 1.03, 0.88, (0.0, 0.0, 0.0)),
+    ("velvia100", "fujivelvet100", "Fuji Velvet 100", 1.0, 0.94, (-0.01, 0.0, 0.01)),
+    ("provia100f", "fujichrome100f", "Fuji Chrome 100F", 1.0, 0.92, (0.01, 0.0, 0.0)),
+    ("hp5", "eastmanxx2302", "Eastman XX / Kodak 2302", 1.06, 1.08, (0.0, 0.0, 0.0)),
+):
+    profile = copy.deepcopy(STILLS[source])
+    profile["label"] = label
+    profile["grain"] *= texture
+    profile["prt"]["gamma"] *= contrast
+    if profile.get("monochrome"):
+        profile["monochrome"] = True
+    else:
+        profile["speed_balance"] = balance
+    STILLS[key] = profile
 
 STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
@@ -491,19 +534,30 @@ def get(name):
     raise KeyError(f"unknown stock {name!r}; have {sorted(STOCKS)}")
 
 
+PHOTO_PRINTS = {
+    "supra_endura", "portrait_endura", "premier_endura", "kodak_edge",
+    "ultra_endura", "crystal_archive_ii", "ilfobrom_galerie_fb1k",
+}
+
+ARCHIVE_NEGATIVES = {
+    "kodak_5212", "kodak_5299", "kodak_5230", "kodak_5247_1974_85",
+    "kodak_5293_1982_85", "fuji_8563",
+} | {
+    ("fuji_" if code.startswith("8") else "kodak_") + code
+    for code, *_ in _ARCHIVE_NEGATIVES
+}
+
+
 def stock_category(key):
     """Browse by capture stock, or by paper/positive for a print-only key."""
     key = key.split("@", 1)[0]
     profile = STOCKS.get(key, PRINT.get(key, {}))
+    if key in PHOTO_PRINTS:
+        return "Photo"
+    if key in STILLS or key in _ORIGINAL_STILLS:
+        return "B&W" if profile.get("monochrome") else "Photo"
     if profile.get("monochrome"):
         return "B&W"
-    if key in _ORIGINAL_STILLS or key in {
-            "supra_endura", "portrait_endura", "premier_endura", "kodak_edge",
-            "ultra_endura", "crystal_archive_ii"}:
-        return "Photo"
-    if (key.startswith(("kodak_53", "fuji_8")) or key in {
-            "kodak_5212", "kodak_5299", "kodak_5230",
-            "kodak_5247_1974_85", "kodak_5293_1982_85"} or
-            (key in _ORIGINAL_NEGATIVES and key not in LEGACY_NEGATIVES)):
+    if key in ARCHIVE_NEGATIVES or (key in _ORIGINAL_NEGATIVES and key not in LEGACY_NEGATIVES):
         return "Old Cine"
     return "Cine"
