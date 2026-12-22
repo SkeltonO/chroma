@@ -27,7 +27,7 @@ python3 tools/gen_metal.py
 echo "compiling $BIN"
 $CC -std=c++17 -O2 -fPIC -bundle -arch arm64 -arch x86_64 \
     -I ofx/include -I ofx/src \
-    -DFILMLAB_METAL -fobjc-arc -I "$OUT" -framework Metal -framework Foundation \
+    -DFILMLAB_METAL -fobjc-arc -I "$OUT" -framework Metal -framework Foundation -framework CoreFoundation \
     ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm -o "$BIN" \
     ofx/src/filmlab_ofx.cpp
 
@@ -41,8 +41,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>FilmLab</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>1.2.0</string>
-    <key>CFBundleVersion</key>               <string>1.2.0</string>
+    <key>CFBundleShortVersionString</key>    <string>1.2.1</string>
+    <key>CFBundleVersion</key>               <string>1.2.1</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>

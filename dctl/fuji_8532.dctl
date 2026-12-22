@@ -1,5 +1,5 @@
 // FilmLab — Fuji Fujicolor-A 8532 F-125T / Fuji Eterna-CP 3523XD
-// FilmLab 1.2.0 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// FilmLab 1.2.1 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output

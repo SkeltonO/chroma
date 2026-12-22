@@ -22,7 +22,7 @@ extern char **environ;
 namespace filmlab {
 // Paths are supplied as a working directory or a positional argument, never
 // interpolated into commands. Only generated stock identifiers are passed.
-inline bool launchEditor(bool stock, bool printStage, const char *key) {
+inline bool launchEditor(bool stock, bool printStage, const char *key, std::string live = {}) {
     std::string id(key ? key : "");
     if (id.empty() || id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_@") != std::string::npos)
         return false;
@@ -79,9 +79,9 @@ inline bool launchEditor(bool stock, bool printStage, const char *key) {
     char shell[] = "/bin/sh", flag[] = "-c";
     char script[] = "cd \"$1\" || exit 1; "
                     "for py in /usr/local/bin/python3 /opt/homebrew/bin/python3 /usr/bin/python3; do "
-                    "if [ -x \"$py\" ]; then \"$py\" -E -m filmlab panel --editor \"$2\" --stock \"$3\" </dev/null & exit 0; fi; "
+                    "if [ -x \"$py\" ]; then FILMLAB_LIVE_DIR=\"$4\" \"$py\" -E -m filmlab panel --editor \"$2\" --stock \"$3\" </dev/null & exit 0; fi; "
                     "done; exit 1";
-    char *args[] = {shell, flag, script, shell, dir.data(), mode.data(), id.data(), nullptr};
+    char *args[] = {shell, flag, script, shell, dir.data(), mode.data(), id.data(), live.data(), nullptr};
     pid_t pid;
     if (posix_spawn(&pid, shell, nullptr, nullptr, args, env)) return false;
     int status = 0;

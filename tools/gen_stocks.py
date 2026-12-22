@@ -194,8 +194,8 @@ def main():
     indices = {key: i for i, key in enumerate(table)}
     for name, options in (("Negative", negatives), ("Print", prints)):
         lines.append(f"static const char *const k{name}Menu[] = {{\n")
-        for option in options.values():
-            lines.append(f'    "{option["label"]}",\n')
+        for code, option in options.items():
+            lines.append(f'    "{stocks.stock_category(code)} · {option["label"]}",\n')
         lines.append("};\n")
     lines.append("static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {\n")
     for key in negatives:

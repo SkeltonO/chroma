@@ -122,9 +122,9 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
             sat *= 1.f + lookDevHueDensity(rgb, top, span, params.hueSat);
             float shift = lookDevHueDensity(rgb, top, span, params.hueShift);
             if (params.hueFocus>0) {
-                // Narrow the response around the six primary and secondary anchors.
-                const float axis = (rgb[0]+rgb[1]+rgb[2]-3*top+2*span)/span;
-                shift *= std::pow(std::clamp(std::abs(2*axis-1),0.f,1.f),params.hueFocus);
+                // Restrict hue edits to stronger chroma without hard edges.
+                const float purity=top>0 ? std::clamp(span/top,0.f,1.f) : 0.f;
+                shift *= std::pow(purity,params.hueFocus);
             }
             degrees += shift;
         }

@@ -489,3 +489,21 @@ def get(name):
         if _key(k) == key:
             return v
     raise KeyError(f"unknown stock {name!r}; have {sorted(STOCKS)}")
+
+
+def stock_category(key):
+    """Browse by capture stock, or by paper/positive for a print-only key."""
+    key = key.split("@", 1)[0]
+    profile = STOCKS.get(key, PRINT.get(key, {}))
+    if profile.get("monochrome"):
+        return "B&W"
+    if key in _ORIGINAL_STILLS or key in {
+            "supra_endura", "portrait_endura", "premier_endura", "kodak_edge",
+            "ultra_endura", "crystal_archive_ii"}:
+        return "Photo"
+    if (key.startswith(("kodak_53", "fuji_8")) or key in {
+            "kodak_5212", "kodak_5299", "kodak_5230",
+            "kodak_5247_1974_85", "kodak_5293_1982_85"} or
+            (key in _ORIGINAL_NEGATIVES and key not in LEGACY_NEGATIVES)):
+        return "Old Cine"
+    return "Cine"

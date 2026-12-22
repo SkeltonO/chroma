@@ -543,7 +543,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.2.0";
+static const char *kVersion = "1.2.1";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -676,7 +676,10 @@ static constexpr const char *P_MASTER_CURVES = "masterCurves";
 
 static bool readMasterCurves(const char *text, filmlab::Params &p) {
     p.responseMask = 0;
-    if (!text || std::strlen(text) > 4096) return false;
+    if (!text || std::strlen(text) > 32768) return false;
+    std::string payload(text, std::strcspn(text,"|"));
+    if (payload.size()>4096) return false;
+    text=payload.c_str();
     const bool extended = !std::strncmp(text, "FL2 ", 4);
     if (!extended && std::strncmp(text, "FL1 ", 4)) return false;
     std::istringstream stream(text + 4);
@@ -1655,6 +1658,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
     }
 }
 
+#include "filmlab_live.h"
 static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
                              OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
     if (!action) return kOfxStatErrBadHandle;
@@ -1676,7 +1680,12 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
             refreshControls(set, stage);
             return kOfxStatOK;
         }
-        if (std::strcmp(action, kOfxActionDestroyInstance) == 0) return kOfxStatOK;
+        if (std::strcmp(action, kOfxActionDestroyInstance) == 0) {
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+            liveStock::stop(instance);
+#endif
+            return kOfxStatOK;
+        }
         if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0)
             return describeInContext(instance, stage);
         if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return render(instance, inArgs, stage);
@@ -1713,8 +1722,16 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
                     const int selected = selectedStock(set, stage);
                     if (selected < 0 || selected >= kStockCount) return kOfxStatFailed;
-                    return filmlab::launchEditor(stockButton, stage == FilmStage::Print, kStockKeys[selected])
-                        ? kOfxStatOK : kOfxStatFailed;
+                    std::string live;
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+                    if(stockButton) live=liveStock::start(instance,set,stage,selected);
+#endif
+                    if(filmlab::launchEditor(stockButton,stage==FilmStage::Print,kStockKeys[selected],live))
+                        return kOfxStatOK;
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+                    if(stockButton) liveStock::stop(instance);
+#endif
+                    return kOfxStatFailed;
                 }
                 if (!std::strcmp(name, P_NEG_STOCK) && stage != FilmStage::Print) {
                     // Only a deliberate menu change loads texture defaults.
