@@ -2,7 +2,7 @@
 
 ## Split Sat Mask
 
-The 1.2.2 implementation at d7c8e2e previewed source chroma before Master Sat and hue rotation. The split grade used chroma after both. In a standalone C++17 reproduction with linear red (1, 0, 0), Master Sat 0, Split strength 0.8, Sat Mask +1, Highlight Mode on and other settings at defaults, the old preview gave 1. The corrected preview gives 0. Desaturation leaves a neutral pixel with zero selection.
+The 1.2.2 implementation at public commit 4d16cb3 previewed source chroma before Master Sat and hue rotation. The split grade used chroma after both. In a standalone C++17 reproduction with linear red (1, 0, 0), Master Sat 0, Split strength 0.8, Sat Mask +1, Highlight Mode on and other settings at defaults, the old preview gave 1. The corrected preview gives 0. Desaturation leaves a neutral pixel with zero selection.
 
 In [applyLookDev](../ofx/src/filmlab_lookdev.h), the preview and gain now use one selection value. Only the split preview changes. The grade keeps the existing order and all identifiers. The displayed weight describes Sat Mask alone. Split Balance, tonal windows and strength still modulate the final tint. If more than one highlight is enabled, saturation precedes density, hue and split in that order. [OFX render](../ofx/src/filmlab_lookdev_ofx.h) encodes the result back to the chosen signal. A half-weight mask can therefore differ from code value 0.5. Cube export clears masks. **Turn off Highlight Mode and chart previews before rendering footage.**
 

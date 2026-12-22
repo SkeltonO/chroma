@@ -4,7 +4,7 @@ FilmLab models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**FilmLab v1 (1.2.2)** includes Metal acceleration on Apple Silicon for film color,
+**FilmLab 1.3.0 RC 1** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
@@ -23,13 +23,15 @@ and AP0 outputs bypass this shoulder. The film curves remain active in film mode
 The Python panel exposes **Rendering**. Portable looks use `"rendering": "natural-v1"`.
 Native preset files saved with Natural enabled require a compatible development build.
 Loading an earlier native preset selects legacy rendering. Keep an original copy of
-your grade. Natural has not passed blind photographic review or live Resolve validation.
+your grade. An initial macOS Resolve review was positive. Blind review, playback, reopening and export checks remain open.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
+[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
+
 ## Save a grade or export a LUT
 
-FilmLab 1.2.2 adds reference catalogue stocks, grouped and searchable stock selectors and additional Look Development controls.
+FilmLab 1.3.0 RC 1 retains the existing stock catalogue and adds optional Natural rendering.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** updates the local master as you drag. On macOS, launch it from **Open Film Stock Editor** on a FilmLab node and leave **Live stock** checked to send stocks, curves, exposure and printer power to that node. The node must be on the active clip's node tree to see the change in Resolve. Launching the panel directly or from a timeline without that node shows **Preview only** and changes just the local still. Choose Copy master curves and paste into Master curves on the matching node to transfer negative and print H&D, sensitivity and dye adjustments. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -106,15 +108,15 @@ FilmLab data folder below. Launch FilmLab Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
 Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.
 
-- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
 
 Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **FilmLab** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing remains pending.
 
@@ -122,10 +124,10 @@ Reopen Resolve and choose **Project Settings → Colour Management → Refresh L
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.2.2-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-macOS-universal.zip) | Double-click `Install FilmLab.command` |
-| Windows 10/11 x64 | [FilmLab-v1.2.2-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [FilmLab-v1.2.2-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.3.0-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-macOS-universal.zip) | Double-click `Install FilmLab.command` |
+| Windows 10/11 x64 | [FilmLab-v1.3.0-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [FilmLab-v1.3.0-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
@@ -136,7 +138,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd FilmLab-v1.2.2
+cd FilmLab-v1.3.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -147,7 +149,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd FilmLab-v1.2.2
+cd FilmLab-v1.3.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -523,7 +525,7 @@ platform limit, not a shortcut taken here.
 python3 -m unittest discover -s tests
 ```
 
-208 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
+219 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
 monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
 pins the failures a review found in the first build: halation must not wrap round
 the frame, crosstalk rows must sum to one so mid-grey actually lands on the

@@ -28,3 +28,9 @@ The original archive ran 208 tests with one failure because it lacked the ignore
 | 7 | Local development archive, [migration notes](MIGRATION_GUIDE.md) | Production corrections depend on photographic approval and host evidence |
 
 The targeted resolution harness passed selected thin frames up to 16,384 and Lens / Metal checks from 1×1 to 4096×2304 (subset.log). The resolution suite passed in two runs. The first completed 32,640 thin and 4,096 small frames and reached 4320×7680 before interruption. The same harness resumed at 8192×4320 with completed loops skipped. The combined logs cover all 60 listed dimensions through 12288×6480 (resolutions.log and resume.log). The separate Metal tests passed (metal.log). Doctor reports 159 of 169 DCTLs current and no FilmLab load in the current Resolve log. Existing installed files were left untouched.
+
+## 1.3.0 RC 1 preparation
+
+The user installed and positively reviewed the earlier macOS development build. Resolve logged its load on 22 December 2026 at 16:05:23. This is initial user feedback, separate from the blind comparison and the repeatable validation of caching, reopening and delivery. The hashes above identify the earlier development snapshot only. RC 1 has a new version label, refreshed guide and separate extras. Use its release checksums.
+
+The full stock sequence of 1,866 keys matches the 1.2.2 snapshot. The isolated macOS installer check loaded all eight effects and 159 DCTL files matched the package. The updated companion rendered the included JSON example. The source archive excludes local manufacturer curve files required by the datasheet integration test. Windows and Linux hosts remain unverified.

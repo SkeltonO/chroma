@@ -149,13 +149,18 @@ BLOCKS = [
           "preset to keep it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then "
           "apply it on a clean node. Grain and the optical effects stay separate, in the plugin. "
           "Python 3 with NumPy is required."),
-    ("p", "The 1.2.2 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
+    ("p", "The 1.3.0 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
           "presets. New finishes include Portra 800 Push 1 and Push 2, Verita 200D, Fujifilm C200, "
           "X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji "
           "Chrome 100F, Eastman XX / Kodak 2302, Fuji Eterna 8563 250D and Ilford Ilfobrom Galerie "
           "FB 1K. The expanded FilmLab approximations cover FilmBox, Genesis and PhotoChemist "
           "names and are independently modelled, not measured copies. The editor says so where "
           "the curves are an RGB projection rather than a nine-sample fit."),
+    ("h2", "Natural v1 · optional SDR rendering"),
+    ("p", "Enable Natural v1 under Digital Negative Space and Texture. For a split pair enable "
+          "it on both nodes. DNS is independent. Natural keeps signed camera coordinates during "
+          "decoding and rolls highlights into display white. Explicit linear, AP1, DWG and AP0 "
+          "outputs skip that shoulder for downstream viewing. Leave Natural off for legacy grades."),
     ("h2", "Limits worth knowing"),
     ("p", "The preview is a still, not your clip: it does not follow the Resolve viewer, so judge "
           "the curve on a frame you choose rather than on the shot you are grading. Wavelength "

@@ -6,7 +6,7 @@ Run from the project root with NumPy and Pillow installed. The four authorised g
 
 ```sh
 mkdir -p build/natural/baseline
-git archive d7c8e2e | tar -xf - -C build/natural/baseline
+git archive 4d16cb3 | tar -xf - -C build/natural/baseline
 python3 tools/natural_review.py --baseline build/natural/baseline
 clang++ -std=c++17 -O2 -Iofx/src tools/natural_parity.cpp -o build/natural/parity
 python3 tools/natural_review.py --native build/natural/parity
