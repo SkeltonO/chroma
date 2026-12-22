@@ -349,7 +349,7 @@ Choose Sensitivity, Dye or HD. The first two project nine response samples
 onto RGB using illustrative wavelength bands. They do not model measured
 spectra. HD edits density directly. Drag handles vertically, or use the
 layer sliders for height, slope and shift. Enable Preview to see the picture. Save a named preset to reopen it.
-Use **Open still** for a local image or drag across **Split** to compare the original with the grade. The default preview uses the night signs photograph credited in docs/plates. It does not read or modify your active node.
+Use **Open still** for a local image or drag across **Split** to compare the original with the grade. The default preview uses the night signs photograph credited in docs/plates. When live-linked on macOS, it updates the launching node; otherwise it does not touch the timeline.
 Use **Export to Resolve** with a new name, refresh LUTs and apply the resulting
 FilmLab LUT to a clean node. This bakes the colour response into a 33-point cube
 with a 0–1 domain. Spatial effects and grain stay separate. Use
@@ -443,12 +443,15 @@ For a modular look, use these consecutive Color nodes:
 2. **FilmLab Look Development** is an optional grade before negative exposure.
    Match Working space to the clip transfer curve. Balance and Curve handle
    exposure, warmth, tint, contrast, pivot, toe, shoulder and endpoints. Split
-   tone controls the two hues, transition, neutral width and shadow/highlight
-   subtraction. Split saturation targets shadows, midtones and highlights. Saturation targets low, medium and high chroma independently.
+   tone controls the two hues, transition, neutral width, curve start/end,
+   floor/peak divergence, subtractive highlights, invertible saturation mask and
+   shadow/highlight subtraction, with Highlight Mode. Split saturation targets
+   shadows, midtones and highlights with Strength, Pivot and Lo vs Hi controls.
+   Saturation targets low, medium and high chroma independently.
    Saturation and Density combine opposing colour axes with six individual
-   trims. Hue rotates the full image or individual colours. The three RGB
-   trim sections remain independent. Signed masks favour lows below zero
-   and highs above zero. Zero applies the adjustment across the range.
+   trims; Density has a master beside Exposure. Hue rotates the full image or
+   individual colours. The three RGB trim sections remain independent. Signed
+   masks favour lows below zero and highs above zero. Zero applies the adjustment across the range.
 
    Collapse a section to save space. Its Enable switch bypasses the section
    without changing the sliders. Reset section restores its defaults.

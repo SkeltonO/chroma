@@ -65,7 +65,7 @@ BLOCKS = [
     ("h2", "FilmLab Light  /  Set the strength"),
     ("fig", "look"),
     ("caption", "Source, 50% Look amount and 100% Look amount. Check the shadow under the chin before committing to the stronger mix."),
-    ("p", "For an sRGB source, choose Negative stock, then Print stock (still films have a fixed finish), and set Look amount to 100% while judging the exposure. Negative offers only negative stocks and Print only print stocks; pick each independently. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
+    ("p", "For an sRGB source, choose Negative stock, then Print stock (still films have a fixed finish), and set Look amount to 100% while judging the exposure. Negative offers only negative stocks and Print only print stocks; pick each independently. The selectors group Cine, Photo, B&W and Old Cine families with readable names and a search filter, and every still finish is available in the editor. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
     ("fig", "stocks"),
     ("caption", "Vision3 500T with Kodak 2383, Portra 400 and HP5. Compare the cheek highlights and the folds in the jacket."),
     ("p", "Use the same stock across a scene. Match individual shots with Exposure before changing contrast or texture. Bypass the node to check skin and shadow detail."),
@@ -92,7 +92,7 @@ BLOCKS = [
     ("h2", "FilmLab Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
-    ("p", "Preserve color blends channel contrast into luminance contrast. The contrast graph spans eight stops either side of the pivot. Low, mid and high sat shape chroma, while Split saturation targets brightness. Hue Focus targets higher saturation."),
+    ("p", "Preserve color blends channel contrast into luminance contrast. The contrast graph spans eight stops either side of the pivot. Low, mid and high sat shape chroma, while Split saturation targets brightness with Strength, Pivot and Lo vs Hi. Hue Focus targets higher saturation. Split adds Curve Start and End, Floor and Peak Divergence, Invert Sat Mask and Highlight Mode. Density groups the opposing colour axes with a master control beside Exposure."),
     ("p", "Match Working space to the clip. Enable switches bypass whole sections without losing trims. Reset restores one group. Negative masks select lows, positive masks select highs. Disable section curves, Show curve and Highlight mode before exporting. All three are rendered into the image."),
     ("page", None),
     ("h1", "FilmLab Negative  /  Develop the image"),
@@ -126,6 +126,7 @@ BLOCKS = [
     ("p", "Studio, Lab, Negative and Print each carry an Open Film Stock Editor button. The editor "
           "opens on the stock pair already selected in that node, and a Print node opens on the "
           "Print tab, so you are never hunting for the stock you just picked."),
+    ("p", "On macOS, leave Live stock checked to send stocks, curves, exposure and printer power to the launching FilmLab node. That node must be on the active clip's node tree for the viewer to change. If the toolbar says Preview only, the editor was not launched from a FilmLab node and changes only the local still. If it says Node not responding, check that the launching node is on the active timeline and that Resolve has evaluated it. Windows and Linux use Copy master curves and paste into Master curves on the matching node."),
     ("fig", "editor"),
     ("caption", "Negative HD curve for Kodak Vision2 5218 500T. Each puck moves on two axes: the "
                 "diagonal sets the value, the cross axis trims it. Drag and the photograph follows; "
@@ -142,15 +143,19 @@ BLOCKS = [
     ("fig", "dye"),
     ("caption", "Print dye curves for Fuji Eterna-CP 3523XD. Yellow, magenta and cyan peak where the "
                 "datasheet puts them. Height and shift are per layer."),
-    ("p", "The preview renders locally and runs independently of your Resolve grade, so you can "
-          "explore a stock without touching the timeline. Name the preset and Save preset to keep "
-          "it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then apply it on a "
-          "clean node. Grain and the optical effects stay separate, in the plugin. Python 3 with "
-          "NumPy is required."),
-    ("p", "The catalogue holds 64 camera profiles and 27 prints, with 29 presets. The expanded "
-          "FilmLab approximations cover FilmBox, Genesis and PhotoChemist names and are "
-          "independently modelled, not measured copies. The editor says so where the curves are "
-          "an RGB projection rather than a nine-sample fit."),
+    ("p", "The preview renders locally on a still, independently of Resolve playback. On macOS "
+          "with a linked node, Live stock updates that node; Copy master curves still transfers "
+          "HD, sensitivity and dye edits manually to Master curves. Name the preset and Save "
+          "preset to keep it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then "
+          "apply it on a clean node. Grain and the optical effects stay separate, in the plugin. "
+          "Python 3 with NumPy is required."),
+    ("p", "The 1.2.2 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
+          "presets. New finishes include Portra 800 Push 1 and Push 2, Verita 200D, Fujifilm C200, "
+          "X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji "
+          "Chrome 100F, Eastman XX / Kodak 2302, Fuji Eterna 8563 250D and Ilford Ilfobrom Galerie "
+          "FB 1K. The expanded FilmLab approximations cover FilmBox, Genesis and PhotoChemist "
+          "names and are independently modelled, not measured copies. The editor says so where "
+          "the curves are an RGB projection rather than a nine-sample fit."),
     ("h2", "Limits worth knowing"),
     ("p", "The preview is a still, not your clip: it does not follow the Resolve viewer, so judge "
           "the curve on a frame you choose rather than on the shot you are grading. Wavelength "
