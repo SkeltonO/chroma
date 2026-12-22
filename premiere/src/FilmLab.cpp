@@ -2,7 +2,7 @@
 //
 // Premiere cannot host OFX, so this is the only parametric path into it: a
 // PF_Effect plugin built against Adobe's SDK. It shares ofx/src/filmlab_core.h
-// with the Resolve plugin, so the pixels are the same by construction.
+// with Resolve. Only the standalone float adapter has been tested.
 //
 // STATUS: this file has NOT been compiled or run in this repository. It needs
 // two things that are not installed here:
@@ -10,10 +10,8 @@
 //      .plugin bundle against the Adobe frameworks).
 //   2. The Adobe Effect SDK headers, which are licensed and cannot be vendored.
 //
-// Everything above the render callback is standard Adobe boilerplate; the
-// render callback is ten lines of glue around renderPixel(). The risk of it
-// being subtly wrong is in the host plumbing, not the maths — which is why the
-// maths lives in a header that is tested independently.
+// Host format negotiation and alpha association still require SDK verification.
+// Do not install this prototype in a production host.
 //
 // Effect IDs here are deliberately generic; change them to your own reverse-DNS
 // prefix before shipping.
@@ -29,7 +27,8 @@
 #include "Param_Utils.h"
 #include "Smart_Utils.h"
 
-#include "filmlab_core.h"
+#include "float_frame.h"
+#include <new>
 
 #define FILMLAB_NAME "FilmLab"
 #define FILMLAB_MATCH "FilmLab"
@@ -198,55 +197,21 @@ Render(const PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *params[],
     const bool linear = params[FILMLAB_LINEAR_INPUT]->u.bd.value != 0;
     const bool halationOn = params[FILMLAB_HALATION_ON]->u.bd.value != 0;
 
-    const filmlab::Calibration cal = filmlab::calibrate(film, p.contrast, p.push);
-
     const PF_EffectWorld *src = &params[FILMLAB_INPUT]->u.ld;
-    const int width = output->width;
-    const int height = output->height;
-
-    // whole-frame buffer, because halation needs neighbours
-    std::vector<float> buf((size_t)width * height * 3);
-    PF_Err cbErr = PF_Err_NONE;
-    for (int y = 0; y < height; ++y) {
-        const PF_PixelFloat *row = (const PF_PixelFloat *)((const char *)src->data + (size_t)y * src->rowbytes);
-        for (int x = 0; x < width; ++x) {
-            float rgb[3] = {row[x].red, row[x].green, row[x].blue};
-            if (!linear) filmlab::srgbToLinear(rgb, rgb, 3);
-            const size_t o = ((size_t)y * width + x) * 3;
-            buf[o] = rgb[0];
-            buf[o + 1] = rgb[1];
-            buf[o + 2] = rgb[2];
-        }
+    if (src->width != output->width || src->height != output->height)
+        return PF_Err_BAD_CALLBACK_PARAM;
+    try {
+        if (!filmlab_adobe::renderFloat(
+                reinterpret_cast<const PF_PixelFloat *>(src->data), src->rowbytes,
+                reinterpret_cast<PF_PixelFloat *>(output->data), output->rowbytes,
+                output->width, output->height, film, p, linear,
+                halationOn ? float(params[FILMLAB_HALATION_AMOUNT]->u.fs_d.value) : 0.f,
+                float(params[FILMLAB_HALATION_THRESHOLD]->u.fs_d.value),
+                float(params[FILMLAB_HALATION_RADIUS]->u.fs_d.value)))
+            return PF_Err_BAD_CALLBACK_PARAM;
+    } catch (const std::bad_alloc &) {
+        return PF_Err_OUT_OF_MEMORY;
     }
-
-    filmlab::halation(buf, height, width,
-                      halationOn ? (float)params[FILMLAB_HALATION_AMOUNT]->u.fs_d.value : 0.0f,
-                      (float)params[FILMLAB_HALATION_THRESHOLD]->u.fs_d.value,
-                      (float)params[FILMLAB_HALATION_RADIUS]->u.fs_d.value,
-                      film.monochrome != 0);
-
-    std::vector<float> source(p.amount < 1.f ? buf.size() : 0);
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const size_t i = (size_t(y) * width + x) * 3;
-            float *q = buf.data() + i;
-            filmlab::renderPixel(film, cal, p, q[0], q[1], q[2], x, y, q,
-                                 source.empty() ? nullptr : source.data() + i);
-        }
-    }
-    filmlab::finishFrame(buf, height, width, p, film, &source, !linear);
-    for (int y = 0; y < height; ++y) {
-        auto *row = (PF_PixelFloat *)((char *)output->data + (size_t)y * output->rowbytes);
-        const auto *in = (const PF_PixelFloat *)((const char *)src->data + (size_t)y * src->rowbytes);
-        for (int x = 0; x < width; ++x) {
-            const float *q = buf.data() + (size_t(y) * width + x) * 3;
-            row[x].red = q[0];
-            row[x].green = q[1];
-            row[x].blue = q[2];
-            row[x].alpha = in[x].alpha;
-        }
-    }
-
     return err;
 }
 
