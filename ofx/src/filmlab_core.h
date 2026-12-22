@@ -235,6 +235,7 @@ struct Params {
     float negSpread[3], printSpread[3]; // halation radius offsets in stops
     float negInteraction[3], printInteraction[3];
     float printSaturation;  // linear-light colour around projected luminance
+    int preserveNegatives;  // when 1, negative RGB values survive into the film chain
     float exposure;      // stops
     float contrast;
     float push;          // development, in stops
@@ -324,6 +325,7 @@ inline Params defaultParams() {
     p.contrast = 1.0f;
     p.amount = 1.0f;
     p.saturation = 1.0f;
+    p.preserveNegatives = 0;
     p.printerPower = 0.0f;
     p.grainSize = 0.8f;
     p.grainDensity = 1.0f;
@@ -847,10 +849,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     const float k = exp2f(p.exposure);
     for (int i = 0; i < 3; ++i) lin[i] *= p.filmFilter[i];
     if (p.inputRange > 0.0f && p.targetRange > 0.0f) {
+        const bool signedInput = p.naturalV1 || p.preserveNegatives;
         float pc[3];
         for (int i = 0; i < 3; ++i) {
             const float v = lin[i];
-            if (p.naturalV1 && v <= 0.f)
+            if (signedInput && v <= 0.f)
                 pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
             else
                 pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
@@ -861,9 +864,9 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             // rescale luminance and let every channel keep its ratio to it,
             // instead of stretching each layer by its own factor
             const float y = 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
-            const float magnitude = p.naturalV1 && y < 0.f ? -y : y;
+            const float magnitude = signedInput && y < 0.f ? -y : y;
             const float ys = conditionExposure(magnitude, p.inputRange, p.targetRange, p.conditionPivot);
-            const float ratio = p.naturalV1 && magnitude <= 1e-8f ? 1.f : ys / fmaxf(magnitude, 1e-8f);
+            const float ratio = signedInput && magnitude <= 1e-8f ? 1.f : ys / fmaxf(magnitude, 1e-8f);
             for (int i = 0; i < 3; ++i)
                 pc[i] = pc[i] * (1.0f - aware) + lin[i] * ratio * aware;
         }
@@ -871,7 +874,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
     for (int i = 0; i < 3; ++i) {
         lin[i] *= p.wb[i] * k;
-        if (!p.spectral && !p.naturalV1) lin[i] = fmaxf(lin[i], 1e-8f);
+        if (!p.spectral && !p.naturalV1 && !p.preserveNegatives) lin[i] = fmaxf(lin[i], 1e-8f);
     }
 
     // the source the look is blended against: after white balance and exposure,
@@ -919,7 +922,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
             d[i] = v * 4.0f;
         } else {
-            if (p.naturalV1) lin[i] = fmaxf(1e-8f, lin[i]);
+            if (p.naturalV1 || p.preserveNegatives) lin[i] = fmaxf(1e-8f, lin[i]);
             const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
             d[i] = curve(x, s.negSpeed,
                          ng[i] * p.contrast * gammaScale * p.layerGamma[i],

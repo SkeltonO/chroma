@@ -178,5 +178,6 @@
   "output": "srgb",
   "saturation": 1.0,
   "amount": 1.0,
-  "input": "srgb"
+  "input": "srgb",
+  "preserve_negatives": false
 }

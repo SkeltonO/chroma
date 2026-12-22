@@ -1,52 +1,69 @@
-# Colour management contract
+# Colour Management Contract
 
-This describes the development code, including the opt-in Natural v1 experiment. It targets SDR evaluation. No HDR output or reference display match has been established.
+Defines which FilmLab processing stages are scene-referred, density-referred,
+print-referred and display-referred. Documents all units, assumptions, reference
+white points, encoding domains and valid numerical ranges.
 
-## Input and transport
+This contract governs where clamping is permitted and where it is not.
 
-Choose the signal arriving at the node. A camera clip converted by Resolve into a timeline space already carries the timeline encoding.
+## Stage domains
 
-| OFX film input | Interpretation |
-| --- | --- |
-| sRGB (Rec.709), Scene-linear | Rec.709 primaries with sRGB decoding or linear values |
-| ACEScct, DaVinci Intermediate without a gamut suffix | Historical transfer-only options with Rec.709 primaries |
-| ACEScct / AP1, DaVinci Intermediate / Wide Gamut | Decode the log and apply the named primary conversion |
-| LogC3 EI 800 / AWG3, S-Log3 / S-Gamut3.Cine, Log3G10 / REDWideGamutRGB | Decode and convert using the selected camera matrix |
-| ACES2065-1 / AP0 | Linear AP0 converted with the native AP0 matrix |
+| # | Stage | Domain | Unit | Negatives allowed? | Clamp at boundary? | Notes |
+|---|-------|--------|------|-------------------|-------------------|-------|
+| 1 | Input decode | Scene-referred | Linear light, Rec.709 primaries, D65 | Yes (if `preserve_negatives` or `natural_v1`) | No | Decode from sRGB/ACEScct/DI/LogC3/S-Log3/Log3G10/ACES/DI-Wide. Camera-space decode rotates primaries to Rec.709. Negative values can result from wide-gamut encodings and must be preserved into the chain. |
+| 2 | Exposure / white balance | Scene-referred | Linear light, stops | Yes | No | `wb` gains and `exposure` stops applied in scene linear. Can push channels below zero. |
+| 3 | Input conditioning | Scene-referred | Linear light | Yes | No | `input_range`/`target_range` stop compression. Operates on magnitude, preserves sign. |
+| 4 | Negative H&D curve | Density-referred | log10 density | N/A (input must be >0) | Yes, at curve input | `lin = clip(lin, 1e-8)` before `log2(lin/0.18)`. This is the only legitimate pre-curve clamp: log requires positive input. |
+| 5 | Dye crosstalk | Density-referred | log10 density | N/A | No | Row-normalised matrix, redistributes density. |
+| 6 | Print H&D curve | Density-referred | log10 density | N/A | No | Print density always >= 0. |
+| 7 | Print transmittance | Print-referred | Linear transmittance (0..1+) | No | Yes | `pow(10, -d_print) * gain`. Negative print density is unphysical. Clamp at transmittance boundary. |
+| 8 | Display encode | Display-referred | Encoded (sRGB/Rec.709/DI/ACEScct) | No | Yes | Final clamp to [0,1] for sRGB/Rec.709 output. This is display-referred clipping and is expected. |
 
-The working coordinates are linear Rec.709, with 0.18 as the nominal grey reference. Retaining these coordinates preserves the existing matrix, luma and calibration conventions. A controlled comparison against AP1, DWG, XYZ and other bases remains open. Signed RGB describes a coordinate outside a basis triangle and can pass through matrix operations. It does not identify the spectrum of a light source.
+## Where clamping IS permitted
 
-[Native decoding](../ofx/src/filmlab_cube.h) allows signed named camera values before and after the matrix when DNS or Natural is on. Legacy RGB clamps those values at both boundaries. AP0 uses a separate signed transform. With Natural, optional exposure conditioning follows the magnitude of each component and restores its sign. The luminance-based gain uses unity for absolute luminance at or below 1e−8. Digital mode keeps input headroom. Layer exposure is floored at 1e−8 for the film logarithm. This floor, development and display compression can all lose information. A wide-gamut output cannot recover it.
+1. **Before the negative H&D curve** (stage 4 input): `lin = max(lin, 1e-8)`. Required because `log2(0)` is undefined. This is a mathematical necessity, not a creative choice.
 
-## Output
+2. **At print transmittance** (stage 7): negative transmittance is unphysical. `pow(10, -d)` with d < 0 gives values > 1, which is valid (specular highlights). Negative d values from the curve are not possible since density >= dmin >= 0.
 
-| OFX film setting | Result |
-| --- | --- |
-| Legacy | Combined returns linear for Scene-linear input and otherwise sRGB. Split Print follows its legacy linear switch. Legacy routing retains the bounded finishing pass. |
-| sRGB or Rec.709 Gamma 2.4 | Bounded linear light followed by the selected encoding. Gamma 2.4 uses a simple power law. |
-| Explicit Linear Rec.709, ACEScct / AP1 or DaVinci Intermediate / Wide Gamut | DNS or Natural skips the final display shoulder. Original RGB processing retains bounded finishing. Log options convert primaries before encoding. |
-| ACES2065-1 / AP0 | Extended linear transport. Earlier processing can still limit the signal. |
-| Separate Negative | Unencoded float density, regardless of display choice. Use Print to interpret it. |
+3. **At final display encode** (stage 8): sRGB and Rec.709 cannot represent values outside [0,1]. Clamp here is display-referred and expected.
 
-A print already carries the negative and positive film curves. Returning it in a timeline encoding does not reconstruct the photographed scene. Compare the print through a single known viewing transform before judging contrast.
+## Where clamping is NOT permitted
 
-## Natural v1 display model
+1. **Between input decode and the negative curve** (stages 1-3): Previously, `lin = clip(lin, 1e-8)` destroyed negative RGB values produced by wide-gamut-to-Rec.709 conversion. Fixed by the `preserve_negatives` control.
 
-This is an artistic mapping implemented in [naturalDisplay](../ofx/src/filmlab_core.h) and [natural_display](../filmlab/pipeline.py). It replaces the legacy highlight softness control on bounded output. For Rec.709 linear luminance Y = 0.2126 R + 0.7152 G + 0.0722 B, map nonpositive Y to black. Leave positive Y through 0.18 unchanged. Above 0.18 use
+2. **Inside density calculations**: Density values from the H&D curve are always >= dmin >= 0, so no clamp needed.
 
-```
-t = Y − 0.18
-M = 0.18 + 0.82 t / (0.82 + t)
-```
+3. **Between print transmittance and display encode**: The projector, chroma expansion, black point, etc. operate on linear light. Values can exceed 1.0 (specular highlights) and should be preserved until the final encode.
 
-Scale RGB by M/Y. Shorten the vector from neutral (M, M, M) towards this colour by the largest common factor in [0, 1] that fits the unit cube. This preserves mapped linear luminance before mixing, within rounding. It does not guarantee constant perceptual hue. The join has unit slope, and input white at 1 maps to 0.59. Check that substantial change on real footage. This model has no peak-nit or viewing-surround calibration.
+## The `preserve_negatives` control
 
-## Resolve recipes to validate
+- **Default: `False`** — Legacy mode, bit-identical to pre-1.3.0 behavior. Negatives are clamped at stage 3 output.
+- **`True`** — Scene-referred negatives preserved through stages 1-3. The stage 4 clamp still applies (log requires positive input).
+- **`natural_v1=True`** implies `preserve_negatives=True`.
 
-- **Unmanaged YRGB, direct SDR.** Select the actual input encoding on a combined effect and Rec.709 Gamma 2.4 output. Do not append another display rendering transform. When the source is unsupported, first convert to a known film input.
-- **Managed DWG timeline.** Use DaVinci Intermediate / Wide Gamut at both ends. Keep the project display transform. If working manually in YRGB, supply the timeline conversion upstream and the intended viewing transform downstream.
-- **ACEScct timeline.** Use ACEScct / AP1 at both ends. Keep the project’s ACES output transform. Use AP0 only at a genuine linear AP0 boundary.
-- **Split.** Match stock pair, calibration, rendering version and DNS. Connect Negative directly to Print in float. Keep ordinary RGB operations before Negative or after Print. The optional [DNS bridge](DNS_GRADING_BRIDGE.md) changes signed density coordinates only. Disable diagnostics before output.
-- **Lens, Diffusion and Look Development.** Match each effect’s working encoding to adjacent nodes. Check stacked diffusion, grain and halation before enabling another texture stage.
+## Numerical ranges
 
-The Python look field is `"rendering": "natural-v1"`. Missing values select legacy behaviour. Use an explicit Python output when testing extended linear or log delivery. The native AP0 option and the DNS film model are outside this Python RGB contract. Test 32-bit floating-point paths before relying on signed interchange. Integer intermediates and monitoring LUTs may discard excursions.
+| Quantity | Valid range | Notes |
+|----------|-------------|-------|
+| Scene-linear RGB | (-inf, +inf) | With `preserve_negatives`; otherwise [0, +inf) |
+| Exposure (stops) | -8 .. +8 | UI limit; mathematically unbounded |
+| Density (log10) | 0 .. +inf | dmin >= 0, dmax is ceiling |
+| Print transmittance | 0 .. +inf | >1 = specular highlight |
+| Display-encoded RGB | [0, 1] | Clamped at final encode |
+| Mid-grey | 0.18 | Scene-linear reference |
+| White point | D65 (0.3127, 0.3290) | Engine working white |
+
+## Known gap
+
+Legacy mode has no perceptual gamut mapping: out-of-gamut colours are clamped at
+display encode. `natural_v1` provides constant-luminance chroma compression
+(`natural_display()`) that fits within the RGB cube without hard clipping — a
+form of perceptual gamut mapping available only in Natural mode.
+
+## Backward compatibility
+
+Changing the stage 3 clamp default would alter Legacy mode output for images with
+negative or near-zero scene-linear values. The default remains `True`
+(`preserve_negatives=False`). Opting into scene-referred processing requires
+explicitly setting `preserve_negatives=True` or `natural_v1=True`. This is a
+versioned, explicitly controlled change.

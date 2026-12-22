@@ -74,7 +74,7 @@ inline OfxStatus film(const std::string &base, const FilmStock &stock, const fil
     for (size_t i=0;i<v.size();i+=3) {
         float *q=v.data()+i;
         if (stage!=FilmStage::Print) {
-            decode(q,transfer,p.spectral || p.naturalV1);
+            decode(q,transfer,p.spectral || p.naturalV1 || p.preserveNegatives);
             filmlab::foldMono(stock,q);
         }
         filmlab::renderPixel(stock,cal,p,q[0],q[1],q[2],0,0,q,blend ? source.data()+i : nullptr);

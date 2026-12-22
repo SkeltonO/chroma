@@ -9,6 +9,7 @@
 // Node recipe is in README.md ("Halation in Resolve").
 
 #define MONO 0
+#define NATURAL_V1 0
 
 #define NEG_GAMMA_R 0.1900000f
 #define NEG_GAMMA_G 0.1900000f
@@ -59,6 +60,7 @@ DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.
 DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(PRESERVE_NEGATIVES, Preserve negative RGB, DCTLUI_SLIDER_INT, 0, 0, 1, 1)
 DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, 0.200f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
@@ -102,9 +104,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 {
     float k = _exp2f(EXPOSURE);
     float3 lin = make_float3(p_R * k, p_G * k, p_B * k);
-    lin.x = _fmaxf(lin.x, 1e-8f);
-    lin.y = _fmaxf(lin.y, 1e-8f);
-    lin.z = _fmaxf(lin.z, 1e-8f);
+    if (!PRESERVE_NEGATIVES && !NATURAL_V1) {
+        lin.x = _fmaxf(lin.x, 1e-8f);
+        lin.y = _fmaxf(lin.y, 1e-8f);
+        lin.z = _fmaxf(lin.z, 1e-8f);
+    }
 
 #if MONO
     float y = lin.x * 0.2126f + lin.y * 0.7152f + lin.z * 0.0722f;
@@ -116,9 +120,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     float3 src = lin;
 
     float3 x;
-    x.x = _log2f(lin.x / 0.18f) + NEG_SB_R;
-    x.y = _log2f(lin.y / 0.18f) + NEG_SB_G;
-    x.z = _log2f(lin.z / 0.18f) + NEG_SB_B;
+    // Match Python's np.maximum(lin, 1e-8) before log2: always clamp so
+    // negative scene-linear values don't produce invalid results in log2.
+    x.x = _log2f(_fmaxf(lin.x, 1e-8f) / 0.18f) + NEG_SB_R;
+    x.y = _log2f(_fmaxf(lin.y, 1e-8f) / 0.18f) + NEG_SB_G;
+    x.z = _log2f(_fmaxf(lin.z, 1e-8f) / 0.18f) + NEG_SB_B;
 
     float3 d;
     d.x = hd(x.x, NEG_SPEED, NEG_GAMMA_R, NEG_DMIN_R, NEG_DMAX_R, NEG_TOE_R, NEG_SH_R);
