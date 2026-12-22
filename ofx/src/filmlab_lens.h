@@ -8,8 +8,14 @@ namespace filmlab_lens {
 
 constexpr char kSource[] = kOfxImageEffectSimpleSourceClipName;
 
+// Lens and Diffusion share a compact menu. Look Development reserves
+// indices 2–4 for its existing transfer-only modes.
+constexpr int opticalWorkingMode(int index) {
+    return index == 1 ? 1 : (index >= 2 && index <= 4 ? index + 3 : 0);
+}
+
 struct Settings {
-    bool srgb = false;
+    int workingMode = 0;
     float mix = 1.0f;
     float centreX = 0.0f, centreY = 0.0f;
     float zoom = 1.0f;
@@ -358,7 +364,7 @@ static Settings readSettings(OfxImageEffectHandle instance, OfxTime time) {
     int encoding = 0;
     if (auto handle = getParam(set, "lensEncoding"))
         gParam->paramGetValueAtTime(handle, time, &encoding);
-    settings.srgb = encoding == 1;
+    settings.workingMode = filmlab_lens::opticalWorkingMode(encoding);
     for (const auto &control : kControls) {
         double value = control.initial;
         if (auto handle = getParam(set, control.name))
@@ -397,8 +403,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
     defineStagePresets(set, "lensPreset", kPresets);
-    const char *encodings[] = {"Scene-linear", "sRGB"};
-    defineChoice(set, "lensEncoding", "Input and output encoding", 2, encodings);
+    const char *encodings[] = {"Scene-linear Rec.709", "sRGB", "ACEScct / AP1",
+                               "DaVinci Intermediate / Wide Gamut", "ACES2065-1 / AP0"};
+    defineChoice(set, "lensEncoding", "Working space", 5, encodings);
     for (const auto &control : kControls)
         defineDouble(set, control.name, control.label, control.initial,
                      control.minimum, control.maximum, control.increment);
@@ -661,11 +668,12 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
             p[3] = src.opaque ? 1.0f : readChan(row, index + 3, src.depth);
             for (int c = 0; c < 3; ++c)
                 p[c] = readChan(row, index + c, src.depth);
-            if (src.premultiplied && !settings.srgb)
+            if (src.premultiplied && settings.workingMode == 0)
                 continue;
             if (src.premultiplied && p[3] > 0.0f)
                 for (int c = 0; c < 3; ++c) p[c] /= p[3];
-            if (settings.srgb) filmlab::srgbToLinear(p.data(), p.data(), 3);
+            if (settings.workingMode == 1) filmlab::srgbToLinear(p.data(), p.data(), 3);
+            else if (settings.workingMode >= 5) filmlab::decodeWorking(p.data(), settings.workingMode);
             for (int c = 0; c < 3; ++c) p[c] *= p[3];
         }
     }
@@ -764,7 +772,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
             Pixel p = interpolate(original.at(sx, sy), result.at(sx, sy), settings.mix);
             if (p[3] > 0.0f)
                 for (int c = 0; c < 3; ++c) p[c] /= p[3];
-            if (settings.srgb) filmlab::linearToSrgb(p.data(), p.data(), 3);
+            if (settings.workingMode == 1) filmlab::linearToSrgb(p.data(), p.data(), 3);
+            else if (settings.workingMode >= 5) filmlab::encodeWorking(p.data(), settings.workingMode);
             if (dst.premultiplied)
                 for (int c = 0; c < 3; ++c) p[c] *= p[3];
             const int to = dst.index(x);

@@ -18,7 +18,8 @@ code += section('inline void interimage', 'inline Calibration calibrate')
 code += section('inline float hash2', 'inline Params defaultParams')
 code += section('inline void linearToSrgb', 'constexpr int kDepthByte')
 code += section('inline void projectPixel', 'inline void finishFrame')
-code += section('inline float printerStops', '// Separable blur' if '// Separable blur' in core else '// Clamp at the image edges')
+code += (src / 'dns_tables.h').read_text()
+code += section('inline void transmitBands', '// Separable blur' if '// Separable blur' in core else '// Clamp at the image edges')
 code = re.sub(r'//.*', '', code)
 code = code.replace('constexpr ', 'constant ').replace('std::', 'precise::')
 code = code.replace('float m[3][3]', 'thread float m[3][3]')
@@ -41,8 +42,10 @@ kernel void film(device float *rgb [[buffer(0)]], constant FilmStock &stock [[bu
     if (origin.z) {
         projectPixel(out, p);
         if (blend) {
-            for (int j = 0; j < 3; ++j)
-                out[j] = clamp(source[j] * (1.f - p.amount) + out[j] * p.amount, 0.f, 1.f);
+            for (int j = 0; j < 3; ++j) {
+                const float value = source[j] * (1.f - p.amount) + out[j] * p.amount;
+                out[j] = p.extendedOutput ? value : clamp(value, 0.f, 1.f);
+            }
         }
         if (origin.w) linearToSrgb(out, out, 3);
     }

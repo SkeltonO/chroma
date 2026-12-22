@@ -1,5 +1,17 @@
 # FilmLab releases
 
+## [1.2.0] — 2026-12-22
+
+FilmLab 1.2.0 adds optional 81-band Digital Negative Space, a responsive stock editor and reusable grades.
+
+- **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
+- **Stock editor** updates the local master as you drag. Choose Copy master curves and paste into Master curves on the matching node to transfer negative and print H&D, sensitivity and dye adjustments. The editor uses RGB approximations and a still image. It does not follow playback.
+- **Preset files** saves and restores settings on all eight OFX effects. Choose a file name and Save preset. Load on the same effect. Keyframe tracks stay in Resolve.
+- **Export 33³ LUT** saves colour from a film or Look Development node. For a portable spectral look, use a combined node. Lens, Diffusion, grain and other spatial effects require presets. The companion also offers 17³, 33³ and 65³ .cube downloads.
+- **Digital Negative Space** uses 32-bit float links between Negative and Print. CPU spectral sums use double precision. Keep the two nodes adjacent with DNS enabled on both.
+
+macOS builds are ad-hoc signed. Windows and Linux binaries are cross-compiled. Native Resolve testing of this release remains pending. Back up projects and restart Resolve after installation.
+
 ## [1.1.1] — 2026-12-21
 
 - Choose **Negative stock** and **Print stock** independently. Negative offers negative stocks only, Print offers print stocks only, and Light, Studio and Lab offer both. Saved choices and parameter indices are preserved.

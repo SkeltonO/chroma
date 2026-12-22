@@ -9,6 +9,7 @@ struct Control {
     const char *name, *label;
     float &(*value)(Params &);
     double minimum, maximum;
+    bool toggle=false;
 };
 struct Module {
     const char *group, *label, *enabled, *reset;
@@ -16,6 +17,7 @@ struct Module {
 };
 
 // Keep saved parameter IDs independent of position in the inspector.
+#define FLAG(id,label,member) {id,label,[](Params &p)->float& { return p.member; },0,1,true}
 #define TRIM(id, label, member, lo, hi) {id, label, [](Params &p) -> float & { return p.member; }, lo, hi}
 static const Module modules[] = {
     {"lookGroupBalance", "Balance", "lookEnableBalance", "lookResetBalance", {
@@ -32,6 +34,7 @@ static const Module modules[] = {
         TRIM("lookToe", "Toe strength", toe, 0, 1),
         TRIM("lookShoulderLength", "Shoulder length (stops)", shoulderLength, 0.25, 8),
         TRIM("lookShoulder", "Shoulder strength", shoulder, 0, 1),
+        TRIM("lookPreserveColor", "Preserve color", preserveColor, 0, 1),
     }},
     {"lookGroupSplit", "Split tone", "lookEnableSplit", "lookResetSplit", {
         TRIM("lookSplit", "Split strength", split, 0, 1),
@@ -46,11 +49,19 @@ static const Module modules[] = {
         TRIM("lookSplitMask", "Sat mask (low to high)", splitMask, -1, 1),
     }},
     {"lookGroupSat", "Saturation", "lookEnableSat", "lookResetSat", {
+        TRIM("lookChromaLo", "Low sat strength", chromaSat[0], 0, 2),
+        TRIM("lookChromaMid", "Mid sat strength", chromaSat[1], 0, 2),
+        TRIM("lookChromaHi", "High sat strength", chromaSat[2], 0, 2),
         TRIM("lookSaturation", "Master saturation", saturation, 0, 2),
         TRIM("lookSatAxis0", "Red vs cyan", satAxis[0], -1, 1),
         TRIM("lookSatAxis1", "Green vs magenta", satAxis[1], -1, 1),
         TRIM("lookSatAxis2", "Blue vs yellow", satAxis[2], -1, 1),
         TRIM("lookSatMask", "Luma mask (low to high)", satMask, -1, 1),
+        FLAG("lookSatOn0", "Enable Red/Cyan Sat", satOn[0]),
+        FLAG("lookSatOn1", "Enable Green/Magenta Sat", satOn[1]),
+        FLAG("lookSatOn2", "Enable Blue/Yellow Sat", satOn[2]),
+        FLAG("lookSatInvert", "Invert luma mask", invert[0]),
+        FLAG("lookSatHighlight", "Highlight mode", highlightMask[0]),
         TRIM("lookSatRed", "Red", hueSat[0], -1, 1),
         TRIM("lookSatGreen", "Green", hueSat[1], -1, 1),
         TRIM("lookSatBlue", "Blue", hueSat[2], -1, 1),
@@ -70,6 +81,11 @@ static const Module modules[] = {
         TRIM("lookDensityAxis1", "Green vs magenta", densityAxis[1], -1, 1),
         TRIM("lookDensityAxis2", "Blue vs yellow", densityAxis[2], -1, 1),
         TRIM("lookDensityMask", "Luma mask (low to high)", densityMask, -1, 1),
+        FLAG("lookDensityOn0", "Enable Red/Cyan Density", densityOn[0]),
+        FLAG("lookDensityOn1", "Enable Green/Magenta Density", densityOn[1]),
+        FLAG("lookDensityOn2", "Enable Blue/Yellow Density", densityOn[2]),
+        FLAG("lookDensityInvert", "Invert luma mask", invert[1]),
+        FLAG("lookDensityHighlight", "Highlight mode", highlightMask[1]),
         TRIM("lookHueRed", "Red (stops)", hueDensity[0], -2, 2),
         TRIM("lookHueGreen", "Green (stops)", hueDensity[1], -2, 2),
         TRIM("lookHueBlue", "Blue (stops)", hueDensity[2], -2, 2),
@@ -79,13 +95,16 @@ static const Module modules[] = {
     }},
     {"lookGroupHue", "Hue", "lookEnableHue", "lookResetHue", {
         TRIM("lookRotation", "Master hue (degrees)", rotation, -180, 180),
-        TRIM("lookHueMask", "Luma mask (low to high)", hueMask, -1, 1),
         TRIM("lookShiftRed", "Red (degrees)", hueShift[0], -60, 60),
         TRIM("lookShiftGreen", "Green (degrees)", hueShift[1], -60, 60),
         TRIM("lookShiftBlue", "Blue (degrees)", hueShift[2], -60, 60),
         TRIM("lookShiftCyan", "Cyan (degrees)", hueShift[3], -60, 60),
         TRIM("lookShiftMagenta", "Magenta (degrees)", hueShift[4], -60, 60),
         TRIM("lookShiftYellow", "Yellow (degrees)", hueShift[5], -60, 60),
+        TRIM("lookHueFocus", "Focus", hueFocus, 0, 4),
+        TRIM("lookHueMask", "Luma mask (low to high)", hueMask, -1, 1),
+        FLAG("lookHueInvert", "Invert luma mask", invert[2]),
+        FLAG("lookHueHighlight", "Highlight mode", highlightMask[2]),
     }},
     {"lookGroupShadow", "Shadows RGB", "lookEnableShadow", "lookResetShadow", {
         TRIM("lookShadowR", "Red (stops)", shadow[0], -2, 2),
@@ -104,6 +123,16 @@ static const Module modules[] = {
     }},
 };
 #undef TRIM
+#undef FLAG
+
+struct Preview { int section, mode; const char *id, *label; };
+static constexpr Preview previews[] = {
+    {1,2,"lookShowContrast","Show contrast curve"},
+    {2,3,"lookShowSplit","Show split curve"},
+    {3,4,"lookShowSat","Show sat curve"},
+    {5,5,"lookShowDensity","Show density curve"},
+    {6,6,"lookShowHue","Show hue curve"},
+};
 
 static const std::vector<StagePreset> kPresets = {
     {"Selective Density", {{"lookHueRed", .17}, {"lookHueGreen", .24},
@@ -123,11 +152,25 @@ static void applyPreset(OfxImageEffectHandle instance, OfxPropertySetHandle in) 
     if (!in || gProp->propGetString(in,kOfxPropName,0,&id) != kOfxStatOK || !id ||
         gProp->propGetString(in,kOfxPropChangeReason,0,&reason) != kOfxStatOK ||
         !reason || strcmp(reason,kOfxChangeUserEdited)) return;
+    for (auto &preview : previews) {
+        if (strcmp(id,preview.id)) continue;
+        int on=0;
+        if (auto h=getParam(set,id)) gParam->paramGetValue(h,&on);
+        if (on) {
+            setIfExists(set,"lookPlot",0);
+            for (auto &other : previews) if (&other!=&preview) setIfExists(set,other.id,0);
+        }
+        return;
+    }
+    if (!strcmp(id,"lookPlot"))
+        for (auto &preview : previews) setIfExists(set,preview.id,0);
     const int selected = selectedStagePreset(set, in, "lookPreset", kPresets.size());
     Params defaults;
     for (const auto &module : modules) {
         if (!selected && strcmp(id,module.reset)) continue;
         setIfExists(set,module.enabled,1);
+        for (auto &preview : previews)
+            if (&module==modules+preview.section) setIfExists(set,preview.id,0);
         for (auto &control : module.controls)
             setIfExists(set,control.name,control.value(defaults));
     }
@@ -147,8 +190,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
     defineStagePresets(set, "lookPreset", kPresets);
-    const char *encodings[] = {"Scene-linear Rec.709", "sRGB", "ACEScct", "DaVinci Intermediate", "ARRI LogC3"};
-    defineChoice(set, "lookEncoding", "Working space", 5, encodings);
+    const char *encodings[] = {"Scene-linear Rec.709", "sRGB", "ACEScct", "DaVinci Intermediate", "ARRI LogC3",
+                               "ACEScct / AP1", "DaVinci Intermediate / Wide Gamut", "ACES2065-1 / AP0"};
+    defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
     const char *plots[] = {"Off", "Net RGB", "Contrast", "Split tone", "Saturation", "Density", "Hue"};
     defineChoice(set,"lookPlot","Show curve",7,plots);
@@ -168,9 +212,21 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
             gProp->propSetString(reset,kOfxPropLabel,0,"Reset section");
             gProp->propSetString(reset,kOfxParamPropParent,0,module.group);
         }
+        auto checkbox = [&](const char *id,const char *label,int def) {
+            OfxPropertySetHandle props=nullptr;
+            if (gParam->paramDefine(set,kOfxParamTypeBoolean,id,&props)!=kOfxStatOK || !props) return;
+            gProp->propSetString(props,kOfxPropLabel,0,label);
+            gProp->propSetString(props,kOfxParamPropParent,0,module.group);
+            gProp->propSetInt(props,kOfxParamPropDefault,0,def);
+        };
+        for (auto &preview : previews) if (&module==modules+preview.section) {
+            checkbox(preview.id,preview.label,0);
+            children.push_back(preview.id);
+        }
         for (auto &c : module.controls) {
-            defineDouble(set,c.name,c.label,c.value(defaults),c.minimum,c.maximum,
-                         c.maximum >= 60 ? .5 : .01, module.group);
+            if (c.toggle) checkbox(c.name,c.label,int(c.value(defaults)));
+            else defineDouble(set,c.name,c.label,c.value(defaults),c.minimum,c.maximum,
+                         c.maximum >= 60 ? .1 : .001, module.group);
             children.push_back(c.name);
         }
 
@@ -201,7 +257,7 @@ static float encodeLog(float v, int encoding) {
 }
 
 // Sample once per column. Tone plots use a grey ramp, colour plots a hue sweep.
-static std::array<float,3> curveSample(float x, int mode, Params p) {
+static std::array<float,3> curveSample(float x, int mode, Params p, float chroma=1) {
     if (mode != 1) {
         Params isolated;
         const int section[] = {0,0,1,2,3,5,6};
@@ -211,32 +267,25 @@ static std::array<float,3> curveSample(float x, int mode, Params p) {
         p=isolated;
     }
     filmlab::prepareLookDev(p);
-    std::array<float,3> sample = {x,x,x};
+    // A stop scale keeps both shoulder and toe visible for HDR inputs.
+    const float ramp = mode==2 ? p.pivot*std::exp2(16*x-8) : x;
+    std::array<float,3> sample = {ramp,ramp,ramp};
     if (mode >= 4) {
         for (int c=0;c<3;++c) {
             const float d=std::abs(6*x-2*c);
-            sample[c]=.1f+.6f*std::clamp(2.f-std::min(d,6.f-d),0.f,1.f);
+            sample[c]=.7f*(1-chroma)+.7f*chroma*std::clamp(2.f-std::min(d,6.f-d),0.f,1.f);
         }
     }
     filmlab::applyLookDev(sample.data(),p);
+    if (mode==2)
+        for (float &v : sample) v=.5f+std::log2(std::max(v/p.pivot,1e-8f))/16.f;
     for (float &v : sample) v=std::clamp(v,0.f,1.f);
     return sample;
 }
 
-static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in) {
+static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, bool cube=false) {
     OfxTime time = 0.0;
     gProp->propGetDouble(in, kOfxPropTime, 0, &time);
-    OfxRectI window{};
-    if (gProp->propGetIntN(in, kOfxImageEffectPropRenderWindow, 4, &window.x1) != kOfxStatOK)
-        return kOfxStatFailed;
-
-    OfxImageClipHandle source = nullptr, output = nullptr;
-    gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &source, nullptr);
-    gEffect->clipGetHandle(instance, kOfxImageEffectOutputClipName, &output, nullptr);
-    filmlab_lens::Image src, dst;
-    if (!source || !output || !src.load(source, time) || !dst.load(output, time))
-        return gEffect->abort(instance) ? kOfxStatOK : kOfxStatFailed;
-
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
     filmlab::LookDevParams params;
@@ -251,6 +300,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in) 
         if (!on || !(params.mix > 0)) continue;
         for (auto &control : module.controls) {
             float &v = control.value(params);
+            if (control.toggle) {
+                int flag=int(v);
+                if (auto h=getParam(set,control.name)) gParam->paramGetValueAtTime(h,time,&flag);
+                altered |= flag!=v;
+                v=flag!=0;
+                continue;
+            }
             const float input = valueAt(set,control.name,time,v);
             if (!std::isfinite(input)) continue;
             const float bounded = std::clamp(input,float(control.minimum),float(control.maximum));
@@ -259,18 +315,53 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in) 
         }
     }
 
+    auto grade = [&](float *rgb) {
+        if (encoding == 1) filmlab::srgbToLinear(rgb, rgb, 3);
+        if (encoding >= 5 && encoding <= 7) filmlab::decodeWorking(rgb, encoding);
+        else if (encoding >= 2 && encoding <= 4) for (int c=0;c<3;++c) rgb[c] = decodeLog(rgb[c],encoding);
+        filmlab::applyLookDev(rgb, params);
+        if (encoding >= 5 && encoding <= 7) filmlab::encodeWorking(rgb, encoding);
+        else if (encoding >= 2 && encoding <= 4) for (int c=0;c<3;++c) rgb[c] = encodeLog(rgb[c],encoding);
+        if (encoding == 1) filmlab::linearToSrgb(rgb, rgb, 3);
+    };
+    if (cube) {
+        for (float &mask : params.highlightMask) mask=0;
+        filmlab::prepareLookDev(params);
+        auto v=filmlab_cube::grid();
+        if (altered) for (size_t i=0;i<v.size();i+=3) grade(v.data()+i);
+        return filmlab_cube::write(filmlab_presets::basePath(set),v);
+    }
+    OfxRectI window{};
+    if (gProp->propGetIntN(in, kOfxImageEffectPropRenderWindow, 4, &window.x1) != kOfxStatOK)
+        return kOfxStatFailed;
+
+    OfxImageClipHandle source = nullptr, output = nullptr;
+    gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &source, nullptr);
+    gEffect->clipGetHandle(instance, kOfxImageEffectOutputClipName, &output, nullptr);
+    filmlab_lens::Image src, dst;
+    if (!source || !output || !src.load(source, time) || !dst.load(output, time))
+        return gEffect->abort(instance) ? kOfxStatOK : kOfxStatFailed;
+
     const int left = std::max({window.x1, src.bounds.x1, dst.bounds.x1});
     const int right = std::min({window.x2, src.bounds.x2, dst.bounds.x2});
     const int bottom = std::max({window.y1, src.bounds.y1, dst.bounds.y1});
     const int top = std::min({window.y2, src.bounds.y2, dst.bounds.y2});
     int plot=0;
     if (auto h=getParam(set,"lookPlot")) gParam->paramGetValueAtTime(h,time,&plot);
+    for (auto &preview : previews) {
+        int on=0;
+        if (auto h=getParam(set,preview.id)) gParam->paramGetValueAtTime(h,time,&on);
+        if (on) plot=preview.mode;
+    }
     std::vector<std::array<float,3>> curve;
     const int width=src.bounds.x2-src.bounds.x1, height=src.bounds.y2-src.bounds.y1;
+    const int bands=plot==4 ? 3 : 1;
+    const int thickness=std::max(1,int(std::round(height*.014f)));
     if (plot>0 && plot<=6 && width>1 && height>1 && right>left) {
-        curve.reserve(right-left);
-        for (int x=left;x<right;++x)
-            curve.push_back(curveSample(float(x-src.bounds.x1)/(width-1),plot,params));
+        curve.reserve((right-left)*bands);
+        for (int band=0;band<bands;++band)
+            for (int x=left;x<right;++x)
+                curve.push_back(curveSample(float(x-src.bounds.x1)/(width-1),plot,params,bands==1 ? 1.f : .2f+.4f*band));
     }
     filmlab::prepareLookDev(params);
     for (int y = bottom; y < top; ++y) {
@@ -296,20 +387,30 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in) 
                 if (src.premultiplied && alpha > 0.0f)
                     for (float &value : rgb) value /= alpha;
                 if (altered) {
-                    if (encoding == 1) filmlab::srgbToLinear(rgb, rgb, 3);
-                    if (encoding >= 2) for (float &v : rgb) v = decodeLog(v,encoding);
-                    filmlab::applyLookDev(rgb, params);
-                    if (encoding >= 2) for (float &v : rgb) v = encodeLog(v,encoding);
-                    if (encoding == 1) filmlab::linearToSrgb(rgb, rgb, 3);
+                    grade(rgb);
                 }
                 if (dst.premultiplied)
                     for (float &value : rgb) value *= alpha;
             }
-            if (!curve.empty()) {
+            const int strip=y-src.bounds.y1-(height-bands*thickness)/2;
+            if (!curve.empty() && plot>=4) {
+                if (strip>=0 && strip<bands*thickness) {
+                    const auto &color=curve[(strip/thickness)*(right-left)+x-left];
+                    for (int c=0;c<3;++c) rgb[c]=color[c]*(dst.premultiplied?alpha:1.f);
+                }
+            } else if (!curve.empty()) {
                 float line[3];
                 for (int c=0;c<3;++c) {
                     const float distance=std::abs((y-src.bounds.y1)-curve[x-left][c]*(height-1));
                     line[c]=std::clamp(1.f+.001f*height-distance,0.f,1.f);
+                }
+                if (plot==2) {
+                    for (float stop : {-params.toeLength,params.shoulderLength}) {
+                        const float anchor=.5f+stop/16.f;
+                        if (std::abs(x-src.bounds.x1-anchor*(width-1))<.75f+width*.001f &&
+                            std::abs(y-src.bounds.y1-curve[x-left][0]*(height-1))<height*.032f)
+                            std::fill_n(line,3,1.f);
+                    }
                 }
                 const float a=std::max({line[0],line[1],line[2]});
                 for (int c=0;c<3;++c)
@@ -329,6 +430,7 @@ static OfxStatus entryLookDev(const char *action, const void *handle, OfxPropert
     auto instance = (OfxImageEffectHandle)handle;
     try {
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
+            if (filmlab_cube::requested(in)) return filmlab_lookdev_ofx::render(instance,in,true);
             filmlab_lookdev_ofx::applyPreset(instance, in);
             return kOfxStatOK;
         }

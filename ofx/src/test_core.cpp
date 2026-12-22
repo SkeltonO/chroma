@@ -141,9 +141,19 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
     }
 }
 
-static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures) {
+static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures, bool spectral) {
     constexpr int width = 7, height = 5;
     filmlab::Params full = filmlab::defaultParams();
+    if (spectral) {
+        full.spectral = 1;
+        full.dyeSeparation = .7f;
+        full.printPush = .7f;
+        full.negMix[0] = -.6f;
+        full.printMix[1] = .5f;
+        full.printSpread[2] = .7f;
+        full.negInteraction[2] = -.2f;
+        full.printInteraction[0] = .4f;
+    }
     full.contrast = 1.15f;
     full.exposure = 0.35f;
     full.push = 0.5f;
@@ -182,13 +192,16 @@ static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures) {
 
     // Simulate the pixel transport between effects while asking for display
     // output. The negative stage must preserve its raw densities.
+    // Print has its own hidden negative selector and no knowledge of the
+    // preceding node's push, contrast or layer settings.
+    const auto printCal = spectral ? filmlab::calibrate(stock, .8f, -1.f) : cal;
     const auto raw = developed;
     filmlab::finishFrame(developed, height, width, negative, stock);
     if (developed != raw) return false;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const size_t i = (y * width + x) * 3;
-            filmlab::renderPixel(stock, cal, print, developed[i], developed[i+1],
+            filmlab::renderPixel(stock, printCal, print, developed[i], developed[i+1],
                                  developed[i+2], x, y, &split[i]);
         }
     }
@@ -264,7 +277,104 @@ static bool lookDevelopmentControls() {
            near(high[2], 3.6f) && near(high[0], 1.8f);
 }
 
+static bool spectralRamp(const FilmStock &stock) {
+    using namespace filmlab;
+    auto p = defaultParams();
+    p.spectral = 1;
+    p.grain = 0.f;
+    const auto cal = calibrate(stock, 1.f);
+    for (float separation : {0.f, 1.f}) {
+        p.dyeSeparation = separation;
+        float previous = -1.f;
+        for (int step = -16; step <= 16; ++step) {
+            const float level = .18f * exp2f(.5f * step);
+            float q[3];
+            renderPixel(stock, cal, p, level, level, level, 0, 0, q);
+            for (float v : q)
+                if (!std::isfinite(v) || (step == 0 && fabsf(v-.18f) > 2e-6f)) return false;
+            const float y = .2126f*q[0] + .7152f*q[1] + .0722f*q[2];
+            if (y + 1e-6f < previous) return false;
+            previous = y;
+        }
+    }
+    return true;
+}
+
+static bool negativeSpaceChecks() {
+    using namespace filmlab;
+    // Check both dye integrations against independent double-precision sums.
+    for (int offset : {0, 6}) {
+        for (int i = -16; i <= 32; ++i) {
+            float d[3] = {i*.1f, i*.1f, i*.1f}, actual[3];
+            transmitBands(d, actual, offset);
+            if (actual[0] != actual[1] || actual[1] != actual[2]) return false;
+            if (std::abs(actual[0] / std::pow(10., -double(d[0])) - 1.) > 1.e-6) return false;
+            d[1] = .8f - d[0]*.25f;
+            d[2] = .5f + d[0]*.6f;
+            transmitBands(d, actual, offset);
+            for (int c = 0; c < 3; ++c) {
+                double reference = 0., magnitude = 0.;
+                for (const auto &band : kBands) {
+                    double depth = 0.;
+                    for (int k = 0; k < 3; ++k) depth += double(d[k])*band[offset+k];
+                    const double term = std::pow(10., -depth)*band[offset+3+c];
+                    reference += term;
+                    magnitude += std::abs(term);
+                }
+                if (!(std::abs(actual[c] - reference) <= 1.e-6*magnitude)) return false;
+            }
+        }
+    }
+    auto p = defaultParams();
+    if (p.spectral || p.printPush != 0.f) return false;
+    // Signed camera primaries must survive the input transform in spectral
+    // mode. The legacy path keeps its original nonnegative RGB contract.
+    float camera[] = {.15f,.7f,.12f}, legacy[3], signedRgb[3];
+    decodeCameraSpace(camera, legacy, kFirstCameraSpace);
+    decodeCameraSpace(camera, signedRgb, kFirstCameraSpace, true);
+    if (legacy[0] != 0.f || signedRgb[0] >= 0.f || legacy[1] != signedRgb[1]) return false;
+    for (float density : {0.f,.2f,1.f,3.f}) {
+        const float neutral[] = {density,density,density};
+        for (int offset : {0,6}) {
+            float rgb[3];
+            transmitBands(neutral, rgb, offset);
+            for (float v : rgb)
+                if (!std::isfinite(v) || fabsf(v-powf(10.f,-density)) > 2e-6f) return false;
+        }
+    }
+    const auto &stock = kStocks[0];
+    const auto cal = calibrate(stock, 1.f, 0.f);
+    float base[3], changed[3];
+    renderPixel(stock,cal,p,.8f,.2f,.05f,0,0,base);
+    p.spectral = 1;
+    renderPixel(stock,cal,p,.8f,.2f,.05f,0,0,changed);
+    if (fabsf(base[0]-changed[0]) < 1e-4f) return false;
+
+    // Check the independent layer trims before the print mixes the dyes.
+    p.processingMode = kModeDevelopedDensity;
+    p.grain = .5f;
+    renderPixel(stock,cal,p,.3f,.2f,.1f,7,2,base);
+    p.negMix[0] = -1.f;
+    renderPixel(stock,cal,p,.3f,.2f,.1f,7,2,changed);
+    if (base[0]==changed[0] || base[1]!=changed[1] || base[2]!=changed[2]) return false;
+
+    std::vector<float> spot(15*15*3);
+    for (int i=0; i<3; ++i) spot[(7*15+7)*3+i] = 1.f;
+    auto reference = spot;
+    const float spread[] = {1.f,0.f,0.f};
+    halation(reference,15,15,1.f,.1f,3.f,false);
+    halation(spot,15,15,1.f,.1f,3.f,false,nullptr,spread);
+    if (spot[(7*15+7)*3] >= reference[(7*15+7)*3]) return false;
+    for (size_t i=0; i<spot.size(); ++i)
+        if (i%3 && spot[i] != reference[i]) return false;
+    return true;
+}
+
 int main() {
+    if (!negativeSpaceChecks()) {
+        std::fprintf(stderr, "Digital Negative Space check failed\n");
+        return 1;
+    }
     {
         auto settings = filmlab::defaultParams();
         if (settings.printSaturation != 1.f) return 1;
@@ -289,7 +399,12 @@ int main() {
     std::printf("stock,scenario,probe,r,g,b\n");
     for (int s = 0; s < kStockCount; ++s) {
         const FilmStock &st = kStocks[s];
-        if (!splitMatchesFullChain(st, true) || !splitMatchesFullChain(st, false)) {
+        if (!spectralRamp(st)) {
+            std::fprintf(stderr, "Spectral ramp failed for %s\n", st.label);
+            return 1;
+        }
+        if (!splitMatchesFullChain(st, true, false) || !splitMatchesFullChain(st, false, false) ||
+            !splitMatchesFullChain(st, true, true) || !splitMatchesFullChain(st, false, true)) {
             std::fprintf(stderr, "developed density handoff differed for stock %d\n", s);
             return 1;
         }

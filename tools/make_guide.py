@@ -92,7 +92,8 @@ BLOCKS = [
     ("h2", "FilmLab Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
-    ("p", "Match Working space to the clip. Enable switches bypass whole sections without losing trims. Reset section restores one group. Negative masks select lows, positive masks select highs. Set Show curve to Off before exporting."),
+    ("p", "Preserve color blends channel contrast into luminance contrast. The contrast graph spans eight stops either side of the pivot. Low, mid and high sat shape chroma, while Split saturation targets brightness. Hue Focus narrows each trim around its anchor."),
+    ("p", "Match Working space to the clip. Enable switches bypass whole sections without losing trims. Reset section restores one group. Negative masks select lows, positive masks select highs. Disable section curves, Show curve and Highlight mode before exporting. All three are rendered into the image."),
     ("page", None),
     ("h1", "FilmLab Negative  /  Develop the image"),
     ("p", "Add Negative and Print on consecutive serial nodes. Choose Vision3 500T on Negative and Kodak 2383 on Print. Match the Negative input setting to the upstream signal. Adjust exposure while viewing Print."),
@@ -115,6 +116,11 @@ BLOCKS = [
     ("h2", "Photographs"),
     ("small", "Pexels  /  Cover 33003462     Portrait 1681010     Street 1486222     Night 2506923"),
     ("small", "Find each original at pexels.com/photo/ followed by its number. The photographs are cropped and graded for this edition. They are excluded from the software licence."),
+    ("page", None),
+    ("h1", "Your presets and LUTs"),
+    ("p", "In any FilmLab effect, open Preset files and choose a file name. Save preset stores current settings in a .flpreset file. Load preset restores them on the same effect. Disable diagnostic charts and overlays before saving. Animation tracks stay in Resolve."),
+    ("p", "Choose Export 33³ LUT for a colour-only .cube beside the preset. Use a fresh file name. Lens, Diffusion, grain, halation and other spatial effects require a preset. A combined film node is the simplest way to include spectral colour in one LUT."),
+    ("p", "In the stock editor, Save preset keeps an editable look. Export JSON shares it. Download .cube writes a 17, 33 or 65 point colour transform to Downloads. The companion preview runs independently of Resolve."),
     ("page", None),
     ("h1", "Film Stock Editor"),
     ("p", "Studio, Lab, Negative and Print each carry an Open Film Stock Editor button. The editor "
@@ -195,6 +201,9 @@ BLOCKS = [
           "thing: halation is light scattered in the base, weighted toward red and driven by bright "
           "areas, while diffusion acts on everything and carries no colour of its own. It runs on the "
           "digital path too, because a mist filter exists whether or not there is film."),
+    ("h2", "Digital Negative Space"),
+    ("p", "Enable the 81-band process on a combined node or on both Negative and Print. Keep the two nodes adjacent. The negative sends grey-relative densities to Print. Dye separation compensates colour overlap. Use a display transform after ACES2065-1 output. Turn reference charts off before delivery."),
+    ("p", "Use Resolve frame captures a graded still for local preview. Save preset keeps your editable look. Export JSON writes a portable copy in Downloads. Import JSON restores it. Copy master curves transfers HD, sensitivity and dye adjustments. Paste into Master curves on the matching node. The companion LUT omits the OFX spectral process."),
     ("h2", "The Stock Lab"),
     ("p", "Six controls in Studio and Lab reshape the stock you picked, against the datasheet fit it "
           "was built from: toe softness, shoulder softness and base density, once for the negative and "

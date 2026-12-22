@@ -35,6 +35,13 @@ def _chunk(tag, data):
 
 
 def write(path, rgb):
+    """Write an RGB or RGBA PNG to disk."""
+    payload = encode(rgb)
+    with open(path, "wb") as f:
+        f.write(payload)
+
+
+def encode(rgb, compression=6):
     """rgb: HxWx3 or HxWx4. Float 0..1 becomes 16-bit; uint8 is written as 8-bit;
     uint16 and other integers are written at their own depth without rescaling."""
     a = np.asarray(rgb)
@@ -58,8 +65,8 @@ def write(path, rgb):
     colour_type = {3: 2, 4: 6}[c]
     raw = b"".join(b"\x00" + data[y].tobytes() for y in range(h))
     ihdr = struct.pack(">IIBBBBB", w, h, depth, colour_type, 0, 0, 0)
-    with open(path, "wb") as f:
-        f.write(SIG + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 6)) + _chunk(b"IEND", b""))
+    return (SIG + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, compression))
+            + _chunk(b"IEND", b""))
 
 
 def _sub(row, stride, bpp):

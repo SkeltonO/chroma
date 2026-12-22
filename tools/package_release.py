@@ -19,6 +19,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     archive = out / f'{root}-{platform}.zip'
     files = [Path('README.md'), Path('CHANGELOG.md'), Path('LICENSE'),
              Path('NOTICE'), Path('ofx/LICENSE.md'), Path('SECURITY.md'), Path('docs/FilmLab-Guide.pdf'),
+             Path('docs/colour-science.md'), Path('docs/digital-negative-space.md'), Path('docs/reference-controls.md'),
              Path('install.sh'), Path('install.ps1'), Path('install.cmd')]
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
         for f in files + sorted(Path('dctl').glob('*.dctl')):

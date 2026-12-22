@@ -7,6 +7,9 @@
 namespace filmlab {
 
 struct LookDevParams {
+    float preserveColor=1, hueFocus=0, chromaSat[3]={1,1,1};
+    float satOn[3]={1,1,1}, densityOn[3]={1,1,1};
+    float invert[3]={}, highlightMask[3]={};
     float satAxis[3] = {}, densityAxis[3] = {};
     float satMask = 0, densityMask = 0, hueMask = 0, splitMask = 0;
     float splitWidth = 3, neutralWidth = 0, splitBias = 0, lowSubtract = 0, highSubtract = 0;
@@ -57,10 +60,10 @@ inline float lookDevHueDensity(const float *rgb, float peak, float span, const f
 // Opponent controls add equal and opposite offsets to complementary hues.
 inline void prepareLookDev(LookDevParams &p) {
     for (int i=0; i<3; ++i) {
-        p.hueSat[i] += p.satAxis[i];
-        p.hueSat[i+3] -= p.satAxis[i];
-        p.hueDensity[i] += p.densityAxis[i];
-        p.hueDensity[i+3] -= p.densityAxis[i];
+        p.hueSat[i] += p.satAxis[i]*p.satOn[i];
+        p.hueSat[i+3] -= p.satAxis[i]*p.satOn[i];
+        p.hueDensity[i] += p.densityAxis[i]*p.densityOn[i];
+        p.hueDensity[i+3] -= p.densityAxis[i]*p.densityOn[i];
     }
 }
 
@@ -69,13 +72,7 @@ inline float lookRange(float amount, float position) {
     return 1.f - std::abs(amount)*(amount < 0 ? position : 1.f-position);
 }
 
-inline void applyLookDev(float *rgb, const LookDevParams &params) {
-    if (params.mix <= 0) return;
-    const float source[] = {rgb[0], rgb[1], rgb[2]};
-    // Scale RGB together for the tone curve, preserving chromaticity.
-    const float luma = 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2];
-    const float pivot = std::max(params.pivot, 1e-6f);
-    const float exposureGain = std::exp2(params.exposure);
+inline float lookToneGain(float luma,float pivot,float exposureGain,const LookDevParams &params) {
     const float exposedLuma = luma * exposureGain;
     const float contrastGain = exposedLuma > 0.0f && params.contrast != 1.0f
         ? std::pow(std::max(exposedLuma / pivot, 1e-6f), params.contrast - 1.0f)
@@ -86,6 +83,25 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         const float distance = std::log2(std::max(luma*toneGain/pivot, 1e-8f));
         const float bend = distance < 0 ? params.toe : params.shoulder;
         toneGain *= std::exp2(distance / (1.f + bend*.45f*std::abs(distance)/(distance < 0 ? params.toeLength : params.shoulderLength)) - distance);
+    }
+    return toneGain;
+}
+
+inline void applyLookDev(float *rgb, const LookDevParams &params) {
+    if (params.mix <= 0) return;
+    const float source[] = {rgb[0], rgb[1], rgb[2]};
+    // Scale RGB together for the tone curve, preserving chromaticity.
+    float luma = 0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2];
+    const float pivot = std::max(params.pivot, 1e-6f);
+    const float exposureGain = std::exp2(params.exposure);
+    float toneGain = lookToneGain(luma,pivot,exposureGain,params);
+    if (params.preserveColor < 1 && (params.contrast!=1 || params.toe || params.shoulder)) {
+        for (int c=0;c<3;++c) {
+            const float channelGain=lookToneGain(rgb[c],pivot,exposureGain,params);
+            rgb[c] *= params.preserveColor*toneGain+(1-params.preserveColor)*channelGain;
+        }
+        luma=.2126f*rgb[0]+.7152f*rgb[1]+.0722f*rgb[2];
+        toneGain=1;
     }
     const float toneLuma = luma * toneGain;
 
@@ -104,12 +120,34 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         const float span = top - std::min({rgb[0],rgb[1],rgb[2]});
         if (span > 1e-7f) {
             sat *= 1.f + lookDevHueDensity(rgb, top, span, params.hueSat);
-            degrees += lookDevHueDensity(rgb, top, span, params.hueShift);
+            float shift = lookDevHueDensity(rgb, top, span, params.hueShift);
+            if (params.hueFocus>0) {
+                // Narrow the response around the six primary and secondary anchors.
+                const float axis = (rgb[0]+rgb[1]+rgb[2]-3*top+2*span)/span;
+                shift *= std::pow(std::clamp(std::abs(2*axis-1),0.f,1.f),params.hueFocus);
+            }
+            degrees += shift;
         }
     }
+    if (params.chromaSat[0]!=1 || params.chromaSat[1]!=1 || params.chromaSat[2]!=1) {
+        const float top=std::max({rgb[0],rgb[1],rgb[2]});
+        const float chroma=top>0 ? 1-std::min({rgb[0],rgb[1],rgb[2]})/top : 0;
+        const float low=lookDevSmoothstep(1-2*chroma), high=lookDevSmoothstep(2*chroma-1);
+        sat *= low*params.chromaSat[0]+(1-low-high)*params.chromaSat[1]+high*params.chromaSat[2];
+    }
     const float range = lookDevSmoothstep(.5f + stops/6.f);
-    sat = splitSat * std::max(0.f, 1.f + (sat-1.f)*lookRange(params.satMask,range));
-    degrees *= lookRange(params.hueMask,range);
+    auto mask = [&](int i,float amount) {
+        const float weight=lookRange(amount,range);
+        return params.invert[i] ? 1-weight : weight;
+    };
+    if (params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2]) {
+        const float weight=params.highlightMask[0] ? mask(0,params.satMask) :
+            params.highlightMask[1] ? mask(1,params.densityMask) : mask(2,params.hueMask);
+        std::fill_n(rgb,3,weight);
+        return;
+    }
+    sat = splitSat * std::max(0.f, 1.f + (sat-1.f)*mask(0,params.satMask));
+    degrees *= mask(2,params.hueMask);
     for (int c = 0; c < 3; ++c) {
         const float value = rgb[c] * toneGain;
         rgb[c] = value + (sat - 1.f) * (value - toneLuma);
@@ -133,7 +171,7 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
     if (chroma > 0.0f && std::any_of(params.hueDensity, params.hueDensity + 6,
                                      [](float trim) { return trim != 0.0f; }))
         density += lookDevHueDensity(rgb, peak, span, params.hueDensity);
-    density *= lookRange(params.densityMask,range);
+    density *= mask(1,params.densityMask);
     const float densityGain = std::exp2(-density * (params.focus == 1 ? chroma : std::pow(chroma, params.focus)));
 
     const float relative = stops-params.splitBalance;
