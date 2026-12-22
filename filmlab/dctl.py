@@ -64,6 +64,7 @@ TEMPLATE = Template(
 // Node recipe is in README.md ("Halation in Resolve").
 
 #define MONO $mono
+#define NATURAL_V1 $natural_v1
 
 #define NEG_GAMMA_R ${ngr}f
 #define NEG_GAMMA_G ${ngg}f
@@ -114,6 +115,7 @@ DEFINE_UI_PARAMS(SATURATION, Dye saturation, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.
 DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(AMOUNT, Look amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(PRESERVE_NEGATIVES, Preserve negative RGB, DCTLUI_SLIDER_INT, $preserve_negatives, 0, 1, 1)
 DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, ${grain}f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
@@ -157,9 +159,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 {
     float k = _exp2f(EXPOSURE);
     float3 lin = make_float3(p_R * k, p_G * k, p_B * k);
-    lin.x = _fmaxf(lin.x, 1e-8f);
-    lin.y = _fmaxf(lin.y, 1e-8f);
-    lin.z = _fmaxf(lin.z, 1e-8f);
+    if (!PRESERVE_NEGATIVES && !NATURAL_V1) {
+        lin.x = _fmaxf(lin.x, 1e-8f);
+        lin.y = _fmaxf(lin.y, 1e-8f);
+        lin.z = _fmaxf(lin.z, 1e-8f);
+    }
 
 #if MONO
     float y = lin.x * 0.2126f + lin.y * 0.7152f + lin.z * 0.0722f;
@@ -171,9 +175,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     float3 src = lin;
 
     float3 x;
-    x.x = _log2f(lin.x / 0.18f) + NEG_SB_R;
-    x.y = _log2f(lin.y / 0.18f) + NEG_SB_G;
-    x.z = _log2f(lin.z / 0.18f) + NEG_SB_B;
+    // Match Python's np.maximum(lin, 1e-8) before log2: always clamp so
+    // negative scene-linear values don't produce invalid results in log2.
+    x.x = _log2f(_fmaxf(lin.x, 1e-8f) / 0.18f) + NEG_SB_R;
+    x.y = _log2f(_fmaxf(lin.y, 1e-8f) / 0.18f) + NEG_SB_G;
+    x.z = _log2f(_fmaxf(lin.z, 1e-8f) / 0.18f) + NEG_SB_B;
 
     float3 d;
     d.x = hd(x.x, NEG_SPEED, NEG_GAMMA_R, NEG_DMIN_R, NEG_DMAX_R, NEG_TOE_R, NEG_SH_R);
@@ -238,7 +244,7 @@ $finish    outc.x = _fminf(_fmaxf(outc.x, 0.0f), 1.0f);
 )
 
 
-def build(stock_name, *, natural_v1=False):
+def build(stock_name, *, natural_v1=False, preserve_negatives=False):
     stock = S.get(stock_name) if isinstance(stock_name, str) else stock_name
     neg, prt, speed, gain, balance = _calibrate(stock)
     m = _crosstalk(stock)
@@ -250,6 +256,8 @@ def build(stock_name, *, natural_v1=False):
         label=stock["label"],
         version=__version__,
         mono="1" if stock.get("monochrome") else "0",
+        preserve_negatives="1" if preserve_negatives else "0",
+        natural_v1="1" if natural_v1 else "0",
         neg_speed=f"{neg['speed']:.7f}",
         ngr=f"{neg['gamma'][0]:.7f}", ngg=f"{neg['gamma'][1]:.7f}", ngb=f"{neg['gamma'][2]:.7f}",
         ndr=f"{neg['dmin'][0]:.7f}", ndg=f"{neg['dmin'][1]:.7f}", ndb=f"{neg['dmin'][2]:.7f}",
@@ -315,7 +323,8 @@ def build_preset(look):
         "SATURATION": look["saturation"], "BLEACH": look["bleach"], "AMOUNT": look["amount"],
         "GRAIN": grain["amount"] if grain["enabled"] else 0.0,
     }
-    text = build(stock_name(look), natural_v1=look.get("rendering") == "natural-v1")
+    text = build(stock_name(look), preserve_negatives=look.get("preserve_negatives", False),
+                 natural_v1=look.get("rendering") == "natural-v1")
     for control, value in defaults.items():
         text = re.sub(rf"(DEFINE_UI_PARAMS\({control}, [^,]+, DCTLUI_SLIDER_FLOAT, )[^,]+",
                       lambda match: match[1] + f"{value:.6f}f", text, count=1)

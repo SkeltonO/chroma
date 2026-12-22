@@ -109,6 +109,7 @@ static const char *P_MTF_R = "mtfRadius";
 static const char *P_SEPARATION = "dyeSeparation";
 static const char *P_RESET_TRIMS = "resetResponseTrims";
 static const char *P_NATURAL = "naturalV1";
+static const char *P_PRESERVE_NEGATIVES = "preserveNegatives";
 static const char *P_DNS = "digitalNegativeSpace";
 static const char *P_PRINT_PUSH = "printPush";
 static const char *P_HALO_GAIN = "haloTrim";
@@ -773,6 +774,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             "Zero the added trims and turn off the reference chart. Keep stock, DNS, scaling and original grade.");
     }
     defineBool(set, P_NATURAL, "Natural v1", 0);
+    defineBool(set, P_PRESERVE_NEGATIVES, "Preserve negative RGB", 0);
     defineBool(set, P_DNS, "Digital Negative Space (81 bands)", 0);
     defineDouble(set, P_SEPARATION, "Dye separation", 0., 0., 1., .01);
     defineBool(set, P_UHD, "Scale radii from UHD", 0);
@@ -839,7 +841,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
         addPage(set, "pageResponse", "Digital Negative Space and Texture",
-                {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
+                {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
@@ -1055,7 +1057,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     addPage(set, "pageResponse", "Digital Negative Space and Texture",
-            {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH,
+            {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH,
             P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B,
             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B,
             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B,
@@ -1183,6 +1185,7 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
     setIfExists(set, P_SATURATION, pr.saturation);
     setIfExists(set, P_AMOUNT, pr.amount);
     setIfExists(set, P_LINEAR, pr.linearInput);
+    setIfExists(set, P_PRESERVE_NEGATIVES, pr.preserveNegatives);
     // a preset describes one texture, and the two blocks are ganged by default
     if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
 }
@@ -1271,6 +1274,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.printer[1] = valueOf(set, P_PR_G, 0.0f);
     p.printer[2] = valueOf(set, P_PR_B, 0.0f);
     p.saturation = valueOf(set, P_SATURATION, 1.0f);
+    p.preserveNegatives = intOf(set, P_PRESERVE_NEGATIVES, 0);
     p.grain = grainOn ? valueOf(set, P_GR_AMT, 0.2f) : 0.0f;
     p.grainSize = valueOf(set, P_GR_SIZE, 0.8f);
     p.grainDensity = valueOf(set, P_GR_DENS, 1.0f);
@@ -1524,7 +1528,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
             } else if (!readsDensity) {
-                filmlab_cube::decode(rgb,transfer,p.spectral || p.naturalV1);
+                filmlab_cube::decode(rgb,transfer,p.spectral || p.naturalV1 || p.preserveNegatives);
             }
             // the engine folds a mono stock before any texture stage, so the
             // spatial passes below see the folded value

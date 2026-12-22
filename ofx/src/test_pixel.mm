@@ -12,7 +12,7 @@ int main() {
     if (!metalPixels(warm, 1, 1, 0, 0, kStocks[0], warmCal, warmParams)) return 2;
     for (int w : {1280,1920,3840,127}) {
         int h = w == 127 ? 81 : w*9/16;
-        for (int test : {0,4,5,6,7,8,9,10,11}) {
+        for (int test : {0,4,5,6,7,8,9,10,11,12}) {
             if (test >= 10 && w != 127) continue;
             if (test >= 7 && w == 3840 && test != 7) continue;
             int mode = test >= 10 || test == 6 || test == 7 ? 0 : test >= 8 ? test - 4 : test;
@@ -25,8 +25,15 @@ int main() {
                 for (int j=0;j<36;++j) p.response[j] = .001f*(j%5-2);
                 for (int i = 0; i < 54; ++i) p.knots[i] = .015f * (i%7 - 3);
             }
-            p.naturalV1 = test >= 10;
-            if (test >= 7 && test != 10) {
+            p.naturalV1 = test == 10 || test == 11;
+            if (test == 12) {
+                p.preserveNegatives = 1;
+                p.inputRange = 12.f;
+                p.targetRange = 8.f;
+                p.conditionPivot = .18f;
+                p.saturationAware = .5f;
+            }
+            if (test >= 7 && test != 10 && test != 12) {
                 p.spectral = 1;
                 p.dyeSeparation = .7f;
                 p.extendedOutput = w == 127 && test != 11;
@@ -43,7 +50,7 @@ int main() {
             auto cal = calibrate(s, p.contrast, p.push);
             std::vector<float> a(size_t(w)*h*3);
             for (size_t i=0;i<a.size();++i) a[i]=(i*37%1021)/800.f;
-            if (p.naturalV1) for (float &v : a) v = 3.f*v-.3f;
+            if (p.naturalV1 || p.preserveNegatives) for (float &v : a) v = 3.f*v-.3f;
             auto b=a;
             std::vector<float> source;
             if (test == 6 || p.amount < 1.f) {
@@ -74,7 +81,7 @@ int main() {
                 err=std::max(err,std::abs(a[i]-b[i]));
             }
             using Ms=std::chrono::duration<double,std::milli>;
-            printf("%dx%d mode %d spectral %d natural %d CPU %.2f Metal %.2f ms max error %.8g\n",w,h,mode,p.spectral,p.naturalV1,Ms(end-mid).count(),Ms(mid-start).count(),err);
+            printf("%dx%d mode %d spectral %d natural %d preserve %d CPU %.2f Metal %.2f ms max error %.8g\n",w,h,mode,p.spectral,p.naturalV1,p.preserveNegatives,Ms(end-mid).count(),Ms(mid-start).count(),err);
             if(err>5e-4f) return 1;
         }
     }

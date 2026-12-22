@@ -872,6 +872,12 @@ def chain(
     diffusion_amount=0.0,
     diffusion_radius=40.0,
     saturation=None,
+    # When True, negative RGB values produced by wide-gamut input decoding or
+    # exposure/white-balance adjustments are preserved into the film chain
+    # instead of being clamped to 1e-8 before the negative curve. Default False
+    # keeps Legacy mode bit-identical to pre-1.3.0 behaviour. natural_v1 implies
+    # True (signed decode is already used there).
+    preserve_negatives=False,
     # ---- negative texture group
     neg_halation_amount=None,
     neg_halation_radius=None,
@@ -982,6 +988,12 @@ def chain(
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
+    preserve_negatives
+                   When True, negative RGB values produced by wide-gamut input
+                   decoding or exposure/white-balance adjustments are preserved
+                   into the film chain instead of being clamped to 1e-8 before
+                   the negative curve. Default False keeps Legacy mode
+                   bit-identical to pre-1.3.0 behaviour. natural_v1 implies True.
     neg_halation_amount/radius/threshold/weights
                    the negative's bleed, on scene light; amount 0 disables
     light_wrap_amount/radius/threshold/colour
@@ -1012,7 +1024,8 @@ def chain(
     if input_transfer is None:
         input_transfer = "linear" if input_is_linear else "srgb"
     out_enc = output if output is not None else ("srgb" if display else "linear")
-    lin = decode_transfer(rgb, input_transfer, signed=natural_v1)
+    signed = natural_v1 or preserve_negatives
+    lin = decode_transfer(rgb, input_transfer, signed=signed)
 
     if test_pattern:
         # three vertical bands: -1 stop, 18% grey, +1 stop
@@ -1032,7 +1045,7 @@ def chain(
 
     if input_range and target_range:
         lin = condition_exposure(lin, input_range, target_range, condition_pivot,
-                                 saturation_aware, signed=natural_v1)
+                                 saturation_aware, signed=signed)
 
     lin = lin * np.asarray(wb, dtype=np.float64) * (2.0 ** exposure)
 
@@ -1120,7 +1133,7 @@ def chain(
         )
     p_mtf = float(mtf_pressure)
     lin = apply_mtf(lin, mtf_acutance * p_mtf, mtf_softness * p_mtf, mtf_radius)
-    if not natural_v1:
+    if not natural_v1 and not preserve_negatives:
         lin = np.clip(lin, 1e-8, None)
 
     neg, prt, speed, gain, balance = _calibrate(

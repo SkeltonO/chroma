@@ -61,6 +61,7 @@ inline std::vector<const char *> names(int index) {
         }
     } else {
         ids={P_MASTER_CURVES};
+        if (stageFor(index) == FilmStage::Combined) ids.push_back(P_PRESERVE_NEGATIVES);
         for (auto &page : stagePages(stageFor(index)))
             for (auto id : page.controls) if (strcmp(id,P_RESET_TRIMS)) ids.push_back(id);
     }
@@ -132,9 +133,13 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         const bool natural=std::any_of(original.begin(),original.end(),[](const Value &v) {
             return !strcmp(v.id,P_NATURAL) && v.number!=0;
         });
-        out<<(natural ? "FilmLabPreset2 " : "FilmLabPreset1 ")<<index<<'\n'<<std::setprecision(17);
+        const bool preserve=std::any_of(original.begin(),original.end(),[](const Value &v) {
+            return !strcmp(v.id,P_PRESERVE_NEGATIVES) && v.number!=0;
+        });
+        out<<(preserve ? "FilmLabPreset3 " : natural ? "FilmLabPreset2 " : "FilmLabPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
-            if (!natural && !strcmp(v.id,P_NATURAL)) continue;
+            if (!preserve && !strcmp(v.id,P_PRESERVE_NEGATIVES)) continue;
+            if (!preserve && !natural && !strcmp(v.id,P_NATURAL)) continue;
             out<<v.id<<' '<<v.type<<' ';
             if (v.type=='s') out<<std::quoted(v.text);
             else out<<v.number;
@@ -154,10 +159,12 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     int effect=-1;
     if (!(in>>token>>effect) || effect!=index) return false;
     const bool v1=token=="FilmLabPreset1";
-    if (!v1 && (token!="FilmLabPreset2" || (index>2 && index!=5 && index!=6))) return false;
+    const bool v3=token=="FilmLabPreset3";
+    if (v3 && (index<0 || index>2)) return false;
+    if (!v1 && !v3 && (token!="FilmLabPreset2" || (index>2 && index!=5 && index!=6))) return false;
     auto loaded=original;
     for (auto &v : loaded) {
-        if (v1 && !strcmp(v.id,P_NATURAL)) {
+        if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES))) {
             v.number=0;
             continue;
         }

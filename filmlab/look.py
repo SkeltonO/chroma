@@ -167,6 +167,7 @@ def from_stock(stock_name, name=None):
         "saturation": 1.0,
         "amount": 1.0,
         "input": "srgb",
+        "preserve_negatives": False,
     }
 
 
@@ -359,6 +360,8 @@ def validate(look):
         raise ValueError("amount must be between 0 and 1")
     if look.get("input") not in pipeline.TRANSFERS:
         raise ValueError(f"input must be one of {', '.join(pipeline.TRANSFERS)}")
+    if "preserve_negatives" in look and not isinstance(look["preserve_negatives"], bool):
+        raise ValueError("preserve_negatives must be true or false")
 
     # optional: looks written before the output space and finishing controls
     if look.get("output", "srgb") not in pipeline.OUTPUTS:
@@ -500,6 +503,7 @@ def chain_kwargs(look):
         "amount": float(look["amount"]),
         "input_transfer": look["input"],
         "output": look.get("output", "srgb"),
+        "preserve_negatives": bool(look.get("preserve_negatives", False)),
     }
 
 

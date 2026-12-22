@@ -1,0 +1,152 @@
+{
+  "kodak-5219": {
+    "red": {
+      "sha256": "40e0d46c48b07e33eb76f37b43d654eb63ad92dd8047b10f869de0d2e5b4a4f6",
+      "samples": 95,
+      "log10_origin": -1.4975100000000001,
+      "parameters": {
+        "speed": -6.420619026999525,
+        "gamma": 0.14023606008177117,
+        "dmin": 0.186074490040889,
+        "dmax": 1.9356896074163052,
+        "toe": 0.1289295947011867,
+        "shoulder": 0.1863016887421855
+      },
+      "analytic_rmse": 0.0020341453461627077,
+      "linear_rmse": 0.0003373043097788672,
+      "decreasing_segments": 0
+    },
+    "green": {
+      "sha256": "e6d716b908cc936bee57f383e0059baf5b63e7b8457620137589c2499db6c0b5",
+      "samples": 95,
+      "log10_origin": -1.4975100000000001,
+      "parameters": {
+        "speed": -8.595336519678314,
+        "gamma": 0.16431046213151462,
+        "dmin": 0.5811981271946471,
+        "dmax": 2.6764537389595424,
+        "toe": 0.14113908756552754,
+        "shoulder": 0.2327310708629164
+      },
+      "analytic_rmse": 0.0029425213799879253,
+      "linear_rmse": 0.00039375765785968166,
+      "decreasing_segments": 0
+    },
+    "blue": {
+      "sha256": "9000dd32ed839fbdc280514930d50ae94a3b4186822cc04ef047715888211736",
+      "samples": 625,
+      "log10_origin": -1.4975100000000001,
+      "parameters": {
+        "speed": -10.200845041233643,
+        "gamma": 0.16053805358321507,
+        "dmin": 0.8405878659406099,
+        "dmax": 2.8220912645499503,
+        "toe": 0.1254558067038872,
+        "shoulder": 0.2075203337070808
+      },
+      "analytic_rmse": 0.004567775472934784,
+      "linear_rmse": 1.08354502793905e-05,
+      "decreasing_segments": 0
+    }
+  },
+  "kodak-2383-v3": {
+    "red": {
+      "sha256": "d8aae9ff3073516931a89c64e9a95de98ef114aa0d8bddcb2ea10f5f73699487",
+      "samples": 69,
+      "log10_origin": 1.09341,
+      "parameters": {
+        "speed": -0.08554410455419541,
+        "gamma": 2.945875405423612,
+        "dmin": 0.0633246177034784,
+        "dmax": 3.888887264173141,
+        "toe": 1.8962555418355374,
+        "shoulder": 2.0
+      },
+      "analytic_rmse": 0.009716938038530791,
+      "linear_rmse": 0.0033703040579852145,
+      "decreasing_segments": 0
+    },
+    "green": {
+      "sha256": "36965474cdb5df6c27b1618ab7a7f586d5478837839042c3ce1f4c6177f343b7",
+      "samples": 67,
+      "log10_origin": 0.793315,
+      "parameters": {
+        "speed": -0.2431293760763589,
+        "gamma": 2.2645892014700286,
+        "dmin": 0.04333775041706269,
+        "dmax": 3.942912204732437,
+        "toe": 1.7415759923651266,
+        "shoulder": 1.5694113508667924
+      },
+      "analytic_rmse": 0.005371634153541537,
+      "linear_rmse": 0.002962818521636724,
+      "decreasing_segments": 0
+    },
+    "blue": {
+      "sha256": "08725c4c553694b15f7be9836a9b9dafa87a8bab59001f21b25b6e8d574081b8",
+      "samples": 71,
+      "log10_origin": 0.493225,
+      "parameters": {
+        "speed": -0.06122522451078859,
+        "gamma": 2.6615321842765374,
+        "dmin": 0.11692913365497322,
+        "dmax": 3.7841998865451827,
+        "toe": 2.0,
+        "shoulder": 1.4995018286482542
+      },
+      "analytic_rmse": 0.01604010668234454,
+      "linear_rmse": 0.004107400395802839,
+      "decreasing_segments": 0
+    }
+  },
+  "kodak-2393": {
+    "red": {
+      "sha256": "fc7aa0d7fa5ae2f34a3a196e770ee3723a95b605ab0d529787077d2d91a8805d",
+      "samples": 142,
+      "log10_origin": 0.789725,
+      "parameters": {
+        "speed": 0.2104703066476301,
+        "gamma": 2.7163106815161795,
+        "dmin": 0.054221590899928625,
+        "dmax": 5.0948145733483035,
+        "toe": 2.0,
+        "shoulder": 1.7907467680580869
+      },
+      "analytic_rmse": 0.005354194756447832,
+      "linear_rmse": 0.0009108548789884711,
+      "decreasing_segments": 0
+    },
+    "green": {
+      "sha256": "3130bc0db5a09e2d395c81603fb353f2a4cfd40b6a6c83c1516cf89cfbbccd1c",
+      "samples": 142,
+      "log10_origin": 0.789725,
+      "parameters": {
+        "speed": -0.2969293295583498,
+        "gamma": 1.8248943598490004,
+        "dmin": 0.04197891701788254,
+        "dmax": 5.481760050811404,
+        "toe": 1.4325271652884335,
+        "shoulder": 1.0173722719318956
+      },
+      "analytic_rmse": 0.008638326007130449,
+      "linear_rmse": 0.0008379220776364274,
+      "decreasing_segments": 0
+    },
+    "blue": {
+      "sha256": "fa07e44c22208e8617fdfebd2f69e3c1cc6838b8ad3ea472b7b03b539bf7ab6e",
+      "samples": 144,
+      "log10_origin": 0.789725,
+      "parameters": {
+        "speed": 0.053634075956678934,
+        "gamma": 2.4422517039669716,
+        "dmin": 0.06821094527220657,
+        "dmax": 5.24163799095889,
+        "toe": 2.0,
+        "shoulder": 1.256000906400181
+      },
+      "analytic_rmse": 0.005907151983283558,
+      "linear_rmse": 0.0009683707566223861,
+      "decreasing_segments": 0
+    }
+  }
+}

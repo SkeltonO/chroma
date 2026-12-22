@@ -115,6 +115,15 @@ static void roundTrip() {
             assert(fields.at(P_NATURAL).value==1);
             std::string version;
             std::ifstream(file)>>version;
+            if (fields.count(P_PRESERVE_NEGATIVES)) {
+                assert(version=="FilmLabPreset3");
+                fields.at(P_PRESERVE_NEGATIVES).value=0;
+                assert(button("filmPresetSave")==kOfxStatOK);
+                std::ifstream(file)>>version;
+                fields.at(P_PRESERVE_NEGATIVES).value=1;
+                assert(button("filmPresetLoad")==kOfxStatOK);
+                assert(fields.at(P_PRESERVE_NEGATIVES).value==0);
+            }
             assert(version=="FilmLabPreset2");
             fields.at(P_NATURAL).value=0;
             assert(button("filmPresetSave")==kOfxStatOK);

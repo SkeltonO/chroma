@@ -73,6 +73,7 @@ struct FilmPreset {
     int prtSeed;
     float bleach, saturation, amount;
     int linearInput;
+    int preserveNegatives;
 };
 """
 
@@ -124,7 +125,7 @@ def _presets_block(root):
         out.append(
             '    {"%s", %d, %.4ff,%.4ff,%.4ff, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff,%.4ff, '
             '%d, %.4ff,%.4ff, %d, %d, %d, %.4ff,%.4ff,%.4ff, %d, %.4ff,%.4ff, %d, '
-            '%.4ff,%.4ff,%.4ff, %d},\n'
+            '%.4ff,%.4ff,%.4ff, %d, %d},\n'
             % (label, idx,
                neg["exposure"], neg["push"], prt["contrast"],
                prt["printer"][0], prt["printer"][1], prt["printer"][2],
@@ -134,7 +135,8 @@ def _presets_block(root):
                1 if phal["enabled"] else 0, phal["amount"], phal["radius"], phal["threshold"],
                1 if pgr["enabled"] else 0, pgr["amount"], pgr["size"], int(pgr["seed"]),
                lk["bleach"], lk["saturation"], lk["amount"],
-               pipeline.TRANSFERS.index(lk["input"]))
+               pipeline.TRANSFERS.index(lk["input"]),
+               1 if lk.get("preserve_negatives", False) else 0)
         )
     out.append(PRESET_FOOTER)
     return "".join(out)
