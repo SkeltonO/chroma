@@ -18,6 +18,40 @@ from . import __version__
 from . import curve as C
 from . import stocks as S
 
+LEGACY_FINISH = """    // roll saturated highlights toward white instead of clipping: a hard clip
+    // shifts hue as the frame approaches white
+    if (HIGHSOFT > 0.0f) {
+        float y = 0.2126f * outc.x + 0.7152f * outc.y + 0.0722f * outc.z;
+        float start = 1.0f - 0.5f * HIGHSOFT;
+        float m = _fmaxf(outc.x, _fmaxf(outc.y, outc.z));
+        float over = _fminf(_fmaxf((m - start) / _fmaxf(1.0f - start, 1e-6f), 0.0f), 1.0f);
+        float k = over * HIGHSOFT;
+        outc.x += (y - outc.x) * k;
+        outc.y += (y - outc.y) * k;
+        outc.z += (y - outc.z) * k;
+    }
+"""
+
+NATURAL_FINISH = """    // Natural v1. Linear Rec.709 in, display-linear Rec.709 out.
+    float lum = 0.2126f*outc.x + 0.7152f*outc.y + 0.0722f*outc.z;
+    if (lum <= 0.0f) {
+        outc = make_float3(0.0f, 0.0f, 0.0f);
+    } else {
+        float t = lum - 0.18f;
+        float mapped = t > 0.0f ? 0.18f + 0.82f*t/(0.82f+t) : lum;
+        float scale = mapped / lum;
+        float dr = outc.x*scale - mapped;
+        float dg = outc.y*scale - mapped;
+        float db = outc.z*scale - mapped;
+        float high = _fmaxf(dr, _fmaxf(dg, db));
+        float low = _fminf(dr, _fminf(dg, db));
+        float fit = high > 1.0f-mapped ? (1.0f-mapped)/high : 1.0f;
+        if (low < -mapped) fit = _fminf(fit, -mapped/low);
+        outc = make_float3(mapped+fit*dr, mapped+fit*dg, mapped+fit*db);
+    }
+"""
+
+
 TEMPLATE = Template(
     """// FilmLab — $label
 // FilmLab $version · generated from stocks.py. Do not hand-edit; regenerate instead.
@@ -189,19 +223,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     outc.x = _powf(10.0f, -dp.x) * GAIN;
     outc.y = _powf(10.0f, -dp.y) * GAIN;
     outc.z = _powf(10.0f, -dp.z) * GAIN;
-    // roll saturated highlights toward white instead of clipping: a hard clip
-    // shifts hue as the frame approaches white
-    if (HIGHSOFT > 0.0f) {
-        float y = 0.2126f * outc.x + 0.7152f * outc.y + 0.0722f * outc.z;
-        float start = 1.0f - 0.5f * HIGHSOFT;
-        float m = _fmaxf(outc.x, _fmaxf(outc.y, outc.z));
-        float over = _fminf(_fmaxf((m - start) / _fmaxf(1.0f - start, 1e-6f), 0.0f), 1.0f);
-        float k = over * HIGHSOFT;
-        outc.x += (y - outc.x) * k;
-        outc.y += (y - outc.y) * k;
-        outc.z += (y - outc.z) * k;
-    }
-    outc.x = _fminf(_fmaxf(outc.x, 0.0f), 1.0f);
+$finish    outc.x = _fminf(_fmaxf(outc.x, 0.0f), 1.0f);
     outc.y = _fminf(_fmaxf(outc.y, 0.0f), 1.0f);
     outc.z = _fminf(_fmaxf(outc.z, 0.0f), 1.0f);
 
@@ -216,14 +238,15 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 )
 
 
-def build(stock_name):
+def build(stock_name, *, natural_v1=False):
     stock = S.get(stock_name) if isinstance(stock_name, str) else stock_name
     neg, prt, speed, gain, balance = _calibrate(stock)
     m = _crosstalk(stock)
     sb = stock["speed_balance"]
     creative = stock.get("print_balance", (0.0, 0.0, 0.0))
     pb = [balance[i] + creative[i] for i in range(3)]
-    return TEMPLATE.substitute(
+    text = TEMPLATE.substitute(
+        finish=NATURAL_FINISH if natural_v1 else LEGACY_FINISH,
         label=stock["label"],
         version=__version__,
         mono="1" if stock.get("monochrome") else "0",
@@ -251,6 +274,14 @@ def build(stock_name):
         pb1=f"{pb[1]:.7f}",
         pb2=f"{pb[2]:.7f}",
     )
+    if natural_v1:
+        text = ''.join(line for line in text.splitlines(keepends=True)
+                       if not line.startswith("DEFINE_UI_PARAMS(HIGHSOFT,"))
+        start = text.index("// Input:")
+        end = text.index("// Halation", start)
+        text = (text[:start] + "// Natural v1 SDR. Scene-linear Rec.709 input, display-linear Rec.709 output.\n"
+                "// Apply only a display encoding downstream.\n" + text[end:])
+    return text
 
 
 def _calibrate(stock):
@@ -284,7 +315,7 @@ def build_preset(look):
         "SATURATION": look["saturation"], "BLEACH": look["bleach"], "AMOUNT": look["amount"],
         "GRAIN": grain["amount"] if grain["enabled"] else 0.0,
     }
-    text = build(stock_name(look))
+    text = build(stock_name(look), natural_v1=look.get("rendering") == "natural-v1")
     for control, value in defaults.items():
         text = re.sub(rf"(DEFINE_UI_PARAMS\({control}, [^,]+, DCTLUI_SLIDER_FLOAT, )[^,]+",
                       lambda match: match[1] + f"{value:.6f}f", text, count=1)

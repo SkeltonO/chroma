@@ -1,5 +1,11 @@
 # FilmLab releases
 
+## [1.3.0-rc.1] — 2026-12-22
+
+Natural v1 adds opt-in signed camera decoding and a new SDR shoulder to the five film effects. Existing grades default to Legacy. Native presets with Natural enabled require the new reader. The companion adds rendering selection and stock evidence labels. Split mask previews follow the applied grade. Python cube exports exclude spatial effects and use red-first traversal. The optional extras contain a colour-only 500T/2383 example and a DNS grading bridge.
+
+This prerelease retains the modelled catalogue. macOS has initial user feedback. Windows and Linux are cross-built. Host playback, export, project reopening and photographic comparisons remain under evaluation. Back up your projects and presets before testing.
+
 ## [1.2.2] — 2026-12-22
 
 FilmLab 1.2.2 expands the reference catalogue with Fuji Eterna 8563 250D, Ilford Ilfobrom Galerie FB 1K and eleven still finishes: Kodak Portra 800 Push 1 and Push 2, Kodak Verita 200D, Fujifilm C200, Fujifilm X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji Chrome 100F and Eastman XX / Kodak 2302. Selectors group stocks by family with readable labels and search, and the stock editor lists every still film. The stock editor labels preview-only sessions so a disconnected editor is obvious; live stock updates require launching it from a FilmLab node on the active clip. Look Development closes Contour v2.1.6 parity gaps across Split, Split Saturation, Density, Saturation and Hue controls. Existing 817 stock keys and saved parameter IDs are preserved.

@@ -245,6 +245,8 @@ def validate(look):
         raise ValueError("look must be an object")
     if look.get("format") != FORMAT:
         raise ValueError(f"unsupported look format {look.get('format')!r}; expected {FORMAT}")
+    if look.get("rendering", "legacy") not in ("legacy", "natural-v1"):
+        raise ValueError("unsupported rendering contract")
     name = look.get("name")
     if (not isinstance(name, str) or not 1 <= len(name) <= 128
             or any(ord(ch) < 32 or ord(ch) > 126 for ch in name)):
@@ -411,6 +413,7 @@ def chain_kwargs(look):
     proj = look.get("projector") or {}
     lamp = look.get("lamp") or {}
     return {
+        "natural_v1": look.get("rendering") == "natural-v1",
         "curves": {stage: layers for stage, layers in look.get("curves", {}).items()
                    if s[stage.split("_")[0]]["enabled"]},
         "exposure": float(neg["exposure"]) if neg_on else 0.0,

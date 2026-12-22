@@ -2,8 +2,10 @@
 from hashlib import sha256
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
-from filmlab import __version__
+from filmlab import __version__, dctl, export_lut, look
+from tools.gen_dns_bridge import generate
 
 root = Path(f'FilmLab-v{__version__}')
 out = Path('build/releases') / root
@@ -20,6 +22,9 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     files = [Path('README.md'), Path('CHANGELOG.md'), Path('LICENSE'),
              Path('NOTICE'), Path('ofx/LICENSE.md'), Path('SECURITY.md'), Path('docs/FilmLab-Guide.pdf'),
              Path('docs/colour-science.md'), Path('docs/digital-negative-space.md'), Path('docs/reference-controls.md'),
+             *(Path('docs') / f'{name}.md' for name in (
+                 'COLOUR_MANAGEMENT_CONTRACT', 'DNS_GRADING_BRIDGE', 'IMAGE_FORMATION_ARCHITECTURE',
+                 'MIGRATION_GUIDE', 'RESOLVE_VALIDATION_GUIDE', 'STOCK_PROVENANCE_REPORT')),
              Path('install.sh'), Path('install.ps1'), Path('install.cmd')]
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
         for f in files + sorted(Path('dctl').glob('*.dctl')):
@@ -46,5 +51,28 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
         assert sum(n.endswith('.dctl') for n in names) == 159
         for script in ('install.sh', 'install.ps1', 'install.cmd'):
             assert f'{root}/{script}' in names, script
+    checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')
+# Keep optional examples outside the legacy installer catalogue.
+with TemporaryDirectory(dir='build') as folder:
+    extras = Path(folder)
+    key = 'vision3_500t@kodak_2383'
+    doc = look.from_stock(key, name='Natural v1 - 500T / 2383')
+    doc['rendering'] = 'natural-v1'
+    for stage in ('negative', 'print'):
+        for effect in ('grain', 'halation'):
+            doc['textures'][stage][effect]['enabled'] = False
+    look.save(doc, extras / 'Natural-v1.json')
+    (extras / 'Natural-v1.dctl').write_text(dctl.build_preset(doc))
+    for size in (33, 65):
+        export_lut.to_cube(key, extras / f'Natural-{size}.cube', size, doc, resolve=True)
+    generate(extras)
+    archive = out / f'{root}-Natural-extras.zip'
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
+        for f in sorted(extras.iterdir()):
+            z.write(f, root / f.name)
+        for f in ('LICENSE', 'NOTICE', 'docs/DNS_GRADING_BRIDGE.md', 'docs/NATURAL_EXTRAS.md'):
+            z.write(f, root / Path(f).name)
+    with ZipFile(archive) as z:
+        assert z.testzip() is None
     checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')
 (out / 'SHA256SUMS.txt').write_text(''.join(checksums))

@@ -85,6 +85,8 @@ static void roundTrip() {
         assert(entry(kOfxImageEffectActionDescribeInContext,nullptr,nullptr,nullptr)==kOfxStatOK);
         assert(fields.count("filmPresetFile") && fields.count("filmPresetSave") && fields.count("filmPresetLoad"));
         assert(bool(fields.count("exportFilmCube"))==(i!=3 && i!=7));
+        const bool film=i<3 || i==5 || i==6;
+        assert(bool(fields.count(P_NATURAL))==film);
         fields["filmPresetFile"].text=file;
         std::set<std::string> ids;
         for (auto id : filmlab_presets::names(i)) ids.insert(id);
@@ -108,6 +110,19 @@ static void roundTrip() {
         assert(button("filmPresetLoad")==kOfxStatOK);
         for (auto &[id,p] : fields) if (ids.count(id)) {
             assert(p.value==saved.at(id).value && p.text==saved.at(id).text);
+        }
+        if (film) {
+            assert(fields.at(P_NATURAL).value==1);
+            std::string version;
+            std::ifstream(file)>>version;
+            assert(version=="FilmLabPreset2");
+            fields.at(P_NATURAL).value=0;
+            assert(button("filmPresetSave")==kOfxStatOK);
+            std::ifstream(file)>>version;
+            assert(version=="FilmLabPreset1");
+            fields.at(P_NATURAL).value=1;
+            assert(button("filmPresetLoad")==kOfxStatOK);
+            assert(fields.at(P_NATURAL).value==0);
         }
         std::ofstream(file,std::ios::app)<<"invalid";
         assert(button("filmPresetLoad")==kOfxStatFailed);

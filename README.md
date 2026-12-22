@@ -1,19 +1,37 @@
 # FilmLab
 
-Film emulation with parametric stock curves and spectral response data. Every pixel
-is evaluated against the physical chain — negative emulsion, dye crosstalk,
-printer lights, print stock, halation, grain — so every stage is a knob you can
-turn instead of a preset you accept.
+FilmLab models negative development, print exposure, projection and texture.
+The stock curves combine published fits, family models and creative variants.
+The optional spectral path uses shared response models.
 
-**FilmLab v1 (1.2.2)** includes Metal acceleration on Apple Silicon for film color,
+**FilmLab 1.3.0 RC 1** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
 workflows and [Digital Negative Space](docs/digital-negative-space.md) for setup.
 
+## Natural v1 development preview
+
+The development branch adds **Natural v1** to Light, Studio, Lab, Negative and Print.
+It starts off. Enable it on both nodes of a split pair. DNS remains a separate choice.
+For a direct SDR comparison use the same input, stock, exposure and texture settings
+and select Rec.709 Gamma 2.4 without a second display transform.
+Natural preserves signed camera coordinates through decoding and replaces bounded
+highlight softness with a fixed shoulder and chroma fit. Explicit linear, AP1, DWG
+and AP0 outputs bypass this shoulder. The film curves remain active in film modes.
+
+The Python panel exposes **Rendering**. Portable looks use `"rendering": "natural-v1"`.
+Native preset files saved with Natural enabled require a compatible development build.
+Loading an earlier native preset selects legacy rendering. Keep an original copy of
+your grade. An initial macOS Resolve review was positive. Blind review, playback, reopening and export checks remain open.
+See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
+[processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
+
+[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
+
 ## Save a grade or export a LUT
 
-FilmLab 1.2.2 adds reference catalogue stocks, grouped and searchable stock selectors and Contour Look Development parity.
+FilmLab 1.3.0 RC 1 retains the existing stock catalogue and adds optional Natural rendering.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** updates the local master as you drag. On macOS, launch it from **Open Film Stock Editor** on a FilmLab node and leave **Live stock** checked to send stocks, curves, exposure and printer power to that node. The node must be on the active clip's node tree to see the change in Resolve. Launching the panel directly or from a timeline without that node shows **Preview only** and changes just the local still. Choose Copy master curves and paste into Master curves on the matching node to transfer negative and print H&D, sensitivity and dye adjustments. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -90,15 +108,15 @@ FilmLab data folder below. Launch FilmLab Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
 Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.
 
-- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.2.2/FilmLab-v1.2.2-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
 
 Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **FilmLab** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing remains pending.
 
@@ -106,10 +124,10 @@ Reopen Resolve and choose **Project Settings → Colour Management → Refresh L
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.2.2-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-macOS-universal.zip) | Double-click `Install FilmLab.command` |
-| Windows 10/11 x64 | [FilmLab-v1.2.2-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [FilmLab-v1.2.2-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/latest/download/FilmLab-v1.2.2-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/latest/download/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.3.0-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-macOS-universal.zip) | Double-click `Install FilmLab.command` |
+| Windows 10/11 x64 | [FilmLab-v1.3.0-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [FilmLab-v1.3.0-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/FilmLab-v1.3.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0-rc.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
@@ -120,7 +138,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd FilmLab-v1.2.2
+cd FilmLab-v1.3.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -131,7 +149,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd FilmLab-v1.2.2
+cd FilmLab-v1.3.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -169,27 +187,16 @@ Install NumPy for the Python tools. The XMP reader includes defusedxml 0.7.1.
 
 ## Where the numbers come from
 
-`reference/SOURCES.md` maps every calibrated value to the manufacturer document
-it came from, and `filmlab sources` prints the same table from the code. A test
-fails if a stock is added without a source, so the claim cannot quietly rot.
+The [stock inventory](docs/STOCK_PROVENANCE_REPORT.md) covers 165 stock entries.
+Three have reported characteristic-curve fits, Portra 400, Portra 160 and Ektar 100.
+The other 162 are modelled. Across the catalogue, 148 entries lack a publication ID.
+These counts describe stock records, independent of the number of possible pairings.
 
-Currently: **3 stocks fitted** to a published curve (Portra 400, Portra 160,
-Ektar 100 — 0.002 to 0.005 density RMSE) and **16 modelled** within a published
-family with the publication named. Nine datasheets are in play: Kodak E-4050 / E-4051 / E-4046 for
-the stills stocks, the Vision3 5203 / 5213 / 5207 / 5219 technical information
-sheets, the 2383 print film sheet, and Fujifilm's Pro 400H datasheet.
-
-Two numbers in particular are measured, not tasted:
-
-- **Stills** print on paper, so mid-grey is a paper density of **0.82**. Kodak
-  states the grey card reads 0.77–0.87.
-- **Cinema** prints on film for projection, so mid-grey is a print density of
-  about **1.06**. The LAD patch prints to a neutral 1.0 visual density.
-
-That difference is why a Vision3 look does not resemble a Portra look even
-before any colour work. The PDFs are copyrighted and are not in the repo; run
-`reference/fetch-datasheets.sh` to download them, and
-`python3 -m filmlab.pdftext <file>.pdf` to read them yourself.
+Vision3 500T and Kodak 2383 remain modelled. The [source notes](reference/SOURCES.md)
+explain why the model uses 0.82 for the Portra grey aim and about 1.06 for the
+2383 print aim. These are design targets derived from published information.
+A fit to one characteristic curve does not establish spectral or colour accuracy.
+See the [spectral assessment](docs/SPECTRAL_CALIBRATION_REPORT.md) for missing data.
 
 ## The controls
 
@@ -243,12 +250,8 @@ python3 -m filmlab dctl vision3_250d@kodak_2393 build/dctl/
 Bare `vision3_500t` uses its default print. Any negative on any print is legal —
 that is the point of splitting them.
 
-These are modelled from published characteristic curves and printer points, not
-fitted to your scans. Changing them is data, not code: every number in
-`filmlab/stocks.py` is read by the pipeline. The `gamma` / `dmin` / `dmax` /
-`toe` / `shoulder` values per stock are still modelled — the datasheet curves are
-vector paths inside the PDFs and have not been digitised here yet. `filmlab.fit`
-will overwrite them from a real scan or a reference cube.
+Stock parameters live in `filmlab/stocks.py`. Record the measurement conditions,
+reference and residuals whenever replacing a modelled curve with a fit.
 
 ## How it fits together
 
@@ -491,7 +494,7 @@ In the split workflow set the input on Negative and **Output colour space**
 on Print. Keep their density connection intact. Legacy preserves the previous
 behaviour, including the Print linear switch. Explicit output settings override it.
 Bypass a redundant output CST only. Keep the project's display transform when
-returning to the timeline space. This conversion does not add tone mapping.
+returning to the timeline space. Encoding alone adds no tone mapping. The bounded Natural path applies its shoulder before encoding.
 
 ## Security
 
@@ -522,7 +525,7 @@ platform limit, not a shortcut taken here.
 python3 -m unittest discover -s tests
 ```
 
-208 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
+219 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
 monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
 pins the failures a review found in the first build: halation must not wrap round
 the frame, crosstalk rows must sum to one so mid-grey actually lands on the
@@ -543,7 +546,7 @@ value at its worst setting.
 - Metal acceleration is measured against the CPU path at 720p, 1080p and 4K.
   Intel Macs, Windows and Linux run the CPU path. Native Windows and Linux
   hosts, and full-resolution Resolve playback, remain unverified.
-- The per-stock curve shape is modelled until the datasheet curves are digitised.
+- Flagship cinema stocks still need independent sensitometric and photographic validation.
 
 ### Film presets
 

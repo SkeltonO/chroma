@@ -108,6 +108,7 @@ static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
 static const char *P_SEPARATION = "dyeSeparation";
 static const char *P_RESET_TRIMS = "resetResponseTrims";
+static const char *P_NATURAL = "naturalV1";
 static const char *P_DNS = "digitalNegativeSpace";
 static const char *P_PRINT_PUSH = "printPush";
 static const char *P_HALO_GAIN = "haloTrim";
@@ -411,6 +412,7 @@ static const Hint kHints[] = {
     {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
     {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
     {P_SEPARATION, "Reduce spectral overlap around neutral grey. Zero keeps the natural dye overlap. One compensates the full linear estimate."},
+    {P_NATURAL, "Use signed camera decoding and a fixed display shoulder. Select on both split nodes. Explicit linear, AP1, DWG and AP0 outputs skip the shoulder."},
     {P_DNS, "Model 81 wavelengths from 380 to 780 nm. Enable on both Negative and Print when using separate nodes. Use AP0 output for extended range."},
     {P_UHD, "Scale halation, light wrap, MTF and diffusion radii by frame width relative to UHD."},
     {P_CHART, "Replaces the source with a linear test signal. Switch off before export."},
@@ -422,7 +424,7 @@ static const Hint kHints[] = {
     {P_EXPOSURE, "Scene exposure in stops, the box-speed dial."},
     {P_PUSH, "Development time. +1 pushes a stop: steeper, denser, grainier."},
     {P_DEVFOG, "Base density from over-active developer or heat. Lifts the blacks."},
-    {P_CONTRAST, "Print contrast. The engine re-solves mid-grey so it does not drift."},
+    {P_CONTRAST, "Scales negative gamma before printing. The engine recalibrates mid-grey."},
     {P_PRPOWER, "The whole print light. More power activates the print stock harder, so the image prints denser and darker; less gives a thinner, more faded print. The per-channel lights trim it."},
     {P_PR_R, "Printer light, red. Exposes the print up or down in that channel."},
     {P_PR_G, "Printer light, green."},
@@ -543,7 +545,7 @@ static void applyHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.2.2";
+static const char *kVersion = "1.3.0";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("FilmLab Negative ") + kVersion;
@@ -584,7 +586,7 @@ struct StagePage {
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
-        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
+        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
         {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE}},
         {"filmDevelop", "Development", {P_COMP, P_CONTRAST, P_PUSH, P_DEVCOMP,
             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B, P_SATURATION,
@@ -615,7 +617,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     };
     if (stage == FilmStage::Combined) return combined;
     static const std::vector<StagePage> negativePages = {
-        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART}},
+        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART}},
         {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
         {"negativeDevelopment", "Negative Development",
@@ -632,7 +634,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
           P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
     };
     static const std::vector<StagePage> printPages = {
-        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_SEPARATION, P_PRINT_PUSH, P_MTF_PRESSURE}},
+        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_SEPARATION, P_PRINT_PUSH, P_MTF_PRESSURE}},
         {"printStockGroup", "Print and Printer Lights",
          {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
           P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
@@ -770,6 +772,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(reset, kOfxParamPropHint, 0,
             "Zero the added trims and turn off the reference chart. Keep stock, DNS, scaling and original grade.");
     }
+    defineBool(set, P_NATURAL, "Natural v1", 0);
     defineBool(set, P_DNS, "Digital Negative Space (81 bands)", 0);
     defineDouble(set, P_SEPARATION, "Dye separation", 0., 0., 1., .01);
     defineBool(set, P_UHD, "Scale radii from UHD", 0);
@@ -836,7 +839,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
         addPage(set, "pageResponse", "Digital Negative Space and Texture",
-                {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
+                {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
         addPage(set, "pageFilm", "Film",
                 {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
@@ -1052,7 +1055,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     addPage(set, "pageResponse", "Digital Negative Space and Texture",
-            {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH,
+            {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH,
             P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B,
             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B,
             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B,
@@ -1227,9 +1230,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (gParam->paramGetHandle(set, P_MASTER_CURVES, &curves, nullptr) == kOfxStatOK && curves &&
         gParam->paramGetValue(curves, &curveText) == kOfxStatOK)
         p.masterCurves = readMasterCurves(curveText, p);
+    p.naturalV1 = intOf(set, P_NATURAL, 0);
     p.spectral = intOf(set, P_DNS, 0);
     p.dyeSeparation = valueOf(set, P_SEPARATION, 0.f);
-    p.extendedOutput = outputEncoding == 6 || (p.spectral && (outputEncoding == 1 || outputEncoding == 4 || outputEncoding == 5));
+    p.extendedOutput = outputEncoding == 6 || ((p.spectral || p.naturalV1) && (outputEncoding == 1 || outputEncoding == 4 || outputEncoding == 5));
     p.printPush = valueOf(set, P_PRINT_PUSH, 0.f);
     const int chart = intOf(set, P_CHART, 0);
     const float grainGain = 1.f + valueOf(set, P_GRAIN_GAIN, 0.f);
@@ -1520,7 +1524,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
             } else if (!readsDensity) {
-                filmlab_cube::decode(rgb,transfer,p.spectral);
+                filmlab_cube::decode(rgb,transfer,p.spectral || p.naturalV1);
             }
             // the engine folds a mono stock before any texture stage, so the
             // spatial passes below see the folded value
@@ -1641,6 +1645,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
     }
+    if (matches(P_NATURAL)) enable(!intOf(set, P_NATURAL, 0), {P_HIGHSOFT});
     if (matches(P_DNS)) enable(intOf(set, P_DNS, 0), {P_SEPARATION});
     if (matches(P_HAL_ON))
         enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_THR,P_HAL_WR,P_HAL_WG,P_HAL_WB, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B});

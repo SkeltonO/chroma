@@ -335,7 +335,7 @@ int main() {
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
-        for (auto id : {P_RESET_TRIMS, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD})
+        for (auto id : {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD})
             assert(names.count(id) && !hidden.count(id));
         assert(bool(names.count(P_PRINT_PUSH)) == (stage != FilmStage::Negative));
         assert(bool(names.count(P_CHART)) == (stage != FilmStage::Print));

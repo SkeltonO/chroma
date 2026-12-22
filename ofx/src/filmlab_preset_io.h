@@ -127,8 +127,14 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         std::ofstream out(tmp,std::ios::binary);
         if (!out) return false;
         out.imbue(std::locale::classic());
-        out<<"FilmLabPreset1 "<<index<<'\n'<<std::setprecision(17);
+        // Keep legacy saves readable by previous builds. Natural v1 adds one
+        // required switch, so older readers must reject enabled looks.
+        const bool natural=std::any_of(original.begin(),original.end(),[](const Value &v) {
+            return !strcmp(v.id,P_NATURAL) && v.number!=0;
+        });
+        out<<(natural ? "FilmLabPreset2 " : "FilmLabPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
+            if (!natural && !strcmp(v.id,P_NATURAL)) continue;
             out<<v.id<<' '<<v.type<<' ';
             if (v.type=='s') out<<std::quoted(v.text);
             else out<<v.number;
@@ -146,9 +152,15 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     in.imbue(std::locale::classic());
     std::string token;
     int effect=-1;
-    if (!(in>>token>>effect) || token!="FilmLabPreset1" || effect!=index) return false;
+    if (!(in>>token>>effect) || effect!=index) return false;
+    const bool v1=token=="FilmLabPreset1";
+    if (!v1 && (token!="FilmLabPreset2" || (index>2 && index!=5 && index!=6))) return false;
     auto loaded=original;
     for (auto &v : loaded) {
+        if (v1 && !strcmp(v.id,P_NATURAL)) {
+            v.number=0;
+            continue;
+        }
         char type;
         if (!(in>>token>>type) || token!=v.id || type!=v.type) return false;
         if (type=='s') {

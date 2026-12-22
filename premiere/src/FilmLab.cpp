@@ -180,7 +180,7 @@ Render(const PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *params[],
     if (stock < 0 || stock >= kStockCount) stock = 0;
     const FilmStock &film = kStocks[stock];
 
-    filmlab::Params p{};
+    auto p = filmlab::defaultParams();
     p.exposure = (float)params[FILMLAB_EXPOSURE]->u.fs_d.value;
     p.push = (float)params[FILMLAB_PUSH]->u.fs_d.value;
     p.contrast = (float)params[FILMLAB_CONTRAST]->u.fs_d.value;
@@ -225,24 +225,25 @@ Render(const PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *params[],
                       (float)params[FILMLAB_HALATION_RADIUS]->u.fs_d.value,
                       film.monochrome != 0);
 
+    std::vector<float> source(p.amount < 1.f ? buf.size() : 0);
     for (int y = 0; y < height; ++y) {
-        PF_PixelFloat *row = (PF_PixelFloat *)((char *)output->data + (size_t)y * output->rowbytes);
         for (int x = 0; x < width; ++x) {
-            const float *q = &buf[((size_t)y * width + x) * 3];
-            float out[3];
-            filmlab::renderPixel(film, cal, p, q[0], q[1], q[2], x, y, out);
-            if (!linear) {
-                float srgb[3];
-                filmlab::linearToSrgb(out, srgb, 3);
-                row[x].red = srgb[0];
-                row[x].green = srgb[1];
-                row[x].blue = srgb[2];
-            } else {
-                row[x].red = out[0];
-                row[x].green = out[1];
-                row[x].blue = out[2];
-            }
-            row[x].alpha = 1.0f;
+            const size_t i = (size_t(y) * width + x) * 3;
+            float *q = buf.data() + i;
+            filmlab::renderPixel(film, cal, p, q[0], q[1], q[2], x, y, q,
+                                 source.empty() ? nullptr : source.data() + i);
+        }
+    }
+    filmlab::finishFrame(buf, height, width, p, film, &source, !linear);
+    for (int y = 0; y < height; ++y) {
+        auto *row = (PF_PixelFloat *)((char *)output->data + (size_t)y * output->rowbytes);
+        const auto *in = (const PF_PixelFloat *)((const char *)src->data + (size_t)y * src->rowbytes);
+        for (int x = 0; x < width; ++x) {
+            const float *q = buf.data() + (size_t(y) * width + x) * 3;
+            row[x].red = q[0];
+            row[x].green = q[1];
+            row[x].blue = q[2];
+            row[x].alpha = in[x].alpha;
         }
     }
 

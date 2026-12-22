@@ -141,9 +141,10 @@ static void applyExtras(filmlab::Params &p, const FilmStock &st, int si) {
     }
 }
 
-static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures, bool spectral) {
+static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures, bool spectral, bool natural = false) {
     constexpr int width = 7, height = 5;
     filmlab::Params full = filmlab::defaultParams();
+    full.naturalV1 = natural;
     if (spectral) {
         full.spectral = 1;
         full.dyeSeparation = .7f;
@@ -370,7 +371,78 @@ static bool negativeSpaceChecks() {
     return true;
 }
 
+static bool naturalChecks() {
+    auto p = filmlab::defaultParams();
+    if (p.naturalV1) return false;
+    float legacy[] = {2.f, 2.f, 2.f};
+    filmlab::projectPixel(legacy, p);
+    if (legacy[0] != 1.f) return false;
+    p.naturalV1 = 1;
+    double previous = -1.;
+    for (int i=-120; i<=120; ++i) {
+        const float v = .18f*exp2f(i/10.f);
+        float q[] = {v,v,v};
+        filmlab::projectPixel(q,p);
+        const double expected = v <= .18 ? v : 1.-.82*.82/(.64+v);
+        if (!(q[0] > previous && q[0] < 1.f)) return false;
+        for (float c : q) if (!(std::abs(c-expected) < 3.e-7)) return false;
+        previous = q[0];
+    }
+    float q[] = {2.f,-.1f,.3f};
+    filmlab::projectPixel(q,p);
+    const double y = .2126*2.-.7152*.1+.0722*.3;
+    const double actual = .2126*q[0]+.7152*q[1]+.0722*q[2];
+    if (!(std::abs(actual-(1.-.82*.82/(.64+y))) < 3.e-7)) return false;
+    for (float c : q) if (!(c >= 0.f && c <= 1.f)) return false;
+    if (std::abs((q[0]-q[1])*.4-(q[2]-q[1])*2.1) > 3.e-7) return false;
+    float dark[] = {-1.f,.01f,0.f};
+    filmlab::projectPixel(dark,p);
+    for (float c : dark) if (c != 0.f) return false;
+    p.extendedOutput = 1;
+    float wide[] = {2.f,-.1f,.3f};
+    filmlab::projectPixel(wide,p);
+    if (!(wide[0]==2.f && wide[1]==-.1f && wide[2]==.3f)) return false;
+    for (int output : {4,5}) {
+        const float rgb[] = {-.5f,.1f,2.f};
+        float encoded[3], decoded[3];
+        filmlab::encodeTimeline(rgb,encoded,output);
+        filmlab::decodeCameraSpace(encoded,decoded,9-output,true);
+        for (int i=0;i<3;++i) if (!(std::abs(decoded[i]-rgb[i])<5.e-6f)) return false;
+    }
+    p.inputRange = 16.f;
+    p.targetRange = 8.f;
+    const auto cal = filmlab::calibrate(kStocks[0],1.f);
+    p.processingMode = 3;
+    p.saturationAware = 0.f;
+    p.digitalContrast = 2.f;
+    for (int extended : {0,1}) {
+        p.extendedOutput = extended;
+        std::vector<float> q(3);
+        float source[3];
+        filmlab::renderPixel(kStocks[0],cal,p,-.72f,0.f,11.52f,0,0,q.data(),source);
+        if (!std::equal(q.begin(),q.end(),source)) return false;
+        if (!(std::abs(q[0]+.36f)<1e-6f && q[1]==0.f && std::abs(q[2]-1.44f)<1e-6f)) return false;
+        filmlab::finishFrame(q,1,1,p,kStocks[0],nullptr,false);
+        if (extended) {
+            if (!(std::abs(q[0]+.72f)<1e-6f && q[1]==0.f && std::abs(q[2]-11.52f)<1e-5f)) return false;
+        } else for (float c : q) if (!(c>=0.f && c<=1.f)) return false;
+    }
+    p.processingMode = 0;
+    for (int aware : {0,1}) {
+        p.saturationAware = float(aware);
+        float out[3], source[3];
+        filmlab::renderPixel(kStocks[0],cal,p,-.72f,-.72f,-.72f,0,0,out,source);
+        for (float c : source) if (!(std::abs(c+.36f) < 1e-6f)) return false;
+        for (float c : out) if (!std::isfinite(c)) return false;
+    }
+    return true;
+}
+
 int main() {
+    if (!naturalChecks()) {
+        std::fprintf(stderr, "Natural v1 display check failed\n");
+        return 1;
+    }
     if (!negativeSpaceChecks()) {
         std::fprintf(stderr, "Digital Negative Space check failed\n");
         return 1;
@@ -404,7 +476,8 @@ int main() {
             return 1;
         }
         if (!splitMatchesFullChain(st, true, false) || !splitMatchesFullChain(st, false, false) ||
-            !splitMatchesFullChain(st, true, true) || !splitMatchesFullChain(st, false, true)) {
+            !splitMatchesFullChain(st, true, true) || !splitMatchesFullChain(st, false, true) ||
+            !splitMatchesFullChain(st, false, false, true) || !splitMatchesFullChain(st, true, true, true)) {
             std::fprintf(stderr, "developed density handoff differed for stock %d\n", s);
             return 1;
         }

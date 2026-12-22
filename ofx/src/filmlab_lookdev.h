@@ -150,19 +150,10 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         const float weight=lookRange(amount,range);
         return params.invert[i] ? 1-weight : weight;
     };
-    if (params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2] ||
-        params.splitHighlight) {
-        float weight;
-        if (params.highlightMask[0]) weight=mask(0,params.satMask);
-        else if (params.highlightMask[1]) weight=mask(1,params.densityMask);
-        else if (params.highlightMask[2]) weight=mask(2,params.hueMask);
-        else {
-            const float peak=std::max({rgb[0],rgb[1],rgb[2],0.f});
-            const float floor=std::min({rgb[0],rgb[1],rgb[2]});
-            const float chroma=peak>0 ? std::clamp((peak-floor)/peak,0.f,1.f) : 0.f;
-            weight=lookRange(params.splitMask,chroma);
-            if (params.splitInvert) weight=1.f-weight;
-        }
+    if (params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2]) {
+        const float weight = params.highlightMask[0] ? mask(0,params.satMask)
+                           : params.highlightMask[1] ? mask(1,params.densityMask)
+                                                     : mask(2,params.hueMask);
         std::fill_n(rgb,3,weight);
         return;
     }
@@ -187,6 +178,13 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
     const float floor = std::min({rgb[0], rgb[1], rgb[2]});
     const float span = peak - floor;
     const float chroma = peak > 0.0f ? std::clamp(span / peak, 0.0f, 1.0f) : 0.0f;
+    // Split selection follows saturation and hue. Preview and grade share it.
+    const float splitMaskWeight = lookRange(params.splitMask,chroma);
+    const float selection = params.splitInvert ? 1.f - splitMaskWeight : splitMaskWeight;
+    if (params.splitHighlight) {
+        std::fill_n(rgb,3,selection);
+        return;
+    }
     float density = params.density;
     if (chroma > 0.0f && std::any_of(params.hueDensity, params.hueDensity + 6,
                                      [](float trim) { return trim != 0.0f; }))
@@ -205,9 +203,7 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
         : 0.f;
     const float lo = lookDevSmoothstep((-relative-params.neutralWidth)/params.splitWidth) * curveMask;
     const float hi = lookDevSmoothstep((relative-params.neutralWidth)/params.splitWidth) * curveMask;
-    const float splitMaskWeight = lookRange(params.splitMask,chroma);
-    const float strength = params.split *
-        (params.splitInvert ? 1.f - splitMaskWeight : splitMaskWeight);
+    const float strength = params.split * selection;
     const float floorDiverge = 1.f + params.splitFloorDiverge;
     const float peakDiverge = 1.f + params.splitPeakDiverge;
     const float balance[3] = {params.warmth + params.tint * 0.5f, -params.tint,
