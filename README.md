@@ -34,7 +34,7 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 FilmLab 1.3.0 RC 1 retains the existing stock catalogue and adds optional Natural rendering.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
-- **Stock editor** updates the local master as you drag. On macOS, launch it from **Open Film Stock Editor** on a FilmLab node and leave **Live stock** checked to send stocks, curves, exposure and printer power to that node. The node must be on the active clip's node tree to see the change in Resolve. Launching the panel directly or from a timeline without that node shows **Preview only** and changes just the local still. Choose Copy master curves and paste into Master curves on the matching node to transfer negative and print H&D, sensitivity and dye adjustments. The editor uses RGB approximations and a still image. It does not follow playback.
+- **Stock editor** sends stocks, curves, exposure and printer power directly to the launching FilmLab node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
 - **Preset files** saves and restores settings on all eight OFX effects. Choose a file name and Save preset. Load on the same effect. Keyframe tracks stay in Resolve.
 - **Export 33³ LUT** saves colour from a film or Look Development node. For a portable spectral look, use a combined node. Lens, Diffusion, grain and other spatial effects require presets. The companion also offers 17³, 33³ and 65³ .cube downloads.
 - **Digital Negative Space** uses 32-bit float links between Negative and Print. CPU spectral sums use double precision. Keep the two nodes adjacent with DNS enabled on both.
@@ -342,10 +342,18 @@ Click **Open Film Stock Editor** or **Open Texture Editor** in Light, Studio,
 Lab, Negative or Print. Both editors start on the selected negative and print. Print opens on its own tab. Selecting a stock directly loads its grain and halation amounts. The companion uses a floating macOS window or your
 browser. Install Python 3 and NumPy before launching. You can also run
 `python3 -m filmlab panel --editor stock` in Tools, which is preview-only: live
-updates require launching the editor from a FilmLab node on the active clip's
-node tree. If the editor shows **Preview only**, the monitor will not change.
-If **Live stock** shows **Node not responding**, the launching node is not on the
-active timeline or Resolve has not evaluated it yet.
+updates require opening the editor from a FilmLab node on the active Clip or Timeline graph.
+On macOS, leave **Live stock** enabled. No paste is needed. **Frame rendered**
+means the launching node processed a frame with the edited curves. It cannot
+confirm the final display after downstream nodes. **Edit received** means the
+host stored the change. If the viewer stays still, confirm local scripting is
+available, pause on the Color page and check node bypass and cache settings.
+The refresh helper reselects the same timecode only while the original project
+and timeline are active and the playhead appears stationary. If you change
+timelines, reopen the editor from the intended node. **Preview only** indicates
+a standalone session. Windows and Linux still require manual curve transfer.
+
+Use **+ New** to save the current editor settings under a new name. Saved looks appear first under **My presets**. Select a personal look to update, rename or delete it. Deletion requires a second click. The Resolve **Preset** menu appends personal entries after the factory list. Selecting one applies stock, curves, exposure and printer power, then returns to Custom so projects retain the actual controls. The node keeps its colour-space and texture settings. Restart Resolve if it caches the old list. Native preset files remain separate.
 
 Choose the base stock first. Select Negative or Print and a colour layer.
 Choose Sensitivity, Dye or HD. The first two project nine response samples

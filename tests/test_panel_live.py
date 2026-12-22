@@ -55,6 +55,22 @@ class LivePreviewTests(unittest.TestCase):
 
 
 class NodeLinkTests(unittest.TestCase):
+    def test_receipt_and_render_are_distinct(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from filmlab.panel import LiveNode
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "initial.json").write_text(json.dumps({"stock":"portra400", "renderFeedback":True}))
+            link = LiveNode(root, PanelModel())
+            link.exchange(dict(stock="portra400", master="FL1 " + "0 "*54,
+                               curves={}, exposure=1, power=0))
+            (root / "ack").write_text("1")
+            self.assertEqual(link.exchange({}), {"sequence":1, "ack":1, "rendered":0})
+            (root / "rendered").write_text("1")
+            self.assertEqual(link.exchange({})["rendered"], 1)
+
     def test_handshake_and_close(self):
         import json
         import os

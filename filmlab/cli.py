@@ -138,6 +138,31 @@ def _bench(args):
 PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
 
 
+def _check_dctls(catalogue, installed, version):
+    expected = {f.name: f for f in catalogue.glob("*.dctl")}
+    found = {f.name: f for f in installed.glob("*.dctl")}
+    if expected:
+        missing = sorted(expected.keys() - found.keys())
+        changed = sorted(name for name in expected.keys() & found.keys()
+                         if expected[name].read_bytes() != found[name].read_bytes())
+        print(f"DCTLs       {len(expected)-len(missing)-len(changed)}/{len(expected)} exact matches, "
+              f"{len(found.keys()-expected.keys())} additional files")
+        for label, names in (("missing", missing), ("changed", changed)):
+            if names:
+                print(f"            {label}: {', '.join(names)}")
+        return not missing and not changed
+    # Installed Tools may lack the reference directory. Check FilmLab headers only.
+    headers = []
+    for path in found.values():
+        with path.open("rb") as f:
+            header = f.read(512)
+        if b"// FilmLab " in header:
+            headers.append(header)
+    count = sum(f"// FilmLab {version} ".encode() in h for h in headers)
+    print(f"DCTLs       {count}/{len(headers)} version matches (no reference catalogue)")
+    return bool(headers) and count == len(headers)
+
+
 def _doctor():
     """Report what is installed on this machine, and whether the host has loaded it.
 
@@ -146,7 +171,7 @@ def _doctor():
     plugin description at launch and keeps it, so the answer is usually a node
     created before the install, or a host that has not been restarted since.
     """
-    import glob
+    from pathlib import Path
     import hashlib
     import subprocess
 
@@ -177,17 +202,14 @@ def _doctor():
         print(f"shadow      {shadow} exists and overrides the system copy")
 
     lut = os.path.expanduser("~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT")
-    dctls = glob.glob(os.path.join(lut, "*.dctl"))
-    current = [p for p in dctls if f"FilmLab {__version__}" in open(p, encoding="utf-8", errors="ignore").read()]
-    print(f"DCTLs       {len(current)}/{len(dctls)} at {__version__}" if dctls else "DCTLs       none found")
-    if dctls and len(current) != len(dctls):
+    if not _check_dctls(Path(__file__).resolve().parents[1] / "dctl", Path(lut), __version__):
         ok = False
 
     log = os.path.expanduser(
         "~/Library/Application Support/Blackmagic Design/DaVinci Resolve/logs/davinci_resolve.log")
     if os.path.exists(log):
-        loads = [line for line in open(log, encoding="utf-8", errors="ignore")
-                 if "loading com.filmlab.ofx" in line]
+        with open(log, encoding="utf-8", errors="ignore") as stream:
+            loads = [line for line in stream if "loading com.filmlab.ofx" in line]
         if loads:
             last = loads[-1].split("|")[3].strip()
             print(f"host log    FilmLab loaded at {last}")

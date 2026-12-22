@@ -126,7 +126,7 @@ BLOCKS = [
     ("p", "Studio, Lab, Negative and Print each carry an Open Film Stock Editor button. The editor "
           "opens on the stock pair already selected in that node, and a Print node opens on the "
           "Print tab, so you are never hunting for the stock you just picked."),
-    ("p", "On macOS, leave Live stock checked to send stocks, curves, exposure and printer power to the launching FilmLab node. That node must be on the active clip's node tree for the viewer to change. If the toolbar says Preview only, the editor was not launched from a FilmLab node and changes only the local still. If it says Node not responding, check that the launching node is on the active timeline and that Resolve has evaluated it. Windows and Linux use Copy master curves and paste into Master curves on the matching node."),
+    ("p", "On macOS, leave Live stock checked to send stocks, curves, exposure and printer power to the launching FilmLab node. Use the active Clip or Timeline graph. Pause on the Color page with local scripting enabled for automatic refresh. Frame rendered confirms the node processed a frame. If the toolbar says Preview only, the editor was not launched from a FilmLab node and changes only the local still. If it says Node not responding, check that the launching node is on the active timeline and that Resolve has evaluated it. Windows and Linux use Copy master curves and paste into Master curves on the matching node."),
     ("fig", "editor"),
     ("caption", "Negative HD curve for Kodak Vision2 5218 500T. Each puck moves on two axes: the "
                 "diagonal sets the value, the cross axis trims it. Drag and the photograph follows; "

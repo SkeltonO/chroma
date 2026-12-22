@@ -701,6 +701,8 @@ static bool readMasterCurves(const char *text, filmlab::Params &p) {
     return true;
 }
 
+#include "filmlab_personal.h"
+
 static void editorButton(OfxParamSetHandle set, const char *id, const char *label,
                          const char *parent) {
     OfxPropertySetHandle props = nullptr;
@@ -748,6 +750,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
         gProp->propSetString(curves, kOfxParamPropDefault, 0, "");
         gProp->propSetInt(curves, kOfxParamPropAnimates, 0, 0);
+        gProp->propSetInt(curves, kOfxParamPropEvaluateOnChange, 0, 1);
+        gProp->propSetString(curves, kOfxParamPropCacheInvalidation, 0, kOfxParamInvalidateAll);
         gProp->propSetString(curves, kOfxParamPropHint, 0,
             "Paste Copy master curves from the stock editor. Empty or invalid text bypasses the stock overrides.");
     }
@@ -792,6 +796,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineChoice(set, P_OUTPUT, "Output colour space", 7,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0"});
+    const auto personalLooks=personal::read();
+    for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
     // Old projects stored one choice index. Keep its original range hidden
     // and migrate once, before the host starts rendering the instance.
@@ -1192,6 +1198,7 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
 
 // ---------------------------------------------------------------- render
 
+#include "filmlab_live.h"
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage, bool cube=false) {
     if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
@@ -1233,6 +1240,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (gParam->paramGetHandle(set, P_MASTER_CURVES, &curves, nullptr) == kOfxStatOK && curves &&
         gParam->paramGetValue(curves, &curveText) == kOfxStatOK)
         p.masterCurves = readMasterCurves(curveText, p);
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+    const auto feedback = !cube && p.masterCurves ? liveStock::capture(instance, curveText)
+                                                 : liveStock::Feedback{};
+#endif
     p.naturalV1 = intOf(set, P_NATURAL, 0);
     p.spectral = intOf(set, P_DNS, 0);
     p.dyeSeparation = valueOf(set, P_SEPARATION, 0.f);
@@ -1616,6 +1627,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     if (gEffect->abort(instance)) return kOfxStatOK;
     filmlab::runRows(width, height, write);
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+    feedback.finish();
+#endif
 
     return kOfxStatOK;
 }
@@ -1667,7 +1681,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
     }
 }
 
-#include "filmlab_live.h"
+
 static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
                              OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
     if (!action) return kOfxStatErrBadHandle;
@@ -1756,7 +1770,13 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                             mirrorTextures(set);
                     }
                 } else if (std::strcmp(name, P_PRESET) == 0) {
-                    applyPreset(set, intOf(set, P_PRESET, 0), stage);
+                    const int index=intOf(set,P_PRESET,0);
+                    if(index<kPresetCount) applyPreset(set,index,stage);
+                    else {
+                        char *reason=nullptr;
+                        if(gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
+                           reason && !strcmp(reason,kOfxChangeUserEdited)) personal::apply(set,index,stage);
+                    }
                 } else if (std::strcmp(name, P_GAUGE) == 0) {
                     // one gauge, not two independent sliders: size and strength
                     // move together on real stock
