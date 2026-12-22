@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <sstream>
+#include <locale>
 #include <string>
 #include "filmlab_rows.h"
 #include "filmlab_editor.h"
@@ -668,6 +670,31 @@ static void describeStagePages(OfxParamSetHandle set, FilmStage stage) {
 static constexpr const char *P_OPEN_STOCK = "open_film_stock_editor";
 static constexpr const char *P_OPEN_TEXTURES = "open_textures_editor";
 
+#include "filmlab_preset_path.h"
+#include "filmlab_cube.h"
+static constexpr const char *P_MASTER_CURVES = "masterCurves";
+
+static bool readMasterCurves(const char *text, filmlab::Params &p) {
+    p.responseMask = 0;
+    if (!text || std::strlen(text) > 4096) return false;
+    const bool extended = !std::strncmp(text, "FL2 ", 4);
+    if (!extended && std::strncmp(text, "FL1 ", 4)) return false;
+    std::istringstream stream(text + 4);
+    stream.imbue(std::locale::classic());
+    for (float &v : p.knots)
+        if (!(stream >> v) || !std::isfinite(v) || std::abs(v) > 1.f) return false;
+    int mask = 0;
+    if (extended) for (int i=0; i<36; ++i) {
+        float &v=p.response[i];
+        if (!(stream >> v) || !std::isfinite(v) || std::abs(v)>16.f) return false;
+        if (v!=0) mask |= 1 << (i/9);
+    }
+    stream >> std::ws;
+    if (!stream.eof()) return false;
+    p.responseMask = mask;
+    return true;
+}
+
 static void editorButton(OfxParamSetHandle set, const char *id, const char *label,
                          const char *parent) {
     OfxPropertySetHandle props = nullptr;
@@ -708,6 +735,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
                  stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
+    OfxPropertySetHandle curves = nullptr;
+    if (gParam->paramDefine(set, kOfxParamTypeString, P_MASTER_CURVES, &curves) == kOfxStatOK && curves) {
+        gProp->propSetString(curves, kOfxPropLabel, 0, "Master curves");
+        gProp->propSetString(curves, kOfxParamPropParent, 0,
+            stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
+        gProp->propSetString(curves, kOfxParamPropDefault, 0, "");
+        gProp->propSetInt(curves, kOfxParamPropAnimates, 0, 0);
+        gProp->propSetString(curves, kOfxParamPropHint, 0,
+            "Paste Copy master curves from the stock editor. Empty or invalid text bypasses the stock overrides.");
+    }
     editorButton(set, P_OPEN_TEXTURES, "Open Texture Editor",
                  stageParent(stage, stage == FilmStage::Print ? P_PRG_ON : P_GR_ON));
 
@@ -1146,19 +1183,20 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
 
 // ---------------------------------------------------------------- render
 
-static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage) {
+static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage, bool cube=false) {
     if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
     if (gProp->propGetDouble(inArgs, kOfxPropTime, 0, &time) != kOfxStatOK || !std::isfinite(time))
         time = 0.0;
 
     OfxRectI rw{};
-    if (gProp->propGetIntN(inArgs, kOfxImageEffectPropRenderWindow, 4, &rw.x1) != kOfxStatOK)
+    if (!cube && gProp->propGetIntN(inArgs, kOfxImageEffectPropRenderWindow, 4, &rw.x1) != kOfxStatOK)
         return kOfxStatFailed;
 
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
 
+    const auto cubeBase = cube ? filmlab_presets::basePath(set) : std::string{};
     struct RestoreParams {
         RenderParams previous;
         ~RestoreParams() { activeRender = previous; }
@@ -1181,6 +1219,11 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int testPattern = intOf(set, P_TESTPAT, 0);
 
     filmlab::Params p{};
+    OfxParamHandle curves = nullptr;
+    char *curveText = nullptr;
+    if (gParam->paramGetHandle(set, P_MASTER_CURVES, &curves, nullptr) == kOfxStatOK && curves &&
+        gParam->paramGetValue(curves, &curveText) == kOfxStatOK)
+        p.masterCurves = readMasterCurves(curveText, p);
     p.spectral = intOf(set, P_DNS, 0);
     p.dyeSeparation = valueOf(set, P_SEPARATION, 0.f);
     p.extendedOutput = outputEncoding == 6 || (p.spectral && (outputEncoding == 1 || outputEncoding == 4 || outputEncoding == 5));
@@ -1356,6 +1399,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         p.negToeScale, p.negShoulderScale, p.negDminOffset,
         p.prtToeScale, p.prtShoulderScale, p.prtDminOffset);
 
+    if (cube) return filmlab_cube::film(cubeBase,stock,cal,p,
+                                          stage,transfer,outputEncoding,linearOutput);
+
     OfxImageClipHandle srcClip = nullptr, dstClip = nullptr;
     gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &srcClip, nullptr);
     gEffect->clipGetHandle(instance, kOfxImageEffectOutputClipName, &dstClip, nullptr);
@@ -1471,12 +1517,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
             } else if (!readsDensity) {
-                if (transfer == 9) filmlab::decodeWorking(rgb, 7);
-                else if (p.spectral && transfer >= filmlab::kFirstCameraSpace &&
-                    transfer < filmlab::kFirstCameraSpace + filmlab::kCameraSpaceCount)
-                    filmlab::decodeCameraSpace(rgb, rgb, transfer, true);
-                else
-                    filmlab::decodeTransfer(rgb, rgb, 3, transfer);
+                filmlab_cube::decode(rgb,transfer,p.spectral);
             }
             // the engine folds a mono stock before any texture stage, so the
             // spatial passes below see the folded value
@@ -1648,6 +1689,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
             if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
                 OfxParamSetHandle set = nullptr;
                 if (gEffect->getParamSet(instance, &set) != kOfxStatOK || !set) return kOfxStatFailed;
+                if (filmlab_cube::requested(inArgs)) return render(instance,inArgs,stage,true);
                 if (!std::strcmp(name, P_RESET_TRIMS)) {
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
@@ -1826,15 +1868,17 @@ static OfxStatus entryPrint(const char *a, const void *h, OfxPropertySetHandle i
     return commonEntry(a, h, i, o, FilmStage::Print);
 }
 
+#include "filmlab_preset_io.h"
+
 static OfxPlugin gPlugins[] = {
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 0, setHost, entryLight},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 0, setHost, entryStudio},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 0, setHost, entryLab},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lens", 1, 0, setHost, entryLens},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, entryLookDev},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, entryNegative},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, entryPrint},
-    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.diffusion", 1, 0, setHost, entryDiffusion},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.light", 1, 0, setHost, filmlab_presets::entry<0, entryLight>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx", 1, 0, setHost, filmlab_presets::entry<1, entryStudio>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lab", 1, 0, setHost, filmlab_presets::entry<2, entryLab>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lens", 1, 0, setHost, filmlab_presets::entry<3, entryLens>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.lookdev", 1, 0, setHost, filmlab_presets::entry<4, entryLookDev>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, filmlab_presets::entry<5, entryNegative>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, filmlab_presets::entry<6, entryPrint>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.diffusion", 1, 0, setHost, filmlab_presets::entry<7, entryDiffusion>},
 };
 
 extern "C" {

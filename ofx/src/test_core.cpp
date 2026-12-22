@@ -302,6 +302,29 @@ static bool spectralRamp(const FilmStock &stock) {
 
 static bool negativeSpaceChecks() {
     using namespace filmlab;
+    // Check both dye integrations against independent double-precision sums.
+    for (int offset : {0, 6}) {
+        for (int i = -16; i <= 32; ++i) {
+            float d[3] = {i*.1f, i*.1f, i*.1f}, actual[3];
+            transmitBands(d, actual, offset);
+            if (actual[0] != actual[1] || actual[1] != actual[2]) return false;
+            if (std::abs(actual[0] / std::pow(10., -double(d[0])) - 1.) > 1.e-6) return false;
+            d[1] = .8f - d[0]*.25f;
+            d[2] = .5f + d[0]*.6f;
+            transmitBands(d, actual, offset);
+            for (int c = 0; c < 3; ++c) {
+                double reference = 0., magnitude = 0.;
+                for (const auto &band : kBands) {
+                    double depth = 0.;
+                    for (int k = 0; k < 3; ++k) depth += double(d[k])*band[offset+k];
+                    const double term = std::pow(10., -depth)*band[offset+3+c];
+                    reference += term;
+                    magnitude += std::abs(term);
+                }
+                if (!(std::abs(actual[c] - reference) <= 1.e-6*magnitude)) return false;
+            }
+        }
+    }
     auto p = defaultParams();
     if (p.spectral || p.printPush != 0.f) return false;
     // Signed camera primaries must survive the input transform in spectral

@@ -18,6 +18,12 @@ int main() {
             const auto &s = kStocks[0];
             auto p = defaultParams();
             p.processingMode = mode;
+            if (w == 127) {
+                p.masterCurves = 1;
+                p.responseMask = 15;
+                for (int j=0;j<36;++j) p.response[j] = .001f*(j%5-2);
+                for (int i = 0; i < 54; ++i) p.knots[i] = .015f * (i%7 - 3);
+            }
             if (test >= 7) {
                 p.spectral = 1;
                 p.dyeSeparation = .7f;

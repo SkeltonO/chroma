@@ -1,0 +1,198 @@
+#pragma once
+#include <fstream>
+#include <iomanip>
+#include <filesystem>
+#include <chrono>
+
+namespace filmlab_presets {
+static constexpr const char *saveID="filmPresetSave", *loadID="filmPresetLoad";
+
+inline void describe(OfxParamSetHandle set,int index) {
+    OfxPropertySetHandle group=nullptr;
+    if (gParam->paramDefine(set,kOfxParamTypeGroup,"filmPresetGroup",&group)!=kOfxStatOK || !group) return;
+    gProp->propSetString(group,kOfxPropLabel,0,"Preset files");
+    gProp->propSetInt(group,kOfxParamPropGroupOpen,0,0);
+    auto control=[&](const char *id,const char *label,const char *type) {
+        OfxPropertySetHandle p=nullptr;
+        if (gParam->paramDefine(set,type,id,&p)!=kOfxStatOK || !p) return;
+        gProp->propSetString(p,kOfxPropLabel,0,label);
+        gProp->propSetString(p,kOfxParamPropParent,0,"filmPresetGroup");
+        gProp->propSetInt(p,kOfxParamPropEvaluateOnChange,0,0);
+        if (!strcmp(type,kOfxParamTypeString)) {
+            gProp->propSetString(p,kOfxParamPropDefault,0,"");
+            gProp->propSetInt(p,kOfxParamPropAnimates,0,0);
+            gProp->propSetString(p,kOfxParamPropStringMode,0,kOfxParamStringIsFilePath);
+            gProp->propSetInt(p,kOfxParamPropStringFilePathExists,0,0);
+            gProp->propSetString(p,kOfxParamPropHint,0,
+                "Choose a file name. Save replaces its .flpreset with this effect's current values. "
+                "Where available, LUT export uses the same name with .cube.");
+        }
+    };
+    control("filmPresetFile","File",kOfxParamTypeString);
+    control(saveID,"Save preset",kOfxParamTypePushButton);
+    control(loadID,"Load preset",kOfxParamTypePushButton);
+    std::vector<const char *> children={"filmPresetFile",saveID,loadID};
+    if (index!=3 && index!=7) {
+        filmlab_cube::define(set);
+        children.push_back(filmlab_cube::button);
+    }
+    addPage(set,"filmPresetPage","Preset files",children);
+}
+
+inline FilmStage stageFor(int index) {
+    return index==5 ? FilmStage::Negative : index==6 ? FilmStage::Print : FilmStage::Combined;
+}
+
+// OFX v1 has no enumeration API. Use the same descriptors as the inspector.
+inline std::vector<const char *> names(int index) {
+    std::vector<const char *> ids;
+    if (index==3) {
+        ids={"lensPreset","lensEncoding"};
+        for (auto &c : filmlab_lens::kControls) ids.push_back(c.name);
+    } else if (index==7) {
+        ids={"diffusionPreset","diffusionEncoding"};
+        for (auto &c : filmlab_diffusion::kControls) ids.push_back(c.name);
+    } else if (index==4) {
+        ids={"lookPreset","lookEncoding","lookAmount","lookPlot"};
+        for (auto &preview : filmlab_lookdev_ofx::previews) ids.push_back(preview.id);
+        for (auto &m : filmlab_lookdev_ofx::modules) {
+            ids.push_back(m.enabled);
+            for (auto &c : m.controls) ids.push_back(c.name);
+        }
+    } else {
+        ids={P_MASTER_CURVES};
+        for (auto &page : stagePages(stageFor(index)))
+            for (auto id : page.controls) if (strcmp(id,P_RESET_TRIMS)) ids.push_back(id);
+    }
+    return ids;
+}
+
+struct Value {
+    const char *id;
+    OfxParamHandle handle;
+    char type;
+    double number=0, lo=0, hi=1;
+    std::string text;
+    bool apply() const {
+        if (type=='s') return gParam->paramSetValue(handle,text.c_str())==kOfxStatOK;
+        if (type=='d') return gParam->paramSetValue(handle,number)==kOfxStatOK;
+        return gParam->paramSetValue(handle,int(number))==kOfxStatOK;
+    }
+};
+
+inline bool snapshot(OfxParamSetHandle set,int index,std::vector<Value> &values) {
+    for (const auto id : names(index)) {
+        OfxParamHandle h=nullptr;
+        if (gParam->paramGetHandle(set,id,&h,nullptr)!=kOfxStatOK || !h) continue;
+        OfxPropertySetHandle p=nullptr;
+        char *type=nullptr;
+        if (gParam->paramGetPropertySet(h,&p)!=kOfxStatOK || !p ||
+            gProp->propGetString(p,kOfxParamPropType,0,&type)!=kOfxStatOK || !type) return false;
+        Value v{id,h,'i'};
+        if (!strcmp(type,kOfxParamTypeString)) {
+            v.type='s';
+            char *s=nullptr;
+            if (gParam->paramGetValue(h,&s)!=kOfxStatOK) return false;
+            if (s) v.text=s;
+        } else if (!strcmp(type,kOfxParamTypeDouble)) {
+            v.type='d';
+            if (gParam->paramGetValue(h,&v.number)!=kOfxStatOK ||
+                gProp->propGetDouble(p,kOfxParamPropMin,0,&v.lo)!=kOfxStatOK ||
+                gProp->propGetDouble(p,kOfxParamPropMax,0,&v.hi)!=kOfxStatOK) return false;
+        } else {
+            int n=0,lo=0,hi=1;
+            if (!strcmp(type,kOfxParamTypeChoice)) {
+                if (gProp->propGetDimension(p,kOfxParamPropChoiceOption,&hi)!=kOfxStatOK) return false;
+                --hi;
+            } else if (!strcmp(type,kOfxParamTypeInteger)) {
+                if (gProp->propGetInt(p,kOfxParamPropMin,0,&lo)!=kOfxStatOK ||
+                    gProp->propGetInt(p,kOfxParamPropMax,0,&hi)!=kOfxStatOK) return false;
+            } else if (strcmp(type,kOfxParamTypeBoolean)) continue;
+            if (gParam->paramGetValue(h,&n)!=kOfxStatOK) return false;
+            v.number=n; v.lo=lo; v.hi=hi;
+        }
+        values.push_back(v);
+    }
+    return !values.empty();
+}
+
+inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHandle set) {
+    namespace fs=std::filesystem;
+    std::vector<Value> original;
+    if (file.empty() || !snapshot(set,index,original)) return false;
+    const auto target=fs::u8path(file);
+    if (save) {
+        auto tmp=target;
+        tmp+=".tmp-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+        std::ofstream out(tmp,std::ios::binary);
+        if (!out) return false;
+        out.imbue(std::locale::classic());
+        out<<"FilmLabPreset1 "<<index<<'\n'<<std::setprecision(17);
+        for (const auto &v : original) {
+            out<<v.id<<' '<<v.type<<' ';
+            if (v.type=='s') out<<std::quoted(v.text);
+            else out<<v.number;
+            out<<'\n';
+        }
+        out.close();
+        std::error_code error;
+        if (out) fs::rename(tmp,target,error);
+        if (out && !error) return true;
+        fs::remove(tmp,error);
+        return false;
+    }
+    if (!fs::is_regular_file(target) || fs::file_size(target)>1024*1024) return false;
+    std::ifstream in(target,std::ios::binary);
+    in.imbue(std::locale::classic());
+    std::string token;
+    int effect=-1;
+    if (!(in>>token>>effect) || token!="FilmLabPreset1" || effect!=index) return false;
+    auto loaded=original;
+    for (auto &v : loaded) {
+        char type;
+        if (!(in>>token>>type) || token!=v.id || type!=v.type) return false;
+        if (type=='s') {
+            if (!(in>>std::quoted(v.text)) || v.text.find('\0')!=std::string::npos) return false;
+        } else if (!(in>>v.number) || !std::isfinite(v.number) || v.number<v.lo || v.number>v.hi ||
+                   (type=='i' && v.number!=std::trunc(v.number))) return false;
+    }
+    if (!(in>>std::ws).eof()) return false;
+    const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
+        gParam->paramEditBegin(set,"Load FilmLab preset")==kOfxStatOK;
+    bool ok=true;
+    for (size_t i=0;i<loaded.size();++i) {
+        if (loaded[i].apply()) continue;
+        ok=false;
+        while (i>0) original[--i].apply();
+        break;
+    }
+    if (grouped) gParam->paramEditEnd(set);
+    return ok;
+}
+
+template<int Index, auto Entry>
+static OfxStatus entry(const char *action,const void *handle,OfxPropertySetHandle in,OfxPropertySetHandle out) {
+    try {
+        if (action && in && !strcmp(action,kOfxActionInstanceChanged)) {
+            char *id=nullptr,*reason=nullptr;
+            if (gProp && gProp->propGetString(in,kOfxPropName,0,&id)==kOfxStatOK && id &&
+                (!strcmp(id,saveID) || !strcmp(id,loadID))) {
+                const bool save=!strcmp(id,saveID);
+                if (gProp->propGetString(in,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
+                    !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
+                OfxParamSetHandle set=nullptr;
+                if (gEffect->getParamSet((OfxImageEffectHandle)handle,&set)!=kOfxStatOK || !set ||
+                    !transfer(path(set),Index,save,set)) return kOfxStatFailed;
+                if (!save && (Index<3 || Index==5 || Index==6)) refreshControls(set,stageFor(Index));
+                return kOfxStatOK;
+            }
+        }
+        auto status=Entry(action,handle,in,out);
+        if (status==kOfxStatOK && action && !strcmp(action,kOfxImageEffectActionDescribeInContext)) {
+            OfxParamSetHandle set=nullptr;
+            if (gEffect->getParamSet((OfxImageEffectHandle)handle,&set)==kOfxStatOK && set) describe(set,Index);
+        }
+        return status;
+    } catch (...) { return kOfxStatFailed; }
+}
+}

@@ -222,6 +222,10 @@ constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
 
 struct Params {
+    int masterCurves;
+    int responseMask;
+    float response[36]; // negative sensitivity, dye, then print sensitivity, dye
+    float knots[54]; // negative then print, nine offsets per RGB layer
     int spectral;
     int extendedOutput;
     float dyeSeparation;
@@ -606,16 +610,71 @@ inline void packChan(char *row, int i, int depth, float v) {
 // pass exposes print layers. The second observes the developed print under D65.
 // A common density adds a neutral attenuation at every wavelength.
 inline void transmitBands(const float *density, float *result, int offset) {
-    float r = 0.f, g = 0.f, b = 0.f;
+    // Both illuminants are normalised. Equal densities have one exact
+    // transmittance, including grey calibration and monochrome pixels.
+    if (density[0] == density[1] && density[1] == density[2]) {
+        result[0] = result[1] = result[2] = exp2f(-kLog2_10 * density[0]);
+        return;
+    }
+    // Metal evaluates four wavelengths per vector. The CPU widens the
+    // integration to FP64 to preserve weak channels under cancellation.
+#ifdef __METAL_VERSION__
+    float4 r(0.f), g(0.f), b(0.f);
+    for (int j = 0; j < 80; j += 4) {
+        float4 d, wr, wg, wb;
+        for (int i = 0; i < 4; ++i) {
+            d[i] = density[0]*kBands[j+i][offset] + density[1]*kBands[j+i][offset+1]
+                 + density[2]*kBands[j+i][offset+2];
+            wr[i] = kBands[j+i][offset+3];
+            wg[i] = kBands[j+i][offset+4];
+            wb[i] = kBands[j+i][offset+5];
+        }
+        const float4 t = precise::exp2(-kLog2_10 * d);
+        r += t*wr; g += t*wg; b += t*wb;
+    }
+    const float last = exp2f(-kLog2_10 * (density[0]*kBands[80][offset]
+                     + density[1]*kBands[80][offset+1] + density[2]*kBands[80][offset+2]));
+    result[0] = (r.x+r.y) + (r.z+r.w) + last*kBands[80][offset+3];
+    result[1] = (g.x+g.y) + (g.z+g.w) + last*kBands[80][offset+4];
+    result[2] = (b.x+b.y) + (b.z+b.w) + last*kBands[80][offset+5];
+#else
+    double r = 0., g = 0., b = 0.;
     for (int j = 0; j < 81; ++j) {
         const float d = density[0]*kBands[j][offset] + density[1]*kBands[j][offset+1]
                       + density[2]*kBands[j][offset+2];
-        const float t = exp2f(-kLog2_10 * d);
+        const double t = exp2f(-kLog2_10 * d);
         r += t*kBands[j][offset+3];
         g += t*kBands[j][offset+4];
         b += t*kBands[j][offset+5];
     }
-    result[0] = r; result[1] = g; result[2] = b;
+    result[0] = float(r); result[1] = float(g); result[2] = float(b);
+#endif
+}
+
+inline void stockResponse(const Params &p, int index, float *rgb) {
+    const float r=rgb[0], g=rgb[1], b=rgb[2];
+    for (int c=0;c<3;++c) {
+        const int k=index*9+c*3;
+        rgb[c]=fmaxf(1e-8f,rgb[c]+r*p.response[k]+g*p.response[k+1]+b*p.response[k+2]);
+    }
+}
+
+// Same shape-preserving cubic as curve.adjust_density. Read constant
+// parameter memory directly so the generated Metal kernel needs no copies.
+inline float masterDensity(const Params &p, int base, float x, float extent, float density) {
+    float raw = (x + extent) * (4.f / extent);
+    float u = raw > 0.f ? (raw < 8.f ? raw : 8.f) : 0.f;
+    int i = u >= 8.f ? 7 : int(u);
+    int j = base + i;
+    float t = u - float(i);
+    float d = p.knots[j+1] - p.knots[j];
+    float left = i ? p.knots[j] - p.knots[j-1] : 0.f;
+    float right = i < 7 ? p.knots[j+2] - p.knots[j+1] : 0.f;
+    float m = left*d > 0.f ? 2.f*left*d / (left+d) : 0.f;
+    float n = right*d > 0.f ? 2.f*right*d / (right+d) : 0.f;
+    float a = m+n-2.f*d;
+    float delta = p.knots[j] + t*(m + t*(d-m-a + t*a));
+    return fmaxf(0.f, density + delta);
 }
 
 inline float printerStops(float points) { return (points - 25.0f) / 12.0f; }
@@ -660,16 +719,26 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
 
     float transmitted[3];
     if (p.spectral) transmitBands(dm, transmitted, 0);
-    float dp[3];
+    float dp[3], exposure[3];
     for (int i = 0; i < 3; ++i) {
         const float lights = lights3[i] + spill;
-        const float xp = (p.spectral ? log2f(fmaxf(transmitted[i], 1e-12f)) + c.printAnchor + lights
+        exposure[i] = (p.spectral ? log2f(fmaxf(transmitted[i], 1e-12f)) + c.printAnchor + lights
                                      : -kLog2_10 * dm[i] + lights + c.balance[i]) + p.printBalance[i];
+    }
+    if (p.responseMask & 4) {
+        for (int i=0;i<3;++i) exposure[i]=exp2f(exposure[i]);
+        stockResponse(p,2,exposure);
+        for (int i=0;i<3;++i) exposure[i]=log2f(exposure[i]);
+    }
+    for (int i=0;i<3;++i) {
+        const float xp=exposure[i];
         const float dminEff = s.prtDmin + p.screenBase + p.prtDminOffset;
         dp[i] = curve(xp, p.spectral ? 0.f : c.speed, s.prtGamma, dminEff, s.prtDmax,
                       s.prtToe * p.prtToeScale, s.prtShoulder * p.prtShoulderScale);
+        if (p.masterCurves) dp[i] = masterDensity(p, 27+9*i, xp, 3.f, dp[i]);
     }
 
+    if (p.responseMask & 8) stockResponse(p,3,dp);
     const float meanPrint = (dp[0] + dp[1] + dp[2]) / 3.f;
     for (int i = 0; i < 3; ++i) {
         dp[i] += p.printInteraction[i] * (dp[i] - meanPrint);
@@ -790,6 +859,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             lin[i] = fmaxf(1e-8f, kCapture[i][0]*source[0] + kCapture[i][1]*source[1]
                                    + kCapture[i][2]*source[2]);
     }
+    if ((p.responseMask & 1) && p.processingMode!=2) stockResponse(p,0,lin);
     const float sbReal[3] = {s.speedBalance.r, s.speedBalance.g, s.speedBalance.b};
     const float sb[3] = {sbReal[0], sbReal[1], sbReal[2]};
     const float ng[3] = {s.negGamma.r, s.negGamma.g, s.negGamma.b};
@@ -816,9 +886,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
                          ndn[i] + dminLift,
                          ndx[i] * dmaxScale * p.layerDmax[i],
                          nt[i] * p.negToeScale, ns[i] * p.negShoulderScale);
+            if (p.masterCurves) d[i] = masterDensity(p, 9*i, x, 6.f, d[i]);
         }
     }
 
+    if (p.responseMask & 2) stockResponse(p,1,d);
     const float sat = p.saturation;
     float mm[3][3] = {{s.m00, s.m01, s.m02}, {s.m10, s.m11, s.m12}, {s.m20, s.m21, s.m22}};
     interimage(mm, p.developerCompetition);

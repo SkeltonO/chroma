@@ -62,8 +62,40 @@ static void testWorkingSpaces() {
     }
 }
 
+#include "test_presets.h"
 int main() {
     testWorkingSpaces();
+    {
+        auto p = filmlab::defaultParams();
+        std::string code = "FL1 ";
+        for (int i = 0; i < 54; ++i) code += i == 4 ? "0.25 " : "0 ";
+        assert(!readMasterCurves("FL1 0", p));
+        assert(!readMasterCurves(("FL1 2 " + code).c_str(), p));
+        assert(!readMasterCurves((code + "0").c_str(), p));
+        auto extended = "FL2 " + code.substr(4);
+        for (int j=0;j<36;++j) extended += j%9==0 ? ".25 " : "0 ";
+        assert(readMasterCurves(extended.c_str(),p) && p.responseMask==15);
+        for (int j=0;j<4;++j) {
+            float patch[3]={.5f,.5f,.5f};
+            filmlab::stockResponse(p,j,patch);
+            assert(patch[0]==.625f && patch[1]==.5f && patch[2]==.5f);
+        }
+        assert(!readMasterCurves((extended+"1").c_str(),p) && !p.responseMask);
+        assert(readMasterCurves(code.c_str(), p) && !p.responseMask);
+        assert(filmlab::masterDensity(p, 0, 0, 6, 1) == 1.25f);
+        assert(filmlab::masterDensity(p, 0, .75f, 6, 1) == 1.125f);
+        assert(filmlab::masterDensity(p, 45, 12, 3, 1) == 1.f);
+        auto cal = filmlab::calibrate(kStocks[0], 1.f, 0.f);
+        float before[3], after[3];
+        for (int dns : {0, 1}) {
+            p.spectral = dns;
+            p.masterCurves = 0;
+            filmlab::renderPixel(kStocks[0], cal, p, .18f,.18f,.18f,0,0,before);
+            p.masterCurves = 1;
+            filmlab::renderPixel(kStocks[0], cal, p, .18f,.18f,.18f,0,0,after);
+            assert(std::abs(after[0]-before[0]) > .001f);
+        }
+    }
     for (auto stage : {FilmStage::Combined, FilmStage::Negative, FilmStage::Print}) {
         for (auto id : {P_NEG_STOCK, P_PRINT_STOCK}) {
             assert(stageParent(stage, id));
@@ -85,6 +117,33 @@ int main() {
             for (float v : {-.01f,0.f,.18f,1.f,3.f})
                 assert(std::abs(decodeLog(encodeLog(v,encoding),encoding)-v)<1e-5f);
         Params p;
+        for (float x : {0.f,.2f,.5f,.8f,1.f})
+            assert(std::abs(curveSample(x,2,p)[0]-x)<1e-6f);
+        p.chromaSat[2]=0;
+        auto grey=curveSample(0,4,p,1);
+        auto pastel=curveSample(0,4,p,.2f);
+        assert(std::abs(grey[0]-grey[1])<1e-6f && pastel[0]>pastel[1]);
+        p={};
+        p.satAxis[0]=.8f;
+        p.satOn[0]=0;
+        filmlab::prepareLookDev(p);
+        assert(p.hueSat[0]==0 && p.hueSat[3]==0);
+        p={};
+        p.highlightMask[2]=1;
+        p.hueMask=1;
+        float dark[]={.001f,.001f,.001f};
+        filmlab::applyLookDev(dark,p);
+        assert(dark[0]==0);
+        p.invert[2]=1;
+        filmlab::applyLookDev(dark,p);
+        assert(dark[0]==1);
+        p={};
+        p.contrast=2;
+        p.preserveColor=0;
+        float patch[]={.36f,.18f,.09f};
+        filmlab::applyLookDev(patch,p);
+        assert(std::abs(patch[0]-.72f)<1e-6f && std::abs(patch[2]-.045f)<1e-6f);
+        p={};
         p.densityAxis[0]=1;
         filmlab::prepareLookDev(p);
         float red[]={1,0,0}, cyan[]={0,1,1};
@@ -273,4 +332,5 @@ int main() {
             assert(index == kStockPairs[negative < 0 || negative >= int(std::size(kNegativeMenu)) ? 3 : negative]
                                        [print < 0 || print >= int(std::size(kPrintMenu)) ? 0 : print]);
         }
+    preset_test::roundTrip();
 }

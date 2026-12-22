@@ -15,7 +15,7 @@ Digital Negative Space (DNS) is an opt-in film process for FilmLab OFX. It model
 
 ## Changes from 1.1.1
 
-| Before | Current development build |
+| Before | FilmLab 1.2.0 |
 | --- | --- |
 | Film colour came from a three-channel density model. | The original model remains the default. DNS adds wavelength-dependent negative-to-print transmission and print observation. |
 | Separate stock selectors already existed. Print relied on matching negative calibration. | DNS anchors grey in the negative node. Print receives the calibrated signal. |
@@ -39,6 +39,18 @@ DNS is implemented in the film OFX renderer. Lens, Diffusion and Look Developmen
 
 The generator in [gen_negative_space.py](../tools/gen_negative_space.py) creates the shared [tables](../ofx/src/dns_tables.h). The [CPU renderer](../ofx/src/filmlab_core.h) supplies the pixel functions for the [Metal generator](../tools/gen_metal.py). Regenerate the tables from the repository root with `python3 tools/gen_negative_space.py` after changing model assumptions or input data.
 
+## Precision and transport
+
+Use a 32-bit float connection between Negative and Print. Each of the three signed density channels carries a float with 24 significant binary digits for normal values. Integer transport clips negative offsets and quantises the remaining signal. The precision of the source, host and final export still limits the result.
+
+Both 81-band integration stages use double-precision accumulation on the CPU. Dye weights, exponential evaluation and returned values remain float32. Metal accumulates four interleaved groups in float32 and reduces them in pairs, then includes the 81st sample. Equal dye densities have an analytic solution, so both implementations calculate a single neutral transmission in that case. The core tests compare each stage against a double-precision reference, including signed densities and observer weights. The Metal tests separately compare full pixels and split stages.
+
+## What the references establish
+
+[Dec. 18 Studios’ PhotoChemist guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) describes a 360–780 nm grid at 10 nm spacing, with separate negative and print development controls. FilmLab samples 380–780 nm at 5 nm spacing. It omits the shortest wavelengths in that comparison and folds spectral reconstruction and capture into one linear matrix. The sample counts give no evidence of the precision of a plugin’s internal arithmetic.
+
+[SpektraFilm’s process description](https://github.com/andreavolpato/spektrafilm) follows negative transmission through a filtered enlarger to paper, then scans reflected light. FilmLab models a print viewed by transmission. A comparison should align the input, grey anchor and viewing transform first. Measure neutral drift and saturated-patch errors before adding spatial effects. Matching printer settings alone cannot make a reflective paper and a projected print equivalent.
+
 ## Limits and reference models
 
 - **Spectral resolution and colour gamut measure different things.** The 81 samples describe a numerical integration grid. The source still has three channels, and many physical spectra produce the same RGB. This smooth fit can have negative values. It does not recover measured reflectances. [Jakob and Hanika](https://rgl.epfl.ch/publications/Jakob2019Spectral) describe a different, bounded approach to spectral upsampling.
@@ -59,4 +71,6 @@ Choose **Use Resolve frame** to capture a still from the active timeline with lo
 - **Export JSON** writes an editable look to `~/Downloads/FilmLab-<name>.json`. A recipient can use **Import JSON** to add it to their own library.
 - **Export to Resolve** writes a colour LUT. Refresh the Resolve LUT list to see it. A LUT cannot carry spatial effects such as halation and grain.
 
-The editor still uses the companion renderer. It does not update an active Resolve node, follow playback or bake the new OFX spectral mode into the JSON or LUT.
+**Copy master curves** copies the negative and print H&D offsets plus the sensitivity and dye adjustments projected into RGB matrices. Paste into **Master curves** on the same stock pair in Resolve. For a split grade paste into both nodes. Each uses its own stage. Clearing the field restores stock defaults. The field carries curve edits only. Match stock selection and other settings separately.
+
+Use **Preset files → Save preset** on the node to retain the transferred values with the node settings. The editor’s **Save preset** stores editable points in a separate JSON library. Its preview uses the companion renderer and a still. For spectral colour, export a LUT from the combined OFX effect. See the [workflow comparison](colour-science.md).
