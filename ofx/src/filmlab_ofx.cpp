@@ -748,6 +748,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
         gProp->propSetString(curves, kOfxParamPropDefault, 0, "");
         gProp->propSetInt(curves, kOfxParamPropAnimates, 0, 0);
+        gProp->propSetInt(curves, kOfxParamPropEvaluateOnChange, 0, 1);
+        gProp->propSetString(curves, kOfxParamPropCacheInvalidation, 0, kOfxParamInvalidateAll);
         gProp->propSetString(curves, kOfxParamPropHint, 0,
             "Paste Copy master curves from the stock editor. Empty or invalid text bypasses the stock overrides.");
     }
@@ -1192,6 +1194,7 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
 
 // ---------------------------------------------------------------- render
 
+#include "filmlab_live.h"
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage, bool cube=false) {
     if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
@@ -1233,6 +1236,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (gParam->paramGetHandle(set, P_MASTER_CURVES, &curves, nullptr) == kOfxStatOK && curves &&
         gParam->paramGetValue(curves, &curveText) == kOfxStatOK)
         p.masterCurves = readMasterCurves(curveText, p);
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+    const auto feedback = !cube && p.masterCurves ? liveStock::capture(instance, curveText)
+                                                 : liveStock::Feedback{};
+#endif
     p.naturalV1 = intOf(set, P_NATURAL, 0);
     p.spectral = intOf(set, P_DNS, 0);
     p.dyeSeparation = valueOf(set, P_SEPARATION, 0.f);
@@ -1616,6 +1623,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     if (gEffect->abort(instance)) return kOfxStatOK;
     filmlab::runRows(width, height, write);
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+    feedback.finish();
+#endif
 
     return kOfxStatOK;
 }
@@ -1667,7 +1677,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
     }
 }
 
-#include "filmlab_live.h"
+
 static OfxStatus commonEntry(const char *action, const void *handle, OfxPropertySetHandle inArgs,
                              OfxPropertySetHandle outArgs, FilmStage stage = FilmStage::Combined) {
     if (!action) return kOfxStatErrBadHandle;

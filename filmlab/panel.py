@@ -1165,7 +1165,7 @@ function commit(path,value){
     const [status,body]=await post('/api/set',JSON.parse(snapshot));
     if(status!==200){say(body.message,true);return}
     if(body.message!=='stock loaded'&&(generation!==revision||pending||Object.keys(previewEdits).length))return;
-    refresh(body);say(path==='curves'?'Preview updated':path==='stock'?'Stock loaded':body.message);return true;
+    refresh(body);say(path==='curves'?(linked && byId('liveNode').checked?'Curves updated':'Preview updated'):path==='stock'?'Stock loaded':body.message);return true;
   }).catch(()=>say('Preview failed. Check the panel connection.',true));
   return queue;
 }
@@ -1253,9 +1253,13 @@ async function exchangeNode(){
     if(state.sequence>state.ack){
       waitingSince ||= Date.now();
       label.textContent=Date.now()-waitingSince>2500?'Node not responding':'Sending stock…';
+    }else if(state.rendered!==undefined && state.sequence>state.rendered){
+      waitingSince ||= Date.now();
+      label.textContent=Date.now()-waitingSince>1800
+        ?'Edit received · check node bypass and cache':'Waiting for Resolve render…';
     }else{
       waitingSince=0;
-      label.textContent=state.sequence?'Stock applied':'Live stock';
+      label.textContent=!state.sequence?'Live stock':state.rendered===undefined?'Edit received':'Frame rendered';
     }
   }catch{
     if(toggle.checked){
@@ -1503,6 +1507,7 @@ class LiveNode:
         self.lock = threading.Lock()
         with (self.root / "initial.json").open(encoding="utf8") as file:
             initial = json.load(file)
+        self.render_feedback = initial.get("renderFeedback") is True
         look = look_mod.from_stock(initial["stock"])
         look["curves"] = initial.get("curves", {})
         look["stages"]["negative"]["exposure"] = initial.get("exposure", 0.)
@@ -1540,7 +1545,13 @@ class LiveNode:
                 ack = int((self.root / "ack").read_text(encoding="ascii"))
             except (FileNotFoundError, ValueError):
                 ack = 0
-            return {"sequence": self.sequence, "ack": ack}
+            state = {"sequence": self.sequence, "ack": ack}
+            if self.render_feedback:
+                try:
+                    state["rendered"] = int((self.root / "rendered").read_text(encoding="ascii"))
+                except (FileNotFoundError, ValueError):
+                    state["rendered"] = 0
+            return state
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -1727,8 +1738,18 @@ def serve(port=8765, host="127.0.0.1", stock="vision3_500t@kodak_2383", image=No
                         (live.root / "closed").touch()
                     except FileNotFoundError:
                         pass  # The launching node already detached.
+                if watcher is not None and watcher.poll() is None:
+                    watcher.terminate()
+                    watcher.wait(timeout=2)
 
     httpd = PanelServer((host, port), handler)
+    watcher = None
+    if live and live.render_feedback and sys.platform == "darwin":
+        from .resolve_frame import watch_live
+        try:
+            watcher = watch_live(live.root)
+        except OSError:
+            pass  # The native link still works without the optional refresh helper.
     httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
