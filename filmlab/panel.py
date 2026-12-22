@@ -427,9 +427,16 @@ class PanelModel:
                 out[name] = {"name": name[:-5], "label": doc["name"],
                              "stock": look_mod.stock_name(doc), "custom": folder == self.presets_dir,
                              "category": stocks.stock_category(look_mod.stock_name(doc))}
-        return list(out.values())
+        return sorted(out.values(), key=lambda p: (not p["custom"], p["label"].casefold()))
 
     def preset(self, action, name, document=None, *, size=33, new_name=None):
+        result = self._preset(action, name, document, size=size, new_name=new_name)
+        if action in ("save", "rename", "delete", "import"):
+            from .personal import sync
+            sync(self.presets_dir)
+        return result
+
+    def _preset(self, action, name, document=None, *, size=33, new_name=None):
         """Keep personal looks separate from installed presets across upgrades."""
         safe = str(name).strip()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}", safe) or safe.endswith("."):
@@ -708,7 +715,9 @@ PAGE = """<!doctype html>
    <label id="liveLabel" hidden title="Send stocks, curves, exposure and printer power to the launching Resolve node."><input id="liveNode" type="checkbox" checked><span id="liveStatus" role="status">Live stock</span></label>
    <span id="previewOnly" class="cap" title="Open Film Stock Editor from a FilmLab node on the active clip to update Resolve.">Preview only · open from a FilmLab node to grade Resolve</span>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
-  <div class="tools"><b>Look</b><select id="catalog" aria-label="Load look"></select>
+  <div class="tools"><b>Presets</b><select id="catalog" aria-label="Load preset"></select>
+   <button id="newLook" title="Save the current settings as a new preset">+ New</button>
+   <button id="renameLook" hidden>Rename</button><button id="deleteLook" hidden>Delete</button>
    <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
   <h4 id="chartTitle"></h4>
   <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
@@ -720,7 +729,6 @@ PAGE = """<!doctype html>
   <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
   <button id="stockImport">Import JSON</button><input hidden type="file" id="stockFile" accept=".json,application/json">
   <button id="copyMaster" title="Copy negative and print HD, sensitivity and dye edits for the FilmLab Master curves field in Resolve">Copy master curves</button>
-  <button id="renameLook" hidden>Rename</button><button id="deleteLook" hidden>Delete</button>
   <div class="tools" style="width:100%">
    <select id="lutSize" aria-label="LUT grid size" style="flex:0 0 76px;min-width:76px">
     <option value="17">17³</option><option value="33" selected>33³</option><option value="65">65³</option>
@@ -913,7 +921,7 @@ const names=()=>kind==='dye'?['Cyan','Mag','Yel']:['R','G','B'];
 const heightScale=()=>drag?.top ?? (spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4);
 const stockField=document.querySelector('[data-path="stock"]');
 function grouped(menu,items){
-  for(const name of ['Cine','Photo','B&W','Old Cine']){
+  for(const name of ['My presets','Cine','Photo','B&W','Old Cine']){
     const group=document.createElement('optgroup');group.label=name;
     const entries=items.filter(([category])=>category===name)
       .sort((a,b)=>a[1].text.localeCompare(b[1].text));
@@ -1224,7 +1232,7 @@ async function stockAction(action,document){
     if(action==='import'){byId('masterText').hidden=true;offsets=body.curves.offsets;refresh(body);chooseLayer();sendStock()}
     byId('preset').value=byId('catalog').value=byId('pname').value=name;manageLooks();
   }
-  say(body.message);
+  say(action==='save'?body.message+' · Reopen Resolve if the node menu is cached.':body.message);
 }
 const linked=%LIVE%;
 const isNodeTrim=path=>path==='stages.negative.exposure'||path==='stages.print.power';
@@ -1332,10 +1340,18 @@ function manageLooks(){
   byId('renameLook').hidden=byId('deleteLook').hidden=!personal;
   byId('deleteLook').textContent='Delete';
   byId('stockSave').textContent=personal&&byId('catalog').value===byId('stockName').value.trim()?'Update preset':'Save preset';
+  byId('pdel').textContent='Delete';
   byId('pdel').disabled=byId('preset').selectedOptions[0]?.dataset.custom!=='1';
 }
+byId('newLook').onclick=()=>{
+  byId('catalog').value=byId('preset').value=byId('stockName').value=byId('pname').value='';
+  manageLooks();byId('stockName').focus();say('Name the current settings and choose Save preset.');
+};
 byId('stockName').oninput=manageLooks;
-byId('preset').onchange=manageLooks;
+byId('preset').onchange=()=>{
+  byId('pname').value=byId('preset').selectedOptions[0]?.dataset.custom==='1'?byId('preset').value:'';
+  manageLooks();
+};
 async function changeSaved(action){
   const name=byId('catalog').value,newName=byId('stockName').value.trim();
   if(action==='rename'&&(!newName||newName===name)){
@@ -1350,17 +1366,27 @@ async function changeSaved(action){
   if(status!==200){say(body.message,true);return}
   refreshPresets(body.presets);
   byId('preset').value=byId('catalog').value=action==='rename'?newName:'';
-  manageLooks();say(body.message);
+  byId('stockName').value=byId('pname').value=byId('catalog').value;manageLooks();say(body.message);
 }
 byId('renameLook').onclick=()=>changeSaved('rename');
 byId('deleteLook').onclick=()=>changeSaved('delete');
 function listLooks(){
   const menu=byId('catalog');
   menu.replaceChildren(new Option('Load look…',''));
-  grouped(menu,Array.from(byId('preset').options,opt=>[opt.dataset.category,opt.cloneNode(true)]));
+  grouped(menu,Array.from(byId('preset').options,opt=>[opt.dataset.custom==='1'?'My presets':opt.dataset.category,opt.cloneNode(true)]));
   manageLooks();
 }
-listLooks();
+function groupPresets(){
+  const menu=byId('preset'), keep=menu.value, items=Array.from(menu.options);
+  menu.replaceChildren();
+  for(const [flag,label] of [['1','My presets'],['0','Factory presets']]){
+    const group=document.createElement('optgroup');group.label=label;
+    for(const option of items)if(option.dataset.custom===flag)group.append(option);
+    if(group.children.length)menu.append(group);
+  }
+  menu.value=keep;
+}
+groupPresets();listLooks();
 byId('catalog').onchange=async e=>{
   manageLooks();const name=e.target.value;if(!name)return;
   clearTimeout(pending);pending=0;revision++;draftWanted=false;await queue;
@@ -1383,6 +1409,8 @@ async function preset(action){
     byId('stockName').value=byId('catalog').value=name;manageLooks();return;
   }
   refreshPresets(body.presets);
+  byId('preset').value=byId('catalog').value=byId('pname').value=byId('stockName').value=action==='save'?name.trim():'';
+  manageLooks();
 }
 function refreshPresets(list){
   const sel = document.getElementById('preset');
@@ -1391,11 +1419,15 @@ function refreshPresets(list){
   list.forEach(p => { const o = document.createElement('option');
                       o.value = p.name; o.dataset.category=p.category; o.dataset.custom=Number(p.custom); o.textContent = p.label; sel.appendChild(o); });
   if (keep) sel.value = keep;
-  listLooks();
+  groupPresets();listLooks();
 }
 document.getElementById('pload').onclick = () => preset('load');
 document.getElementById('psave').onclick = () => preset('save');
-document.getElementById('pdel').onclick = () => preset('delete');
+byId('pdel').onclick=()=>{
+  if(byId('pdel').textContent==='Confirm delete'){byId('pdel').textContent='Delete';preset('delete');return}
+  byId('pdel').textContent='Confirm delete';
+  setTimeout(()=>byId('pdel').textContent='Delete',4000);
+};
 document.getElementById('save').onclick = async () => {
   const [status, body] = await post('/api/save', {path: document.getElementById('path').value});
   say(status === 200 ? 'saved ' + body.path : body.message, status !== 200);
@@ -1696,6 +1728,11 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 message = self.model.preset(body.get("action"), body.get("name") or "", body.get("document"),
                                             size=body.get("size", 33), new_name=body.get("newName"))
+                if self.live and body.get("action") in ("save", "rename", "delete", "import"):
+                    try:
+                        (self.live.root / "menu-changed").touch()
+                    except FileNotFoundError:
+                        pass
             except (OSError, ValueError, KeyError, TypeError, OverflowError) as exc:
                 return self._send(400, json.dumps({"message": str(exc)}))
             return self._send(200, json.dumps({"message": message,

@@ -5,6 +5,7 @@ struct Param {
     std::string type, text;
     double value=0, lo=0, hi=1;
     int choices=0;
+    std::vector<std::string> labels;
 };
 static std::map<std::string,Param> fields;
 static OfxStatus read(OfxParamHandle handle,...) {
@@ -44,8 +45,12 @@ static void roundTrip() {
     };
     gParam->paramGetValue=read;
     gParam->paramSetValue=write;
-    gProp->propSetString=[](OfxPropertySetHandle h,const char *key,int i,const char *) {
-        if (!strcmp(key,kOfxParamPropChoiceOption)) reinterpret_cast<Param *>(h)->choices=i+1;
+    gProp->propSetString=[](OfxPropertySetHandle h,const char *key,int i,const char *label) {
+        if (!strcmp(key,kOfxParamPropChoiceOption)) {
+            auto &param=*reinterpret_cast<Param *>(h);
+            param.choices=i+1;
+            param.labels.emplace_back(label);
+        }
         return kOfxStatOK;
     };
     gProp->propSetDouble=[](OfxPropertySetHandle h,const char *key,int,double v) {
@@ -57,7 +62,8 @@ static void roundTrip() {
     gProp->propSetInt=[](OfxPropertySetHandle h,const char *key,int i,int v) {
         return gProp->propSetDouble(h,key,i,v);
     };
-    gProp->propGetString=[](OfxPropertySetHandle h,const char *key,int,char **out) {
+    gProp->propGetString=[](OfxPropertySetHandle h,const char *key,int i,char **out) {
+        if (!strcmp(key,kOfxParamPropChoiceOption)) { *out=reinterpret_cast<Param *>(h)->labels.at(i).data(); return kOfxStatOK; }
         if (!strcmp(key,kOfxParamPropType)) *out=reinterpret_cast<Param *>(h)->type.data();
         else if (!strcmp(key,kOfxPropName)) *out=const_cast<char *>(changed);
         else *out=const_cast<char *>(kOfxChangeUserEdited);
@@ -104,6 +110,16 @@ static void roundTrip() {
             changed=name;
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
+        if (i<3 && std::getenv("FILMLAB_TEST_PERSONAL_MENU")) {
+            auto &menu=fields.at(P_PRESET);
+            assert(menu.labels.at(kPresetCount)=="My presets - Sample");
+            menu.value=kPresetCount;
+            assert(button(P_PRESET)==kOfxStatOK);
+            assert(menu.value==0);
+            assert(fields.at(P_EXPOSURE).value==.75);
+            assert(fields.at(P_PRPOWER).value==-.25);
+            assert(fields.at(P_MASTER_CURVES).text.find("FL2 ")==0);
+        }
         assert(button("filmPresetSave")==kOfxStatOK);
         auto saved=fields;
         for (auto &[id,p] : fields) if (ids.count(id)) { p.value=0; p.text.clear(); }

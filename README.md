@@ -353,6 +353,8 @@ and timeline are active and the playhead appears stationary. If you change
 timelines, reopen the editor from the intended node. **Preview only** indicates
 a standalone session. Windows and Linux still require manual curve transfer.
 
+Use **+ New** to save the current editor settings under a new name. Saved looks appear first under **My presets**. Select a personal look to update, rename or delete it. Deletion requires a second click. The Resolve **Preset** menu appends personal entries after the factory list. Selecting one applies stock, curves, exposure and printer power, then returns to Custom so projects retain the actual controls. The node keeps its colour-space and texture settings. Restart Resolve if it caches the old list. Native preset files remain separate.
+
 Choose the base stock first. Select Negative or Print and a colour layer.
 Choose Sensitivity, Dye or HD. The first two project nine response samples
 onto RGB using illustrative wavelength bands. They do not model measured

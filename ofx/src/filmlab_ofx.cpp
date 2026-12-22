@@ -701,6 +701,8 @@ static bool readMasterCurves(const char *text, filmlab::Params &p) {
     return true;
 }
 
+#include "filmlab_personal.h"
+
 static void editorButton(OfxParamSetHandle set, const char *id, const char *label,
                          const char *parent) {
     OfxPropertySetHandle props = nullptr;
@@ -794,6 +796,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineChoice(set, P_OUTPUT, "Output colour space", 7,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0"});
+    const auto personalLooks=personal::read();
+    for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
     // Old projects stored one choice index. Keep its original range hidden
     // and migrate once, before the host starts rendering the instance.
@@ -1766,7 +1770,13 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                             mirrorTextures(set);
                     }
                 } else if (std::strcmp(name, P_PRESET) == 0) {
-                    applyPreset(set, intOf(set, P_PRESET, 0), stage);
+                    const int index=intOf(set,P_PRESET,0);
+                    if(index<kPresetCount) applyPreset(set,index,stage);
+                    else {
+                        char *reason=nullptr;
+                        if(gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
+                           reason && !strcmp(reason,kOfxChangeUserEdited)) personal::apply(set,index,stage);
+                    }
                 } else if (std::strcmp(name, P_GAUGE) == 0) {
                     // one gauge, not two independent sliders: size and strength
                     // move together on real stock

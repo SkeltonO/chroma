@@ -45,7 +45,7 @@ static void stop(OfxImageEffectHandle instance) {
     if(it==links.end()) return;
     auto &l=it->second;
     if(l.timer) {CFRunLoopTimerInvalidate(l.timer); CFRelease(l.timer);}
-    for(auto name:{"initial.json","closed","ack","rendered","update","update.tmp"}) unlink((l.dir+"/"+name).c_str());
+    for(auto name:{"initial.json","closed","menu-changed","ack","rendered","update","update.tmp"}) unlink((l.dir+"/"+name).c_str());
     rmdir(l.dir.c_str());
     links.erase(it);
 }
@@ -110,6 +110,7 @@ static void poll(CFRunLoopTimerRef timer,void *opaque) {
                     std::ofstream(dir+"/ack")<<seq;
             }
         }
+        if(!unlink((dir+"/menu-changed").c_str())) personal::refresh(set);
         if(!access((dir+"/closed").c_str(),F_OK)) stop(instance);
     } catch(...) {stop(instance);}
 }
