@@ -1,5 +1,15 @@
 # FilmLab releases
 
+## [1.3.0] — 2026-12-23
+
+Stable release of FilmLab 1.3.0, promoting the Natural v1 highlight controls from preview.
+
+- Natural v1 adds three display-output controls: Natural highlight compression (shoulder), Skin balance and Shadow detail. Defaults are zero, so existing grades are unchanged.
+- Shoulder lowers bright tones above middle grey on display outputs without clipping; shadow detail opens dark tones below middle grey without raising black; skin balance eases pink/orange casts in warm colours while preserving luminance.
+- Control enabling follows Natural and relevant output selection; Highlight Softness is disabled when Natural is active.
+- Pixel tests cover luma preservation, skin chroma correction, shadow toe lift and shoulder monotonicity.
+- 159 DCTLs, rebuilt guide, all six packages and checksums included. Existing stock keys and saved parameter IDs are preserved.
+
 ## [1.3.0-rc.1] — 2026-12-22
 
 Natural v1 adds opt-in signed camera decoding and a new SDR shoulder to the five film effects. Existing grades default to Legacy. Native presets with Natural enabled require the new reader. The companion adds rendering selection and stock evidence labels. Split mask previews follow the applied grade. Python cube exports exclude spatial effects and use red-first traversal. The optional extras contain a colour-only 500T/2383 example and a DNS grading bridge.
