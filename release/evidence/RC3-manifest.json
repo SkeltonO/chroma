@@ -1,0 +1,18 @@
+{
+  "candidate": "v1.3.0-rc.3",
+  "public_commit": "1469ef85428d4d913a7f18cc8d1c3b1d371780cf",
+  "sha256": {
+    "FilmLab-Guide.pdf": "864c4591211f68d11ea259ec5f3867567e4a849386256de867945e1da657da80",
+    "FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz": "6d399878db4859e823ee305a6ce02143d57d7159c013181c6153e36b3badafdc",
+    "FilmLab-v1.3.0-Linux-x86_64.zip": "c1f3beb1de14d2da5e748af6f6549d8fb6c335e05d9b4b09718d3aa7c56621ee",
+    "FilmLab-v1.3.0-Natural-extras.zip": "891e7cf3604d42f2aaf2c005deea60283de26085de4c8c65d940eea3382a9fa3",
+    "FilmLab-v1.3.0-Photo-Exchange-macOS.zip": "00e9cc07197046909d90f3043ebd5ba147c9b6c027dcd862320160c7226ffaad",
+    "FilmLab-v1.3.0-Premiere-LUTs.zip": "f878116b19b7c2ad26756c26eb49611d0e7155e5235a68b4cedcee714bf923fa",
+    "FilmLab-v1.3.0-Windows-x64-Setup.zip": "8c7843b5d4cf853dbffb0cb4fee48874d3db807f53c3fbc957e5dee4c0153da4",
+    "FilmLab-v1.3.0-Windows-x64.zip": "7bc58ba5c51c13e9f674febd8cf43efd62ee2978109a07991206acaa47528a77",
+    "FilmLab-v1.3.0-macOS-universal.pkg": "fa99d60bcadef10ee9698a4f27291e7e3b26f932d777109b56c4b900171ea99d",
+    "FilmLab-v1.3.0-macOS-universal.zip": "c4f21310e81af966b5061695c8be3ee8843134a36d5839fd75aa4db8a2ece67b",
+    "GUI-SHA256SUMS.txt": "1868b0e0e499364789e8799c95e8bd980be7fac7e410f1c54fe9bbef3b1df2dc",
+    "SHA256SUMS.txt": "a36ebee9b4866f51b507332436d3f784aa3df583efea36b6d63f19f60bb358c5"
+  }
+}

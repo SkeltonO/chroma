@@ -1,0 +1,38 @@
+# FilmLab Build Gate Verification
+
+## Command
+`cd /Users/osamazassir/PROJECTS/Plugins/filmlab && python3 -m unittest discover -s tests`
+
+## Result
+**Ran 219 tests in 217.086s — OK**
+
+All 219 tests passed, including:
+- test_ofx_parity (C++ core vs Python engine parity)
+- test_dctl_agreement (DCTL shader vs engine)
+- test_contracts
+- test_controls
+- test_dns_bridge
+- test_editor_launch
+- test_export
+- test_image_controls
+- test_installer
+- test_look
+- test_math
+- test_native_cube
+- test_natural
+- test_panel / test_panel_live
+- test_preset_order
+- test_provenance
+- test_reference
+- test_stock_curves
+- test_stock_sharing
+- test_xmp_limits
+- test_audit_stocks
+- test_compare_flagship
+- test_bit_depth
+
+## ResourceWarnings (non-failing)
+Several ResourceWarnings about unclosed file handles in cli.py, test_provenance.py, test_reference.py — these are test hygiene issues, not failures.
+
+## Evidence
+Test output saved to shell stream `sh_29f4eee61001d09gtjIjaP22lP.out`.

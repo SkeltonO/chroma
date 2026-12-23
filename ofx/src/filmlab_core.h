@@ -281,6 +281,9 @@ struct Params {
     float antiHalation;
     float grainColour;
     float highlightSoftness;
+    float naturalShoulder;
+    float skinBalance;
+    float shadowDetail;
     float filmFilter[3];    // gains applied in front of the film
     float projectorPower;
     float projectorLight[3];
@@ -580,29 +583,54 @@ inline void softHighlight(float *rgb, float softness) {
 
 // Natural v1 maps only display-bound light. Preserve the Rec.709
 // luminance axis, then shorten the chroma vector until it fits the RGB cube.
-inline void naturalDisplay(float *q) {
+inline void naturalDisplay(float *q, float shoulder, float skin, float shadows) {
     const float y = .2126f*q[0] + .7152f*q[1] + .0722f*q[2];
     if (!(y > 0.f)) {
         q[0] = q[1] = q[2] = 0.f;
         return;
     }
     const float t = y - .18f;
-    const float mapped = t > 0.f ? .18f + .82f*t/(.82f+t) : y;
-    const float gain = mapped/y;
+    // Keep the original slope at middle grey. Only lower the display ceiling.
+    const float span = .82f - .32f * shoulder;
+    const float mapped = t > 0.f ? .18f + span*t/(span+t) : y;
+    // A bounded toe lift with a fixed black point. Fade well before middle grey.
+    float target = mapped;
+    if (shadows > 0.f && y < .18f) {
+        const float fade = 1.f - y/.18f;
+        target += shadows * .018f * y/(.006f+y) * fade*fade;
+    }
+    // A broad, continuous warm-colour weight, not a face detector. Correct
+    // red/pink bias in proportion to chroma while preserving luminance.
+    const float rb = q[0]-q[2];
+    if (skin > 0.f && rb > 0.f) {
+        const float axis = (q[1]-q[2]) / rb;
+        const float hue = (axis-.14f) / .46f;
+        const float sat = rb/y;
+        if (hue > -1.f && hue < 1.f && sat < 2.8f) {
+            const float h = 1.f-hue*hue;
+            const float c = sat/2.8f;
+            const float w = skin*h*h*(1.f-c*c)*(1.f-c*c);
+            const float delta = w * (.27f-axis) * rb * .72f;
+            q[0] -= .7152f*delta;
+            q[1] += .2848f*delta;
+            q[2] -= .7152f*delta;
+        }
+    }
+    const float gain = target/y;
     float fit = 1.f;
     for (int i=0; i<3; ++i) {
         q[i] *= gain;
         if (q[i] < 0.f) {
-            const float limit = mapped/(mapped-q[i]);
+            const float limit = target/(target-q[i]);
             if (limit < fit) fit = limit;
         } else if (q[i] > 1.f) {
-            const float limit = (1.f-mapped)/(q[i]-mapped);
+            const float limit = (1.f-target)/(q[i]-target);
             if (limit < fit) fit = limit;
         }
     }
     if (fit < 1.f) {
         for (int i=0; i<3; ++i) {
-            const float v = mapped + fit*(q[i]-mapped);
+            const float v = target + fit*(q[i]-target);
             q[i] = v < 0.f ? 0.f : (v > 1.f ? 1.f : v);
         }
     }
@@ -998,7 +1026,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         // show the developed negative rather than the print
         for (int i = 0; i < 3; ++i) out[i] = powf(10.0f, -dm[i]);
         if (!p.naturalV1) softHighlight(out, p.highlightSoftness);
-        else if (!p.extendedOutput) naturalDisplay(out);
+        else if (!p.extendedOutput) naturalDisplay(out, p.naturalShoulder, p.skinBalance, p.shadowDetail);
         return;
     }
 
@@ -1178,7 +1206,7 @@ inline void projectPixel(float *q, const Params &p) {
     }
 
     if (!p.extendedOutput) {
-        if (p.naturalV1) naturalDisplay(q);
+        if (p.naturalV1) naturalDisplay(q, p.naturalShoulder, p.skinBalance, p.shadowDetail);
         else softHighlight(q, p.highlightSoftness);
     }
 }

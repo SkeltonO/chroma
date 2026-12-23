@@ -1,0 +1,9 @@
+1920x1080 CPU median 171.088 ms p95 172.265 ms max 176.750 ms peak_error 0 process_peak 77.0 MiB
+1920x1080 Metal median 9.594 ms p95 15.808 ms max 18.572 ms peak_error 5.9604645e-07 process_peak 132.8 MiB
+3840x2160 CPU median 685.538 ms p95 691.651 ms max 696.490 ms peak_error 0 process_peak 370.2 MiB
+3840x2160 Metal median 35.477 ms p95 41.241 ms max 41.647 ms peak_error 5.9604645e-07 process_peak 560.0 MiB
+6144x3456 CPU median 1756.491 ms p95 1813.824 ms max 1842.697 ms peak_error 0 process_peak 1099.0 MiB
+6144x3456 Metal median 98.331 ms p95 160.921 ms max 173.610 ms peak_error 5.9604645e-07 process_peak 1537.6 MiB
+7680x4320 CPU median 2835.679 ms p95 3253.005 ms max 3253.418 ms peak_error 0 process_peak 2167.3 MiB
+7680x4320 Metal median 155.819 ms p95 218.890 ms max 231.000 ms peak_error 5.9604645e-07 process_peak 2167.3 MiB
+Fresh test_load process and installed bundle enumeration, first launch excluded, n=10, median 5.513 ms

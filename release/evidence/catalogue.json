@@ -1,0 +1,4587 @@
+{
+  "scope": "Legacy analytic catalogue. Manufacturer rights retained. Redistribution permissions, independent measurement conditions and validation residuals unverified. No wavelength sampling in these analytic models. Family assumptions in filmlab/stocks.py. Historical green fit errors from reference/SOURCES.md do not validate full stocks.",
+  "records": [
+    {
+      "stage": "still",
+      "key": "acros100ii",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.765,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "aerocolor100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8207999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.06,
+          0.0,
+          -0.06
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "aristaultra400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.7875000000000001,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "centuria200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7488,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.018,
+          0.0,
+          -0.018
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "cinestill400d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7343999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.02,
+          0.0,
+          -0.02
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "cinestill50d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7776000000000001,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.01,
+          0.0,
+          -0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "cinestill800t",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.6911999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.05,
+          0.0,
+          0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "cinestillxx250",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8025,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "color92",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.6696,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.052,
+          0.0,
+          -0.052
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "colorplus200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.756,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.05,
+          0.0,
+          -0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "dcf100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.792,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "delightart100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8135999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.09,
+          0.0,
+          -0.09
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "delta100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8474999999999999,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "delta3200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.6825,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "delta400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.735,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "eastmanxx2302",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.795,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ektachromec41",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.9359999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.06,
+          0.0,
+          0.06
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ektachromee6",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8999999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.015,
+          0.0,
+          0.015
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ektar100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "E-4046",
+      "method": "H&D fit",
+      "response": {
+        "neg": {
+          "speed": -7.5,
+          "gamma": 0.2018,
+          "dmin": 0.635,
+          "dmax": 3.429,
+          "toe": 0.096,
+          "shoulder": 1.0
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.8,
+        "speed_balance": [
+          -0.002,
+          0.0,
+          -0.077
+        ]
+      },
+      "reported_green_fit_rmse": 0.0023,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "elitechrome100expired",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.828,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.069,
+          0.0,
+          -0.069
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fomapan100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8925,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fomapan400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8325,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fp4125",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.795,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fuji400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7632,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.023,
+          0.0,
+          0.023
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fujichrome100f",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8712,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.01,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fujicolor200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7416,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.025,
+          0.0,
+          0.025
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fujifilmc200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7416,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.02,
+          0.0,
+          0.02
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fujifilmxtra400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.2,
+          "dmin": 0.2,
+          "dmax": 2.6,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.7416,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.8,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "fujivelvet100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.972,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "gold200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -7.82,
+          "gamma": 0.1774,
+          "dmin": 0.646,
+          "dmax": 2.341,
+          "toe": 0.129,
+          "shoulder": 0.205
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.186,
+          0.0,
+          -0.192
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "holga400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8175000000000001,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "hp5",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "ILFORD-HP5",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.75,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ilfocolor400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7488,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.014,
+          0.0,
+          -0.014
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "instaxcolor",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8351999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.04,
+          0.0,
+          0.04
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "instaxmonochrome",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.855,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "kodakchrome100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.9269999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "kodakektachrome100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.9359999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "kodakkrome64",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.9432,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.041,
+          0.0,
+          -0.041
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "lomocolor100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8064,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.05,
+          0.0,
+          -0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "metropolisxr",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.6696,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.04,
+          0.0,
+          0.04
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "monolit64",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.96,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ortho80",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.9299999999999999,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "pan400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.765,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "panf50",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8699999999999999,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "phoenix",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.9504,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.12,
+          0.0,
+          -0.12
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "portra160",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "E-4051",
+      "method": "H&D fit",
+      "response": {
+        "neg": {
+          "speed": -7.9,
+          "gamma": 0.1649,
+          "dmin": 0.618,
+          "dmax": 2.706,
+          "toe": 0.06,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.173,
+          0.0,
+          -0.091
+        ]
+      },
+      "reported_green_fit_rmse": 0.0028,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "portra400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "E-4050",
+      "method": "H&D fit",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.263,
+          0.0,
+          0.093
+        ]
+      },
+      "reported_green_fit_rmse": 0.002,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "portra800",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.6839999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.03,
+          0.0,
+          -0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "portra800_push1",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7387199999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.03,
+          0.0,
+          -0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "portra800_push2",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7934399999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.05,
+          0.0,
+          -0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "prestige200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7343999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "pro400h",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "FUJI-400H",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.17,
+          "dmin": 0.2,
+          "dmax": 2.4,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.0,
+          0.02,
+          0.08
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "proimage100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7056,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.02,
+          0.0,
+          -0.02
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "provia100f",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8712,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.012,
+          0.0,
+          0.012
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "purplexr",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8351999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.09,
+          0.0,
+          0.09
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "redscalexr",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8064,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.35,
+          0.0,
+          -0.35
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "retro400s",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.885,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "sfx200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8400000000000001,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "streetpan400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8999999999999999,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "superia400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.2,
+          "dmin": 0.2,
+          "dmax": 2.6,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.8,
+        "speed_balance": [
+          0.0,
+          0.03,
+          0.12
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "tmax100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.8250000000000001,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "tmax3200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.72,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "tmax400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.78,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "trix400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.81,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ultramax400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7848,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.04,
+          0.0,
+          -0.04
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "ultramax800",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7488,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.045,
+          0.0,
+          -0.045
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "velvia100",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.972,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.03,
+          0.0,
+          -0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "velvia50",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 1.008,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.04,
+          0.0,
+          -0.04
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "venus800",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7056,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.03,
+          0.0,
+          0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "verita200d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7343999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.01,
+          0.0,
+          -0.02
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "violetshift",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.8351999999999999,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          -0.03,
+          0.02,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "vista200",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7704,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.03,
+          0.0,
+          -0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "vista400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -8.1,
+          "gamma": 0.1688,
+          "dmin": 0.651,
+          "dmax": 3.937,
+          "toe": 0.068,
+          "shoulder": 0.523
+        },
+        "prt": {
+          "gamma": 0.7632,
+          "dmin": 0.06,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82,
+        "speed_balance": [
+          0.035,
+          0.0,
+          -0.035
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "still",
+      "key": "xp2400",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.24,
+          "dmin": 0.1,
+          "dmax": 2.7,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "prt": {
+          "gamma": 0.675,
+          "dmin": 0.08,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.72,
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "ektachrome_ecn2",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.225,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.018,
+          0.0,
+          0.018
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "eterna_250d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.18,
+          "dmin": 0.2,
+          "dmax": 3.0,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0,
+          0.01,
+          0.04
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "eterna_500t",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.185,
+          "dmin": 0.22,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.02,
+          0.0,
+          0.07
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "eterna_vivid_250d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.2,
+          "dmin": 0.2,
+          "dmax": 3.1,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.02,
+          0.0,
+          0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8518",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.189,
+          "dmin": 0.2085,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0169,
+          0.0,
+          0.0169
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8532",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.197,
+          "dmin": 0.213,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.010400000000000001,
+          0.0,
+          0.010400000000000001
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8543",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.208,
+          "dmin": 0.20099999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01755,
+          0.0,
+          0.01755
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8547",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.212,
+          "dmin": 0.2145,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0286,
+          0.0,
+          0.0286
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8552",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.018,
+          0.0,
+          0.018
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8553",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.183,
+          "dmin": 0.204,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01235,
+          0.0,
+          0.01235
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8563",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.182,
+          "dmin": 0.2,
+          "dmax": 3.02,
+          "toe": 0.15,
+          "shoulder": 0.22
+        },
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8572",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.181,
+          "dmin": 0.2205,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.02015,
+          0.0,
+          0.02015
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8583",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.17,
+          "dmin": 0.2115,
+          "dmax": 3.05,
+          "toe": 0.24,
+          "shoulder": 0.28
+        },
+        "speed_balance": [
+          -0.007617187500000001,
+          0.0,
+          0.007617187500000001
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8592",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.199,
+          "dmin": 0.216,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0091,
+          0.0,
+          -0.0091
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8621",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.194,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.012,
+          0.0,
+          0.012
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8622",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.198,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.019,
+          0.0,
+          0.019
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8624",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.186,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.024,
+          0.0,
+          0.024
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "fuji_8672",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.18,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.028,
+          0.0,
+          0.028
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_3_250d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.011,
+          0.0,
+          -0.011
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5201",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.194,
+          "dmin": 0.19424999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.005200000000000001,
+          0.0,
+          -0.005200000000000001
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5205",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.187,
+          "dmin": 0.204,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.14
+        },
+        "speed_balance": [
+          0.00845,
+          0.0,
+          -0.00845
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5212",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.192,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.012,
+          0.0,
+          -0.012
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5217",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.184,
+          "dmin": 0.20249999999999999,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0221,
+          0.0,
+          0.0221
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5218",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.177,
+          "dmin": 0.216,
+          "dmax": 3.05,
+          "toe": 0.26,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.00908653846153846,
+          0.0,
+          0.00908653846153846
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5222",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.215,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0,
+          0.0,
+          0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5229",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.163,
+          "dmin": 0.2175,
+          "dmax": 3.05,
+          "toe": 0.27,
+          "shoulder": 0.24
+        },
+        "speed_balance": [
+          -0.006419753086419752,
+          0.0,
+          0.006419753086419752
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5230",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.184,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.015,
+          0.0,
+          -0.015
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5231",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.22,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0,
+          0.0,
+          0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5245",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.204,
+          "dmin": 0.1965,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.01365,
+          0.0,
+          -0.01365
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5246",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.199,
+          "dmin": 0.21,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0117,
+          0.0,
+          -0.0117
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5247_16d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.213,
+          "dmin": 0.21,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.02405,
+          0.0,
+          -0.02405
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5247_1974",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.202,
+          "dmin": 0.2145,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01625,
+          0.0,
+          0.01625
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5247_1974_85",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.202,
+          "dmin": 0.2145,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.028749999999999998,
+          0.0,
+          -0.06375
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5247_1983",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.194,
+          "dmin": 0.2115,
+          "dmax": 3.05,
+          "toe": 0.22,
+          "shoulder": 0.3
+        },
+        "speed_balance": [
+          -0.008460743801652891,
+          0.0,
+          0.008460743801652891
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5248_100t",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.193,
+          "dmin": 0.204,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.02145,
+          0.0,
+          0.02145
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5248_1952",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.21,
+          "dmin": 0.216,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01105,
+          0.0,
+          0.01105
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5250",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.204,
+          "dmin": 0.2145,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.020800000000000003,
+          0.0,
+          -0.020800000000000003
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5251",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.185,
+          "dmin": 0.2175,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01235,
+          0.0,
+          0.01235
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5254",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.191,
+          "dmin": 0.222,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01495,
+          0.0,
+          0.01495
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5260",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.201,
+          "dmin": 0.213,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0299,
+          0.0,
+          0.0299
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5263",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.187,
+          "dmin": 0.219,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0338,
+          0.0,
+          0.0338
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5274",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.192,
+          "dmin": 0.2085,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.020800000000000003,
+          0.0,
+          0.020800000000000003
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5277",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.172,
+          "dmin": 0.213,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.02405,
+          0.0,
+          0.02405
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5279",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.209,
+          "dmin": 0.219,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.031200000000000002,
+          0.0,
+          0.031200000000000002
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5284",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.169,
+          "dmin": 0.219,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.026650000000000004,
+          0.0,
+          0.026650000000000004
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5287",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.176,
+          "dmin": 0.2115,
+          "dmax": 3.05,
+          "toe": 0.32,
+          "shoulder": 0.23
+        },
+        "speed_balance": [
+          -0.004141845703125,
+          0.0,
+          0.004141845703125
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5289",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.201,
+          "dmin": 0.23399999999999999,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0403,
+          0.0,
+          0.0403
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5293_1982",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.196,
+          "dmin": 0.222,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0221,
+          0.0,
+          0.0221
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5293_1982_85",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.196,
+          "dmin": 0.222,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.022899999999999997,
+          0.0,
+          -0.0579
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5293_1992",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.211,
+          "dmin": 0.213,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.0234,
+          0.0,
+          0.0234
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5294",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.187,
+          "dmin": 0.23099999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.02535,
+          0.0,
+          0.02535
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5296",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.195,
+          "dmin": 0.22799999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.31
+        },
+        "speed_balance": [
+          -0.0286,
+          0.0,
+          0.0286
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5297",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.193,
+          "dmin": 0.22349999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.01625,
+          0.0,
+          -0.01625
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5298",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.201,
+          "dmin": 0.22499999999999998,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.33
+        },
+        "speed_balance": [
+          -0.0325,
+          0.0,
+          0.0325
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5299",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.166,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.009,
+          0.0,
+          -0.009
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_5620",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.164,
+          "dmin": 0.22949999999999998,
+          "dmax": 3.05,
+          "toe": 0.29,
+          "shoulder": 0.36
+        },
+        "speed_balance": [
+          -0.009738406658739597,
+          0.0,
+          0.009738406658739597
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "kodak_7266",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.23,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0,
+          0.0,
+          0
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_200d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.188,
+          "dmin": 0.2,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.007,
+          0.0,
+          -0.007
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_200t",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-5213t",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.22,
+          "dmax": 3.1,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.01,
+          0.0,
+          0.05
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_200t_85",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.22,
+          "dmax": 3.1,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.034999999999999996,
+          0.0,
+          -0.03
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_250d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-5207t",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.185,
+          "dmin": 0.18,
+          "dmax": 3.15,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.02
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_500t",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-5219t",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.2,
+          "dmax": 3.1,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          -0.04,
+          0.0,
+          0.06
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_500t_85",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.2,
+          "dmax": 3.1,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0049999999999999975,
+          0.0,
+          -0.020000000000000004
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "negative",
+      "key": "vision3_50d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-5203t",
+      "method": "modelled",
+      "response": {
+        "neg": {
+          "speed": -5.0,
+          "gamma": 0.19,
+          "dmin": 0.19,
+          "dmax": 3.05,
+          "toe": 0.15,
+          "shoulder": 0.2
+        },
+        "speed_balance": [
+          0.0,
+          0.0,
+          0.01
+        ]
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "crystal_archive_ii",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.74,
+          "dmin": 0.055,
+          "dmax": 2.47,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "fuji_3510",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.74,
+          "dmin": 0.06,
+          "dmax": 2.95,
+          "toe": 0.32,
+          "shoulder": 0.3
+        },
+        "print_density": 1.04
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "fuji_3513d",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.755,
+          "dmin": 0.055,
+          "dmax": 3.01,
+          "toe": 0.295,
+          "shoulder": 0.28200000000000003
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "fuji_3513di",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "KB-0707E",
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.76,
+          "dmin": 0.05,
+          "dmax": 3.0,
+          "toe": 0.3,
+          "shoulder": 0.28
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "fuji_3523xd",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.84,
+          "dmin": 0.045,
+          "dmax": 3.22,
+          "toe": 0.285,
+          "shoulder": 0.255
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "ilfobrom_galerie_fb1k",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.82,
+          "dmin": 0.06,
+          "dmax": 2.55,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_2302",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.85,
+          "dmin": 0.04,
+          "dmax": 2.9,
+          "toe": 0.24,
+          "shoulder": 0.26
+        },
+        "print_density": 0.95
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_2383",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-2383t",
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.78,
+          "dmin": 0.06,
+          "dmax": 3.1,
+          "toe": 0.3,
+          "shoulder": 0.28
+        },
+        "print_density": 1.06
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_2383_b",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.78,
+          "dmin": 0.055,
+          "dmax": 3.14,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_2393",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": "H-1-2393t",
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.86,
+          "dmin": 0.04,
+          "dmax": 3.3,
+          "toe": 0.26,
+          "shoulder": 0.24
+        },
+        "print_density": 1.1
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_2395",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.69,
+          "dmin": 0.06,
+          "dmax": 2.85,
+          "toe": 0.3,
+          "shoulder": 0.28500000000000003
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_3_2383",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.795,
+          "dmin": 0.05,
+          "dmax": 3.18,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5380",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.66,
+          "dmin": 0.08,
+          "dmax": 2.8,
+          "toe": 0.32,
+          "shoulder": 0.31
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5381_1950",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.73,
+          "dmin": 0.11,
+          "dmax": 2.75,
+          "toe": 0.35,
+          "shoulder": 0.33999999999999997
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5381_1972",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.75,
+          "dmin": 0.08,
+          "dmax": 2.93,
+          "toe": 0.32,
+          "shoulder": 0.314
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5382_1952",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.76,
+          "dmin": 0.1,
+          "dmax": 2.82,
+          "toe": 0.33999999999999997,
+          "shoulder": 0.335
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5383",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.765,
+          "dmin": 0.08,
+          "dmax": 2.94,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5384_1982",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.77,
+          "dmin": 0.07,
+          "dmax": 2.98,
+          "toe": 0.31,
+          "shoulder": 0.305
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5384_1992",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.79,
+          "dmin": 0.06,
+          "dmax": 3.04,
+          "toe": 0.3,
+          "shoulder": 0.295
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5385_1962",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.78,
+          "dmin": 0.09,
+          "dmax": 2.88,
+          "toe": 0.32999999999999996,
+          "shoulder": 0.325
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5385_1993",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.68,
+          "dmin": 0.075,
+          "dmax": 2.86,
+          "toe": 0.315,
+          "shoulder": 0.3
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_5386",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.81,
+          "dmin": 0.05,
+          "dmax": 3.15,
+          "toe": 0.29,
+          "shoulder": 0.275
+        },
+        "print_density": 1.05
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "kodak_edge",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.71,
+          "dmin": 0.075,
+          "dmax": 2.34,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "portrait_endura",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.67,
+          "dmin": 0.07,
+          "dmax": 2.36,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "premier_endura",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.78,
+          "dmin": 0.05,
+          "dmax": 2.53,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "supra_endura",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.73,
+          "dmin": 0.06,
+          "dmax": 2.43,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    },
+    {
+      "stage": "print",
+      "key": "ultra_endura",
+      "version": "1.3.0",
+      "classification": "Approximate",
+      "publication": null,
+      "method": "modelled",
+      "response": {
+        "prt": {
+          "gamma": 0.81,
+          "dmin": 0.045,
+          "dmax": 2.58,
+          "toe": 0.3,
+          "shoulder": 0.25
+        },
+        "print_density": 0.82
+      },
+      "reported_green_fit_rmse": null,
+      "independent_validation": null
+    }
+  ]
+}

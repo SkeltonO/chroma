@@ -151,6 +151,9 @@ static const char *P_MODE = "processingMode";
 static const char *P_TESTPAT = "testPattern";
 static const char *P_ANTIHAL = "antiHalation";
 static const char *P_GRAINCOL = "grainColour";
+static const char *P_SKIN_BALANCE = "naturalSkinBalance";
+static const char *P_SHADOW_DETAIL = "naturalShadowDetail";
+static const char *P_NAT_SHOULDER = "naturalShoulder";
 static const char *P_HIGHSOFT = "highlightSoftness";
 static const char *P_FILTER = "filmFilter";
 static const char *P_PROJ_POWER = "projectorPower";
@@ -413,7 +416,7 @@ static const Hint kHints[] = {
     {P_AMOUNT, "Blend the developed look over the source. 1.0 is the film, 0.0 is untouched."},
     {P_SATURATION, "Interlayer coupling. 1.0 is the stock as measured; below 1 pulls the dyes apart."},
     {P_SEPARATION, "Reduce spectral overlap around neutral grey. Zero keeps the natural dye overlap. One compensates the full linear estimate."},
-    {P_NATURAL, "Use signed camera decoding and a fixed display shoulder. Select on both split nodes. Explicit linear, AP1, DWG and AP0 outputs skip the shoulder."},
+    {P_NATURAL, "Use signed camera decoding and a display shoulder. Select on both split nodes. Explicit linear, AP1, DWG and AP0 outputs skip the shoulder."},
     {P_DNS, "Model 81 wavelengths from 380 to 780 nm. Enable on both Negative and Print when using separate nodes. Use AP0 output for extended range."},
     {P_UHD, "Scale halation, light wrap, MTF and diffusion radii by frame width relative to UHD."},
     {P_CHART, "Replaces the source with a linear test signal. Switch off before export."},
@@ -487,6 +490,9 @@ static const Hint kHints[] = {
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
     {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
+    {P_SKIN_BALANCE, "Natural v1 display output. Ease pink and orange casts in warm colours while retaining luminance. Also affects similar colours outside faces."},
+    {P_SHADOW_DETAIL, "Natural v1 display output. Open dark tones below middle grey without raising black."},
+    {P_NAT_SHOULDER, "Natural v1 only. Lower bright tones above middle grey on display outputs. Zero preserves the original rendering."},
     {P_HIGHSOFT, "Rolls saturated highlights toward white instead of clipping, so hue holds as it nears the top. 0 clips hard."},
     {P_FILTER, "A filter in front of the film, before exposure. This is how a tungsten stock is shot in daylight."},
     {P_PROJ_POWER, "Lamp intensity through the print. Below 1 dims the projection evenly."},
@@ -609,7 +615,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
             P_PRG_SIZE,
             P_PRINT_MIX_R, P_PRINT_MIX_G, P_PRINT_MIX_B, P_PRG_DENS, P_PRG_COL, P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
         {"filmProjection", "Projection", {P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT,
-            P_SCREEN, P_HIGHSOFT, P_CHREXP, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL}},
+            P_SCREEN, P_HIGHSOFT, P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL, P_CHREXP, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL}},
         {"filmEmulsion", "Stock Lab", {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE, P_PRT_TOE,
             P_PRT_SHOULDER, P_PRT_BASE, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
             P_LD_R, P_LD_G, P_LD_B}},
@@ -649,7 +655,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
           P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
         {"printOutput", "Projection and Output",
          {P_OUTPUT, P_PRINT_LINEAR, P_COMP, P_PRINT_SAT, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_CHREXP, P_BLACK,
-          P_BLUYEL, P_HIGHSOFT, P_DIFF_AMT, P_DIFF_RAD}},
+          P_BLUYEL, P_HIGHSOFT, P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL, P_DIFF_AMT, P_DIFF_RAD}},
         {"printNegativeCalibration", "Negative Calibration",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_DEVCOMP, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G,
           P_LG_B, P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
@@ -981,6 +987,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
     defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
+    defineDouble(set, P_SKIN_BALANCE, "Skin balance", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_SHADOW_DETAIL, "Shadow detail", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_NAT_SHOULDER, "Natural highlight compression", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
     // a filter in front of the film: the thing you actually screw onto the lens
@@ -1047,7 +1056,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
         P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
         P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
-        P_SCREEN, P_HIGHSOFT, P_MIDEXP, P_CHREXP,
+        P_SCREEN, P_HIGHSOFT, P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL, P_MIDEXP, P_CHREXP,
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
     std::vector<const char *> io = {
@@ -1340,6 +1349,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         p.processingMode = intOf(set, P_MODE, 0);
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
+    p.skinBalance = valueOf(set, P_SKIN_BALANCE, 0.f);
+    p.shadowDetail = valueOf(set, P_SHADOW_DETAIL, 0.f);
+    p.naturalShoulder = valueOf(set, P_NAT_SHOULDER, 0.f);
     p.highlightSoftness = valueOf(set, P_HIGHSOFT, 0.35f);
 
     static const float kFilters[7][3] = {
@@ -1663,7 +1675,12 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
     }
-    if (matches(P_NATURAL)) enable(!intOf(set, P_NATURAL, 0), {P_HIGHSOFT});
+    if (matches(P_NATURAL) || matches(P_OUTPUT)) {
+        const int output = intOf(set, P_OUTPUT, 0);
+        const bool natural = intOf(set, P_NATURAL, 0);
+        enable(!natural, {P_HIGHSOFT});
+        enable(natural && (output == 0 || output == 2 || output == 3), {P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL});
+    }
     if (matches(P_DNS)) enable(intOf(set, P_DNS, 0), {P_SEPARATION});
     if (matches(P_HAL_ON))
         enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_THR,P_HAL_WR,P_HAL_WG,P_HAL_WB, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B});
