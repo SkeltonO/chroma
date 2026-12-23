@@ -26,6 +26,7 @@ int main() {
                 for (int i = 0; i < 54; ++i) p.knots[i] = .015f * (i%7 - 3);
             }
             p.naturalV1 = test == 10 || test == 11;
+            if (test == 10) { p.naturalShoulder = .75f; p.skinBalance = .8f; p.shadowDetail = .7f; }
             if (test == 12) {
                 p.preserveNegatives = 1;
                 p.inputRange = 12.f;

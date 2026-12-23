@@ -67,6 +67,44 @@ int main() {
     testWorkingSpaces();
     {
         auto p = filmlab::defaultParams();
+        assert(p.naturalShoulder == 0.f && p.skinBalance == 0.f && p.shadowDetail == 0.f);
+        for (float v : {.002f, .02f, .18f, .6f, 1.2f}) {
+            float a[] = {v, .52f*v, .49f*v}, b[] = {v, .52f*v, .49f*v};
+            filmlab::naturalDisplay(a, 0.f, 0.f, 0.f);
+            filmlab::naturalDisplay(b, 0.f, 1.f, 0.f);
+            auto luma = [](float *q){return .2126f*q[0]+.7152f*q[1]+.0722f*q[2];};
+            assert(fabsf(luma(a)-luma(b)) < 1e-6f);
+            assert(b[1]-b[2] > a[1]-a[2]);
+        }
+        float last = -1.f;
+        for (int i=0; i<=4096; ++i) {
+            float v = i/4096.f, q[] = {v,v,v};
+            filmlab::naturalDisplay(q, .35f, 1.f, 1.f);
+            assert(q[0] > last && q[0] == q[1] && q[1] == q[2]);
+            if (!i) assert(q[0] == 0.f);
+            if (v>0.f && v<.16f) assert(q[0]>v);
+            last = q[0];
+        }
+        for (int natural : {0, 1}) for (int extended : {0, 1}) {
+            p.naturalV1 = natural;
+            p.extendedOutput = extended;
+            float prev = 0.f;
+            for (int i = 1; i <= 1024; ++i) {
+                float v = i / 128.f;
+                float a[] = {v, v, v}, b[] = {v, v, v};
+                p.naturalShoulder = 0.f;
+                filmlab::projectPixel(a, p);
+                p.naturalShoulder = 1.f;
+                filmlab::projectPixel(b, p);
+                if (natural && !extended && v > .18f) assert(b[0] < a[0]);
+                else assert(b[0] == a[0]);
+                assert(b[0] >= prev && b[0] == b[1] && b[1] == b[2]);
+                prev = b[0];
+            }
+        }
+    }
+    {
+        auto p = filmlab::defaultParams();
         std::string code = "FL1 ";
         for (int i = 0; i < 54; ++i) code += i == 4 ? "0.25 " : "0 ";
         assert(!readMasterCurves("FL1 0", p));
