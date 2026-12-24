@@ -9,8 +9,8 @@ These recipes assume **Natural v1** on the film nodes. Its extended outputs bypa
 | Project | Node sequence for a test copy | Check |
 | --- | --- | --- |
 | Unmanaged DaVinci YRGB, camera input | Named camera input on a combined Light, Studio or Lab node → Rec.709 Gamma 2.4 output → calibrated SDR monitor. | No extra display CST, automatic output transform or grading LUT. Verify file tags separately. |
-| Unmanaged YRGB, DWG timeline by explicit nodes | Camera CST to DaVinci Wide Gamut / Intermediate → FilmLab set to DaVinci Intermediate / Wide Gamut on both ends → a single documented DWG-to-display transform. | Record tone and gamut options on both CSTs. Avoid a second camera decode. |
-| Resolve Colour Managed, DWG/Intermediate | Tag each source correctly. Set the timeline to DWG/Intermediate. Match both FilmLab menus to DaVinci Intermediate / Wide Gamut. Let the project handle display output. | Compare with the unmanaged recipe after matching mappings. The shorter DaVinci Intermediate menu entry assumes Rec.709 primaries. |
+| Unmanaged YRGB, DWG timeline by explicit nodes | Camera CST to DaVinci Wide Gamut / Intermediate → CHROMA set to DaVinci Intermediate / Wide Gamut on both ends → a single documented DWG-to-display transform. | Record tone and gamut options on both CSTs. Avoid a second camera decode. |
+| Resolve Colour Managed, DWG/Intermediate | Tag each source correctly. Set the timeline to DWG/Intermediate. Match both CHROMA menus to DaVinci Intermediate / Wide Gamut. Let the project handle display output. | Compare with the unmanaged recipe after matching mappings. The shorter DaVinci Intermediate menu entry assumes Rec.709 primaries. |
 | ACEScct timeline | Appropriate project IDT → ACEScct / AP1 input and output → project output transform. | The short ACEScct input assumes Rec.709 primaries. Confirm node space before selecting AP1. |
 | ACES2065-1 interchange or linear test | Supply actual ACES2065-1 / AP0 or linear Rec.709. Select the matching explicit output and transform once for viewing. | A linear or AP0 encoding alone supplies no display rendering. Check signed values before the display transform. |
 

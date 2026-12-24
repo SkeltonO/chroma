@@ -1,4 +1,4 @@
-# FilmLab Numerical Tolerances
+# CHROMA Numerical Tolerances
 
 Justified per-operation tolerances for backend parity testing. These are NOT
 arbitrary — each is derived from the numerical properties of the operation.

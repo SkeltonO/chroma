@@ -3,7 +3,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object Windows.Forms.Form
-$form.Text = 'FilmLab Setup'
+$form.Text = 'CHROMA Setup'
 $form.ClientSize = New-Object Drawing.Size(500,250)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -11,7 +11,7 @@ $form.MaximizeBox = $false
 $form.Font = New-Object Drawing.Font('Segoe UI',10)
 $label = New-Object Windows.Forms.Label
 $label.SetBounds(24,22,450,92)
-$label.Text = "Install FilmLab for DaVinci Resolve`r`n`r`nClose Resolve first. Setup includes 8 OpenFX effects, 159 DCTLs, presets, Python tools and the illustrated guide."
+$label.Text = "Install CHROMA for DaVinci Resolve`r`n`r`nClose Resolve first. Setup includes 9 OpenFX effects, 208 DCTLs, presets, Python tools and the illustrated guide."
 $check = New-Object Windows.Forms.CheckBox
 $check.SetBounds(24,115,452,32)
 $check.Text = 'Include OpenFX for all users (administrator required)'
@@ -29,7 +29,7 @@ $install.Add_Click({
     $form.ControlBox = $false
     $install.Enabled = $cancel.Enabled = $check.Enabled = $false
     $bar.Style = 'Marquee'
-    $label.Text = 'Installing FilmLab and verifying files...'
+    $label.Text = 'Installing CHROMA and verifying files...'
     try {
         $arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $PSScriptRoot 'install.ps1') + '"'
         if (!$check.Checked) { $arguments += ' -User' }

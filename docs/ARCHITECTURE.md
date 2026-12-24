@@ -1,7 +1,7 @@
-# How FilmLab fits together
+# How CHROMA fits together
 
-One engine, one look format, several hosts. This page is the map: what each
-piece owns, what flows between them, and where the seams are.
+One engine, one look format, one supported host: DaVinci Resolve. This page is
+the map: what each piece owns, what flows between them, and where the seams are.
 
 ## The shape of it
 
@@ -14,20 +14,24 @@ piece owns, what flows between them, and where the seams are.
                                   filmlab/look.py
                               the portable look document
                                           │
-        ┌─────────────────┬───────────────┼───────────────┬──────────────┐
-        ▼                 ▼               ▼               ▼              ▼
-  filmlab/pipeline.py  filmlab/dctl.py  ofx/           premiere/      filmlab/cli.py
-  the reference        codegen          native plugin   native plugin  batch + stills
-  engine (Python)
-        │                 │               │               │
+        ┌─────────────────┬───────────────┼───────────────┐
         ▼                 ▼               ▼               ▼
-     tests/          Resolve GPU      CPU / Metal     Premiere
+  filmlab/pipeline.py  filmlab/dctl.py  ofx/           filmlab/cli.py
+  the reference        codegen          native plugin  batch + stills
+  engine (Python)
+        │                 │               │
+        ▼                 ▼               ▼
+     tests/          Resolve GPU      CPU / Metal
    parity gate
 ```
 
+The discontinued Premiere source is preserved under `premiere-archive/` as
+archived, unsupported reference; it is not built, tested or distributed.
+
 See [image formation](IMAGE_FORMATION_ARCHITECTURE.md) for the native processing
 order and [colour management](COLOUR_MANAGEMENT_CONTRACT.md) for signal boundaries.
-The Python and native paths share selected tests. Host coverage varies.
+The Python and native paths share selected tests. Supported host coverage is
+DaVinci Resolve.
 
 ## The chain
 
@@ -145,8 +149,9 @@ against the two stages for each stock combination.
   They omit spatial effects. Existing film DCTLs do not implement Natural v1.
 - Native OFX shares film functions between CPU and generated Metal. It also
   supports the optional [DNS process](digital-negative-space.md).
-- The Premiere source uses a subset of the native core. SDK build and host
-  validation remain pending.
+- Historical Premiere source is archived under
+  [`premiere-archive/`](../premiere-archive/). It is not built, tested or
+  distributed.
 
 ## Verification
 

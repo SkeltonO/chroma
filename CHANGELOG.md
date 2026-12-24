@@ -1,8 +1,23 @@
-# FilmLab releases
+# CHROMA releases
+
+## [1.0.0] — 2026-12-24
+
+Official CHROMA v1 release of the full bundle. Formerly FilmLab; renamed to CHROMA for release.
+
+Major Resolve-exclusive release: Negative Space, Natural extraction, companion DCTL families and personal starting configurations.
+
+- **Negative Space OFX** (ninth effect, `com.filmlab.ofx.negative_space`): dedicated FNWS stage with input/output colour-space choices, exposure/balance, contrast, odd asinh density shaping, saturation, opponent-plane hue rotation and printer lights/power. Shared colour math unchanged for existing eight effects.
+- **FNWS specification** (`docs/FNWS_SPECIFICATION.md`) and validated Python contract; C++ `filmlab_fnws.h` matches the odd, continuous density curve and round-trips.
+- **Natural extraction** (`filmlab/natural.py`, `docs/NATURAL_EXTRACTION.md`): exact float64 port of the core `naturalDisplay` SDR stage with C++ parity tests.
+- **49 companion DCTLs** in three families, 208 total: 14 Essentials/Negative Space/Natural (`filmlab/dctl_companions.py`), 12 Science diagnostics (`filmlab/dctl_science.py`), 23 Precision grading tools (`filmlab/dctl_precision.py`). `FL — Edge` and spatial `FL — Halation` are deliberately omitted rather than faked, because standalone DCTL has no validated neighbour sampling. See `docs/COMPANION_DCTLS.md`.
+- **Personal starting configurations**: 15 editable looks in `personal-looks/`, kept separate from factory presets (Natural Editorial, Direct Flash, Flash and Ambient Balance, Concert LED Control, Low-Light Documentary, Fashion Neutral, Fashion Density, Cinematic Natural, Controlled Colour Separation, Warm Print, Cool Urban, Monochrome Silver, Monochrome Graphic, Experimental Colour, Clean Digital Master).
+- **Resolve-exclusive scope**: Premiere integrations moved to `premiere-archive/`; active docs, installers, packaging and Photo Exchange are Resolve-only.
+- **Engineering**: parallel test runner (`tools/run_tests.py`), `build.sh --no-tests`, 208 DCTLs generated into the catalogue, 9 OFX effects.
+- **Validation limits**: companion shaders are verified by C++ shim compilation and numerical parity, not by a live Resolve GPU session. Resolve host loading, UI controls, cube export, playback/export and Windows/Linux native runtime remain unverified. HDR and two-frame comparison are explicitly outside supported claims.
 
 ## [1.3.0] — 2026-12-23
 
-Stable release of FilmLab 1.3.0, promoting the Natural v1 highlight controls from preview.
+Stable release of CHROMA 1.3.0, promoting the Natural v1 highlight controls from preview.
 
 - Natural v1 adds three display-output controls: Natural highlight compression (shoulder), Skin balance and Shadow detail. Defaults are zero, so existing grades are unchanged.
 - Shoulder lowers bright tones above middle grey on display outputs without clipping; shadow detail opens dark tones below middle grey without raising black; skin balance eases pink/orange casts in warm colours while preserving luminance.
@@ -18,17 +33,17 @@ This prerelease retains the modelled catalogue. macOS has initial user feedback.
 
 ## [1.2.2] — 2026-12-22
 
-FilmLab 1.2.2 expands the reference catalogue with Fuji Eterna 8563 250D, Ilford Ilfobrom Galerie FB 1K and eleven still finishes: Kodak Portra 800 Push 1 and Push 2, Kodak Verita 200D, Fujifilm C200, Fujifilm X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji Chrome 100F and Eastman XX / Kodak 2302. Selectors group stocks by family with readable labels and search, and the stock editor lists every still film. The stock editor labels preview-only sessions so a disconnected editor is obvious; live stock updates require launching it from a FilmLab node on the active clip. Look Development closes Contour v2.1.6 parity gaps across Split, Split Saturation, Density, Saturation and Hue controls. Existing 817 stock keys and saved parameter IDs are preserved.
+CHROMA 1.2.2 expands the reference catalogue with Fuji Eterna 8563 250D, Ilford Ilfobrom Galerie FB 1K and eleven still finishes: Kodak Portra 800 Push 1 and Push 2, Kodak Verita 200D, Fujifilm C200, Fujifilm X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji Chrome 100F and Eastman XX / Kodak 2302. Selectors group stocks by family with readable labels and search, and the stock editor lists every still film. The stock editor labels preview-only sessions so a disconnected editor is obvious; live stock updates require launching it from a CHROMA node on the active clip. Look Development closes Contour v2.1.6 parity gaps across Split, Split Saturation, Density, Saturation and Hue controls. Existing 817 stock keys and saved parameter IDs are preserved.
 
 - Updated the guide, package metadata and 159 DCTLs.
 
 ## [1.2.1] — 2026-12-22
 
-FilmLab 1.2.1 adds live stock editing on macOS. Open Film Stock Editor from a connected FilmLab film node. Leave Live stock checked to send curves, stock choices, exposure and printer power. The local preview is independent. Windows and Linux retain Copy master curves. Look Development adds revised Curve, Split, Saturation and Hue controls. Existing stocks are grouped by family in the editor.
+CHROMA 1.2.1 adds live stock editing on macOS. Open Film Stock Editor from a connected CHROMA film node. Leave Live stock checked to send curves, stock choices, exposure and printer power. The local preview is independent. Windows and Linux retain Copy master curves. Look Development adds revised Curve, Split, Saturation and Hue controls. Existing stocks are grouped by family in the editor.
 
 ## [1.2.0] — 2026-12-22
 
-FilmLab 1.2.0 adds optional 81-band Digital Negative Space, a responsive stock editor and reusable grades.
+CHROMA 1.2.0 adds optional 81-band Digital Negative Space, a responsive stock editor and reusable grades.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** updates the local master as you drag. Choose Copy master curves and paste into Master curves on the matching node to transfer negative and print H&D, sensitivity and dye adjustments. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -41,9 +56,9 @@ macOS builds are ad-hoc signed. Windows and Linux binaries are cross-compiled. N
 ## [1.1.1] — 2026-12-21
 
 - Choose **Negative stock** and **Print stock** independently. Negative offers negative stocks only, Print offers print stocks only, and Light, Studio and Lab offer both. Saved choices and parameter indices are preserved.
-- Expanded the catalogue to 63 camera profiles, 26 prints and 63 fixed photo finishes, with independently modelled FilmLab approximations alongside the original profiles.
+- Expanded the catalogue to 63 camera profiles, 26 prints and 63 fixed photo finishes, with independently modelled CHROMA approximations alongside the original profiles.
 - Grouped Look Development into collapsible sections with Enable bypass, Reset section, signed masks, axes, split tone, split saturation and output curve display.
-- Refined Lens profiles and aperture controls. Corrected Diffusion energy conservation. Retired FilmLab Glass.
+- Refined Lens profiles and aperture controls. Corrected Diffusion energy conservation. Retired CHROMA Glass.
 - Updated the guide, package metadata and 147 DCTLs. The 1.1.1 build replaces 1.1.0.
 
 ## [1.0.8] — 2026-12-20
@@ -102,7 +117,7 @@ macOS builds are ad-hoc signed. Windows and Linux binaries are cross-compiled. N
 
 First stable release. Earlier releases, including those numbered 3.x, were betas.
 
-**Upgrading from a beta** — Back up your projects and existing bundle before replacing it. The OFX major version resets to 1. Resolve may require you to recreate beta nodes. Keep only one FilmLab bundle in the plugin search path.
+**Upgrading from a beta** — Back up your projects and existing bundle before replacing it. The OFX major version resets to 1. Resolve may require you to recreate beta nodes. Keep only one CHROMA bundle in the plugin search path.
 
 ### Added
 

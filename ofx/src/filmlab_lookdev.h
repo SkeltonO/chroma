@@ -1,4 +1,4 @@
-// Scene-linear Rec.709 grading controls for the FilmLab Look Development node.
+// Scene-linear Rec.709 grading controls for the CHROMA Look Development node.
 #pragma once
 
 #include <algorithm>

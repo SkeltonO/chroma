@@ -28,14 +28,14 @@ class PhotoExchange(unittest.TestCase):
     def test_roundtrip(self):
         profile = PROFILE.read_bytes()
         tifffile.imwrite(self.path, self.rgb, photometric="rgb", iccprofile=profile,
-                         resolution=(300, 300), extratags=[(315, 's', 0, 'FilmLab QA', False)])
+                         resolution=(300, 300), extratags=[(315, 's', 0, 'CHROMA QA', False)])
         original = self.path.read_bytes()
         out = self.render(self.path, self.doc)
         with tifffile.TiffFile(out) as f:
             page = f.pages[0]
             self.assertEqual(page.dtype, np.uint16)
             self.assertEqual(page.tags[34675].value, profile)
-            self.assertEqual(page.tags[315].value, 'FilmLab QA')
+            self.assertEqual(page.tags[315].value, 'CHROMA QA')
             self.assertEqual(page.tags[282].value, (300, 1))
             expected = look.apply(self.rgb / 65535, self.doc)
             np.testing.assert_allclose(page.asarray() / 65535, np.clip(expected, 0, 1), atol=0.5/65535)

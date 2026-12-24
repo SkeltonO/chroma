@@ -378,9 +378,9 @@ static Settings readSettings(OfxImageEffectHandle instance, OfxTime time) {
 static OfxStatus describe(OfxImageEffectHandle instance) {
     OfxPropertySetHandle props = nullptr;
     gEffect->getPropertySet(instance, &props);
-    static const std::string label = std::string("FilmLab Lens ") + kVersion;
+    static const std::string label = std::string("CHROMA Lens ") + kVersion;
     gProp->propSetString(props, kOfxPropLabel, 0, label.c_str());
-    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
+    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "CHROMA");
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);

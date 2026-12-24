@@ -302,7 +302,25 @@ class TestPluginPages(unittest.TestCase):
         body = src[src.index("static OfxStatus describeInContext"):
                    src.index("// ---------------------------------------------------------------- texture sync")]
         define = r'define(?:Double|Bool|Int|Choice)\(set, (P_\w+)'
-        base = set(re.findall(define, body[:body.index("// --- Light stops here")]))
+        # The dedicated Negative Space effect returns early with its own
+        # controls; audit its pages separately so they do not leak into the
+        # flagship depths as "defined but unplaced".
+        neg_start = body.index("    if (stage == FilmStage::NegativeSpace) {")
+        neg_end = body.index("    int groupIndex = 0;",
+                             body.index("return kOfxStatOK;", neg_start))
+        neg_blk = body[neg_start:neg_end]
+        shared = body[:neg_start] + body[neg_end:body.index("// --- Light stops here")]
+        base = set(re.findall(define, shared))
+        neg_pages_match = re.search(
+            r'static const std::vector<StagePage> negativeSpacePages = \{(.*?)\n\s*\};',
+            src, re.S)
+        self.assertIsNotNone(neg_pages_match, "Negative Space page table moved")
+        neg_pages = re.findall(r"P_\w+", neg_pages_match.group(1))
+        neg_defined = set(re.findall(define, neg_blk))
+        self.assertEqual(sorted(neg_defined - set(neg_pages)), [],
+                         "NegativeSpace: defined but on no page")
+        self.assertEqual(sorted({c for c in neg_pages if neg_pages.count(c) > 1}), [],
+                         "NegativeSpace: control on two pages")
         light_blk = body[body.index("// --- Light stops here"):
                          body.index("    // --- Studio and Lab")]
         studio_blk = body[body.index("    // --- Studio and Lab"):
@@ -348,12 +366,12 @@ class TestOfxBundle(unittest.TestCase):
         result = subprocess.run(["sh", script], capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0,
                          f"build failed:\n{(result.stderr or result.stdout)[-2000:]}")
-        identifiers = set(re.findall(r"\[\d+\]\s+(com\.filmlab\.ofx[.a-z]*)", result.stdout))
+        identifiers = set(re.findall(r"\[\d+\]\s+(com\.filmlab\.ofx[.a-z_]*)", result.stdout))
         self.assertEqual(identifiers, {
             "com.filmlab.ofx", "com.filmlab.ofx.light", "com.filmlab.ofx.lab",
             "com.filmlab.ofx.lens", "com.filmlab.ofx.lookdev",
             "com.filmlab.ofx.negative", "com.filmlab.ofx.print",
-            "com.filmlab.ofx.diffusion",
+            "com.filmlab.ofx.negative_space", "com.filmlab.ofx.diffusion",
         })
         self.assertIn("OK", result.stdout)
 

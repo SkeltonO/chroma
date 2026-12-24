@@ -1,4 +1,4 @@
-# FilmLab image formation audit
+# CHROMA image formation audit
 
 ## Decision and scope
 
@@ -90,8 +90,9 @@ for epsilon in (-1e-8, 1e-8):
    Resolve frame capture may already include a grade. Check for double application.
    [Cube export](../filmlab/export_lut.py) samples a bounded colour lattice.
    [By-stock DCTL](../filmlab/dctl.py) floors exposure and clamps its result.
-   Neither conveys temporal or full spatial processing. Validate [Premiere](../premiere/src/FilmLab.cpp)
-   independently before assuming shared core changes imply identical host behaviour.
+   Neither conveys temporal or full spatial processing. The [archived Premiere source](../premiere-archive/src/CHROMA.cpp)
+   is not built, tested or distributed; any host trial would require independent
+   validation before assuming shared core changes imply identical host behaviour.
 
 ## Research boundaries and licences
 
@@ -115,7 +116,7 @@ as comparison targets wherever historical attribution is missing.
   assumed redistributable under Apache alone. Keep comparison independent.
 - Preserve [CIE data attribution and adaptation terms](digital-negative-space.md#data-attribution)
   for observer and illuminant tables. [Jakob and Hanika](https://rgl.epfl.ch/publications/Jakob2019Spectral)
-  provide a bounded reconstruction research benchmark. FilmLab's signed
+  provide a bounded reconstruction research benchmark. CHROMA's signed
   preintegration differs. Do not infer measured reflectance or LED spectra.
 - [Manufacturer references](../reference/SOURCES.md) document Kodak, Fujifilm
   and Ilford sources. Keep PDFs and extracted curves local. Review permissions

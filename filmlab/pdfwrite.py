@@ -131,7 +131,7 @@ def _image_obj(rgb, width, height, jpeg=False):
             + packed + b"\nendstream")
 
 
-def write_pdf(path, blocks, title="FilmLab"):
+def write_pdf(path, blocks, title="CHROMA"):
     """blocks: list of ("h1"|"h2"|"p"|"small"|"mono"|"rule"|"caption"|"image", payload).
 
     An image payload is {"rgb": bytes, "w": int, "h": int, "max_width": float?}.
@@ -189,7 +189,7 @@ def write_pdf(path, blocks, title="FilmLab"):
                     page.ops.extend([
                         "0.075 0.085 0.08 rg 0 0 612 792 re f",
                         f"q 612 0 0 535.5 0 125 cm /{name} Do Q",
-                        "0.98 0.96 0.91 rg BT /F2 74 Tf 44 697 Td (FilmLab) Tj ET",
+                        "0.98 0.96 0.91 rg BT /F2 74 Tf 44 697 Td (CHROMA) Tj ET",
                         "BT /F3 10 Tf 413 701 Td (DAVINCI RESOLVE) Tj ET",
                         "BT /F1 24 Tf 46 68 Td (Colour grading guide) Tj ET",
                         f"BT /F3 10 Tf 414 72 Td ({_esc(title)}) Tj ET",
@@ -221,7 +221,7 @@ def write_pdf(path, blocks, title="FilmLab"):
         page.ops[:0] = [
             "0.985 0.978 0.958 rg 0 0 612 792 re f",
             "0.74 0.23 0.08 rg 56 752 18 3 re f",
-            "0.10 0.13 0.13 rg BT /F2 9 Tf 82 750 Td (FILMLAB) Tj ET",
+            "0.10 0.13 0.13 rg BT /F2 9 Tf 82 750 Td (CHROMA) Tj ET",
             "0.75 0.74 0.70 rg 56 43 500 0.5 re f",
             f"0.31 0.32 0.30 rg BT /F3 8 Tf 56 28 Td ({_esc(title)}) Tj ET",
             "BT /F3 8 Tf 465 28 Td (DAVINCI RESOLVE) Tj ET",

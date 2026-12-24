@@ -21,7 +21,7 @@ The Python tools use NumPy and a bundled subset of defusedxml 0.7.1.
 | Concern | Status |
 | --- | --- |
 | Network access | Loopback only, and only in `python3 -m filmlab panel`: a `ThreadingHTTPServer` bound to `127.0.0.1` on port 8765. No remote HTTP client, no telemetry. |
-| Panel writes | The panel can save a look to the `.json` path you type, save/load/delete presets in `presets/`, and render thumbnails in memory. Every request must carry the exact loopback `Host`, pass the `Origin` check, and (for POST) include the per-run random `X-FilmLab-Token` embedded in the page plus `Content-Type: application/json`. Cross-site requests, DNS rebinding and non-JSON form posts are refused with 403; bodies are capped at 1 MiB. Responses carry CSP, `nosniff`, `X-Frame-Options: DENY` and `no-referrer` headers, and HTML interpolations are escaped. |
+| Panel writes | The panel can save a look to the `.json` path you type, save/load/delete presets in `presets/`, and render thumbnails in memory. Every request must carry the exact loopback `Host`, pass the `Origin` check, and (for POST) include the per-run random `X-CHROMA-Token` embedded in the page plus `Content-Type: application/json`. Cross-site requests, DNS rebinding and non-JSON form posts are refused with 403; bodies are capped at 1 MiB. Responses carry CSP, `nosniff`, `X-Frame-Options: DENY` and `no-referrer` headers, and HTML interpolations are escaped. |
 | Telemetry | None. No analytics, no phone-home, no usage counter. |
 | Auto-update | None. Nothing modifies itself or fetches anything at runtime. |
 | Shell execution | `python3 -m filmlab doctor` runs `subprocess.run(["/usr/libexec/PlistBuddy", ...])` with a fixed argument list to read the plugin version; no shell, no user-controlled arguments. The panel opens your browser with `webbrowser.open`. Dev-only scripts under `tools/` (e.g. `bench_ofx_load.py`) may invoke local build binaries. |
@@ -92,5 +92,5 @@ publisher identity. The optional panel and CLI require Python and NumPy.
 ## Reporting
 
 Report security concerns privately to the repository maintainer. Include the
-platform, FilmLab version and affected component. Do not attach client footage,
+platform, CHROMA version and affected component. Do not attach client footage,
 credentials or identifying information.

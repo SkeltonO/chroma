@@ -20,8 +20,8 @@ engine, use the per-stock DCTL or the OFX plugin.
 from . import __version__, pipeline, stocks
 
 HEADER = """\
-// FilmLab — {title}
-// FilmLab {version} · {blurb}
+// CHROMA — {title}
+// CHROMA {version} · {blurb}
 //
 // Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
 //
