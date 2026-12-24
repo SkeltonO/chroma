@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-cinema-001",
+  "name": "CINEMA",
+  "version": "1.0.0",
+  "creative_purpose": "Sophisticated tonal separation, controlled film density, dimensional skin, expressive but restrained print response, narrative flexibility.",
+  "master_architecture": "studio-professional",
+  "node_order": ["Balance", "CHROMA Studio", "Selective refinement", "Final trim"],
+  "plugin": "com.filmlab.ofx.studio",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "DaVinci Wide Gamut / Intermediate",
+  "film_negative_space": "Not required",
+  "film_stock": "Vision3 500T / Kodak 2383",
+  "print_relationship": "2383 print response",
+  "editable_creative_controls": ["contrast", "density", "highlight_softness", "chroma_expansion", "blue_yellow"],
+  "texture_stages": "Optional halation/grain",
+  "shot_level_adjustments": "exposure, balance, density",
+  "look_level_adjustments": "contrast, chroma_expansion, print_density_trim",
+  "output_management": "DWG/ACEScct",
+  "preview_reference": "powergrades/previews/chroma-cinema-001.exr",
+  "usage_documentation": "Narrative grading with dimensional skin and controlled density.",
+  "compatibility": ["Resolve", "Studio", "Lab"],
+  "intervention_levels": {
+    "apply": "Cinema starting point",
+    "refine": "Density + contrast",
+    "develop": "Lab for print response"
+  },
+  "time_to_first_usable_grade_seconds": 25,
+  "created": "2026-12-24",
+  "validated": true
+}
