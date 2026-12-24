@@ -1,4 +1,4 @@
-"""The FilmLab panel: a look-dev surface that is ours, not the host's.
+"""The CHROMA panel: a look-dev surface that is ours, not the host's.
 
 OpenFX plugins cannot draw their own window, so PhotoChemist ships an external
 app beside the plugin. This is ours: a local page that mirrors the plugin's
@@ -461,7 +461,7 @@ class PanelModel:
             doc = copy.deepcopy(look_mod.validate(document) if action == "import" else self.look)
             doc["name"] = safe
             if action == "export":
-                path = os.path.expanduser("~/Downloads/FilmLab-" + safe + ".json")
+                path = os.path.expanduser("~/Downloads/CHROMA-" + safe + ".json")
             folder = os.path.dirname(path)
             os.makedirs(folder, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=folder) as staging:
@@ -495,7 +495,7 @@ class PanelModel:
                 root = os.path.expanduser(os.getenv("FILMLAB_LUT_DIR", root))
             if not os.path.isdir(root):
                 raise ValueError("Open Resolve once to create its LUT folder")
-            target = os.path.join(root, "FilmLab-" + safe + ".cube")
+            target = os.path.join(root, "CHROMA-" + safe + ".cube")
             with tempfile.TemporaryDirectory(dir=root) as folder:
                 temp = os.path.join(folder, "export.cube")
                 to_cube(look_mod.stock_name(self.look), temp, size=size, look=self.look, resolve=True)
@@ -611,7 +611,7 @@ class PanelModel:
 PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FilmLab panel</title>
+<title>CHROMA panel</title>
 <style>
  :root{color-scheme:dark}
  body{font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;display:flex;height:100vh}
@@ -713,7 +713,7 @@ PAGE = """<!doctype html>
    <select hidden id="kind"><option value="sensitivity">Sensitivity</option><option value="dye">Dye</option><option selected value="hd">HD</option></select>
    <label><input type="checkbox" id="showPreview" checked>Preview</label>
    <label id="liveLabel" hidden title="Send stocks, curves, exposure and printer power to the launching Resolve node."><input id="liveNode" type="checkbox" checked><span id="liveStatus" role="status">Live stock</span></label>
-   <span id="previewOnly" class="cap" title="Open Film Stock Editor from a FilmLab node on the active clip to update Resolve.">Preview only · open from a FilmLab node to grade Resolve</span>
+   <span id="previewOnly" class="cap" title="Open Film Stock Editor from a CHROMA node on the active clip to update Resolve.">Preview only · open from a CHROMA node to grade Resolve</span>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
   <div class="tools"><b>Presets</b><select id="catalog" aria-label="Load preset"></select>
    <button id="newLook" title="Save the current settings as a new preset">+ New</button>
@@ -728,7 +728,7 @@ PAGE = """<!doctype html>
   <div id="meters" class="meters"></div><div id="readout"></div>
   <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
   <button id="stockImport">Import JSON</button><input hidden type="file" id="stockFile" accept=".json,application/json">
-  <button id="copyMaster" title="Copy negative and print HD, sensitivity and dye edits for the FilmLab Master curves field in Resolve">Copy master curves</button>
+  <button id="copyMaster" title="Copy negative and print HD, sensitivity and dye edits for the CHROMA Master curves field in Resolve">Copy master curves</button>
   <div class="tools" style="width:100%">
    <select id="lutSize" aria-label="LUT grid size" style="flex:0 0 76px;min-width:76px">
     <option value="17">17³</option><option value="33" selected>33³</option><option value="65">65³</option>
@@ -751,7 +751,7 @@ const msg = document.getElementById('msg');
 function say(text, bad){ msg.textContent = text; msg.className = bad ? 'bad' : ''; }
 async function post(url, body){
   const r = await fetch(url, {method:'POST',
-                              headers:{'content-type':'application/json', 'x-filmlab-token': TOKEN},
+                              headers:{'content-type':'application/json', 'x-chroma-token': TOKEN},
                               body: JSON.stringify(body || {})});
   return [r.status, await r.json()];
 }
@@ -1309,7 +1309,7 @@ byId('copyMaster').onclick=async()=>{
   field.hidden=true;
   try{
     await navigator.clipboard.writeText(text);
-    say('Stock curves copied. Paste into Master curves on the FilmLab node in Resolve.');
+    say('Stock curves copied. Paste into Master curves on the CHROMA node in Resolve.');
   }catch{
     field.value=text;field.hidden=false;field.focus();field.select();
     say('Copy the selected stock curves and paste into Master curves in Resolve.');
@@ -1324,7 +1324,7 @@ byId('stockFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file)return;
   try{
-    if(file.size>900000){say('Choose a FilmLab look under 900 KB.',true);return}
+    if(file.size>900000){say('Choose a CHROMA look under 900 KB.',true);return}
     const doc=JSON.parse(await file.text());
     const base=String(doc.name||'Imported look').replace(/[^a-zA-Z0-9 ._-]/g,'-')
       .replace(/^[^a-zA-Z0-9]+/,'').slice(0,64).replace(/[ .]+$/,'')||'Imported look';
@@ -1333,7 +1333,7 @@ byId('stockFile').onchange=async e=>{
     while(used.has(name.toLowerCase()))name=base.slice(0,56)+' '+n++;
     byId('stockName').value=name;
     await stockAction('import',doc);
-  }catch(err){say('Could not import this FilmLab look. '+err.message,true)}
+  }catch(err){say('Could not import this CHROMA look. '+err.message,true)}
 };
 function manageLooks(){
   const personal=byId('catalog').selectedOptions[0]?.dataset.custom==='1';
@@ -1630,7 +1630,7 @@ class _Handler(BaseHTTPRequestHandler):
                 f"http://{h}" for h in self._hosts()}:
             return False
         if method == "POST":
-            supplied = self.headers.get("x-filmlab-token") or ""
+            supplied = self.headers.get("x-chroma-token") or self.headers.get("x-filmlab-token") or ""
             if not self.token or not hmac.compare_digest(supplied, self.token):
                 return False
             ctype = (self.headers.get("content-type") or "").split(";")[0]

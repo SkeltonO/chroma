@@ -24,7 +24,7 @@ struct FilmPipeline {
         id<MTLLibrary> lib = [device newLibraryWithSource:source options:options error:&error];
         id<MTLFunction> fn = [lib newFunctionWithName:@"film"];
         if (fn) pipeline = [device newComputePipelineStateWithFunction:fn error:&error];
-        if (!pipeline) NSLog(@"FilmLab Metal pipeline unavailable: %@", error);
+        if (!pipeline) NSLog(@"CHROMA Metal pipeline unavailable: %@", error);
     }
 };
 #endif
@@ -68,11 +68,11 @@ bool metalPixels(float *data, int width, int height, int x, int y, const FilmSto
             std::memcpy(data, buf.contents, bytes);
             static dispatch_once_t once;
             dispatch_once(&once, ^{
-                NSLog(@"FilmLab Metal film kernel completed on %@ (%dx%d)", gpu.device.name, width, height);
+                NSLog(@"CHROMA Metal film kernel completed on %@ (%dx%d)", gpu.device.name, width, height);
             });
             return true;
         } @catch (NSException *exception) {
-            NSLog(@"FilmLab Metal film kernel failed: %@", exception);
+            NSLog(@"CHROMA Metal film kernel failed: %@", exception);
             return false;
         }
     }

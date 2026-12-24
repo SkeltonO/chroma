@@ -53,8 +53,8 @@ NATURAL_FINISH = """    // Natural v1. Linear Rec.709 in, display-linear Rec.709
 
 
 TEMPLATE = Template(
-    """// FilmLab — $label
-// FilmLab $version · generated from stocks.py. Do not hand-edit; regenerate instead.
+    """// CHROMA — $label
+// CHROMA $version · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output

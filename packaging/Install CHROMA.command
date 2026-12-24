@@ -6,4 +6,4 @@ if ! /bin/sh ./install.sh; then
     read -r _ || true
     exit 1
 fi
-open "$HOME/Library/Application Support/FilmLab" || true
+open "$HOME/Library/Application Support/CHROMA" || true

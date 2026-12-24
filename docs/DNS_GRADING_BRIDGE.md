@@ -5,9 +5,9 @@ This optional pair gives Resolve grading tools a positive working range around t
 ## Node order
 
 1. Negative OFX with DNS enabled, full strength and the correct source encoding.
-2. FilmLab_DNS_v1_Enter.dctl.
+2. CHROMA_DNS_v1_Enter.dctl.
 3. A serial grade starting at identity.
-4. FilmLab_DNS_v1_Exit.dctl.
+4. CHROMA_DNS_v1_Exit.dctl.
 5. Print OFX with DNS enabled, followed by the intended output path.
 
 Keep all connections floating point. Disable automatic conversions between these nodes. Never assign the intermediate values a timeline gamut. Do not use this pair with the original absolute-density chain, a scanned negative, or ordinary camera log. Bypass both DCTLs and the grade together to return to the direct split workflow.

@@ -2,7 +2,7 @@
 # Run on macOS after python3 -m tools.package_release
 set -euo pipefail
 version=$(python3 -c 'from filmlab import __version__; print(__version__)')
-name=FilmLab-v$version
+name=CHROMA-v$version
 out="$PWD/build/gui-$version"
 mkdir -p "$out"
 tmp=$(mktemp -d "$PWD/build/gui.XXXXXXXX")
@@ -13,7 +13,7 @@ for os in macOS-universal Windows-x64 Linux-x86_64; do
     case "$os" in
         macOS*)
             root="$tmp/root"
-            setup="$root/Library/Application Support/FilmLab/Setup"
+            setup="$root/Library/Application Support/CHROMA/Setup"
             mkdir -p "$root/Library/OFX/Plugins" "$setup"
             cp -R "$src/FilmLab.ofx.bundle" "$root/Library/OFX/Plugins/"
             cp -R "$src"/{install.sh,Tools,dctl,docs,README.md,LICENSE,NOTICE,ofx} "$setup/"
@@ -29,7 +29,7 @@ for os in macOS-universal Windows-x64 Linux-x86_64; do
             ;;
         Linux*)
             cp packaging/setup.run "$src/"
-            printf '#!/bin/sh\nexec zenity --password --title="FilmLab | Administrator password for sudo"\n' >"$src/askpass"
+            printf '#!/bin/sh\nexec zenity --password --title="CHROMA | Administrator password for sudo"\n' >"$src/askpass"
             chmod +x "$src/askpass"
             sed -i '' 's/then sudo /then sudo -A /g;s/! sudo /! sudo -A /g' "$src/install.sh"
             COPYFILE_DISABLE=1 tar -czf "$out/$name-$os-Setup.tar.gz" -C "$tmp/$os" "$name"

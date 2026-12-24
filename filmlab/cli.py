@@ -151,14 +151,14 @@ def _check_dctls(catalogue, installed, version):
             if names:
                 print(f"            {label}: {', '.join(names)}")
         return not missing and not changed
-    # Installed Tools may lack the reference directory. Check FilmLab headers only.
+    # Installed Tools may lack the reference directory. Check CHROMA headers only.
     headers = []
     for path in found.values():
         with path.open("rb") as f:
             header = f.read(512)
-        if b"// FilmLab " in header:
+        if b"// CHROMA " in header:
             headers.append(header)
-    count = sum(f"// FilmLab {version} ".encode() in h for h in headers)
+    count = sum(f"// CHROMA {version} ".encode() in h for h in headers)
     print(f"DCTLs       {count}/{len(headers)} version matches (no reference catalogue)")
     return bool(headers) and count == len(headers)
 
@@ -212,11 +212,11 @@ def _doctor():
             loads = [line for line in stream if "loading com.filmlab.ofx" in line]
         if loads:
             last = loads[-1].split("|")[3].strip()
-            print(f"host log    FilmLab loaded at {last}")
+            print(f"host log    CHROMA loaded at {last}")
             print("            a node created before that still shows the old panel;")
-            print("            add a fresh FilmLab node to see the current controls")
+            print("            add a fresh CHROMA node to see the current controls")
         else:
-            print("host log    Resolve has not loaded FilmLab in the current log")
+            print("host log    Resolve has not loaded CHROMA in the current log")
     else:
         print("host log    no Resolve log found")
     print(f"verdict     {'consistent' if ok else 'something is stale - see above'}")
@@ -441,7 +441,7 @@ def main(argv=None):
 
         httpd, _ = panel.serve(port=args.port if args.port is not None else (0 if args.editor else 8765), stock=args.stock, image=args.image)
         url = f"http://127.0.0.1:{httpd.server_port}/" + ("#" + args.editor if args.editor else "")
-        print(f"FilmLab panel on {url}  (ctrl-c to stop)")
+        print(f"CHROMA panel on {url}  (ctrl-c to stop)")
         if not args.no_browser:
             from .panel_window import run_window
             if run_window(url):

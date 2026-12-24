@@ -242,7 +242,7 @@ class TestPanelServer(unittest.TestCase):
                               {"Host": f"127.0.0.1:{self.port}",
                                "Origin": "http://evil.example",
                                "Content-Type": "application/json",
-                               "X-FilmLab-Token": self.token}, payload)
+                               "X-CHROMA-Token": self.token}, payload)
         self.assertEqual(status, 403)
         # a cross-site form or fetch with text/plain has no preflight and no token
         status, _ = self._raw("POST", "/api/set",
@@ -253,7 +253,7 @@ class TestPanelServer(unittest.TestCase):
         status, _ = self._raw("POST", "/api/set",
                               {"Host": f"127.0.0.1:{self.port}",
                                "Content-Type": "text/plain",
-                               "X-FilmLab-Token": self.token}, payload)
+                               "X-CHROMA-Token": self.token}, payload)
         self.assertEqual(status, 403)
         # a valid token and type but no token header
         status, _ = self._raw("POST", "/api/set",
@@ -275,7 +275,7 @@ class TestPanelServer(unittest.TestCase):
         status, _ = self._raw(
             "POST", "/api/save",
             {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json",
-             "X-FilmLab-Token": self.token,
+             "X-CHROMA-Token": self.token,
              "Content-Length": str(panel.MAX_BODY + 1)}, b"")
         self.assertEqual(status, 413)
 
@@ -283,7 +283,7 @@ class TestPanelServer(unittest.TestCase):
         status, _ = self._raw(
             "POST", "/api/save",
             {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json",
-             "X-FilmLab-Token": self.token, "Content-Length": "nonsense"}, b"")
+             "X-CHROMA-Token": self.token, "Content-Length": "nonsense"}, b"")
         self.assertEqual(status, 400)
 
     def test_unknown_stock_value_is_400_not_a_crash(self):
@@ -335,7 +335,7 @@ class TestPanelServer(unittest.TestCase):
         status, body = self._get("/")
         self.assertEqual(status, 200)
         text = body.decode()
-        self.assertIn("FilmLab panel", text)
+        self.assertIn("CHROMA panel", text)
         self.assertIn("Print contrast", text)
         self.assertIn("data-path=", text)
 

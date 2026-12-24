@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     }
 
     // the stock table travels with the binary; make sure it is populated
-    auto stockCount = (int (*)())dlsym(lib, "FilmLabStockCount");
+    auto stockCount = (int (*)())dlsym(lib, "CHROMAStockCount");
     if (stockCount) std::printf("stocks:     %d\n", stockCount());
     else std::printf("stocks:     (not exported; fine)\n");
 

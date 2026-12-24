@@ -5,7 +5,7 @@
 
 // Included by filmlab_ofx.cpp after the common OFX utilities and filmlab_lens.h.
 //
-// FilmLab Diffusion: an approximate optical diffusion filter. A highlight-
+// CHROMA Diffusion: an approximate optical diffusion filter. A highlight-
 // weighted, multi-scale blur is mixed over the source: emphasis keeps shadows
 // clean, fine softness tightens the glow, veil adds a low-contrast mist, and
 // tint/saturation trim the diffused light only. Filter names identify the kind
@@ -160,9 +160,9 @@ static Settings readSettings(OfxImageEffectHandle instance, OfxTime time) {
 static OfxStatus describe(OfxImageEffectHandle instance) {
     OfxPropertySetHandle props = nullptr;
     gEffect->getPropertySet(instance, &props);
-    static const std::string label = std::string("FilmLab Diffusion ") + kVersion;
+    static const std::string label = std::string("CHROMA Diffusion ") + kVersion;
     gProp->propSetString(props, kOfxPropLabel, 0, label.c_str());
-    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
+    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "CHROMA");
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);

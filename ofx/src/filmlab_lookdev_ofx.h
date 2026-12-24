@@ -470,7 +470,7 @@ static OfxStatus entryLookDev(const char *action, const void *handle, OfxPropert
             const auto status = describe(instance, FilmStage::Combined);
             OfxPropertySetHandle props = nullptr;
             gEffect->getPropertySet(instance, &props);
-            static const std::string label = std::string("FilmLab Look Development ") + kVersion;
+            static const std::string label = std::string("CHROMA Look Development ") + kVersion;
             gProp->propSetString(props, kOfxPropLabel, 0, label.c_str());
             gProp->propSetString(props, kOfxImageEffectPluginRenderThreadSafety, 0,
                                  kOfxImageEffectRenderFullySafe);

@@ -1,4 +1,4 @@
-# FilmLab Rendering Contract — Python Engine vs C++ Core
+# CHROMA Rendering Contract — Python Engine vs C++ Core
 
 Defines the exact parameter mapping between `filmlab/pipeline.py::chain()` (Python)
 and `ofx/src/filmlab_core.h::Params` (C++). Every render control in one

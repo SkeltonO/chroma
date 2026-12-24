@@ -15,10 +15,10 @@
 | Artifact | Handling |
 | --- | --- |
 | Resolve project | The [native reader](../ofx/src/filmlab_ofx.cpp) defaults absent naturalV1 to zero. Original effect and parameter identifiers remain in use. A new project containing Natural may silently lose that setting in older plug-ins. Keep the old project copy. |
-| Native preset | [Preset transfer](../ofx/src/filmlab_preset_io.h) writes FilmLabPreset1 when Natural is off and omits the new switch. Loading v1 resets Natural to off. Enabled looks use FilmLabPreset2 and require a compatible film effect and reader. Do not edit the header to force loading. |
+| Native preset | [Preset transfer](../ofx/src/filmlab_preset_io.h) writes CHROMAPreset1 when Natural is off and omits the new switch. Loading v1 resets Natural to off. Enabled looks use CHROMAPreset2 and require a compatible film effect and reader. Do not edit the header to force loading. |
 | Portable JSON | [Look validation](../filmlab/look.py) accepts the optional top-level field `"rendering": "natural-v1"`. Missing or `"legacy"` selects Legacy. Older tools may ignore an unfamiliar field. Confirm the renderer and check an exported frame. Native presets and JSON are distinct formats. |
 | LUT | [Python export](../filmlab/export_lut.py) now traverses red first and disables spatial effects and test patterns for both export modes. Regenerating older exports can change results. Keep originals, use fresh filenames and compare RGB corners and interior interpolation. Python export clamps output to 0…1. A cube cannot transport the signed DNS link or recreate temporal grain. |
 | Stock DCTL | Existing generated stock DCTLs retain their old behaviour. The optional bridge is a separate pair with no stock rendering. Do not substitute it for Negative or Print. |
-| Companion and Premiere | Check the specific input, stock, output and supported settings. A local preview or shared core alone cannot establish DNS, Natural or Resolve parity. |
+| Companion and archived hosts | Check the specific input, stock, output and supported settings. A local preview or shared core alone cannot establish DNS, Natural or Resolve parity. The Premiere source in `premiere-archive/` is archived historical reference and is not built, tested or distributed; other non-Resolve hosts are unsupported. |
 
 No migration here requires catalogue expansion, a new effect identifier, production installation or publishing.

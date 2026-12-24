@@ -43,7 +43,7 @@ def audit(root, manifest, source):
             with tempfile.TemporaryDirectory() as tmp:
                 dest = Path(tmp) / "expanded"
                 subprocess.run(["pkgutil", "--expand-full", str(asset), str(dest)], check=True)
-                setup = dest / "Payload/Library/Application Support/FilmLab/Setup"
+                setup = dest / "Payload/Library/Application Support/CHROMA/Setup"
                 files = {str(p.relative_to(setup.parent)): p.read_bytes()
                          for p in setup.rglob("*") if p.is_file()}
         else:

@@ -1,4 +1,4 @@
-# FilmLab reference controls
+# CHROMA reference controls
 
 ## Scope and reproducibility
 
@@ -22,11 +22,11 @@ equivalence between engines. The SpektraFilm count covers the main bundle only.
 
 ## What each reference contributes
 
-| Reference | Observed families | FilmLab comparison and outstanding work |
+| Reference | Observed families | CHROMA comparison and outstanding work |
 |---|---|---|
 | [PhotoChemist guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) | A 43-band model from 360 to 780 nm, negative and print processing, sensitivity and dye controls, printer calibration, projection and texture. | Digital Negative Space samples 380–780 nm at 5 nm. Its generic layer curves and preintegrated signed capture are modelling choices. The denser grid does not establish higher accuracy. Test real stock spectra, illuminants, layer response and grey tracking independently. |
 | [Genesis](https://cullenkellycolor.com/genesis) | Independent stock choices, exposure, push/pull, two bleach controls, printer lights, interimage effects, grain, halation, display rendering. | Match stage ordering and units. Compare a neutral baseline with one change at a time. Test each stock pair in the combined and split render paths. Printer-point signs, calibration and display transforms can change the result. |
-| [Contour](https://cullenkellycolor.com/contour) | Contrast, split toning, saturation, split saturation, density and hue. Local controls include curve previews, paired axes, focus, masks and section resets. | FilmLab Look Development keeps individual colour trims. Check mask transitions, neutral preservation, bypass and preview output. An artistic hue mask does not define an emulsion response. |
+| [Contour](https://cullenkellycolor.com/contour) | Contrast, split toning, saturation, split saturation, density and hue. Local controls include curve previews, paired axes, focus, masks and section resets. | CHROMA Look Development keeps individual colour trims. Check mask transitions, neutral preservation, bypass and preview output. An artistic hue mask does not define an emulsion response. |
 | [SpektraFilm process overview](https://docs.darktable.org/usermanual/development/en/module-reference/processing-modules/spektrafilm/) | Local manifest specifies scene-linear RGB with Rec.2020 default primaries. The local bundle contains spectral-upsample resources and controls for negative scan, paper, DIR couplers, preflash, filtration, grain, lens, gate, damage and scanner. | Compare the same scene after converting each input correctly. Separate camera filtration from printing and scanning. The linked darktable module provides background only. The local OFX implementation may differ. |
 
 ## PhotoChemist controls by function
@@ -48,6 +48,6 @@ Use identical source frames, scene exposure and output colour management. Disabl
 texture, animated seeds, overlays and optional output transforms first. Compare
 grey ramps, saturated patches and negative channel values. Restore one operation
 at a time. For spatial effects use a slanted edge, bright impulse and flat fields
-at HD and UHD. Report pixel error for identical FilmLab paths and measured
+at HD and UHD. Report pixel error for identical CHROMA paths and measured
 differences for other vendors. Matching labels or menu positions alone gives
 no evidence of identical rendered results.

@@ -87,7 +87,7 @@ static void poll(CFRunLoopTimerRef timer,void *opaque) {
                     return std::abs(valueOf(set,id,0)-v)<1e-6||gParam->paramSetValue(h,v)==kOfxStatOK;
                 };
                 const bool group=gParam->paramEditBegin && gParam->paramEditEnd &&
-                    gParam->paramEditBegin(set,"FilmLab stock editor")==kOfxStatOK;
+                    gParam->paramEditBegin(set,"CHROMA stock editor")==kOfxStatOK;
                 bool ok=true;
                 if(stage!=FilmStage::Print)
                     ok=change(P_NEG_STOCK,kStockMenus[n][0],true)&&change(P_EXPOSURE,exposure,false);
@@ -117,7 +117,7 @@ static void poll(CFRunLoopTimerRef timer,void *opaque) {
 static std::string start(OfxImageEffectHandle instance,OfxParamSetHandle set,FilmStage stage,int choice) {
     std::lock_guard<std::recursive_mutex> guard(lock);
     stop(instance);
-    auto path=(std::filesystem::temp_directory_path()/"FilmLab-live-XXXXXX").string();
+    auto path=(std::filesystem::temp_directory_path()/"CHROMA-live-XXXXXX").string();
     if(!mkdtemp(path.data())) return {};
     auto &l=links[instance];
     l={set,stage,path};

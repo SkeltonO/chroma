@@ -1,6 +1,6 @@
 # Digital Negative Space
 
-Digital Negative Space (DNS) is an opt-in film process for FilmLab OFX. It models how a negative filters light before printing and how the resulting dyes look under daylight. It uses 81 wavelength samples between 380 and 780 nm. The switch defaults to off so existing projects retain their original rendering path.
+Digital Negative Space (DNS) is an opt-in film process for CHROMA OFX. It models how a negative filters light before printing and how the resulting dyes look under daylight. It uses 81 wavelength samples between 380 and 780 nm. The switch defaults to off so existing projects retain their original rendering path.
 
 ## In Resolve
 
@@ -15,7 +15,7 @@ Digital Negative Space (DNS) is an opt-in film process for FilmLab OFX. It model
 
 ## Changes from 1.1.1
 
-| Before | FilmLab 1.2.0 |
+| Before | CHROMA 1.2.0 |
 | --- | --- |
 | Film colour came from a three-channel density model. | The original model remains the default. DNS adds wavelength-dependent negative-to-print transmission and print observation. |
 | Separate stock selectors already existed. Print relied on matching negative calibration. | DNS anchors grey in the negative node. Print receives the calibrated signal. |
@@ -33,7 +33,7 @@ DNS is implemented in the film OFX renderer. Lens, Diffusion and Look Developmen
 | --- | --- | --- |
 | Input | Decode the selected camera transfer and transform into linear Rec.709 coordinates, allowing signed components for the named camera matrices. | Some colours outside the Rec.709 triangle can reach the capture calculation without early channel clipping. |
 | Capture | Fit a smooth signed spectral basis constrained by the CIE observer. Combine it with three model sensitivities once when generating the tables. | The per-pixel capture step needs only a matrix. Layer exposures are floored before taking logarithms. |
-| Development | Apply FilmLab's stock curves, development controls, interlayer mixing and grain. | DNS negative output contains three signed density offsets relative to calibrated grey. |
+| Development | Apply CHROMA's stock curves, development controls, interlayer mixing and grain. | DNS negative output contains three signed density offsets relative to calibrated grey. |
 | Printing | Use the incoming grey-relative densities. At each wavelength, compute transmission as ten raised to the negative sum of each layer density times its dye weight. Integrate against print sensitivities, apply printer light corrections, then develop print density. | Printer response depends on overlapping dyes. Equal layer densities give wavelength-independent attenuation because the dye weights sum to one. |
 | Observation | Repeat transmission through print dyes and integrate under D65 with the CIE 1931 2° observer transformed into linear RGB. | The existing projection and output controls finish the image. |
 
@@ -47,14 +47,14 @@ Both 81-band integration stages use double-precision accumulation on the CPU. Dy
 
 ## What the references establish
 
-[Dec. 18 Studios’ PhotoChemist guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) describes a 360–780 nm grid at 10 nm spacing, with separate negative and print development controls. FilmLab samples 380–780 nm at 5 nm spacing. It omits the shortest wavelengths in that comparison and folds spectral reconstruction and capture into one linear matrix. The sample counts give no evidence of the precision of a plugin’s internal arithmetic.
+[Dec. 18 Studios’ PhotoChemist guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) describes a 360–780 nm grid at 10 nm spacing, with separate negative and print development controls. CHROMA samples 380–780 nm at 5 nm spacing. It omits the shortest wavelengths in that comparison and folds spectral reconstruction and capture into one linear matrix. The sample counts give no evidence of the precision of a plugin’s internal arithmetic.
 
-[SpektraFilm’s process description](https://github.com/andreavolpato/spektrafilm) follows negative transmission through a filtered enlarger to paper, then scans reflected light. FilmLab models a print viewed by transmission. A comparison should align the input, grey anchor and viewing transform first. Measure neutral drift and saturated-patch errors before adding spatial effects. Matching printer settings alone cannot make a reflective paper and a projected print equivalent.
+[SpektraFilm’s process description](https://github.com/andreavolpato/spektrafilm) follows negative transmission through a filtered enlarger to paper, then scans reflected light. CHROMA models a print viewed by transmission. A comparison should align the input, grey anchor and viewing transform first. Measure neutral drift and saturated-patch errors before adding spatial effects. Matching printer settings alone cannot make a reflective paper and a projected print equivalent.
 
 ## Limits and reference models
 
 - **Spectral resolution and colour gamut measure different things.** The 81 samples describe a numerical integration grid. The source still has three channels, and many physical spectra produce the same RGB. This smooth fit can have negative values. It does not recover measured reflectances. [Jakob and Hanika](https://rgl.epfl.ch/publications/Jakob2019Spectral) describe a different, bounded approach to spectral upsampling.
-- **Output remains subject to projection.** FilmLab's standard highlight processing limits the display result. DNS has no independent RGB primaries or transfer function to select in Resolve's colour management. [ACES2065-1](https://docs.acescentral.com/encodings/aces2065-1/) specifies those for AP0. Claiming a larger gamut based on sample count would be misleading.
+- **Output remains subject to projection.** CHROMA's standard highlight processing limits the display result. DNS has no independent RGB primaries or transfer function to select in Resolve's colour management. [ACES2065-1](https://docs.acescentral.com/encodings/aces2065-1/) specifies those for AP0. Claiming a larger gamut based on sample count would be misleading.
 - **Stock data have limits.** Stock-specific sensitometry and colour mixing feed a shared model of layer sensitivities and dye absorption. The model uses generic smooth lobes. A measured comparison needs independent sensitivity and dye data for each emulsion, such as the curves published in [Kodak's 5219 data sheet](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-brochure.pdf). The model does not simulate all chemical reactions.
 - **Reference plugins offer different evidence.** [PhotoChemist's guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) describes a 43-band pipeline. [SpektraFilm](https://github.com/andreavolpato/spektrafilm) describes spectral negative-to-paper transmission. [Genesis](https://cullenkellycolor.com/genesis) separates film stocks and processing choices. [Contour](https://cullenkellycolor.com/contour) provides a perceptual look-development workflow. These references support workflow comparisons. They do not establish numerical equivalence between products.
 - **Validate each stage.** Compare combined and split renders at full strength with identical seeds, calibration, input and output encodings. Inspect the neutral ramp first, then saturated patches and the halo around a highlight. Compare CPU and Metal at the same render size. More wavelength samples alone do not establish accuracy or playback speed.
@@ -67,10 +67,10 @@ The [sampled data](../tools/data/cie_d65_5nm.csv) combine CIE 2019 [colour-match
 
 Choose **Use Resolve frame** to capture a still from the active timeline with local scripting enabled. It includes the viewer grade. Bypass any processing you do not want baked into the still. **Open still** works without Resolve. Drag a control to update the local preview and release for the full preview. Use Original or Split to compare.
 
-On macOS, open **Film Stock Editor** from a FilmLab node in the active Clip or Timeline graph. **Live stock** sends stock, curves, exposure and printer power directly to that node. Pause on the Color page with local scripting enabled for same-frame refresh. **Frame rendered** confirms the node processed a frame. The editor still uses its own still image. A standalone panel shows **Preview only**.
+On macOS, open **Film Stock Editor** from a CHROMA node in the active Clip or Timeline graph. **Live stock** sends stock, curves, exposure and printer power directly to that node. Pause on the Color page with local scripting enabled for same-frame refresh. **Frame rendered** confirms the node processed a frame. The editor still uses its own still image. A standalone panel shows **Preview only**.
 
 - **Save preset** stores an editable look under `~/.filmlab/presets`. Saving the same personal name replaces it. Reload from **Load look**.
-- **Export JSON** writes an editable look to `~/Downloads/FilmLab-<name>.json`. A recipient can use **Import JSON** to add it to their own library.
+- **Export JSON** writes an editable look to `~/Downloads/CHROMA-<name>.json`. A recipient can use **Import JSON** to add it to their own library.
 - **Export to Resolve** writes a colour LUT. Refresh the Resolve LUT list to see it. A LUT cannot carry spatial effects such as halation and grain.
 
 **Copy master curves** copies the negative and print H&D offsets plus the sensitivity and dye adjustments projected into RGB matrices. Paste into **Master curves** on the same stock pair in Resolve. For a split grade paste into both nodes. Each uses its own stage. Clearing the field restores stock defaults. The field carries curve edits only. Match stock selection and other settings separately.

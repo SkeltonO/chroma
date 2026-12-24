@@ -1,6 +1,6 @@
 # The other tools on this machine
 
-FilmLab is not the only film tool installed. This file records what the others
+CHROMA is not the only film tool installed. This file records what the others
 are, what they do that we do not, and what we deliberately did **not** copy.
 Reference, not endorsement.
 
@@ -15,7 +15,7 @@ spektrafilm_diffuse.ofx.bundle  diffusion / mist
 spektrafilm_flow.ofx.bundle     motion
 ```
 
-Four plugins for one look is exactly the split FilmLab exists to undo — one
+Four plugins for one look is exactly the split CHROMA exists to undo — one
 plugin, one node, the whole chain.
 
 What is inside the main bundle, from its own resources:
@@ -143,7 +143,7 @@ certified against ours.
 ## How they fit together
 
 Typical look development on this machine is Contour for the curve, SpektraFilm
-for the spectral film look, and separate tools for lens and diffusion. FilmLab
+for the spectral film look, and separate tools for lens and diffusion. CHROMA
 is meant to be the single node that covers the film chain: negative, print,
 development, halation, grain, MTF and projection, with the measured stock data
 baked in.
@@ -547,7 +547,7 @@ code, and nothing from it was pasted into the engine.
 The [individual controls guide](https://videovillage.com/learn/lensnode/full-guide/characteristics/overview)
 documents eight separately adjustable effects: distortion, coma, chromatic
 aberration, highlight fringing, shaped bokeh, bloom, vignetting and spatial
-colour cast. FilmLab currently has diffusion, halation and film MTF. The lens
+colour cast. CHROMA currently has diffusion, halation and film MTF. The lens
 stage still needs its own controls and should operate on scene light before
 negative exposure, where optical effects can influence how the film develops.
 
@@ -575,7 +575,7 @@ Use lossless exports with a shared output encoding. Measure the tone-curve
 residual on the neutral ramp and CIEDE2000 on corresponding patch interiors for
 SDR. Compare grain by variance and spatial spectrum, halation by channel and
 distance from the source, and lens effects with edge and point-source charts.
-FilmLab's Python/OFX parity test measures implementation agreement. There are
+CHROMA's Python/OFX parity test measures implementation agreement. There are
 currently no paired lossless reference exports for a numerical match.
 
 Dec. 18 Studios publishes a [same-source comparison and a reusable linear EXR
@@ -587,7 +587,7 @@ outputs to measure colour error against each tool.
 ## Other current look-development tools
 
 - Scatter's scene-linear diffusion workflow adds filter profiles, highlight
-  recovery and frame-edge behavior. FilmLab Lens has an adjustable artistic
+  recovery and frame-edge behavior. CHROMA Lens has an adjustable artistic
   bloom and fringing stage. [Scatter guide](https://videovillage.com/learn/scatter/)
 - SpektraFilm separates lenses, diffusion and film. ARRI Film Lab adds multiple
   gauges, grain detail and anamorphic texture, while Dehancer spans gate weave,
@@ -595,7 +595,7 @@ outputs to measure colour error against each tool.
   [SpektraFilm](https://spektrafilm.114c.de/)
   [ARRI Film Lab 1.5](https://www.arri.com/en/company/press/press-releases-2026/new-arri-film-lab-1-5-update)
   [Dehancer features](https://www.dehancer.com/features)
-- Contour's selective density and tonal controls inform the standalone FilmLab
+- Contour's selective density and tonal controls inform the standalone CHROMA
   Look Development node. Compass and Filmbox Pro define additional workflow
   targets for print LUTs and scans, HDR, and working-space output.
   [Contour](https://cullenkellycolor.com/contour)

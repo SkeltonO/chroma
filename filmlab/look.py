@@ -3,8 +3,9 @@
 A look is the whole chain, not a single slider: which negative, which print,
 how it was developed, how much texture on each side of the film, and how much
 of the result to blend over the source. Storing that as one JSON document is
-what lets the same look move from the CLI to Resolve to Premiere without being
-re-authored, and it is what a preset picker in a plugin actually stores.
+what lets the same look move from the CLI to Resolve and external interchange
+without being re-authored, and it is what a preset picker in a plugin actually
+stores.
 
 The file is deliberately flat and boring: no pointers, no expressions, no
 version-specific tricks. A host that cannot parse it should reject it rather

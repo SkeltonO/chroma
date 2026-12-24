@@ -30,7 +30,7 @@ BLOCKS = [
     ("cover", "cover"),
     ("page", None),
     ("h1", "Installation"),
-    ("p", f"This guide covers FilmLab {__version__}. Open Resolve once to create its folders, then quit. Back up an existing FilmLab bundle before upgrading. Choose the installer for your system."),
+    ("p", f"This guide covers CHROMA {__version__}. Open Resolve once to create its folders, then quit. Back up an existing CHROMA bundle before upgrading. Choose the installer for your system."),
     ("h2", "macOS"),
     ("p", "Open the universal .pkg on your startup disk. Click Continue, then Install. Authorize the installation while logged in as the person who uses Resolve."),
     ("h2", "Windows"),
@@ -40,29 +40,29 @@ BLOCKS = [
     ("p", "Then quit and reopen DaVinci Resolve. OFX plugins are scanned only at launch, so a "
           "running Resolve will not see the bundle until it restarts. DCTLs appear after "
           "Project Settings > Colour Management > Refresh LUTs."),
-    ("p", "You will find the plugin under OpenFX, in a folder called FilmLab. Eight effects are "
-          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print and Diffusion."),
+    ("p", "You will find the plugin under OpenFX, in a folder called CHROMA. Nine effects are "
+          "inside: Light, Studio, Lab, Lens, Look Development, Negative, Print, Diffusion and Negative Space."),
     ("h2", "Where the installer puts things"),
     ("mono", [
         "macOS    /Library/OFX/Plugins/FilmLab.ofx.bundle",
         "         ~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT",
-        "         ~/Library/Application Support/FilmLab  (guide, licence)",
+        "         ~/Library/Application Support/CHROMA  (guide, licence)",
         "",
         "Windows  C:\\Program Files\\Common Files\\OFX\\Plugins\\FilmLab.ofx.bundle",
         "         %APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\LUT",
-        "         %LOCALAPPDATA%\\FilmLab  (guide, licence)",
+        "         %LOCALAPPDATA%\\CHROMA  (guide, licence)",
         "",
         "Linux    /usr/OFX/Plugins/FilmLab.ofx.bundle",
         "         ~/.local/share/DaVinciResolve/LUT",
-        "         ~/.local/share/FilmLab  (guide, licence)",
+        "         ~/.local/share/CHROMA  (guide, licence)",
     ]),
     ("p", "If Resolve lives somewhere else, point FILMLAB_OFX_DIR, FILMLAB_LUT_DIR and "
           "FILMLAB_DATA_DIR at your folders before running the installer."),
     ("page", None),
     ("h1", "Choose a workflow"),
-    ("p", "On the Color page, select a serial node and drag an effect from the FilmLab group onto it. Use Light, Studio or Lab for a complete look in one node. For individual stages, use Lens, Look Development, Negative and Print in that order. Skip either of the first two if you do not need it."),
-    ("small", "Compare each strip from left to right at the same magnification. Lens and Look Development use approximate optical and colour models. Other examples use the FilmLab Python renderer."),
-    ("h2", "FilmLab Light  /  Set the strength"),
+    ("p", "On the Color page, select a serial node and drag an effect from the CHROMA group onto it. Use Light, Studio or Lab for a complete look in one node. For individual stages, use Lens, Look Development, Negative and Print in that order. Skip either of the first two if you do not need it."),
+    ("small", "Compare each strip from left to right at the same magnification. Lens and Look Development use approximate optical and colour models. Other examples use the CHROMA Python renderer."),
+    ("h2", "CHROMA Light  /  Set the strength"),
     ("fig", "look"),
     ("caption", "Source, 50% Look amount and 100% Look amount. Check the shadow under the chin before committing to the stronger mix."),
     ("p", "For an sRGB source, choose Negative stock, then Print stock (still films have a fixed finish), and set Look amount to 100% while judging the exposure. Negative offers only negative stocks and Print only print stocks; pick each independently. The selectors group Cine, Photo, B&W and Old Cine families with readable names and a search filter, and every still finish is available in the editor. Reduce the amount to mix some of the source back in. For log footage use Studio with a matching input setting."),
@@ -70,37 +70,37 @@ BLOCKS = [
     ("caption", "Vision3 500T with Kodak 2383, Portra 400 and HP5. Compare the cheek highlights and the folds in the jacket."),
     ("p", "Use the same stock across a scene. Match individual shots with Exposure before changing contrast or texture. Bypass the node to check skin and shadow detail."),
     ("page", None),
-    ("h1", "FilmLab Studio  /  Balance the shot"),
+    ("h1", "CHROMA Studio  /  Balance the shot"),
     ("p", "Start in Camera and Film. Match Input colour space to the incoming image. Choose the display target in Print and Output. Set Exposure first. Use Exposure compensation to adjust projected brightness after development. A one-stop increase doubles projected light before highlight handling."),
     ("fig", "push"),
     ("caption", "Development at -1, 0 and +1 stop. Watch the spacing of dark and light tones as contrast changes."),
     ("p", "Use push or pull to change the tonal separation. Compare midtones after each change. Use Print saturation to adjust colour intensity independently of the dye interaction."),
-    ("h2", "FilmLab Lab  /  Shape the emulsion"),
+    ("h2", "CHROMA Lab  /  Shape the emulsion"),
     ("fig", "bleach"),
     ("caption", "Normal development, 80% negative bleach bypass, then 80% on both stages. The examples exaggerate the effect."),
     ("p", "Start with a small negative bleach adjustment. Change Silver tone only after deciding how much retained silver you want. Adjust one layer gamma at a time with a neutral ramp in view."),
     ("fig", "colour"),
     ("caption", "Stock settings, saturation at 0.5 and chroma expansion at 0.6. Each example starts from the same stock."),
     ("page", None),
-    ("h1", "FilmLab Lens  /  Work from the edges"),
+    ("h1", "CHROMA Lens  /  Work from the edges"),
     ("p", "Place Lens before the film stages. Match its encoding to the incoming image. Reset to neutral and look for straight edges near the corners before adjusting distortion."),
     ("fig", "lens"),
     ("caption", "Clockwise from top left: original street, distortion with falloff, edge fringing with outer distortion, and a softer vignette with swirl."),
     ("p", "Start with one of 54 profiles. Use crop compensation to fit distorted corners. Defocus softens the centre too. Stretch the aperture for oval lights and use cat-eye compression near the edges. Aperture detail 0, 1 and 2 use 12, 24 and 48 samples."),
-    ("h2", "FilmLab Diffusion  /  Optical FX"),
-    ("p", "FilmLab Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
-    ("h2", "FilmLab Look Development  /  Separate tones"),
+    ("h2", "CHROMA Diffusion  /  Optical FX"),
+    ("p", "CHROMA Diffusion provides named optical filter presets with highlight emphasis, fine falloff, veil, and tint controls."),
+    ("h2", "CHROMA Look Development  /  Separate tones"),
     ("fig", "lookdev"),
     ("caption", "Unchanged source grade, cooler shadows with warmer highlights, then lower contrast and saturation with added density. All three use the same film pairing."),
     ("p", "Preserve color blends channel contrast into luminance contrast. The contrast graph spans eight stops either side of the pivot. Low, mid and high sat shape chroma, while Split saturation targets brightness with Strength, Pivot and Lo vs Hi. Hue Focus targets higher saturation. Split adds Curve Start and End, Floor and Peak Divergence, Invert Sat Mask and Highlight Mode. Density groups the opposing colour axes with a master control beside Exposure."),
     ("p", "Match Working space to the clip. Enable switches bypass whole sections without losing trims. Reset restores one group. Negative masks select lows, positive masks select highs. Disable section curves, Show curve and Highlight mode before exporting. All three are rendered into the image."),
     ("page", None),
-    ("h1", "FilmLab Negative  /  Develop the image"),
+    ("h1", "CHROMA Negative  /  Develop the image"),
     ("p", "Add Negative and Print on consecutive serial nodes. Choose Vision3 500T on Negative and Kodak 2383 on Print. Match the Negative input setting to the upstream signal. Adjust exposure while viewing Print."),
     ("fig", "stages"),
     ("caption", "Source, simulated negative preview and final print. The middle panel visualises the negative. The actual OFX connection carries raw optical density in float RGB."),
     ("p", "Keep the link floating point. A display transform, LUT or ordinary grading node between the pair can clip or reinterpret density. Put scene corrections before Negative."),
-    ("h2", "FilmLab Print  /  Time the print"),
+    ("h2", "CHROMA Print  /  Time the print"),
     ("fig", "printer"),
     ("caption", "Printer power at -0.7, 0 and +0.7. More printer light produces a denser, darker print."),
     ("p", "Match Negative Calibration to any changes made upstream. Enable Gang printer points for a neutral trim. Turn it off to adjust one channel. Set Output colour space to the timeline space."),
@@ -118,7 +118,7 @@ BLOCKS = [
     ("small", "Find each original at pexels.com/photo/ followed by its number. The photographs are cropped and graded for this edition. They are excluded from the software licence."),
     ("page", None),
     ("h1", "Your presets and LUTs"),
-    ("p", "In any FilmLab effect, open Preset files and choose a file name. Save preset stores current settings in a .flpreset file. Load preset restores them on the same effect. Disable diagnostic charts and overlays before saving. Animation tracks stay in Resolve."),
+    ("p", "In any CHROMA effect, open Preset files and choose a file name. Save preset stores current settings in a .flpreset file. Load preset restores them on the same effect. Disable diagnostic charts and overlays before saving. Animation tracks stay in Resolve."),
     ("p", "Choose Export 33³ LUT for a colour-only .cube beside the preset. Use a fresh file name. Lens, Diffusion, grain, halation and other spatial effects require a preset. A combined film node is the simplest way to include spectral colour in one LUT."),
     ("p", "In the stock editor, Save preset keeps an editable look. Export JSON shares it. Download .cube writes a 17, 33 or 65 point colour transform to Downloads. The companion preview runs independently of Resolve."),
     ("page", None),
@@ -126,7 +126,7 @@ BLOCKS = [
     ("p", "Studio, Lab, Negative and Print each carry an Open Film Stock Editor button. The editor "
           "opens on the stock pair already selected in that node, and a Print node opens on the "
           "Print tab, so you are never hunting for the stock you just picked."),
-    ("p", "On macOS, leave Live stock checked to send stocks, curves, exposure and printer power to the launching FilmLab node. Use the active Clip or Timeline graph. Pause on the Color page with local scripting enabled for automatic refresh. Frame rendered confirms the node processed a frame. If the toolbar says Preview only, the editor was not launched from a FilmLab node and changes only the local still. If it says Node not responding, check that the launching node is on the active timeline and that Resolve has evaluated it. Windows and Linux use Copy master curves and paste into Master curves on the matching node."),
+    ("p", "On macOS, leave Live stock checked to send stocks, curves, exposure and printer power to the launching CHROMA node. Use the active Clip or Timeline graph. Pause on the Color page with local scripting enabled for automatic refresh. Frame rendered confirms the node processed a frame. If the toolbar says Preview only, the editor was not launched from a CHROMA node and changes only the local still. If it says Node not responding, check that the launching node is on the active timeline and that Resolve has evaluated it. Windows and Linux use Copy master curves and paste into Master curves on the matching node."),
     ("fig", "editor"),
     ("caption", "Negative HD curve for Kodak Vision2 5218 500T. Each puck moves on two axes: the "
                 "diagonal sets the value, the cross axis trims it. Drag and the photograph follows; "
@@ -149,11 +149,11 @@ BLOCKS = [
           "preset to keep it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then "
           "apply it on a clean node. Grain and the optical effects stay separate, in the plugin. "
           "Python 3 with NumPy is required."),
-    ("p", "The 1.3.0 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
+    ("p", "The 1.0.0 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
           "presets. New finishes include Portra 800 Push 1 and Push 2, Verita 200D, Fujifilm C200, "
           "X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Chrome 100, Fuji Velvet 100, Fuji "
           "Chrome 100F, Eastman XX / Kodak 2302, Fuji Eterna 8563 250D and Ilford Ilfobrom Galerie "
-          "FB 1K. The expanded FilmLab approximations cover FilmBox, Genesis and PhotoChemist "
+          "FB 1K. The expanded CHROMA approximations cover FilmBox, Genesis and PhotoChemist "
           "names and are independently modelled, not measured copies. The editor says so where "
           "the curves are an RGB projection rather than a nine-sample fit."),
     ("h2", "Natural v1 · optional SDR rendering"),
@@ -347,7 +347,7 @@ def main():
             figures[key]["max_height"] = PLATE_MAX_HEIGHT[key]
     blocks = [("image", dict(figures[value], labels=LABELS.get(value), cover=kind == "cover"))
               if kind in ("fig", "cover") else (kind, value) for kind, value in BLOCKS]
-    pdfwrite.write_pdf(OUT, blocks, title=f"FilmLab v1  /  {__version__}")
+    pdfwrite.write_pdf(OUT, blocks, title=f"CHROMA v1  /  {__version__}")
     size = os.path.getsize(OUT)
     print(f"  {OUT} ({size // 1024} KB)")
     return 0

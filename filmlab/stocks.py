@@ -298,7 +298,7 @@ _ARCHIVE_NEGATIVES = (
     ("8572", "Super-F 8572 500T", .181, .27, -.031, .29),
     ("8532", "Fujicolor-A 8532 F-125T", .197, .22, -.016, .28),
 )
-# FilmLab interpretations of relative colour separation and roll-off.
+# CHROMA interpretations of relative colour separation and roll-off.
 # Lower off-diagonal dye mixing preserves more chroma at the same print aim.
 _MIX = {"5217": .47, "5201": .65, "5229": .83, "5293_1992": .42,
         "5248_100t": .72, "5245": .55, "5277": .77, "5284": .8,
@@ -361,7 +361,7 @@ for key, label, slope, base, peak, overlap in (
                       crosstalk=[[1., overlap, .02], [.04, 1., overlap], [.025, overlap, 1.]])
 
 
-# FilmLab approximations. Each row specifies slope, grain and red speed bias.
+# CHROMA approximations. Each row specifies slope, grain and red speed bias.
 for key, label, slope, grain, bias in (
     ("kodak_5212", "Kodak Vision2 5212 100T", .192, .13, .012),
     ("vision3_200d", "Vision3 200D", .188, .15, .007),

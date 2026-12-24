@@ -1,6 +1,6 @@
 # Colour Management Contract
 
-Defines which FilmLab processing stages are scene-referred, density-referred,
+Defines which CHROMA processing stages are scene-referred, density-referred,
 print-referred and display-referred. Documents all units, assumptions, reference
 white points, encoding domains and valid numerical ranges.
 

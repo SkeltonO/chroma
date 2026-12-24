@@ -1,7 +1,8 @@
 #!/bin/sh
 # Rebuild everything from source, then verify it.
 #
-#   ./build.sh            build only
+#   ./build.sh            build and run the full test suite
+#   ./build.sh --no-tests build only (fast iteration)
 #   ./build.sh --install  build, then install the plugins for this user and
 #                         stage the OFX bundle for the system-wide copy
 #
@@ -10,6 +11,16 @@
 
 set -e
 cd "$(dirname "$0")"
+
+INSTALL=0
+RUN_TESTS=1
+for arg in "$@"; do
+    case "$arg" in
+        --install) INSTALL=1 ;;
+        --no-tests) RUN_TESTS=0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
 
 echo "── presets"
 python3 tools/make_presets.py
@@ -24,7 +35,7 @@ rm -rf build/dctl
 mkdir -p build/dctl
 python3 - <<'PY'
 from pathlib import Path
-from filmlab import stocks, dctl, dctl_tools, look
+from filmlab import stocks, dctl, dctl_tools, look, dctl_companions, dctl_science, dctl_precision
 
 count = 0
 # by stage: the node-splittable set
@@ -41,7 +52,10 @@ presets = sorted(Path("presets").glob("z-look-*.json"))
 for preset in presets:
     target = Path("build/dctl") / (preset.stem.split("-", 3)[3] + "-look.dctl")
     target.write_text(dctl.build_preset(look.load(preset)), encoding="utf-8")
-print(f"  {count + len(presets)} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks)")
+extra = len(dctl_companions.generate("build/dctl"))
+extra += len(dctl_science.write_all("build/dctl"))
+extra += len(dctl_precision.write_all("build/dctl"))
+print(f"  {count + len(presets) + extra} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks, {extra} companion)")
 PY
 
 # keep the committed dctl/ folder current so the repo is downloadable as-is
@@ -58,11 +72,13 @@ echo
 echo "── OFX bundle"
 ./ofx/build.sh
 
-echo
-echo "── tests"
-python3 -m unittest discover -s tests
+if [ "$RUN_TESTS" = 1 ]; then
+    echo
+    echo "── tests"
+    python3 tools/run_tests.py
+fi
 
-if [ "$1" = "--install" ]; then
+if [ "$INSTALL" = 1 ]; then
     echo
     echo "── install"
     LUT="$HOME/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT"

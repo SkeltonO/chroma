@@ -1,10 +1,10 @@
-# FilmLab
+# CHROMA
 
-FilmLab models negative development, print exposure, projection and texture.
+CHROMA models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**FilmLab 1.3.0** includes Metal acceleration on Apple Silicon for film color,
+**CHROMA 1.0.0** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
@@ -27,15 +27,15 @@ your grade. Verified in Resolve on macOS.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
-[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
+[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
 ## Save a grade or export a LUT
 
-FilmLab 1.3.0 retains the existing stock catalogue and adds Natural v1 highlight controls.
+CHROMA 1.0.0 retains the existing stock catalogue and adds Natural v1 highlight controls.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
-- **Stock editor** sends stocks, curves, exposure and printer power directly to the launching FilmLab node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
-- **Preset files** saves and restores settings on all eight OFX effects. Choose a file name and Save preset. Load on the same effect. Keyframe tracks stay in Resolve.
+- **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
+- **Preset files** saves and restores settings on all nine OFX effects. Choose a file name and Save preset. Load on the same effect. Keyframe tracks stay in Resolve.
 - **Export 33³ LUT** saves colour from a film or Look Development node. For a portable spectral look, use a combined node. Lens, Diffusion, grain and other spatial effects require presets. The companion also offers 17³, 33³ and 65³ .cube downloads.
 - **Digital Negative Space** uses 32-bit float links between Negative and Print. CPU spectral sums use double precision. Keep the two nodes adjacent with DNS enabled on both.
 
@@ -103,42 +103,42 @@ curve is monotone by construction — no wiggles, no inversions, no fitted table
 ## Install from GitHub
 
 The optional companion tools and stock presets install under `Tools` in the
-FilmLab data folder below. Launch FilmLab Panel there, or run
+CHROMA data folder below. Launch CHROMA Panel there, or run
 `python3 -m filmlab panel` from that folder. These tools need Python 3 and
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
-Launch Resolve once to create its folders, then quit it. Back up your existing FilmLab bundle before upgrading. These installers are unsigned.
+Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are unsigned.
 
-- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
 
-Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **FilmLab** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
+Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **CHROMA** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
 
 ## Original ZIP packages
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [FilmLab-v1.3.0-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-macOS-universal.zip) | Double-click `Install FilmLab.command` |
-| Windows 10/11 x64 | [FilmLab-v1.3.0-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [FilmLab-v1.3.0-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/FilmLab-v1.3.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/download/v1.3.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.0.0-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.zip) | Double-click `Install CHROMA.command` |
+| Windows 10/11 x64 | [CHROMA-v1.0.0-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [CHROMA-v1.0.0-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
 beta projects.
 
-The original ZIP installer copies the OpenFX bundle, the 159 DCTLs and the guide to the
+The original ZIP installer copies the OpenFX bundle, the 208 DCTLs and the guide to the
 folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd FilmLab-v1.3.0
+cd CHROMA-v1.0.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -149,7 +149,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd FilmLab-v1.3.0
+cd CHROMA-v1.0.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -159,7 +159,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 |---|---|---|---|
 | OpenFX bundle | `/Library/OFX/Plugins` | `C:\Program Files\Common Files\OFX\Plugins` | `/usr/OFX/Plugins` |
 | DCTLs | `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT` | `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT` | `~/.local/share/DaVinciResolve/LUT` |
-| Guide and licence | `~/Library/Application Support/FilmLab` | `%LOCALAPPDATA%\FilmLab` | `~/.local/share/FilmLab` |
+| Guide and licence | `~/Library/Application Support/CHROMA` | `%LOCALAPPDATA%\CHROMA` | `~/.local/share/CHROMA` |
 
 If Resolve is installed somewhere else, set `FILMLAB_OFX_DIR`, `FILMLAB_LUT_DIR`
 and `FILMLAB_DATA_DIR` before running the installer.
@@ -223,15 +223,15 @@ out = pipeline.chain(img, stocks.get("vision3_500t@fuji_3510"), exposure=0.3)
 ## Stocks
 
 Choose **Negative stock** first, then **Print stock**. On separate nodes, choose
-the negative on Negative and the print on Print. FilmLab offers 64 camera
+the negative on Negative and the print on Print. CHROMA offers 64 camera
 profiles including filtered variants, 27 prints and papers, and 74 fixed
 photo finishes. A fixed finish disables the print menu.
 
-The expanded catalog uses independent FilmLab approximations. Stock names
+The expanded catalog uses independent CHROMA approximations. Stock names
 come from local Genesis and PhotoChemist menus and the published
 [FilmBox catalog](https://videovillage.com/filmbox/). These profiles do not
 reproduce vendor transforms. Photo, slide and instant finishes use simplified
-variations of FilmLab's Portra and HP5 models. Run `python3 -m filmlab list`
+variations of CHROMA's Portra and HP5 models. Run `python3 -m filmlab list`
 for the full list. The original choices are
 
 ```
@@ -258,11 +258,11 @@ reference and residuals whenever replacing a modelled curve with a fit.
 `docs/ARCHITECTURE.md` is the map. The short version:
 
 ```
-stocks.py + presets/*.json → look.py (portable look) → pipeline / DCTL / OFX / Premiere / CLI
+stocks.py + presets/*.json → look.py (portable look) → pipeline / DCTL / OFX / CLI
 ```
 
-One stock table, one look document, several hosts. Every port is checked against
-the Python engine by a test that fails if it drifts.
+One stock table, one look document, one supported host: DaVinci Resolve.
+Every port is checked against the Python engine by a test that fails if it drifts.
 
 ## The look document
 
@@ -288,9 +288,9 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **FilmLab Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
-| **FilmLab Studio** | 94 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
-| **FilmLab Lab** | 114 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
+| **CHROMA Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
+| **CHROMA Studio** | 94 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
+| **CHROMA Lab** | 114 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
 A Light render and a Lab render of the same settings are the same pixels —
 Light simply does not expose the extra parameters and the render path falls back
@@ -342,7 +342,7 @@ Click **Open Film Stock Editor** or **Open Texture Editor** in Light, Studio,
 Lab, Negative or Print. Both editors start on the selected negative and print. Print opens on its own tab. Selecting a stock directly loads its grain and halation amounts. The companion uses a floating macOS window or your
 browser. Install Python 3 and NumPy before launching. You can also run
 `python3 -m filmlab panel --editor stock` in Tools, which is preview-only: live
-updates require opening the editor from a FilmLab node on the active Clip or Timeline graph.
+updates require opening the editor from a CHROMA node on the active Clip or Timeline graph.
 On macOS, leave **Live stock** enabled. No paste is needed. **Frame rendered**
 means the launching node processed a frame with the edited curves. It cannot
 confirm the final display after downstream nodes. **Edit received** means the
@@ -362,7 +362,7 @@ spectra. HD edits density directly. Drag handles vertically, or use the
 layer sliders for height, slope and shift. Enable Preview to see the picture. Save a named preset to reopen it.
 Use **Open still** for a local image or drag across **Split** to compare the original with the grade. The default preview uses the night signs photograph credited in docs/plates. When live-linked on macOS, it updates the launching node; otherwise it does not touch the timeline.
 Use **Export to Resolve** with a new name, refresh LUTs and apply the resulting
-FilmLab LUT to a clean node. This bakes the colour response into a 33-point cube
+CHROMA LUT to a clean node. This bakes the colour response into a 33-point cube
 with a 0–1 domain. Spatial effects and grain stay separate. Use
 `--image plate.png` for a custom preview.
 
@@ -433,10 +433,10 @@ The OFX build does it properly.
 sudo cp -R build/ofx/FilmLab.ofx.bundle /Library/OFX/Plugins/
 ```
 
-Restart Resolve and find the effects in the **FilmLab** OpenFX group.
+Restart Resolve and find the effects in the **CHROMA** OpenFX group.
 For a modular look, use these consecutive Color nodes:
 
-1. **FilmLab Lens** shapes the optical image before film exposure. Start with the
+1. **CHROMA Lens** shapes the optical image before film exposure. Start with the
    neutral controls and add distortion, lateral colour separation, vignetting,
    edge cast, coma, bokeh, bloom, fringing, or optical contrast. Set its encoding to the incoming scene-linear
    Rec.709 or sRGB signal. For camera log footage, use an upstream CST to linear
@@ -451,7 +451,7 @@ For a modular look, use these consecutive Color nodes:
    100% scales the frame to cover outward radial displacement. The optics
    are procedural approximations and do not require a depth map.
 
-2. **FilmLab Look Development** is an optional grade before negative exposure.
+2. **CHROMA Look Development** is an optional grade before negative exposure.
    Match Working space to the clip transfer curve. Balance and Curve handle
    exposure, warmth, tint, contrast, pivot, toe, shoulder and endpoints. Split
    tone controls the two hues, transition, neutral width, curve start/end,
@@ -470,10 +470,10 @@ For a modular look, use these consecutive Color nodes:
    the output. Net RGB and Contrast use a grey ramp. Saturation, Density and
    Hue use a colour sweep. Log settings preserve the input primaries and
    change the transfer function only.
-3. **FilmLab Negative** develops the image and applies the negative's grain,
+3. **CHROMA Negative** develops the image and applies the negative's grain,
    halation, and MTF. Set its input to match the signal from Lens. Its output is
    developed density carried in float RGB.
-4. **FilmLab Print** reads that density and applies stock, printer lights, print
+4. **CHROMA Print** reads that density and applies stock, printer lights, print
    texture, projection, and output controls. Choose the print stock and copy any modified Negative Calibration settings from the Negative node.
    Print defaults to using the upstream negative texture only. Disable **Use
    negative texture only** to enable independent print texture. Enable **Linear
@@ -482,7 +482,7 @@ For a modular look, use these consecutive Color nodes:
 Connect Negative directly to Print on a floating-point path. Put grading
 operations that expect an ordinary colour image before Negative or after Print.
 Use a combined effect for partial-strength presets that blend with the original scene.
-The existing FilmLab Light, Studio, and Lab effects remain available for saved grades
+The existing CHROMA Light, Studio, and Lab effects remain available for saved grades
 and single-node workflows.
 
 Contrast is a real control here. Scaling the negative's gamma moves where
@@ -492,7 +492,7 @@ that solve, which is why the DCTL build has no Contrast slider at all.
 
 ### Internal output transform
 
-Use FilmLab Studio, Light or Lab for a single node. Choose a preset first,
+Use CHROMA Studio, Light or Lab for a single node. Choose a preset first,
 then match **Input colour space** to the signal arriving at the node.
 For a DaVinci Wide Gamut timeline, choose **DaVinci Intermediate / Wide Gamut**
 for both input and output. For ACEScct, use **ACEScct / AP1** on both sides.
@@ -510,22 +510,15 @@ See [security notes](SECURITY.md) for the native plugin, local panel,
 installer permissions and file handling. The release includes Apache-2.0
 terms and the OpenFX BSD-3-Clause notice.
 
-## What is not built yet
+## Resolve-Exclusive Strategy
 
-Honest status of "works with all my tools":
+**CHROMA is a DaVinci Resolve-exclusive colour science ecosystem.** Active development and distribution for Adobe Premiere Pro, Adobe Lightroom Classic, Capture One, Final Cut Pro, and other non-Resolve hosts has been discontinued. The Premiere Pro source code is preserved in `premiere-archive/` for reference but is not built, tested, or distributed.
 
-| Host | Path | State |
-| --- | --- | --- |
-| Resolve Studio | DCTL, full chain minus halation | built, needs a render test in Resolve |
-| Resolve Studio | OFX, full chain including halation | built and load-tested, needs a render test in Resolve |
-| Lightroom Classic | ICC/DCP profile: curve + matrix only, no halation, no grain | not built |
-| Capture One | ICC profile, same limits | not built |
-| Premiere Pro | Adobe Effect SDK plugin sharing the same core | source written, needs Xcode + the Adobe SDK |
-| Anywhere / batch | the engine itself, ffmpeg filter wrapper | engine built, wrapper not built |
-
-Lightroom and Capture One cannot run a pixel plugin at all — their math surface
-is a profile, which covers tone and colour but not bleed or grain. That is a
-platform limit, not a shortcut taken here.
+This focus enables:
+- Deeper OFX integration with Resolve's native pipeline
+- Full Metal acceleration on Apple Silicon
+- Consistent signal contracts across DCTL and OFX
+- Faster iteration on the flagship image-formation chain
 
 ## Tests
 
@@ -546,14 +539,10 @@ value at its worst setting.
 - The PNG reader decodes filters 1 and 2 with numpy, but filters 3 (Average) and
   4 (Paeth) are a sequential prediction along each row and stay in Python. A
   24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
-- Premiere Pro cannot host OFX. `premiere/src/FilmLab.cpp` is a PF_Effect plugin
-  built on the same core header, but it has **not** been compiled or run here:
-  it needs a full Xcode install and the licensed Adobe SDK, neither of which is
-  on this machine. Treat it as reviewed source, not as a working binary.
 - Halation in the DCTL is a node recipe; in the OFX build it is code.
 - Metal acceleration is measured against the CPU path at 720p, 1080p and 4K.
   Intel Macs, Windows and Linux run the CPU path. Native Windows and Linux
-  hosts, and full-resolution Resolve playback, remain unverified.
+  Resolve installations, and full-resolution Resolve playback, remain unverified.
 - Flagship cinema stocks still need independent sensitometric and photographic validation.
 
 ### Film presets
@@ -572,10 +561,10 @@ paired reference renders or measured profiles.
 
 ## License
 
-FilmLab is released under the Apache License 2.0. See [LICENSE](LICENSE) for the
+CHROMA is released under the Apache License 2.0. See [LICENSE](LICENSE) for the
 full text and [NOTICE](NOTICE) for third-party components.
 
-You may use FilmLab for commercial work, embed it in a facility pipeline, and
+You may use CHROMA for commercial work, embed it in a facility pipeline, and
 redistribute it, provided the license and notice files travel with it. The
 Apache 2.0 patent grant covers this code; it says nothing about the host
 application you run it in.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# FilmLab installer for macOS and Linux.
+# CHROMA installer for macOS and Linux.
 #
 #   ./install.sh              install the OpenFX bundle, the DCTLs and the guide
 #   ./install.sh --user       DCTLs and guide for this user only; no password
@@ -24,7 +24,7 @@ DRY=0
 
 usage() {
     cat <<'EOF'
-FilmLab installer for macOS and Linux.
+CHROMA installer for macOS and Linux.
 
   ./install.sh              install the OpenFX bundle, the DCTLs and the guide
   ./install.sh --user       DCTLs and guide for this user only; no password
@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
         --dry-run)   DRY=1 ;;
         --uninstall) MODE=uninstall ;;
         --help|-h)   usage; exit 0 ;;
-        *)           echo "FilmLab installer: unknown option $1" >&2; usage >&2; exit 1 ;;
+        *)           echo "CHROMA installer: unknown option $1" >&2; usage >&2; exit 1 ;;
     esac
     shift
 done
@@ -58,16 +58,16 @@ case "$(uname -s)" in
         ARCH=MacOS
         OFX_DIR=${FILMLAB_OFX_DIR:-/Library/OFX/Plugins}
         LUT_DIR=${FILMLAB_LUT_DIR:-"$HOME/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT"}
-        DATA_DIR=${FILMLAB_DATA_DIR:-"$HOME/Library/Application Support/FilmLab"}
+        DATA_DIR=${FILMLAB_DATA_DIR:-"$HOME/Library/Application Support/CHROMA"}
         ;;
     Linux)
         ARCH=Linux-x86-64
         OFX_DIR=${FILMLAB_OFX_DIR:-/usr/OFX/Plugins}
         LUT_DIR=${FILMLAB_LUT_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/DaVinciResolve/LUT"}
-        DATA_DIR=${FILMLAB_DATA_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/FilmLab"}
+        DATA_DIR=${FILMLAB_DATA_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/CHROMA"}
         ;;
     *)
-        echo "FilmLab installer: $(uname -s) is not handled here. On Windows run install.ps1." >&2
+        echo "CHROMA installer: $(uname -s) is not handled here. On Windows run install.ps1." >&2
         exit 1
         ;;
 esac
@@ -126,7 +126,7 @@ for dir in "$ROOT/Tools/filmlab/_defusedxml" "$DATA_DIR/Tools/filmlab/_defusedxm
            "$ROOT/Tools/filmlab" "$ROOT/Tools/presets" \
            "$DATA_DIR/Tools/filmlab" "$DATA_DIR/Tools/presets"; do
     if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
-        echo "FilmLab installer: expected a directory, not a link or file: $dir" >&2
+        echo "CHROMA installer: expected a directory, not a link or file: $dir" >&2
         exit 2
     fi
 done
@@ -134,7 +134,7 @@ done
 companion_files() {
     for src in "$ROOT"/Tools/* "$ROOT"/Tools/filmlab/*.py "$ROOT"/Tools/filmlab/_defusedxml/*.py "$ROOT"/Tools/filmlab/_defusedxml/LICENSE "$ROOT"/Tools/presets/*.json "$ROOT/ofx/LICENSE.md"; do
         if [ -L "$src" ]; then
-            echo "FilmLab installer: refusing linked source $src" >&2
+            echo "CHROMA installer: refusing linked source $src" >&2
             exit 2
         fi
         [ -f "$src" ] || continue
@@ -142,7 +142,7 @@ companion_files() {
         [ "$rel" != ofx/LICENSE.md ] || rel=OpenFX-LICENSE.md
         dest="$DATA_DIR/$rel"
         if [ -L "$dest" ] || { [ -e "$dest" ] && [ ! -f "$dest" ]; }; then
-            echo "FilmLab installer: refusing linked or non-file destination $dest" >&2
+            echo "CHROMA installer: refusing linked or non-file destination $dest" >&2
             exit 2
         fi
         [ "$1" != check ] && [ "$DRY" -eq 0 ] || continue
@@ -169,7 +169,7 @@ DCTL_COUNT=0
 for f in "$DCTL_SRC"/*.dctl; do
     [ -f "$f" ] || continue
     if [ -L "$f" ]; then
-        echo "FilmLab installer: $f is a symlink; refusing to install from it." >&2
+        echo "CHROMA installer: $f is a symlink; refusing to install from it." >&2
         exit 2
     fi
     DCTL_COUNT=$((DCTL_COUNT + 1))
@@ -181,7 +181,7 @@ if [ "$MODE" = uninstall ]; then
     if [ "$USER_ONLY" -eq 0 ] && [ "$DRY" -eq 0 ]; then
         if [ -e "$OFX_DIR/FilmLab.ofx.bundle" ] || [ -L "$OFX_DIR/FilmLab.ofx.bundle" ]; then
             if need_root && ! sudo -v; then
-                echo "FilmLab installer: administrator rights are needed to remove the OpenFX bundle." >&2
+                echo "CHROMA installer: administrator rights are needed to remove the OpenFX bundle." >&2
                 exit 1
             fi
         fi
@@ -225,20 +225,20 @@ if [ "$MODE" = uninstall ]; then
 fi
 
 if [ "$DCTL_COUNT" -eq 0 ]; then
-    echo "FilmLab installer: no DCTLs next to this script at $DCTL_SRC" >&2
+    echo "CHROMA installer: no DCTLs next to this script at $DCTL_SRC" >&2
     exit 2
 fi
 if [ "$USER_ONLY" -eq 0 ] && [ ! -d "$BUNDLE" ]; then
-    echo "FilmLab installer: FilmLab.ofx.bundle not found next to this script." >&2
+    echo "CHROMA installer: FilmLab.ofx.bundle not found next to this script." >&2
     echo "  $BUNDLE" >&2
     exit 2
 fi
 if [ "$USER_ONLY" -eq 0 ] && { [ -L "$BUNDLE" ] || [ -n "$(find "$BUNDLE" -type l 2>/dev/null)" ]; }; then
-    echo "FilmLab installer: $BUNDLE contains symlinks; refusing to install it." >&2
+    echo "CHROMA installer: $BUNDLE contains symlinks; refusing to install it." >&2
     exit 2
 fi
 if [ ! -d "$LUT_DIR" ]; then
-    echo "FilmLab installer: Resolve's LUT folder was not found at:" >&2
+    echo "CHROMA installer: Resolve's LUT folder was not found at:" >&2
     echo "  $LUT_DIR" >&2
     echo "Launch DaVinci Resolve once so it creates its folders, then run this again." >&2
     echo "Or point FILMLAB_LUT_DIR at your Resolve LUT folder." >&2
@@ -247,11 +247,11 @@ fi
 
 if [ "$USER_ONLY" -eq 0 ]; then
     if [ ! -s "$BUNDLE/Contents/$ARCH/FilmLab.ofx" ]; then
-        echo "FilmLab installer: missing $ARCH binary. Download the archive for this operating system." >&2
+        echo "CHROMA installer: missing $ARCH binary. Download the archive for this operating system." >&2
         exit 2
     fi
     if [ -L "$OFX_DIR/FilmLab.ofx.bundle" ]; then
-        echo "FilmLab installer: refusing to replace a linked bundle." >&2
+        echo "CHROMA installer: refusing to replace a linked bundle." >&2
         exit 2
     fi
     if [ "$DRY" -eq 0 ] && need_root; then sudo -v; fi
@@ -315,7 +315,7 @@ if [ "$DRY" -eq 0 ]; then
         fi
     done
     if [ "$installed" -ne "$DCTL_COUNT" ]; then
-        echo "FilmLab installer: verification failed, $installed of $DCTL_COUNT DCTLs landed." >&2
+        echo "CHROMA installer: verification failed, $installed of $DCTL_COUNT DCTLs landed." >&2
         exit 3
     fi
     say "Verified   $installed/$DCTL_COUNT DCTLs match this release"
@@ -324,7 +324,7 @@ if [ "$DRY" -eq 0 ]; then
         source_bin=$(find "$BUNDLE/Contents" -type f -name FilmLab.ofx 2>/dev/null | head -n 1)
         target_bin=$(find "$OFX_DIR/FilmLab.ofx.bundle/Contents" -type f -name FilmLab.ofx 2>/dev/null | head -n 1)
         if [ -z "$source_bin" ] || [ -z "$target_bin" ] || ! cmp -s "$source_bin" "$target_bin"; then
-            echo "FilmLab installer: verification failed, the OpenFX binary is missing or differs." >&2
+            echo "CHROMA installer: verification failed, the OpenFX binary is missing or differs." >&2
             exit 3
         fi
         say "Verified   OpenFX bundle and binary are in place"

@@ -136,7 +136,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         const bool preserve=std::any_of(original.begin(),original.end(),[](const Value &v) {
             return !strcmp(v.id,P_PRESERVE_NEGATIVES) && v.number!=0;
         });
-        out<<(preserve ? "FilmLabPreset3 " : natural ? "FilmLabPreset2 " : "FilmLabPreset1 ")<<index<<'\n'<<std::setprecision(17);
+        out<<(preserve ? "CHROMAPreset3 " : natural ? "CHROMAPreset2 " : "CHROMAPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
             if (!preserve && !strcmp(v.id,P_PRESERVE_NEGATIVES)) continue;
             if (!preserve && !natural && !strcmp(v.id,P_NATURAL)) continue;
@@ -158,10 +158,10 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     std::string token;
     int effect=-1;
     if (!(in>>token>>effect) || effect!=index) return false;
-    const bool v1=token=="FilmLabPreset1";
-    const bool v3=token=="FilmLabPreset3";
+    const bool v1=token=="CHROMAPreset1";
+    const bool v3=token=="CHROMAPreset3";
     if (v3 && (index<0 || index>2)) return false;
-    if (!v1 && !v3 && (token!="FilmLabPreset2" || (index>2 && index!=5 && index!=6))) return false;
+    if (!v1 && !v3 && (token!="CHROMAPreset2" || (index>2 && index!=5 && index!=6))) return false;
     auto loaded=original;
     for (auto &v : loaded) {
         if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES))) {
@@ -177,7 +177,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     }
     if (!(in>>std::ws).eof()) return false;
     const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
-        gParam->paramEditBegin(set,"Load FilmLab preset")==kOfxStatOK;
+        gParam->paramEditBegin(set,"Load CHROMA preset")==kOfxStatOK;
     bool ok=true;
     for (size_t i=0;i<loaded.size();++i) {
         if (loaded[i].apply()) continue;
