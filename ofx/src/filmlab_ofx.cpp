@@ -185,6 +185,9 @@ static const char *P_FNWS_PRINTER_R = "fnwsPrinterR";
 static const char *P_FNWS_PRINTER_G = "fnwsPrinterG";
 static const char *P_FNWS_PRINTER_B = "fnwsPrinterB";
 static const char *P_FNWS_PRINTER_POWER = "fnwsPrinterPower";
+static const char *P_FNWS_CHAIN_POSITION = "fnwsChainPosition";
+static const char *P_FNWS_AUTO_CONTEXT = "fnwsAutoContext";
+static const char *P_FNWS_CONTEXT_STATUS = "fnwsContextStatus";
 
 // per-stage textures: the negative's block is the set above, under the names it
 // has always had; this is the print's, plus the toggle that gangs them
@@ -385,6 +388,18 @@ static void defineInt(OfxParamSetHandle set, const char *name, const char *label
     gProp->propSetInt(p, kOfxParamPropMax, 0, hi);
 }
 
+static void defineString(OfxParamSetHandle set, const char *name, const char *label,
+                         const char *def) {
+    OfxPropertySetHandle p = nullptr;
+    const char *parent = stageParent(describeStage, name);
+    if (describeStage != FilmStage::Combined && !parent) return;
+    if (gParam->paramDefine(set, kOfxParamTypeString, name, &p) != kOfxStatOK || !p) return;
+    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    gProp->propSetString(p, kOfxPropLabel, 0, label);
+    gProp->propSetString(p, kOfxParamPropDefault, 0, def);
+    gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
+}
+
 // OFX hands us the host's native depth. We declared Float, Short and Byte, so
 // all three have to be read correctly: a float-only reader turns 8-bit footage
 // into noise, which is almost every clip on a real timeline.
@@ -580,6 +595,9 @@ static const Hint kFnwsHints[] = {
     {P_FNWS_PRINTER_B, "Additive stops for the blue channel in FNWS after encoding. 0 is neutral."},
     {P_FNWS_PRINTER_POWER, "Global stop subtracted in FNWS after encoding. Positive power removes a stop from every channel and darkens."},
     {P_FNWS_OUTPUT, "Output colour space. FNWS is decoded to scene-linear DaVinci Wide Gamut, then converted here."},
+    {P_FNWS_CHAIN_POSITION, "Chain position this node occupies. Auto resolves from upstream/downstream context; manual overrides suppress duplicate input/output transforms."},
+    {P_FNWS_AUTO_CONTEXT, "Automatically resolve chain position from surrounding compatible effects and project color management. When off, manual position is used."},
+    {P_FNWS_CONTEXT_STATUS, "Resolved chain position and diagnostic state. Read-only."},
 };
 
 static void applyFnwsHints(OfxParamSetHandle set) {
@@ -672,13 +690,14 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
             // defines them in the flagship nodes.
             P_FNWS_INPUT, P_FNWS_OUTPUT, P_FNWS_BALANCE_R, P_FNWS_BALANCE_G, P_FNWS_BALANCE_B,
             P_FNWS_DENSITY, P_FNWS_HUE, P_FNWS_PRINTER_R, P_FNWS_PRINTER_G, P_FNWS_PRINTER_B,
-            P_FNWS_PRINTER_POWER}},
+            P_FNWS_PRINTER_POWER, P_FNWS_CHAIN_POSITION, P_FNWS_AUTO_CONTEXT}},
     };
     if (stage == FilmStage::Combined) return combined;
     if (stage == FilmStage::NegativeSpace) {
         static const std::vector<StagePage> negativeSpacePages = {
             {"fnwsInputPage", "Input and Linear",
-             {P_FNWS_INPUT, P_EXPOSURE, P_FNWS_BALANCE_R, P_FNWS_BALANCE_G, P_FNWS_BALANCE_B}},
+             {P_FNWS_INPUT, P_EXPOSURE, P_FNWS_BALANCE_R, P_FNWS_BALANCE_G, P_FNWS_BALANCE_B,
+              P_FNWS_CHAIN_POSITION, P_FNWS_AUTO_CONTEXT, P_FNWS_CONTEXT_STATUS}},
             {"fnwsGradePage", "Negative Space Grade",
              {P_CONTRAST, P_FNWS_DENSITY, P_SATURATION, P_FNWS_HUE,
               P_FNWS_PRINTER_R, P_FNWS_PRINTER_G, P_FNWS_PRINTER_B, P_FNWS_PRINTER_POWER}},
@@ -826,6 +845,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_FNWS_PRINTER_POWER, "Printer power (stops)", 0.0, -4.0, 4.0, 0.01);
         defineChoice(set, P_FNWS_OUTPUT, "Output colour space", 3,
                      (const char *[]){"sRGB", "Linear Rec.709", "Rec.709 Gamma 2.4"});
+        defineChoice(set, P_FNWS_CHAIN_POSITION, "Chain position", 7,
+                     (const char *[]){"Auto", "Scene input", "After input decode", "FNWS working",
+                                     "Between negative and print", "After print", "Display referred"});
+        defineBool(set, P_FNWS_AUTO_CONTEXT, "Auto context", 1);
+        defineString(set, P_FNWS_CONTEXT_STATUS, "Context status", "resolving...");
         applyFnwsHints(set);
         return kOfxStatOK;
     }
@@ -1313,6 +1337,20 @@ static OfxStatus renderNegativeSpace(OfxImageEffectHandle instance, OfxParamSetH
     p.output = intOf(set, P_FNWS_OUTPUT, 0);
     if (p.input < 0 || p.input > 3) p.input = 0;
     if (p.output < 0 || p.output > 2) p.output = 0;
+    p.chainPosition = intOf(set, P_FNWS_CHAIN_POSITION, 0);
+    p.autoContext = intOf(set, P_FNWS_AUTO_CONTEXT, 1);
+
+    // Resolve and publish the context status string (read-only diagnostic).
+    const char *positions[] = {"Auto (scene input)", "Scene input", "After input decode",
+                               "FNWS working", "Between negative and print", "After print",
+                               "Display referred"};
+    const char *status = positions[p.chainPosition < 0 || p.chainPosition > 6 ? 0 : p.chainPosition];
+    if (p.chainPosition >= 4 && p.chainPosition <= 6)
+        status = "REJECT — pixels already density or display-referred, FNWS suppressed";
+    if (OfxParamHandle h = nullptr;
+        gParam->paramGetHandle(set, P_FNWS_CONTEXT_STATUS, &h, nullptr) == kOfxStatOK && h)
+        gParam->paramSetValue(h, status);
+
     p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
     p.balance[0] = valueOf(set, P_FNWS_BALANCE_R, 1.0f);
     p.balance[1] = valueOf(set, P_FNWS_BALANCE_G, 1.0f);
