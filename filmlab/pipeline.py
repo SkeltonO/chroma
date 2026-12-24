@@ -170,6 +170,16 @@ def decode_transfer(v, transfer="srgb", *, signed=False):
     space = _SPACE_TRANSFER.get(transfer)
     if space is None:
         raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
+    # A named camera space is a transfer and a gamut. A flat list of code
+    # values is not RGB: matmul would treat the list length as the channel
+    # count and fail, or worse, succeed on a length that happens to be 3
+    # for the wrong reason. Callers pass RGB on the last axis.
+    rgb = np.asarray(v)
+    if rgb.shape[-1:] != (3,):
+        raise ValueError(
+            f"{transfer} decodes a gamut and a transfer, so the last axis must be RGB; "
+            f"got shape {rgb.shape}"
+        )
     log, primaries = space
     if signed:
         return SP.to_rec709(_decode_log(v, log, signed=True), primaries)
