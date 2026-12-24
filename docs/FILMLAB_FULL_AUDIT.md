@@ -7,9 +7,9 @@ Keep the current stock catalogue fixed. The first 5219/2383 refit made the
 synthetic shadows darker and increased neutral drift. No comparative evidence
 yet establishes that viewers prefer Natural, or that any version beats Genesis.
 
-The baseline was the clean `main` checkout of [filmlab-dev](https://github.com/SkeltonO/filmlab-dev)
+The baseline was the clean `main` checkout of [filmlab-dev](https://github.com/SkeltonO/chroma-dev)
 at `d7c8e2e974b6a44689e373fd4642be1306dcbe1d`, matching origin HEAD.
-[filmlab](https://github.com/SkeltonO/filmlab) is the public distribution repository.
+[filmlab](https://github.com/SkeltonO/chroma) is the public distribution repository.
 The system FilmLab.ofx.bundle reported 1.2.2 and its Mach-O SHA-256 was
 `cc76d6dd588db8706d1956ae83cdfdd849971289ca665ce6231efb396f7be084`.
 That identifies the installed file. A matching version alone cannot establish

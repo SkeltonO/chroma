@@ -27,7 +27,7 @@ your grade. Verified in Resolve on macOS.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
-[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
+[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
 ## Save a grade or export a LUT
 
@@ -108,15 +108,15 @@ CHROMA data folder below. Launch CHROMA Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
 Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are unsigned.
 
-- [macOS universal](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
+- [Linux x86-64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
 
 Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **CHROMA** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
 
@@ -124,10 +124,10 @@ Reopen Resolve and choose **Project Settings → Colour Management → Refresh L
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.0.0-macOS-universal.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.zip) | Double-click `Install CHROMA.command` |
-| Windows 10/11 x64 | [CHROMA-v1.0.0-Windows-x64.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [CHROMA-v1.0.0-Linux-x86_64.zip](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/filmlab/releases/download/chroma-v1.0.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.0.0-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-macOS-universal.zip) | Double-click `Install CHROMA.command` |
+| Windows 10/11 x64 | [CHROMA-v1.0.0-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
+| Linux x86-64 | [CHROMA-v1.0.0-Linux-x86_64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
