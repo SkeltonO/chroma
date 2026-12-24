@@ -1,4 +1,4 @@
-FilmLab
+CHROMA
 Copyright 2026 Osama Zassir
 
 This product includes software developed by the OpenFX project
@@ -11,7 +11,7 @@ Manufacturer datasheets used to derive the film curves are not redistributed
 with this source. reference/SOURCES.md records where each one came from and
 reference/fetch-datasheets.sh restores them locally.
 
-FilmLab includes the unmodified ElementTree.py and common.py from defusedxml
+CHROMA includes the unmodified ElementTree.py and common.py from defusedxml
 0.7.1 by Christian Heimes. See filmlab/_defusedxml/LICENSE in the source
 and Tools/filmlab/_defusedxml/LICENSE in the installer. Upstream PyPI wheel
 SHA-256 a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61.

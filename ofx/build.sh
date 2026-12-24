@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the FilmLab OFX bundle.
+# Build the CHROMA OFX bundle.
 #
 # Output: build/ofx/FilmLab.ofx.bundle
 # Install: copy it into /Library/OFX/Plugins/ (or ~/Library/OFX/Plugins/) and
@@ -39,10 +39,10 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key>            <string>FilmLab.ofx</string>
     <key>CFBundleIdentifier</key>            <string>com.filmlab.ofx</string>
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
-    <key>CFBundleName</key>                  <string>FilmLab</string>
+    <key>CFBundleName</key>                  <string>CHROMA</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>1.3.0</string>
-    <key>CFBundleVersion</key>               <string>1.3.0</string>
+    <key>CFBundleShortVersionString</key>    <string>1.0.0</string>
+    <key>CFBundleVersion</key>               <string>1.0.0</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
@@ -64,6 +64,10 @@ $CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_depth" ofx/src/test_depth.cpp
 # Parameter timing, printer point linking and grain scale.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_controls" ofx/src/test_controls.cpp
 "$OUT/test_controls"
+
+# Negative Working Space: encode/decode roundtrip, density, hue/saturation and neutral identity.
+$CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_fnws" ofx/src/test_fnws.cpp
+"$OUT/test_fnws"
 
 # Lens frequency and fringing checks on synthetic images.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_lens" ofx/src/test_lens.cpp

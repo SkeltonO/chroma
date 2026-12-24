@@ -20,7 +20,7 @@ def render(source, preset):
         raise ValueError("Export an RGB TIFF first")
     if preset["input"] != "srgb" or preset.get("output", "srgb") != "srgb":
         raise ValueError("Use an sRGB input and output preset")
-    target = source.with_name(source.stem + "-FilmLab.tif")
+    target = source.with_name(source.stem + "-CHROMA.tif")
     if target.exists():
         raise FileExistsError(target)
     with tifffile.TiffFile(source) as file:
@@ -44,7 +44,7 @@ def render(source, preset):
         pixels = page.asarray()
     result = look.apply(pixels.astype(np.float64) / 65535, preset)
     if result.shape != pixels.shape or not np.isfinite(result).all():
-        raise ValueError("Invalid FilmLab output")
+        raise ValueError("Invalid CHROMA output")
     encoded = np.rint(np.clip(result, 0, 1) * 65535).astype(np.uint16)
     with tempfile.TemporaryDirectory(dir=source.parent) as folder:
         temp = Path(folder) / "render.tif"

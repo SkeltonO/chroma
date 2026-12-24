@@ -1,5 +1,5 @@
 @echo off
-rem FilmLab installer wrapper for Windows: runs install.ps1 with the flags given.
+rem CHROMA installer wrapper for Windows: runs install.ps1 with the flags given.
 setlocal EnableExtensions DisableDelayedExpansion
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "FLAGS="
@@ -12,7 +12,7 @@ if /i "%~1"=="-User" goto flag_user
 if /i "%~1"=="-DryRun" goto flag_dry
 if /i "%~1"=="-Uninstall" goto flag_uninstall
 if /i "%~1"=="-Help" goto flag_help
-echo FilmLab installer: unknown option (only -User, -DryRun, -Uninstall and -Help are accepted)
+echo CHROMA installer: unknown option (only -User, -DryRun, -Uninstall and -Help are accepted)
 exit /b 2
 
 :flag_user

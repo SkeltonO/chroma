@@ -1,9 +1,8 @@
-"""Export a look as a .cube for hosts that cannot run our maths.
+"""Export a look as a .cube LUT for external colour tools.
 
-Premiere Pro has no way to run a pixel plugin without Adobe's SDK, so the only
-transform it can apply is a LUT. This renders the engine's colour transform into
-one, which means the look is still *derived from the maths* — it is a delivery
-format, not a shortcut in the engine.
+A .cube carries the engine's colour transform for independent LUT interpolation
+where our maths cannot run directly. It is still *derived from the maths* — a
+delivery format, not a shortcut in the engine.
 
 What a LUT cannot carry: halation, grain, MTF. They are spatial, and a LUT is a
 single-pixel map. They must be applied as separate passes downstream.
@@ -47,7 +46,7 @@ def to_cube(stock_name, path, size=33, look=None, *, resolve=False):
     out = np.clip(out, 0.0, 1.0)
 
     with open(path, "w") as f:
-        f.write(f'TITLE "FilmLab {stock["label"]}"\n')
+        f.write(f'TITLE "CHROMA {stock["label"]}"\n')
         f.write(f"LUT_3D_SIZE {size}\n")
         f.write("DOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n")
         for r, gg, b in out:

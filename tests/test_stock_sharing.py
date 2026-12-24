@@ -18,7 +18,7 @@ class TestStockSharing(unittest.TestCase):
             source.set("curves", curves)
             source.preset("save", "My film")
             source.preset("export", "My film")
-            exported = Path(home)/"Downloads/FilmLab-My film.json"
+            exported = Path(home)/"Downloads/CHROMA-My film.json"
             doc = json.loads(exported.read_text())
             self.assertEqual(doc["curves"], curves)
             self.assertEqual(doc["stages"]["negative"]["push"], 1.)
@@ -38,7 +38,7 @@ class TestStockSharing(unittest.TestCase):
             self.assertEqual(again.look, doc)
             with patch.dict(os.environ, {"FILMLAB_LUT_DIR": home}):
                 again.preset("cube", "My film")
-            cube = Path(home)/"FilmLab-My film.cube"
+            cube = Path(home)/"CHROMA-My film.cube"
             self.assertIn("LUT_3D_SIZE 33", cube.read_text())
 
     def test_bad_file_leaves_library_and_look_unchanged(self):
@@ -60,7 +60,7 @@ class TestStockSharing(unittest.TestCase):
             model.set("textures.negative.grain.enabled", False)
             model.set("textures.negative.halation.enabled", False)
             model.preset("download", "Review", size=17)
-            path = Path(home)/"Downloads/FilmLab-Review.cube"
+            path = Path(home)/"Downloads/CHROMA-Review.cube"
             contents = path.read_text()
             self.assertIn("LUT_3D_SIZE 17", contents)
             grid = np.loadtxt(path, skiprows=4)

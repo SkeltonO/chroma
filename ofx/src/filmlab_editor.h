@@ -31,7 +31,7 @@ inline bool launchEditor(bool stock, bool printStage, const char *key, std::stri
     const auto local = _wgetenv(L"LOCALAPPDATA");
     const auto custom = _wgetenv(L"FILMLAB_DATA_DIR");
     if (!local || !*local) return false;
-    std::wstring dir = custom && *custom ? custom : std::wstring(local) + L"\\FilmLab";
+    std::wstring dir = custom && *custom ? custom : std::wstring(local) + L"\\CHROMA";
     dir += L"\\Tools";
     if (GetFileAttributesW((dir + L"\\filmlab\\panel.py").c_str()) == INVALID_FILE_ATTRIBUTES)
         return false;
@@ -64,11 +64,11 @@ inline bool launchEditor(bool stock, bool printStage, const char *key, std::stri
     const auto custom = std::getenv("FILMLAB_DATA_DIR");
     if (!home || !*home) return false;
 #ifdef __APPLE__
-    std::string dir = std::string(home) + "/Library/Application Support/FilmLab";
+    std::string dir = std::string(home) + "/Library/Application Support/CHROMA";
     auto env = *_NSGetEnviron();
 #else
     const auto data = std::getenv("XDG_DATA_HOME");
-    std::string dir = (data && *data ? data : std::string(home) + "/.local/share") + "/FilmLab";
+    std::string dir = (data && *data ? data : std::string(home) + "/.local/share") + "/CHROMA";
     auto env = environ;
 #endif
     if (custom && *custom) dir = custom;

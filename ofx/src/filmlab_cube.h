@@ -36,7 +36,7 @@ inline OfxStatus write(const std::string &base,const std::vector<float> &v, int 
     if (base.empty() || v.size()!=3*edge*edge*edge) return kOfxStatFailed;
     std::ostringstream out;
     out.imbue(std::locale::classic());
-    out << "TITLE \"FilmLab colour only\"\nLUT_3D_SIZE " << edge << "\n" << std::fixed << std::setprecision(9);
+    out << "TITLE \"CHROMA colour only\"\nLUT_3D_SIZE " << edge << "\n" << std::fixed << std::setprecision(9);
     if (density) out << "LUT_3D_INPUT_RANGE " << (density==2 ? "-4.0" : "0.0") << " 4.0\n";
     for (size_t i=0;i<v.size();++i) {
         if (!std::isfinite(v[i])) return kOfxStatFailed;

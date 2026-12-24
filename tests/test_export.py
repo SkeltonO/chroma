@@ -8,7 +8,7 @@ from filmlab import export_lut, lut
 
 
 class TestLutExport(unittest.TestCase):
-    """Premiere cannot run a pixel plugin, so a .cube is its only transform."""
+    """A .cube carries the colour-only transform for external LUT interpolation."""
 
     def test_writes_a_readable_cube_of_the_right_size(self):
         with tempfile.TemporaryDirectory() as d:

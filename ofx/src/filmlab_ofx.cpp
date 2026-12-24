@@ -1,8 +1,8 @@
-// FilmLab for OpenFX — three depths, one render path.
+// CHROMA for OpenFX — three depths, one render path.
 //
-//   FilmLab Light   — what the look is, six controls. Pick a stock, adjust.
-//   FilmLab Studio  — the chain as stages: negative, print, halation, grain.
-//   FilmLab Lab     — the process itself: per-layer trims, developer fog,
+//   CHROMA Light   — what the look is, six controls. Pick a stock, adjust.
+//   CHROMA Studio  — the chain as stages: negative, print, halation, grain.
+//   CHROMA Lab     — the process itself: per-layer trims, developer fog,
 //                     print aim, silver tone, halation weights, grain density.
 //
 // All three run the same filmlab_core.h, so a Light render and a Lab render of
@@ -33,6 +33,7 @@
 #include "ofxProperty.h"
 
 #include "filmlab_core.h"
+#include "filmlab_fnws.h"
 #ifdef FILMLAB_METAL
 #include "metal_pixel.h"
 #endif
@@ -44,7 +45,7 @@ static OfxImageEffectSuiteV1 *gEffect = nullptr;
 static OfxParameterSuiteV1 *gParam = nullptr;
 static thread_local int gDepth = 1;  // 0 light, 1 studio, 2 lab
 
-enum class FilmStage { Combined, Negative, Print };
+enum class FilmStage { Combined, Negative, Print, NegativeSpace };
 
 static constexpr const char *P_PRINT_LINEAR = "printLinearOutput";
 static constexpr const char *P_OUTPUT = "outputEncoding";
@@ -170,6 +171,20 @@ static const char *P_CHREXP = "chromaExpansion";
 static const char *P_BBR = "bleachBiasR";
 static const char *P_BBG = "bleachBiasG";
 static const char *P_BBB = "bleachBiasB";
+
+// CHROMA Negative Space (FNWS) parameters. Exposure, contrast and saturation
+// reuse the flagship IDs with their own labels and descriptions in this node.
+static const char *P_FNWS_INPUT = "fnwsInput";
+static const char *P_FNWS_OUTPUT = "fnwsOutput";
+static const char *P_FNWS_BALANCE_R = "fnwsBalanceR";
+static const char *P_FNWS_BALANCE_G = "fnwsBalanceG";
+static const char *P_FNWS_BALANCE_B = "fnwsBalanceB";
+static const char *P_FNWS_DENSITY = "fnwsDensity";
+static const char *P_FNWS_HUE = "fnwsHue";
+static const char *P_FNWS_PRINTER_R = "fnwsPrinterR";
+static const char *P_FNWS_PRINTER_G = "fnwsPrinterG";
+static const char *P_FNWS_PRINTER_B = "fnwsPrinterB";
+static const char *P_FNWS_PRINTER_POWER = "fnwsPrinterPower";
 
 // per-stage textures: the negative's block is the set above, under the names it
 // has always had; this is the print's, plus the toggle that gangs them
@@ -409,7 +424,7 @@ struct Hint {
 
 // Tooltips. A colourist should not have to guess what "print aim trim" moves.
 static const Hint kHints[] = {
-    {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined FilmLab node."},
+    {P_PRESET, "Apply a stock and process starting point. Partial-strength presets need the source blend on a combined CHROMA node."},
     {P_OUTPUT, "Match the next node or timeline. Legacy keeps the original output. An explicit selection overrides the legacy linear switch."},
     {P_NEG_STOCK, "Choose a camera negative or a still film with its own finish."},
     {P_PRINT_STOCK, "Choose the print for a cinema negative. Still films have a fixed finish."},
@@ -448,7 +463,7 @@ static const Hint kHints[] = {
     {P_GR_SIZE, "Grain clump size."},
     {P_GR_DENS, "How much grain follows density. 0 is even, 1 peaks in the mid-tones like film."},
     {P_SEED, "Changes the grain field without changing its statistics."},
-    {P_LINEAR, "Match the source encoding and gamut. The first four choices use Rec.709 primaries. The named camera spaces convert to the FilmLab working primaries."},
+    {P_LINEAR, "Match the source encoding and gamut. The first four choices use Rec.709 primaries. The named camera spaces convert to the CHROMA working primaries."},
     {P_LS_R, "Trim the red layer's speed against the stock's measured value."},
     {P_LS_G, "Trim the green layer's speed."},
     {P_LS_B, "Trim the blue layer's speed."},
@@ -548,20 +563,51 @@ static void applyHints(OfxParamSetHandle set) {
     }
 }
 
+// Negative Space owns its wording for the shared exposure/contrast/saturation
+// IDs, so its table is applied only by this effect.
+static const Hint kFnwsHints[] = {
+    {P_FNWS_INPUT, "Colour space of the input clip. Converted to scene-linear DaVinci Wide Gamut before FNWS encoding."},
+    {P_EXPOSURE, "Scene exposure in stops, applied as a linear gain before FNWS encoding. One stop doubles scene-linear light."},
+    {P_FNWS_BALANCE_R, "Scene-linear gain before encoding, red channel in DaVinci Wide Gamut. 1.0 is neutral."},
+    {P_FNWS_BALANCE_G, "Scene-linear gain before encoding, green channel in DaVinci Wide Gamut. 1.0 is neutral."},
+    {P_FNWS_BALANCE_B, "Scene-linear gain before encoding, blue channel in DaVinci Wide Gamut. 1.0 is neutral."},
+    {P_CONTRAST, "Contrast slope around FNWS 0 (middle grey). 1.0 is neutral; above 1 steepens contrast."},
+    {P_FNWS_DENSITY, "Smooth odd density shaping around FNWS 0. 0 is neutral; positive steepens near grey and negative softens. Must be greater than -1."},
+    {P_SATURATION, "Scales chroma around luminance in FNWS. 1.0 is neutral and 0 is monochrome; neutrals are preserved."},
+    {P_FNWS_HUE, "Rotates hue in the FNWS opponent plane around luminance. 0 is neutral; neutrals are preserved."},
+    {P_FNWS_PRINTER_R, "Additive stops for the red channel in FNWS after encoding. 0 is neutral."},
+    {P_FNWS_PRINTER_G, "Additive stops for the green channel in FNWS after encoding. 0 is neutral."},
+    {P_FNWS_PRINTER_B, "Additive stops for the blue channel in FNWS after encoding. 0 is neutral."},
+    {P_FNWS_PRINTER_POWER, "Global stop subtracted in FNWS after encoding. Positive power removes a stop from every channel and darkens."},
+    {P_FNWS_OUTPUT, "Output colour space. FNWS is decoded to scene-linear DaVinci Wide Gamut, then converted here."},
+};
+
+static void applyFnwsHints(OfxParamSetHandle set) {
+    for (const Hint &h : kFnwsHints) {
+        OfxParamHandle p = nullptr;
+        if (gParam->paramGetHandle(set, h.name, &p, nullptr) != kOfxStatOK || !p) continue;
+        OfxPropertySetHandle props = nullptr;
+        if (gParam->paramGetPropertySet(p, &props) == kOfxStatOK && props)
+            gProp->propSetString(props, kOfxParamPropHint, 0, h.text);
+    }
+}
+
 // ---------------------------------------------------------------- describe
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.3.0";
+static const char *kVersion = "1.0.0";
 
 static const char *depthLabel(FilmStage stage) {
-    static const std::string negative = std::string("FilmLab Negative ") + kVersion;
-    static const std::string print = std::string("FilmLab Print ") + kVersion;
+    static const std::string negative = std::string("CHROMA Negative ") + kVersion;
+    static const std::string print = std::string("CHROMA Print ") + kVersion;
+    static const std::string negativeSpace = std::string("CHROMA Negative Space ") + kVersion;
     if (stage == FilmStage::Negative) return negative.c_str();
     if (stage == FilmStage::Print) return print.c_str();
-    static const std::string light = std::string("FilmLab Light ") + kVersion;
-    static const std::string studio = std::string("FilmLab Studio ") + kVersion;
-    static const std::string lab = std::string("FilmLab Lab ") + kVersion;
+    if (stage == FilmStage::NegativeSpace) return negativeSpace.c_str();
+    static const std::string light = std::string("CHROMA Light ") + kVersion;
+    static const std::string studio = std::string("CHROMA Studio ") + kVersion;
+    static const std::string lab = std::string("CHROMA Lab ") + kVersion;
     return (gDepth == 0 ? light : (gDepth == 2 ? lab : studio)).c_str();
 }
 
@@ -569,7 +615,7 @@ static OfxStatus describe(OfxImageEffectHandle instance, FilmStage stage) {
     OfxPropertySetHandle props = nullptr;
     gEffect->getPropertySet(instance, &props);
     gProp->propSetString(props, kOfxPropLabel, 0, depthLabel(stage));
-    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "FilmLab");
+    gProp->propSetString(props, kOfxImageEffectPluginPropGrouping, 0, "CHROMA");
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gProp->propSetString(props, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
     gProp->propSetString(props, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
@@ -620,9 +666,26 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
             P_PRT_SHOULDER, P_PRT_BASE, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
             P_LD_R, P_LD_G, P_LD_B}},
         {"filmAdvanced", "Advanced", {P_MODE, P_FILTER, P_TESTPAT, P_IN_RANGE, P_TG_RANGE,
-            P_PIVOT, P_SAT_AWARE, P_DIG_CONTRAST, P_DIG_PIVOT}},
+            P_PIVOT, P_SAT_AWARE, P_DIG_CONTRAST, P_DIG_PIVOT,
+            // Negative Space control names, recorded here only so preset
+            // exports of plugin 8 can enumerate them; this effect never
+            // defines them in the flagship nodes.
+            P_FNWS_INPUT, P_FNWS_OUTPUT, P_FNWS_BALANCE_R, P_FNWS_BALANCE_G, P_FNWS_BALANCE_B,
+            P_FNWS_DENSITY, P_FNWS_HUE, P_FNWS_PRINTER_R, P_FNWS_PRINTER_G, P_FNWS_PRINTER_B,
+            P_FNWS_PRINTER_POWER}},
     };
     if (stage == FilmStage::Combined) return combined;
+    if (stage == FilmStage::NegativeSpace) {
+        static const std::vector<StagePage> negativeSpacePages = {
+            {"fnwsInputPage", "Input and Linear",
+             {P_FNWS_INPUT, P_EXPOSURE, P_FNWS_BALANCE_R, P_FNWS_BALANCE_G, P_FNWS_BALANCE_B}},
+            {"fnwsGradePage", "Negative Space Grade",
+             {P_CONTRAST, P_FNWS_DENSITY, P_SATURATION, P_FNWS_HUE,
+              P_FNWS_PRINTER_R, P_FNWS_PRINTER_G, P_FNWS_PRINTER_B, P_FNWS_PRINTER_POWER}},
+            {"fnwsOutputPage", "Output", {P_FNWS_OUTPUT}},
+        };
+        return negativeSpacePages;
+    }
     static const std::vector<StagePage> negativePages = {
         {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART}},
         {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
@@ -716,7 +779,7 @@ static void editorButton(OfxParamSetHandle set, const char *id, const char *labe
     gProp->propSetString(props, kOfxPropLabel, 0, label);
     gProp->propSetString(props, kOfxParamPropParent, 0, parent);
     gProp->propSetString(props, kOfxParamPropHint, 0,
-        "Open the installed FilmLab companion. Edits are saved as looks outside this node.");
+        "Open the installed CHROMA companion. Edits are saved as looks outside this node.");
     gProp->propSetInt(props, kOfxParamPropEvaluateOnChange, 0, 0);
 }
 
@@ -736,6 +799,36 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
+    if (stage == FilmStage::NegativeSpace) {
+        int groupIndex = 0;
+        for (const StagePage &page : stagePages(stage)) {
+            OfxPropertySetHandle props = nullptr;
+            if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props) {
+                gProp->propSetString(props, kOfxPropLabel, 0, page.label);
+                gProp->propSetInt(props, kOfxParamPropGroupOpen, 0, groupIndex == 0 ? 1 : 0);
+            }
+            ++groupIndex;
+        }
+        defineChoice(set, P_FNWS_INPUT, "Input colour space", 4,
+                     (const char *[]){"sRGB (Rec.709)", "Scene-linear Rec.709",
+                                      "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1"});
+        defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -10.0, 10.0, 0.01);
+        defineDouble(set, P_FNWS_BALANCE_R, "Balance R", 1.0, 0.0, 4.0, 0.01);
+        defineDouble(set, P_FNWS_BALANCE_G, "Balance G", 1.0, 0.0, 4.0, 0.01);
+        defineDouble(set, P_FNWS_BALANCE_B, "Balance B", 1.0, 0.0, 4.0, 0.01);
+        defineDouble(set, P_CONTRAST, "Contrast", 1.0, 0.2, 3.0, 0.01);
+        defineDouble(set, P_FNWS_DENSITY, "Density", 0.0, -0.9, 2.0, 0.01);
+        defineDouble(set, P_SATURATION, "Saturation", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_FNWS_HUE, "Hue rotation (degrees)", 0.0, -180.0, 180.0, 0.1);
+        defineDouble(set, P_FNWS_PRINTER_R, "Printer light R (stops)", 0.0, -4.0, 4.0, 0.01);
+        defineDouble(set, P_FNWS_PRINTER_G, "Printer light G (stops)", 0.0, -4.0, 4.0, 0.01);
+        defineDouble(set, P_FNWS_PRINTER_B, "Printer light B (stops)", 0.0, -4.0, 4.0, 0.01);
+        defineDouble(set, P_FNWS_PRINTER_POWER, "Printer power (stops)", 0.0, -4.0, 4.0, 0.01);
+        defineChoice(set, P_FNWS_OUTPUT, "Output colour space", 3,
+                     (const char *[]){"sRGB", "Linear Rec.709", "Rec.709 Gamma 2.4"});
+        applyFnwsHints(set);
+        return kOfxStatOK;
+    }
     int groupIndex = 0;
     for (const StagePage &page : stagePages(stage)) {
         const int index = groupIndex++;
@@ -1208,6 +1301,140 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
 // ---------------------------------------------------------------- render
 
 #include "filmlab_live.h"
+
+// CHROMA Negative Space: a single point operation in FNWS. No stock, spectral
+// or spatial stage runs here. Float input/output only, like the other split
+// nodes; cube export writes the same transform over the 33³ grid.
+static OfxStatus renderNegativeSpace(OfxImageEffectHandle instance, OfxParamSetHandle set,
+                                     double time, bool cube, const OfxRectI &rw,
+                                     const std::string &cubeBase) {
+    fnws::Params p;
+    p.input = intOf(set, P_FNWS_INPUT, 0);
+    p.output = intOf(set, P_FNWS_OUTPUT, 0);
+    if (p.input < 0 || p.input > 3) p.input = 0;
+    if (p.output < 0 || p.output > 2) p.output = 0;
+    p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
+    p.balance[0] = valueOf(set, P_FNWS_BALANCE_R, 1.0f);
+    p.balance[1] = valueOf(set, P_FNWS_BALANCE_G, 1.0f);
+    p.balance[2] = valueOf(set, P_FNWS_BALANCE_B, 1.0f);
+    p.contrast = valueOf(set, P_CONTRAST, 1.0f);
+    p.density = valueOf(set, P_FNWS_DENSITY, 0.0f);
+    p.saturation = valueOf(set, P_SATURATION, 1.0f);
+    p.hueShift = valueOf(set, P_FNWS_HUE, 0.0f);
+    p.printerLight[0] = valueOf(set, P_FNWS_PRINTER_R, 0.0f);
+    p.printerLight[1] = valueOf(set, P_FNWS_PRINTER_G, 0.0f);
+    p.printerLight[2] = valueOf(set, P_FNWS_PRINTER_B, 0.0f);
+    p.printerPower = valueOf(set, P_FNWS_PRINTER_POWER, 0.0f);
+
+    if (cube) {
+        if (cubeBase.empty()) return kOfxStatFailed;
+        std::vector<float> v = filmlab_cube::grid();
+        for (size_t i = 0; i < v.size(); i += 3)
+            fnws::transform(&v[i], p);
+        return filmlab_cube::write(cubeBase, v);
+    }
+
+    OfxImageClipHandle srcClip = nullptr, dstClip = nullptr;
+    gEffect->clipGetHandle(instance, kOfxImageEffectSimpleSourceClipName, &srcClip, nullptr);
+    gEffect->clipGetHandle(instance, kOfxImageEffectOutputClipName, &dstClip, nullptr);
+    OfxPropertySetHandle srcImg = nullptr, dstImg = nullptr;
+    OfxStatus s1 = gEffect->clipGetImage(srcClip, time, nullptr, &srcImg);
+    OfxStatus s2 = gEffect->clipGetImage(dstClip, time, nullptr, &dstImg);
+    if (s1 != kOfxStatOK || s2 != kOfxStatOK || !srcImg || !dstImg) {
+        if (srcImg) gEffect->clipReleaseImage(srcImg);
+        if (dstImg) gEffect->clipReleaseImage(dstImg);
+        return gEffect->abort(instance) ? kOfxStatOK : kOfxStatFailed;
+    }
+    struct FrameImages {
+        OfxPropertySetHandle src, dst;
+        ~FrameImages() {
+            gEffect->clipReleaseImage(src);
+            gEffect->clipReleaseImage(dst);
+        }
+    } images{srcImg, dstImg};
+
+    void *srcData = nullptr;
+    void *dstData = nullptr;
+    int srcRowBytes = 0, dstRowBytes = 0;
+    gProp->propGetPointer(srcImg, kOfxImagePropData, 0, &srcData);
+    gProp->propGetPointer(dstImg, kOfxImagePropData, 0, &dstData);
+    gProp->propGetInt(srcImg, kOfxImagePropRowBytes, 0, &srcRowBytes);
+    gProp->propGetInt(dstImg, kOfxImagePropRowBytes, 0, &dstRowBytes);
+
+    OfxRectI srcBounds{}, dstBounds{};
+    if (gProp->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1) != kOfxStatOK ||
+        gProp->propGetIntN(dstImg, kOfxImagePropBounds, 4, &dstBounds.x1) != kOfxStatOK)
+        return kOfxStatFailed;
+
+    const int width = rw.x2 - rw.x1;
+    const int height = rw.y2 - rw.y1;
+    if (width <= 0 || height <= 0) return kOfxStatOK;
+
+    const int srcBpp = channelsOf(srcImg);
+    const int dstBpp = channelsOf(dstImg);
+    const int srcDepth = depthOf(srcImg);
+    const int dstDepth = depthOf(dstImg);
+    if (srcDepth == 0 || dstDepth == 0 || srcBpp < 3 || dstBpp < 3 ||
+        srcDepth != filmlab::kDepthFloat || dstDepth != filmlab::kDepthFloat)
+        return kOfxStatErrUnsupported;
+
+    const auto containsWindow = [&rw](const OfxRectI &bounds) {
+        return bounds.x1 <= rw.x1 && bounds.y1 <= rw.y1 &&
+               bounds.x2 >= rw.x2 && bounds.y2 >= rw.y2;
+    };
+    if (!srcData || !dstData || !containsWindow(srcBounds) || !containsWindow(dstBounds))
+        return kOfxStatFailed;
+    const auto strideFits = [](int rowBytes, const OfxRectI &bounds, int bpp, int depth) {
+        const long long rowPixels = (long long)bounds.x2 - bounds.x1;
+        const long long minimum = rowPixels * bpp * depth;
+        return rowBytes > 0 && (long long)rowBytes >= minimum;
+    };
+    if (!strideFits(srcRowBytes, srcBounds, srcBpp, srcDepth) ||
+        !strideFits(dstRowBytes, dstBounds, dstBpp, dstDepth))
+        return kOfxStatFailed;
+
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    char *alphaMode = nullptr;
+    gProp->propGetString(srcImg, kOfxImageEffectPropPreMultiplication, 0, &alphaMode);
+    const bool premultiplied = srcBpp == 4 && alphaMode &&
+                               std::strcmp(alphaMode, kOfxImagePreMultiplied) == 0;
+    const bool hasAlpha = srcBpp == 4 && (!alphaMode || std::strcmp(alphaMode, kOfxImageOpaque) != 0);
+    char *dstAlphaMode = nullptr;
+    gProp->propGetString(dstImg, kOfxImageEffectPropPreMultiplication, 0, &dstAlphaMode);
+    const bool multiplyOutput = dstBpp == 4 && dstAlphaMode &&
+        std::strcmp(dstAlphaMode, kOfxImagePreMultiplied) == 0;
+
+    auto work = [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            const char *srcRow = (const char *)srcData +
+                (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
+            char *dstRow = (char *)dstData +
+                (std::ptrdiff_t)(y + rw.y1 - dstBounds.y1) * dstRowBytes;
+            for (int x = 0; x < width; ++x) {
+                const int si = (x + rw.x1 - srcBounds.x1) * srcBpp;
+                const int di = (x + rw.x1 - dstBounds.x1) * dstBpp;
+                float rgb[3] = {readChan(srcRow, si, srcDepth),
+                                readChan(srcRow, si + 1, srcDepth),
+                                readChan(srcRow, si + 2, srcDepth)};
+                const float srcAlpha = hasAlpha && srcBpp == 4
+                    ? readChan(srcRow, si + 3, srcDepth) : 1.f;
+                if (premultiplied) {
+                    for (float &v : rgb) v = srcAlpha > 0.0f ? v / srcAlpha : 0.0f;
+                }
+                fnws::transform(rgb, p);
+                const float alpha = hasAlpha && dstBpp == 4 ? srcAlpha : 1.f;
+                const float factor = multiplyOutput ? alpha : 1.f;
+                for (int c = 0; c < 3; ++c)
+                    writeChan(dstRow, di + c, dstDepth, rgb[c] * factor);
+                if (dstBpp == 4) writeChan(dstRow, di + 3, dstDepth, alpha);
+            }
+        }
+    };
+    if (gEffect->abort(instance)) return kOfxStatOK;
+    filmlab::runRows(width, height, work);
+    return kOfxStatOK;
+}
+
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage, bool cube=false) {
     if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
@@ -1227,6 +1454,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         ~RestoreParams() { activeRender = previous; }
     } restore{activeRender};
     activeRender = {set, stage, time};
+
+    if (stage == FilmStage::NegativeSpace)
+        return renderNegativeSpace(instance, set, time, cube, rw, cubeBase);
 
     int choice = selectedStock(set, stage);
     if (choice < 0 || choice >= kStockCount) choice = 0;
@@ -1377,7 +1607,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
     p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
 
-    // print-stage texture. Absent controls (FilmLab Light) read as off, and Sync
+    // print-stage texture. Absent controls (CHROMA Light) read as off, and Sync
     // defaults on, so a Light render is the same pixels it always was.
     p.textureSync = intOf(set, P_TEX_SYNC, 1);
     const int prtHalOn = intOf(set, P_PRH_ON, 0);
@@ -1711,13 +1941,15 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) {
             OfxParamSetHandle set = nullptr;
             gEffect->getParamSet(instance, &set);
-            const int old = intOf(set, "stock", kLegacyCount);
-            if (old >= 0 && old < kLegacyCount) {
-                setIfExists(set, P_NEG_STOCK, kStockMenus[old][0]);
-                setIfExists(set, P_PRINT_STOCK, kStockMenus[old][1]);
-                setIfExists(set, "stock", kLegacyCount);
+            if (stage != FilmStage::NegativeSpace) {
+                const int old = intOf(set, "stock", kLegacyCount);
+                if (old >= 0 && old < kLegacyCount) {
+                    setIfExists(set, P_NEG_STOCK, kStockMenus[old][0]);
+                    setIfExists(set, P_PRINT_STOCK, kStockMenus[old][1]);
+                    setIfExists(set, "stock", kLegacyCount);
+                }
+                refreshControls(set, stage);
             }
-            refreshControls(set, stage);
             return kOfxStatOK;
         }
         if (std::strcmp(action, kOfxActionDestroyInstance) == 0) {
@@ -1739,12 +1971,13 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 OfxParamSetHandle set = nullptr;
                 if (gEffect->getParamSet(instance, &set) != kOfxStatOK || !set) return kOfxStatFailed;
                 if (filmlab_cube::requested(inArgs)) return render(instance,inArgs,stage,true);
+                if (stage == FilmStage::NegativeSpace) return kOfxStatOK;
                 if (!std::strcmp(name, P_RESET_TRIMS)) {
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
                     const bool grouped = gParam->paramEditBegin && gParam->paramEditEnd &&
-                        gParam->paramEditBegin(set, "Reset FilmLab trims") == kOfxStatOK;
+                        gParam->paramEditBegin(set, "Reset CHROMA trims") == kOfxStatOK;
                     for (const char *id : {P_CHART, P_SEPARATION, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_PRINT_PUSH,
                             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B,
                             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B,
@@ -1931,6 +2164,11 @@ static OfxStatus entryPrint(const char *a, const void *h, OfxPropertySetHandle i
     return commonEntry(a, h, i, o, FilmStage::Print);
 }
 
+static OfxStatus entryNegativeSpace(const char *a, const void *h, OfxPropertySetHandle i, OfxPropertySetHandle o) {
+    gDepth = 3;
+    return commonEntry(a, h, i, o, FilmStage::NegativeSpace);
+}
+
 #include "filmlab_preset_io.h"
 
 static OfxPlugin gPlugins[] = {
@@ -1942,6 +2180,7 @@ static OfxPlugin gPlugins[] = {
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative", 1, 0, setHost, filmlab_presets::entry<5, entryNegative>},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.print", 1, 0, setHost, filmlab_presets::entry<6, entryPrint>},
     {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.diffusion", 1, 0, setHost, filmlab_presets::entry<7, entryDiffusion>},
+    {kOfxImageEffectPluginApi, 1, "com.filmlab.ofx.negative_space", 1, 0, setHost, filmlab_presets::entry<8, entryNegativeSpace>},
 };
 
 extern "C" {

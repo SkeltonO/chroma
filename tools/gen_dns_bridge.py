@@ -11,8 +11,8 @@ def generate(directory):
         ("Exit", "({c} - 0.5f) * 8.0f"),
     ):
         channels = ", ".join(expression.format(c=c) for c in ("p_R", "p_G", "p_B"))
-        path = directory / f"FilmLab_DNS_v1_{stage}.dctl"
-        path.write_text(f"""// FilmLab DNS v1 {stage}. Floating-point coordinates only.
+        path = directory / f"CHROMA_DNS_v1_{stage}.dctl"
+        path.write_text(f"""// CHROMA DNS v1 {stage}. Floating-point coordinates only.
 // DNS Negative -> Enter -> grade -> Exit -> DNS Print.
 // Zero relative density maps to 0.5. Preserve excursions outside [0,1].
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y,

@@ -1,4 +1,4 @@
-// FilmLab core maths — the same formulas as filmlab/pipeline.py.
+// CHROMA core maths — the same formulas as filmlab/pipeline.py.
 //
 // Header-only and free of OFX, so the test harness can compile it on its own
 // and compare against the Python engine. If this file and pipeline.py disagree,

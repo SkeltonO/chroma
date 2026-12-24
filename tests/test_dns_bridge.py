@@ -23,10 +23,10 @@ struct float3 { float x, y, z; };
 float3 make_float3(float x,float y,float z) { return {x,y,z}; }
 #define __DEVICE__
 namespace enter {
-#include "FilmLab_DNS_v1_Enter.dctl"
+#include "CHROMA_DNS_v1_Enter.dctl"
 }
 namespace leave {
-#include "FilmLab_DNS_v1_Exit.dctl"
+#include "CHROMA_DNS_v1_Exit.dctl"
 }
 static float3 encode(float x,float y,float z) {
     return enter::transform(1,1,0,0,x,y,z);

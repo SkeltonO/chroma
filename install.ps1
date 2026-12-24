@@ -1,4 +1,4 @@
-# FilmLab installer for Windows.
+# CHROMA installer for Windows.
 #
 #   .\install.ps1              install the OpenFX bundle, the DCTLs and the guide
 #   .\install.ps1 -User        DCTLs and guide for this user only; no admin
@@ -12,7 +12,7 @@
 # Paths can be pointed elsewhere in the environment:
 #   FILMLAB_OFX_DIR   plugin folder (default %ProgramFiles%\Common Files\OFX\Plugins)
 #   FILMLAB_LUT_DIR   LUT folder    (default %APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT)
-#   FILMLAB_DATA_DIR  guide folder  (default %LOCALAPPDATA%\FilmLab)
+#   FILMLAB_DATA_DIR  guide folder  (default %LOCALAPPDATA%\CHROMA)
 
 param(
     [switch]$User,
@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 
 function Write-Usage {
     @'
-FilmLab installer for Windows.
+CHROMA installer for Windows.
 
   .\install.ps1              install the OpenFX bundle, the DCTLs and the guide
   .\install.ps1 -User        DCTLs and guide for this user only; no admin
@@ -40,12 +40,12 @@ Double-click install.cmd to run this without opening PowerShell yourself.
 Paths can be pointed elsewhere in the environment:
   FILMLAB_OFX_DIR   plugin folder (default %ProgramFiles%\Common Files\OFX\Plugins)
   FILMLAB_LUT_DIR   LUT folder    (default %APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT)
-  FILMLAB_DATA_DIR  guide folder  (default %LOCALAPPDATA%\FilmLab)
+  FILMLAB_DATA_DIR  guide folder  (default %LOCALAPPDATA%\CHROMA)
 '@ | Write-Host
 }
 
 function Fail($message) {
-    [Console]::Error.WriteLine("FilmLab installer: $message")
+    [Console]::Error.WriteLine("CHROMA installer: $message")
     exit 1
 }
 
@@ -80,7 +80,7 @@ if ($env:FILMLAB_LUT_DIR) { $LutDir = $env:FILMLAB_LUT_DIR }
 else { $LutDir = Join-Path $env:APPDATA 'Blackmagic Design\DaVinci Resolve\Support\LUT' }
 
 if ($env:FILMLAB_DATA_DIR) { $DataDir = $env:FILMLAB_DATA_DIR }
-else { $DataDir = Join-Path $env:LOCALAPPDATA 'FilmLab' }
+else { $DataDir = Join-Path $env:LOCALAPPDATA 'CHROMA' }
 
 $Target = Join-Path $OfxDir 'FilmLab.ofx.bundle'
 $Dctls = @(Get-ChildItem -LiteralPath $DctlSrc -Filter *.dctl -File -ErrorAction SilentlyContinue)
@@ -186,7 +186,7 @@ if (-not $User) {
     }
 }
 if (-not $BundleOnly -and -not (Test-Path -LiteralPath $LutDir -PathType Container)) {
-    Write-Host "FilmLab installer: Resolve's LUT folder was not found at:" -ForegroundColor Yellow
+    Write-Host "CHROMA installer: Resolve's LUT folder was not found at:" -ForegroundColor Yellow
     Write-Host "  $LutDir"
     Write-Host 'Launch DaVinci Resolve once so it creates its folders, then run this again.'
     Write-Host 'Or point FILMLAB_LUT_DIR at your Resolve LUT folder.'
@@ -275,7 +275,7 @@ if (-not $DryRun) {
         }
     }
     if ($installed -ne $Dctls.Count) {
-        [Console]::Error.WriteLine("FilmLab installer: verification failed, $installed of $($Dctls.Count) DCTLs landed.")
+        [Console]::Error.WriteLine("CHROMA installer: verification failed, $installed of $($Dctls.Count) DCTLs landed.")
         exit 3
     }
     Write-Host "Verified   $installed/$($Dctls.Count) DCTLs match this release"
@@ -285,7 +285,7 @@ if (-not $DryRun) {
         $targetBin = Get-ChildItem -LiteralPath (Join-Path $Target 'Contents') -Recurse -File -Filter 'FilmLab.ofx' -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $sourceBin -or -not $targetBin -or
             ((Get-FileHash -LiteralPath $sourceBin.FullName).Hash -ne (Get-FileHash -LiteralPath $targetBin.FullName).Hash)) {
-            [Console]::Error.WriteLine('FilmLab installer: verification failed, the OpenFX binary is missing or differs.')
+            [Console]::Error.WriteLine('CHROMA installer: verification failed, the OpenFX binary is missing or differs.')
             exit 3
         }
         Write-Host 'Verified   OpenFX bundle and binary are in place'
