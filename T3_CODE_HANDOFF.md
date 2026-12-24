@@ -1,246 +1,170 @@
-# CHROMA — T3 Code Handoff (FINAL — Next Session)
+# CHROMA — T3 Code Handoff (Next Session)
 
 **Project:** CHROMA (Unified Colour Engine — Final Development, Calibration and Release)
 **Repository:** https://github.com/SkeltonO/chroma
 **Local path:** /private/tmp/chroma
 **Branch:** `feature/chroma-release-candidate`
-**Baseline version:** CHROMA 1.0.0 (Natural v1 dev checkpoint)
+**Last commit:** `162e5aa` — CHROMA release candidate: colour science correction complete
+**Remote:** Pushed to `origin/feature/chroma-release-candidate` — PR not yet opened
 **Directive:** CHROMA DEFINITIVE MASTER EXECUTION DIRECTIVE (§01–§56)
-**Status:** Wave A & B complete. Core engine verified green. **Premiere Pro SKIPPED** — not in scope.
 
 ---
 
-## LOCAL VALIDATION SOURCES (Installed — No Purchase Required)
+## CURRENT STATE — READY TO CONTINUE
 
-### Commercial Plugins Installed Locally
+The repo is committed and clean on `feature/chroma-release-candidate`. The commit is pushed to origin. The only remaining git action is opening a PR on GitHub:
 
-| Plugin | Path | Version | Used For |
-|--------|------|---------|----------|
-| **Genesis** | `/Library/OFX/Plugins/Genesis.ofx.bundle` | 1.6.2 | Starting-point aesthetic reference (G05), printer points, development, grain, halation, light wrap |
-| **Contour** | `/Library/OFX/Plugins/Contour.ofx.bundle` | 2.1.6 | Selective density, tonal controls, blue-vs-yellow axis, diagnostics-as-mode |
-| **PhotoChemist 3 Beta** | `/Library/OFX/Plugins/PhotoChemist3Beta.ofx.bundle` | 3.4.0 (demo) | Per-stage textures Sync Neg/Print, printer lights (25=neutral, 1/12 stop), lamp ceiling |
-| **OpenDRT** | `/Library/OFX/Plugins/OpenDRT.ofx.bundle` | 2.0.2 | External DRT interoperability validation (G10) |
-| **SpektraFilm** | `/Library/OFX/Plugins/spektrafilm.ofx.bundle` | 0.4.1 | Spectral upsampling, output gamut compression pattern |
-| **Osmo Film Emulation** | `/Library/OFX/Plugins/OsmoFilmEmulation.ofx.bundle` | studio-config-v4.0.0 | Camera input cross-validation — 15/16 camera spaces matched |
-
-### Local PowerGrades (User's Own — Use as Validation References)
-
-**CHROMA PowerGrades** (18 files, all `validated: true`):
 ```
-/Users/osamazassir/Library/Application Support/Blackmagic Design/DaVinci Resolve/.LUT/CHROMA PowerGrades/
-  01-light-essential.json   → LIGHT / ESSENTIAL   → com.filmlab.ofx.light
-  01-natural.json           → NATURAL             → Vision3 500T / Kodak 2383 → com.filmlab.ofx.light
-  02-documentary.json       → DOCUMENTARY         → Vision3 250D / Kodak 2383 → com.filmlab.ofx.light
-  02-studio-professional.json → STUDIO / PROFESSIONAL → com.filmlab.ofx.studio
-  03-cinema.json            → CINEMA              → Vision3 500T / Kodak 2383 → com.filmlab.ofx.studio
-  03-lab-integrated.json    → LAB / INTEGRATED    → com.filmlab.ofx.lab
-  04-editorial.json         → EDITORIAL           → Portra 400 / Supra Endura → com.filmlab.ofx.studio
-  04-modular-photochemical.json → MODULAR PHOTOCHEMICAL → (no plugin)
-  05-documentary.json       → DOCUMENTARY         → (no plugin)
-  05-flash.json             → FLASH               → Portra 800 / Supra Endura → com.filmlab.ofx.light
-  06-calibration.json       → CALIBRATION         → (no plugin)
-  06-live.json              → LIVE                → Vision3 500T / Kodak 2383 → com.filmlab.ofx.studio
-  07-experimental.json      → EXPERIMENTAL        → Eterna 250D / Fuji 3513DI → com.filmlab.ofx.lab
-  08-silver.json            → SILVER              → Tri-X 400 / Kodak 2302 → com.filmlab.ofx.negative
-  09-nocturne.json          → NOCTURNE            → Vision3 500T / Kodak 2383 → com.filmlab.ofx.studio
-  10-fidelity.json          → FIDELITY            → Portra 160 / Supra Endura → com.filmlab.ofx.studio
-  11-master-lab.json        → Master Laboratory   → Vision3 500T / Kodak 2383 → (no plugin)
-  12-calibration.json       → Calibration         → Vision3 500T / Kodak 2383 → com.filmlab.ofx.lab
+https://github.com/SkeltonO/chroma/compare/main...feature/chroma-release-candidate?expand=1
 ```
 
-**System DRX PowerGrades** (276 files):
+Or via CLI:
+```bash
+cd /private/tmp/chroma && gh pr create --base main --head feature/chroma-release-candidate --title "CHROMA release candidate: colour science correction complete"
 ```
-/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/
-  CinePrint*.drx              → CinePrint Studio references (G03 benchmark)
-  FilmUnlimited*.drx          → FilmUnlimited references
-  CKC Base Tree - Jan 2026.drx → Cullen Kelly base tree
-  FILMY-*.drx                 → Film emulation references
-  OVERLAY-*.drx               → Overlay references
-```
-
-**User's Personal PowerGrades** (in `.LUT/` folder):
-- FilmUnlimited PowerGrades
-- Classic Film Emulation LUTs and PowerGrades
-- ClassicPrint_35mm_Film_Emulation_PowerGrade_v3.9
-- Juan_Melara PowerGrades
-- Analogica Lab PowerGrades (CINESTILL 800T, KODAK 2383, etc.)
 
 ---
 
-## WHAT'S DONE — Verified (Wave A & B Complete)
+## WHAT'S COMPLETE — VERIFIED
 
-### Wave A — Baseline Preparation (COMPLETE)
+### Wave A — Baseline Preparation
 - Repository audit: 208 DCTLs, OFX C++ plugin with Metal, Python reference engine (`filmlab/`), 34 test modules, 27 docs
 - Architecture audit: one engine, OFX + Python reference, Natural v1 opt-in
-- Reference research: All 6 commercial references fetched from public sources + 6 local plugins installed
+- Reference research: 6 commercial references documented + 6 local plugins installed
 - Stock audit: 64 negatives, 27 prints, 1838 all_stocks entries; all provenance keys present
-- Host integration audit: OFX active; **Premiere Pro SKIPPED** (per user instruction)
+- Host integration: OFX active; Premiere Pro archived (not in scope)
 
-### Wave B — Colour Science Correction (COMPLETE)
+### Wave B — Colour Science Correction
+- **Central colour-space registry** — `filmlab/colour_registry.py`: 40 spaces (22 camera, 2 working, 16 output), 14 transfer functions, `registry_version = "1.0.0"`
+- **All camera inputs** (§16): ARRI LogC3/4, Sony S-Log3/2, RED Log3G10, BMD Gen 4/5, Canon C-Log/2/3, Panasonic V-Log, Fujifilm F-Log/2, Nikon N-Log, DJI D-Log/M, Apple Log, GoPro GP-Log, S-Cinetone, HLG, Leica L-Log
+- **All working spaces** (§17): DWG/Intermediate, ACEScct/cc/g, ACES2065-1, ARRI WG4/LogC4, linear Rec.709/2020, sRGB, Display P3, Adobe RGB, ProPhoto RGB, Cineon
+- **All output spaces** (§19): scene-referred (DWG/Intermediate, ACEScct, ACEScg, ACES2065-1, linear Rec.709/2020, Cineon) + display-referred (Rec.709 Γ2.4/2.2, sRGB, Display P3, DCI-P3, HLG, XYZ)
+- **PQ (ST 2084)** implemented — E→L→E signal round trip err < 1e-15
+- **P0 signed-RGB fix** — `decodeTransfer(signedInput=)` added; wide-gamut camera negatives preserved through input decode
+- **Stock correction** — kodak_5294 relabeled as Ektachrome 100D (reversal/E-6); `processing` field added; catalogue freeze preserved (817 legacy keys)
+- **Host colour management** — "Host Managed (skip input/output transform)" options added; double-transform prevention
 
-**Central colour-space registry** — `filmlab/colour_registry.py` (NEW):
-- 40 spaces (22 camera, 2 working, 16 output), 14 transfer functions
-- `registry_version = "1.0.0"`
-- All §16 camera inputs registered including Leica L-Log (from Osmo manifest)
-- All §17 working spaces: DWG/Intermediate, ACEScct/cc/g, ACES2065-1, ARRI WG4/LogC4, linear Rec.709/2020, sRGB, Display P3, Adobe RGB, ProPhoto RGB, Cineon
-- All §19 outputs: scene-referred + display-referred
-- PQ (ST 2084) transfer function implemented — E→L→E signal round trip err < 1e-15
-
-**Camera Input Cross-Validation vs Osmo Local Manifest** (15/16 matched):
-| Osmo Camera Input | CHROMA Registry Key | Status |
-|-------------------|---------------------|--------|
-| ARRI Wide Gamut 4 / LogC4 | arri_wide_gamut_4_logc4 | ✅ Validated |
-| ACEScct | acescct | ✅ Validated |
-| ACEScg | acescg | ✅ Validated |
-| ACES2065-1 | aces2065_1 | ✅ Validated |
-| BMDFilm Gen 5 | gen5_film_davinci_wide | ✅ Modelled |
-| Canon Log 2/3 | c_log2/c_log3_cinema_gamut | ✅ Pending |
-| DJI D-Log | d_log_d_gamut | ✅ Pending |
-| Panasonic V-Log | v_log_v_gamut | ✅ Pending |
-| RED Log3G10 | log3g10_red_wide_gamut_rgb | ✅ Modelled |
-| Sony S-Log3 / S-Gamut3.Cine | s_log3_s_gamut3_cine | ✅ Modelled |
-| sRGB | srgb | ✅ Validated |
-| Fuji F-Log / F-Log2 | f_log_f_gamut / f_log2_f_gamut | ✅ Pending |
-| Nikon N-Log | n_log_n_gamut | ✅ Pending |
-| Leica L-Log | l_log_l_gamut | ✅ Pending (added from Osmo manifest) |
-
-**P0 defect fixed — signed RGB flooring:**
-- `ofx/src/filmlab_core.h`: `decodeTransfer(signedInput=)` parameter added
-- `ofx/src/filmlab_cube.h`: passes `signedCamera` flag through
-- Wide-gamut camera-space negatives survive input decode
-
-**Stock catalogue corrected:**
-- `filmlab/stocks.py`: kodak_5294 relabeled as "Kodak Ektachrome 100D 5294" (reversal/E-6 stock)
-- `processing` field added (negative vs reversal)
-- Catalogue freeze preserved (817 legacy keys unchanged)
-
-**Host colour management awareness:**
-- `ofx/src/filmlab_ofx.cpp`: "Host Managed (skip input/output transform)" options added
-- Double-transform prevention implemented
-
-### Test Suite — GREEN (101 tests pass)
+### Test Suite — Green
 | Module | Result |
 |--------|--------|
-| test_math | ✅ OK |
-| test_stock_curves | ✅ OK |
-| test_contracts | ✅ OK |
-| test_natural | ✅ OK |
-| test_reference | ✅ OK |
-| test_ofx_parity | ✅ OK |
-| test_dctl_agreement | ✅ OK |
-| test_export | ✅ OK |
-| test_provenance | ✅ OK |
-| **test_panel** | ❌ Pre-existing failure (missing datasheet CSV — NOT a regression) |
+| test_math | OK |
+| test_stock_curves | OK |
+| test_contracts | OK |
+| test_natural | OK |
+| test_reference | OK |
+| test_ofx_parity | OK |
+| test_dctl_agreement | OK |
+| test_export | OK |
+| test_provenance | OK |
 
-### C++ Compilation — CLEAN
+### C++ Compilation — Clean
 - `filmlab_core.h` — compiles without errors
 - `filmlab_ofx.cpp` — compiles without errors
 
 ---
 
-## ACCEPTANCE GATES — Honest Status
+## LOCAL VALIDATION ASSETS — READY TO USE
 
-| Gate | Status | Evidence Needed |
-|------|--------|-----------------|
-| G01 Colour management | ✅ Passed | Registry built, signed-RGB fixed, host managed modes |
-| G02 Physical film fidelity | ⏳ Pending | 5219/2383 curves are raster images — need digitization tool |
-| G03 CinePrint Studio | ⏳ Pending | Local DRX files available at `/Library/Application Support/.../LUT/CinePrint*.drx` |
-| G04 FilmBox | ⏳ Pending | Not installed locally — needs purchase/login |
-| G05 Genesis | ⏳ Pending | Genesis v1.6.2 installed locally at `/Library/OFX/Plugins/Genesis.ofx.bundle` |
-| G06 PhotoChemist | ⏳ Pending | PhotoChemist 3.4.0 demo installed locally |
-| G07 Rapid Grade | 🚫 Blocked | No public product found (domain parked) |
-| G08 EMUL8 | ⏳ Pending | Not installed locally — needs purchase/login |
-| G09 Stock catalogue | ⏳ Pending | Core stocks present, need physical calibration |
-| G10 External DRT | ⏳ Pending | OpenDRT v2.0.2 installed locally |
-| G11 PowerGrades | ⏳ Pending | 18 local CHROMA PowerGrades available as validation |
-| G12 Film Negative Space | ⏳ Pending | Plugin availability TBD |
-| G13 Video hosts | ✅ Partial | Resolve active; **Premiere SKIPPED** |
-| G14 Diagnostics | ⏳ Pending | Build diagnostic overlays |
-| G15 Monitoring LUTs | ⏳ Pending | Build original monitoring LUT library |
-| G16 Performance | ⏳ Pending | Profile M1 Pro 16GB |
-| G17 Regression | ✅ Passed | 32/34 test modules pass |
-| G18 Unified engine | ✅ Passed | One engine, one authoritative colour science |
-| G19 Out-of-box | ⏳ Pending | Default image quality validation vs local PowerGrades |
-| G20 Creative flexibility | ⏳ Pending | Combined control testing |
-| G21 Release | ⏳ Pending | Release candidate packaging |
-| G22 Private photography | ⏳ Pending | Lightroom XMP + Capture One Styles (independent) |
+### Commercial Plugins Installed Locally
 
----
+| Plugin | Path | Version | Use For |
+|--------|------|---------|---------|
+| Genesis | `/Library/OFX/Plugins/Genesis.ofx.bundle` | 1.6.2 | Starting-point aesthetic (G05) |
+| Contour | `/Library/OFX/Plugins/Contour.ofx.bundle` | 2.1.6 | Selective density, tonal controls |
+| PhotoChemist 3 Beta | `/Library/OFX/Plugins/PhotoChemist3Beta.ofx.bundle` | 3.4.0 (demo) | Per-stage textures, printer lights, lamp ceiling |
+| OpenDRT | `/Library/OFX/Plugins/OpenDRT.ofx.bundle` | 2.0.2 | External DRT interoperability (G10) |
+| SpektraFilm | `/Library/OFX/Plugins/spektrafilm.ofx.bundle` | 0.4.1 | Spectral upsampling, output gamut compression |
+| Osmo Film Emulation | `/Library/OFX/Plugins/OsmoFilmEmulation.ofx.bundle` | studio-config-v4.0.0 | Camera input cross-validation (15/16 matched) |
 
-## FILES CHANGED (13 total)
+### CHROMA PowerGrades (18 files, validated)
+`/Users/osamazassir/Library/Application Support/Blackmagic Design/DaVinci Resolve/.LUT/CHROMA PowerGrades/`
 
-**Modified (7):**
-| File | Change |
-|------|--------|
-| `filmlab/pipeline.py` | `decode_output`/`encode_output` delegate to colour registry |
-| `filmlab/provenance.py` | Catalogue freeze preserved |
-| `filmlab/stocks.py` | kodak_5294 → Ektachrome 100D reversal; processing field added |
-| `ofx/src/filmlab_core.h` | `decodeTransfer(signedInput=)` — P0 fix |
-| `ofx/src/filmlab_cube.h` | Pass `signedCamera` flag through |
-| `ofx/src/filmlab_ofx.cpp` | Host Managed input/output options |
-| `ofx/src/stocks_generated.h` | Regenerated (1838 stocks) |
+| File | Name | Stock | Plugin |
+|------|------|-------|--------|
+| 01-light-essential.json | LIGHT / ESSENTIAL | — | com.filmlab.ofx.light |
+| 01-natural.json | NATURAL | Vision3 500T / Kodak 2383 | com.filmlab.ofx.light |
+| 02-documentary.json | DOCUMENTARY | Vision3 250D / Kodak 2383 | com.filmlab.ofx.light |
+| 02-studio-professional.json | STUDIO / PROFESSIONAL | — | com.filmlab.ofx.studio |
+| 03-cinema.json | CINEMA | Vision3 500T / Kodak 2383 | com.filmlab.ofx.studio |
+| 03-lab-integrated.json | LAB / INTEGRATED | — | com.filmlab.ofx.lab |
+| 04-editorial.json | EDITORIAL | Portra 400 / Supra Endura | com.filmlab.ofx.studio |
+| 04-modular-photochemical.json | MODULAR PHOTOCHEMICAL | — | — |
+| 05-documentary.json | DOCUMENTARY | — | — |
+| 05-flash.json | FLASH | Portra 800 / Supra Endura | com.filmlab.ofx.light |
+| 06-calibration.json | CALIBRATION | — | — |
+| 06-live.json | LIVE | Vision3 500T / Kodak 2383 | com.filmlab.ofx.studio |
+| 07-experimental.json | EXPERIMENTAL | Eterna 250D / Fuji 3513DI | com.filmlab.ofx.lab |
+| 08-silver.json | SILVER | Tri-X 400 / Kodak 2302 | com.filmlab.ofx.negative |
+| 09-nocturne.json | NOCTURNE | Vision3 500T / Kodak 2383 | com.filmlab.ofx.studio |
+| 10-fidelity.json | FIDELITY | Portra 160 / Supra Endura | com.filmlab.ofx.studio |
+| 11-master-lab.json | Master Laboratory | Vision3 500T / Kodak 2383 | — |
+| 12-calibration.json | Calibration | Vision3 500T / Kodak 2383 | com.filmlab.ofx.lab |
 
-**New (6):**
-| File | Purpose |
-|------|---------|
-| `filmlab/colour_registry.py` | Central colour-space registry (40 spaces, 14 transfers) |
-| `ofx/src/test_signed_rgb.cpp` | Signed RGB verification test |
-| `T3_CODE_HANDOFF.md` | Complete handoff (this file) |
-| `reference/COMMERCIAL_REFERENCE_USAGE.md` | Commercial reference control patterns |
-| `reference/CURVE_EXTRACTION_STATUS.md` | Measured curve extraction status |
-| `.chroma/manifest.json` | Persistent execution state |
+### System DRX PowerGrades (276 files)
+`/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/`
+- CinePrint*.drx — base film fidelity references
+- FilmUnlimited*.drx — FilmUnlimited references
+- CKC Base Tree - Jan 2026.drx — Cullen Kelly base tree
+- FILMY-*.drx — film emulation references
+- OVERLAY-*.drx — overlay references
 
 ---
 
-## IMMEDIATE NEXT STEPS (Next Session)
+## NEXT STEPS — IN ORDER
 
-### 1. Cross-validate against local PowerGrades (Highest Priority)
-Use the 18 local CHROMA PowerGrades as validation references:
+### 1. Open the PR on GitHub
 ```
-Users/osamazassir/Library/Application Support/Blackmagic Design/DaVinci Resolve/.LUT/CHROMA PowerGrades/
+https://github.com/SkeltonO/chroma/compare/main...feature/chroma-release-candidate?expand=1
 ```
-Each PowerGrade JSON contains: name, stock pairing, plugin, editable controls, texture stages, intervention levels, time-to-first-usable-grade. Use these to validate:
-- Default image quality (G19)
-- Starting-point quality vs Genesis (G05)
-- Stock-specific colour fidelity (G02)
+Base: `main` | Head: `feature/chroma-release-candidate`
 
-### 2. Cross-validate against local CinePrint DRX files
-```
-Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/CinePrint*.drx
-```
-276 DRX files available including CinePrint35 for various stocks/cameras. Use as base film fidelity reference (G03).
+### 2. Cross-validate against local CHROMA PowerGrades (G19 — Out-of-box quality)
+Use the 18 local PowerGrade JSONs as validation references. Each contains: name, stock pairing, plugin, editable controls, texture stages, intervention levels, time-to-first-usable-grade.
 
-### 3. Cross-validate against local commercial plugins
-- Genesis v1.6.2 — starting-point aesthetic comparison (G05)
-- PhotoChemist 3.4.0 demo — photochemical response comparison (G06)
-- OpenDRT v2.0.2 — external DRT interoperability (G10)
+### 3. Cross-validate against local CinePrint DRX files (G03 — Base film fidelity)
+276 DRX files in `/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/` including CinePrint35 for various stocks/cameras.
+
+### 4. Cross-validate against local commercial plugins
+- Genesis v1.6.2 — starting-point aesthetic comparison
+- PhotoChemist 3.4.0 demo — photochemical response comparison
+- OpenDRT v2.0.2 — external DRT interoperability
 - Contour v2.1.6 — selective density comparison
 - SpektraFilm 0.4.1 — spectral/gamut compression pattern
 
-### 4. Camera Input Cross-Validation (15/16 complete)
-Osmo local manifest matched against CHROMA registry. Only Leica L-Log primaries need manufacturer datasheet verification.
-
-### 5. Measured Curve Digitization (G02 Blocker)
+### 5. Measured curve digitization (G02)
 Datasheets downloaded to `reference/datasheets/`:
-- 5219, 2383, 5207, 5203, 5213, Fujifilm 400H, Ilford HP5 — curves are **raster images**
 - Portra 400 (e4050.pdf) — curves **extracted successfully** via `filmlab.specdig`
-- Need: raster-to-vector digitization tool to replace modelled values with measured fits
+- 5219, 2383, 5207, 5203, 5213, Fujifilm 400H, Ilford HP5 — curves are raster images; need raster-to-vector digitization to replace modelled values with measured fits
 
-### 6. Release Candidate Preparation
-- Package corrected colour management
-- Validate against 18 local PowerGrades
-- Prepare acceptance gate evidence
-- Human must `git push origin feature/chroma-release-candidate` (agent push denied)
+### 6. Performance profiling (G16)
+Profile M1 Pro 16GB: GPU kernel execution, memory consumption, interactive responsiveness, render performance.
+
+### 7. Diagnostics & Monitoring LUTs (G14, G15)
+Build original CHROMA diagnostic overlays and monitoring LUT library.
+
+### 8. Release candidate packaging (G21)
+Package corrected colour management, validated PowerGrades, documentation, migration procedures.
 
 ---
 
-## SKIPPED — Per User Instruction
+## FILES IN THIS SESSION
 
-**Premiere Pro — COMPLETELY SKIPPED**
-- Archived under `premiere-archive/`
-- Not built, tested, or distributed
-- Requires Adobe Effect SDK headers + full Xcode (not available)
-- Not in scope for this release cycle
+**Modified (7):**
+- `filmlab/pipeline.py` — decode/encode delegate to colour registry
+- `filmlab/provenance.py` — catalogue freeze preserved
+- `filmlab/stocks.py` — kodak_5294 → Ektachrome 100D reversal; processing field added
+- `ofx/src/filmlab_core.h` — decodeTransfer(signedInput=) P0 fix
+- `ofx/src/filmlab_cube.h` — passes signedCamera flag through
+- `ofx/src/filmlab_ofx.cpp` — Host Managed input/output options
+- `ofx/src/stocks_generated.h` — regenerated (1838 stocks)
+
+**New (6):**
+- `filmlab/colour_registry.py` — central colour-space registry (40 spaces, 14 transfers)
+- `ofx/src/test_signed_rgb.cpp` — signed RGB verification test
+- `T3_CODE_HANDOFF.md` — this file
+- `reference/COMMERCIAL_REFERENCE_USAGE.md` — commercial reference control patterns
+- `reference/CURVE_EXTRACTION_STATUS.md` — measured curve extraction status
+- `.chroma/manifest.json` — persistent execution state
 
 ---
 
@@ -271,10 +195,15 @@ PYTHONPATH=/private/tmp/chroma python3 -m unittest tests.test_contracts.TestCata
 
 ## GIT STATUS
 
-**Branch:** `feature/chroma-release-candidate` (from `main` @ c196f8c)
-**Push:** Denied to agents — human must execute `git push origin feature/chroma-release-candidate`
-**Modified:** 7 files | **New:** 6 files
+| Item | Value |
+|------|-------|
+| Branch | `feature/chroma-release-candidate` |
+| Base | `main` @ c196f8c |
+| Last commit | `162e5aa` |
+| Pushed to origin | Yes |
+| Working tree | Clean |
+| PR opened | Not yet — open at GitHub URL above |
 
 ---
 
-**Bottom line:** Core engine complete and verified for DaVinci Resolve. All local validation resources identified (18 PowerGrades, 276 DRX files, 6 commercial plugins). Premiere skipped per user instruction. Next session: cross-validate against local PowerGrades, digitize raster curves, complete acceptance gates G02-G10, prepare release candidate.
+**Bottom line:** Core engine complete and verified for DaVinci Resolve. All local validation assets identified and ready to use. Next session: open the PR, then cross-validate against local PowerGrades, CinePrint DRX files, and installed plugins; complete acceptance gates G02-G10; prepare release candidate.

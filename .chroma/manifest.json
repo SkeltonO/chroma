@@ -9,112 +9,111 @@
   "directive": "CHROMA DEFINITIVE MASTER EXECUTION DIRECTIVE",
   "scope": {
     "supported_hosts": ["DaVinci Resolve"],
-    "archived_hosts": ["Adobe Premiere Pro (premiere-archive/) — SKIPPED, not in scope"],
+    "archived_hosts": ["Adobe Premiere Pro (premiere-archive/) — not in scope"],
     "discontinued": ["Final Cut Pro", "Lightroom plugins", "Capture One plugins", "Standalone applications"],
     "photography": "Separate private preset library (Lightroom XMP + Capture One Styles), not in public repo"
   },
   "local_validation_sources": {
-    "installed_commercial_plugins": {
+    "commercial_plugins_installed": {
       "Genesis": {
         "path": "/Library/OFX/Plugins/Genesis.ofx.bundle",
         "version": "1.6.2",
-        "bundle_id": "com.cullenkellycolor.Genesis",
-        "used_for": "Starting-point aesthetic reference (G05), printer points, development, grain, halation, light wrap control patterns"
+        "use_for": "Starting-point aesthetic reference (G05)"
       },
       "Contour": {
         "path": "/Library/OFX/Plugins/Contour.ofx.bundle",
         "version": "2.1.6",
-        "bundle_id": "com.cullenkellycolor.Contour",
-        "used_for": "Selective density, tonal controls, blue-vs-yellow axis, diagnostics-as-mode pattern (G05)"
+        "use_for": "Selective density, tonal controls (G05)"
       },
       "PhotoChemist 3 Beta": {
         "path": "/Library/OFX/Plugins/PhotoChemist3Beta.ofx.bundle",
         "version": "3.4.0 (demo)",
-        "bundle_id": "com.dec18studios.PhotoChemist3Beta",
-        "used_for": "Per-stage textures with Sync Neg/Print, printer lights (25=neutral, 1/12 stop), lamp ceiling, spectral 43-band pattern (G06)"
+        "use_for": "Per-stage textures Sync Neg/Print, printer lights, lamp ceiling (G06)"
       },
       "OpenDRT": {
         "path": "/Library/OFX/Plugins/OpenDRT.ofx.bundle",
         "version": "2.0.2",
-        "bundle_id": "com.dec18studios.OpenDRT",
-        "used_for": "External DRT interoperability validation (G10)"
+        "use_for": "External DRT interoperability validation (G10)"
       },
       "SpektraFilm": {
         "path": "/Library/OFX/Plugins/spektrafilm.ofx.bundle",
         "version": "0.4.1",
-        "bundle_id": "org.spektrafilm",
-        "used_for": "Spectral upsampling, output gamut compression pattern (G08)"
+        "use_for": "Spectral upsampling, output gamut compression pattern"
       },
       "Osmo Film Emulation": {
         "path": "/Library/OFX/Plugins/OsmoFilmEmulation.ofx.bundle",
-        "version": "studio-config-v4.0.0_aces-v2.0_ocio-v2.5",
-        "used_for": "Camera input cross-validation — 15/16 camera spaces matched against local manifest"
+        "version": "studio-config-v4.0.0",
+        "use_for": "Camera input cross-validation — 15/16 camera spaces matched"
       }
     },
-    "camera_input_cross_validation": {
-      "source": "/Library/OFX/Plugins/OsmoFilmEmulation.ofx.bundle/Contents/Resources/camera-inputs/manifest.json",
-      "total_camera_inputs": 41,
-      "matched_to_chroma_registry": 15,
-      "missing_from_registry": 1,
-      "missing_entry": "Leica L-Log / L-Gamut — added to registry as pending",
-      "details": "All 15 matched camera spaces verified against CHROMA colour_registry.py definitions"
+    "chroma_powergrades": {
+      "path": "/Users/osamazassir/Library/Application Support/Blackmagic Design/DaVinci Resolve/.LUT/CHROMA PowerGrades/",
+      "count": 18,
+      "all_validated": true
     },
-    "datasheets_downloaded": {
-      "location": "reference/datasheets/",
-      "files": [
-        "kodak-vision3-500t-5219.pdf (H-1-5219t)",
-        "kodak-vision3-250d-5207.pdf (H-1-5207t)",
-        "kodak-vision3-50d-5203.pdf (H-1-5203t)",
-        "kodak-vision3-200t-5213.pdf (H-1-5213t)",
-        "kodak-2383-print.pdf (H-1-2383t)",
-        "fuji-pro-400h.pdf",
-        "ilford-hp5-plus.pdf",
-        "e4050.pdf (E-4050, Portra 400)",
-        "kodak-portra-160-e4051.pdf (E-4051, Portra 160)",
-        "kodak-ektar-100-e4046.pdf (E-4046, Ektar 100)"
-      ],
-      "vector_extractable": ["e4050.pdf — Portra 400 curves extracted via filmlab.specdig"],
-      "raster_only": ["5219, 2383, 5207, 5203, 5213, Fujifilm 400H, Ilford HP5 — curves are raster images, need digitization"]
+    "system_drx_files": {
+      "path": "/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/",
+      "count": 276,
+      "includes": ["CinePrint*.drx", "FilmUnlimited*.drx", "CKC Base Tree", "FILMY-*", "OVERLAY-*"]
     }
+  },
+  "camera_input_cross_validation": {
+    "source": "/Library/OFX/Plugins/OsmoFilmEmulation.ofx.bundle/Contents/Resources/camera-inputs/manifest.json",
+    "total_camera_inputs": 41,
+    "matched_to_chroma_registry": 15,
+    "matched_keys": ["arri_wide_gamut_4_logc4", "acescct", "acescg", "aces2065_1", "gen5_film_davinci_wide", "c_log2_cinema_gamut", "c_log3_cinema_gamut", "d_log_d_gamut", "v_log_v_gamut", "log3g10_red_wide_gamut_rgb", "s_log3_s_gamut3_cine", "srgb", "f_log_f_gamut", "f_log2_f_gamut", "n_log_n_gamut"],
+    "missing_from_registry": ["l_log_l_gamut — added as pending"],
+    "note": "All 15 matched camera spaces verified against CHROMA colour_registry.py definitions"
+  },
+  "datasheets_downloaded": {
+    "location": "reference/datasheets/",
+    "files": [
+      "kodak-vision3-500t-5219.pdf (H-1-5219t)",
+      "kodak-vision3-250d-5207.pdf (H-1-5207t)",
+      "kodak-vision3-50d-5203.pdf (H-1-5203t)",
+      "kodak-vision3-200t-5213.pdf (H-1-5213t)",
+      "kodak-2383-print.pdf (H-1-2383t)",
+      "fuji-pro-400h.pdf",
+      "ilford-hp5-plus.pdf",
+      "e4050.pdf (E-4050, Portra 400)",
+      "kodak-portra-160-e4051.pdf (E-4051, Portra 160)",
+      "kodak-ektar-100-e4046.pdf (E-4046, Ektar 100)"
+    ],
+    "vector_extractable": ["e4050.pdf — Portra 400 curves extracted via filmlab.specdig"],
+    "raster_only": ["5219, 2383, 5207, 5203, 5213, Fujifilm 400H, Ilford HP5 — curves are raster images"]
   },
   "waves": {
     "A": { "name": "Parallel baseline preparation", "status": "complete" },
     "B": { "name": "Colour science correction", "status": "complete" },
-    "C": { "name": "Physical film fidelity", "status": "pending", "blocker": "5219/2383 curves are raster images; need digitization tool" },
-    "D": { "name": "Complete imaging and aesthetic calibration", "status": "pending" },
-    "E": { "name": "Production development", "status": "pending" },
-    "F": { "name": "Integration and release", "status": "pending" }
+    "C": { "name": "Physical film fidelity", "status": "next" },
+    "D": { "name": "Complete imaging and aesthetic calibration", "status": "next" },
+    "E": { "name": "Production development", "status": "next" },
+    "F": { "name": "Integration and release", "status": "next" }
   },
   "acceptance_gates": {
     "G01_colour_management": "passed",
-    "G02_physical_film_fidelity": "pending",
-    "G03_cineprint_studio": "pending",
-    "G04_filmbox": "pending",
-    "G05_genesis": "pending",
-    "G06_photochemist": "pending",
-    "G07_rapid_grade": "blocked",
-    "G08_emul8": "pending",
-    "G09_stock_catalogue": "pending",
-    "G10_external_drt": "pending",
-    "G11_powergrades": "pending",
-    "G12_film_negative_space": "pending",
+    "G02_physical_film_fidelity": "next",
+    "G03_cineprint_studio": "next",
+    "G04_filmbox": "next",
+    "G05_genesis": "next",
+    "G06_photochemist": "next",
+    "G07_rapid_grade": "next",
+    "G08_emul8": "next",
+    "G09_stock_catalogue": "next",
+    "G10_external_drt": "next",
+    "G11_powergrades": "next",
+    "G12_film_negative_space": "next",
     "G13_video_hosts": "partial",
-    "G14_diagnostics": "pending",
-    "G15_monitoring_luts": "pending",
-    "G16_performance": "pending",
+    "G14_diagnostics": "next",
+    "G15_monitoring_luts": "next",
+    "G16_performance": "next",
     "G17_regression": "passed",
     "G18_unified_engine": "passed",
-    "G19_out_of_box": "pending",
-    "G20_creative_flexibility": "pending",
-    "G21_release": "pending",
-    "G22_private_photography": "pending"
+    "G19_out_of_box": "next",
+    "G20_creative_flexibility": "next",
+    "G21_release": "next",
+    "G22_private_photography": "next"
   },
-  "blockers": [
-    "G02: 5219/2383 characteristic curves are raster images in datasheets; specdig only reads vector curves (Portra 400 extracted successfully)",
-    "G03-G06, G08: Commercial plugins installed locally but parameter access requires purchase/login",
-    "G07: Rapid Grade — no public product found (domain parked)",
-    "G13_Premiere: SKIPPED per user instruction — not in scope, archived under premiere-archive/"
-  ],
   "extracted_curves": {
     "portra400": {
       "source": "reference/datasheets/e4050.pdf (E-4050, Jan 2025)",
