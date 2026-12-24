@@ -918,7 +918,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     // --- Light stops here
     if (gDepth == 0) {
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-        defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+        defineDouble(set, P_CONTRAST, "Print contrast", 1.15, 0.4, 2.0, 0.01);
         defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
