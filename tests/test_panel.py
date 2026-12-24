@@ -425,10 +425,15 @@ class TestDoctorAndDatasheet(unittest.TestCase):
         self.assertIn("verdict", text)
         self.assertIn(code, (0, 1))
 
+    @unittest.skipUnless(
+        os.path.exists(os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "reference", "datasheets", "curves", "kodak-portra-400",
+            "sensitometric-red.csv")),
+        "requires local manufacturer datasheet curves")
     def test_datasheet_fitter_admits_its_residual(self):
         """The tool must keep reporting what it cannot do: it does not reproduce
         the shipped library, and a silent fitter would hide that."""
-        import os
         import subprocess
         import sys
 

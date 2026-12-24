@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -360,6 +361,7 @@ class TestPluginPages(unittest.TestCase):
 
 
 class TestOfxBundle(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "macOS OFX bundle build test")
     def test_builds_and_loads(self):
         """Compiles the plugin and dlopens it the way a host would."""
         script = os.path.join(ROOT, "ofx", "build.sh")

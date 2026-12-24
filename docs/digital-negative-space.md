@@ -19,7 +19,7 @@ Digital Negative Space (DNS) is an opt-in film process for CHROMA OFX. It models
 | --- | --- |
 | Film colour came from a three-channel density model. | The original model remains the default. DNS adds wavelength-dependent negative-to-print transmission and print observation. |
 | Separate stock selectors already existed. Print relied on matching negative calibration. | DNS anchors grey in the negative node. Print receives the calibrated signal. |
-| Lens and Diffusion offered linear or sRGB. | All eight effects can work with ACEScct / AP1, DaVinci Intermediate / Wide Gamut and ACES2065-1 / AP0. Choose the same named encoding at adjoining nodes. |
+| Lens and Diffusion offered linear or sRGB. | All nine effects can work with ACEScct / AP1, DaVinci Intermediate / Wide Gamut and ACES2065-1 / AP0. Choose the same named encoding at adjoining nodes. |
 | Film controls had different labels between tiers. | Common controls have matching names. Master trims leave stock values intact. Studio, Lab and the relevant split nodes have RGB spread, grain mix and interimage adjustments. |
 | Mid-grey calibration bands. | Added an exposure ramp, bright point and MTF sweep. |
 
