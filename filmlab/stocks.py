@@ -282,7 +282,7 @@ _ARCHIVE_NEGATIVES = (
     ("5247_1974", "Eastman 5247 100T (1974)", .202, .23, -.025, .29),
     ("5293_1982", "Eastman 5293 250T (1982)", .196, .28, -.034, .31),
     ("5247_1983", "Eastman 5247 125T (1983)", .194, .21, -.028, .26),
-    ("5294", "Eastman 5294 400T", .187, .34, -.039, .34),
+    ("5294", "Ektachrome 100D 5294", .187, .34, -.039, .34),  # Reversal/E-6 stock; standard reversal processing per directive §29. ECN-2 cross-processed variant is ektachrome_ecn2.
     ("5297", "Eastman 5297 250D", .193, .29, .025, .29),
     ("5247_16d", "Eastman 5247 16D", .213, .20, .037, .34),
     ("5248_1952", "Eastman 5248 25T (1952)", .21, .24, -.017, .35),
@@ -314,9 +314,13 @@ for code, label, slope, grain, bias, halo in _ARCHIVE_NEGATIVES:
     toe, shoulder = _ROLL.get(code, (.15, .20))
     # Keep neutral highlights on soft-toe emulsions as layer speeds diverge.
     bias *= (.15 / toe) ** 2
+    # 5294 is Ektachrome 100D — a reversal (E-6) stock, not a negative.
+    # All other archive entries are camera negatives.
+    processing = "reversal" if code == "5294" else "negative"
     NEGATIVE[key] = dict(mix=_MIX.get(code, 1.), label=("Fuji " if fuji else "Kodak ") + label,
                          neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05, toe=toe, shoulder=shoulder),
-                         grain=grain, halation=halo, speed_balance=(bias * .65, 0., -bias * .65))
+                         grain=grain, halation=halo, speed_balance=(bias * .65, 0., -bias * .65),
+                         processing=processing)
     DEFAULT_PRINT[key] = "fuji_3523xd" if fuji else "kodak_2383"
 
 # Print aim, shoulder and dye overlap vary independently from the negative.
@@ -364,7 +368,6 @@ for key, label, slope, base, peak, overlap in (
 # CHROMA approximations. Each row specifies slope, grain and red speed bias.
 for key, label, slope, grain, bias in (
     ("kodak_5212", "Kodak Vision2 5212 100T", .192, .13, .012),
-    ("vision3_200d", "Vision3 200D", .188, .15, .007),
     ("kodak_3_250d", "Kodak 3.0 250D", .19, .145, .011),
     ("kodak_5299", "Kodak Vision2 HD Scan 5299", .166, .25, .009),
     ("kodak_5230", "Kodak Vision2 Indie 5230", .184, .28, .015),
