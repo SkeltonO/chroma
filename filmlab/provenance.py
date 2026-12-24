@@ -35,7 +35,6 @@ PUBLICATIONS = {
 NEGATIVE_SOURCE = {
     # Creative approximations from the expanded catalog.
     "kodak_5212": ("modelled", None),
-    "vision3_200d": ("modelled", None),
     "kodak_3_250d": ("modelled", None),
     "kodak_5299": ("modelled", None),
     "kodak_5230": ("modelled", None),
