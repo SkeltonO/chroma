@@ -887,14 +887,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PRINT_PUSH, "Print push / pull (stops)", 0., -3., 3., .1);
     defineChoice(set, P_CHART, "Reference chart", 4,
                  (const char *[]){"Off", "Exposure ramp", "Halation points", "MTF sweep"});
-    defineChoice(set, P_LINEAR, "Input colour space", 10,
+    defineChoice(set, P_LINEAR, "Input colour space", 11,
                  (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
                                   "DaVinci Intermediate", "ACEScct / AP1",
                                   "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
-                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0"});
-    defineChoice(set, P_OUTPUT, "Output colour space", 7,
+                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0",
+                                   "Host Managed (skip input transform)"});
+    defineChoice(set, P_OUTPUT, "Output colour space", 8,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
-                                  "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0"});
+                                  "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0",
+                                   "Host Managed (skip output transform)"});
     const auto personalLooks=personal::read();
     for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
@@ -1468,7 +1470,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const bool readsDensity = stage == FilmStage::Print;
     const int outputEncoding = intOf(set, P_OUTPUT, 0);
     const bool transform = stage != FilmStage::Negative && outputEncoding >= 3 && outputEncoding <= 6;
-    const bool linearOutput = transform || outputEncoding == 1 ||
+    const bool linearOutput = transform || outputEncoding == 1 || outputEncoding == 7 ||
         (outputEncoding == 0 && (readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
                                                : transfer == filmlab::kTransferLinear));
     const int testPattern = intOf(set, P_TESTPAT, 0);
@@ -1780,7 +1782,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                 const float third = std::max(1.0f, width / 3.0f);
                 rgb[0] = rgb[1] = rgb[2] = (x < third) ? 0.09f
                                        : (x < 2.0f * third ? 0.18f : 0.36f);
-            } else if (!readsDensity) {
+            } else if (!readsDensity && transfer != 10) {
                 filmlab_cube::decode(rgb,transfer,p.spectral || p.naturalV1 || p.preserveNegatives);
             }
             // the engine folds a mono stock before any texture stage, so the
