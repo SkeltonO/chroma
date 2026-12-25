@@ -176,6 +176,22 @@ class TestCurvesAndNatural(unittest.TestCase):
             self.assertTrue(np.all(np.isfinite(out)), mode)
             self.assertGreaterEqual(float(np.diff(out[0, :, 1]).min()), -2e-4, mode)
 
+    def test_new_camera_and_output_transfers(self):
+        cases = [
+            (spaces.linear_to_logc4, spaces.logc4_to_linear, 0.18, 0.2783958365482653, 1e-12),
+            (spaces.linear_to_vlog, spaces.vlog_to_linear, 0.18, 0.42331144876013616, 1e-12),
+            (spaces.linear_to_flog, spaces.flog_to_linear, 0.18, 0.45931845866162124, 1e-6),
+            (spaces.linear_to_flog2, spaces.flog2_to_linear, 0.18, 0.39100724189123004, 1e-6),
+            (spaces.linear_to_dlog, spaces.dlog_to_linear, 0.18, 0.3987645561893306, 1e-5),
+            (spaces.linear_to_apple_log, spaces.apple_log_to_linear, 0.18, 0.48827245852686763, 1e-12),
+            (spaces.linear_to_pq, spaces.pq_to_linear, 100.0, 0.508078421517399, 1e-9),
+        ]
+        for enc, dec, x_in, expected_enc, tol in cases:
+            y = float(enc(x_in))
+            self.assertAlmostEqual(y, expected_enc, places=6, msg=enc.__name__)
+            x_back = float(dec(y))
+            self.assertAlmostEqual(x_back, x_in, delta=tol, msg=dec.__name__)
+
 
 if __name__ == "__main__":
     unittest.main()
