@@ -538,10 +538,10 @@ inline void encodeWorking(float *rgb, int mode) {
     }
 }
 
-inline void decodeTransfer(const float *in, float *out, int n, int transfer, bool signedInput = false) {
+inline void decodeTransfer(const float *in, float *out, int n, int transfer) {
     if (n == 3 && transfer >= kFirstCameraSpace &&
         transfer < kFirstCameraSpace + kCameraSpaceCount) {
-        decodeCameraSpace(in, out, transfer, signedInput);
+        decodeCameraSpace(in, out, transfer);
     } else if (transfer == kTransferLinear) {
         for (int i = 0; i < n; ++i) out[i] = in[i];
     } else if (transfer == kTransferAcescct) {

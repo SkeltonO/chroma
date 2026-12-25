@@ -1,0 +1,33 @@
+{
+  "architecture_id": "calibration",
+  "name": "CALIBRATION",
+  "purpose": "Long-term engine evaluation, original look development, future regression testing.",
+  "conceptual_node_order": [
+    "Exposure ramps",
+    "Grayscale",
+    "Hue sweeps",
+    "Chroma sweeps",
+    "Density grids",
+    "Gamut stress charts",
+    "Skin rendering patches",
+    "Negative and print response",
+    "Baseline comparison"
+  ],
+  "description": "Dedicated internal technical PowerGrade with diagnostic stages for long-term engine evaluation and regression testing. Not for creative grading.",
+  "plugins": ["com.filmlab.ofx.lab"],
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "test patterns / synthetic patches",
+    "working": "scene-linear / density-referred / print-referred",
+    "output": "analysis-ready linear"
+  },
+  "intervention_levels": {
+    "apply": "Run full diagnostic chart",
+    "refine": "Isolate single stage",
+    "develop": "Compare baseline vs current"
+  },
+  "fnws_optional": true,
+  "compatible_with": ["legacy", "fnws", "dns"],
+  "created": "2026-12-24",
+  "validated": true
+}

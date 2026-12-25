@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-editorial-001",
+  "name": "EDITORIAL",
+  "version": "1.0.0",
+  "creative_purpose": "Clean graphic rendering, skin and fabric separation, directional light, precise color relationships, minimal unnecessary styling.",
+  "master_architecture": "studio-professional",
+  "node_order": ["Balance", "CHROMA Studio", "Final trim"],
+  "plugin": "com.filmlab.ofx.studio",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Rec.709 / sRGB",
+  "film_negative_space": "Not required",
+  "film_stock": "Portra 400 / Supra Endura",
+  "print_relationship": "Paper print response",
+  "editable_creative_controls": ["contrast", "midtone_expansion", "chroma_expansion", "output_black"],
+  "texture_stages": "Optional diffusion",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "chroma_expansion, output_black",
+  "output_management": "sRGB",
+  "preview_reference": "powergrades/previews/chroma-editorial-001.exr",
+  "usage_documentation": "Fashion/editorial with clean graphic rendering.",
+  "compatibility": ["Resolve", "Studio"],
+  "intervention_levels": {
+    "apply": "Editorial starting point",
+    "refine": "Contrast + chroma",
+    "develop": "Lab for fabric separation"
+  },
+  "time_to_first_usable_grade_seconds": 20,
+  "created": "2026-12-24",
+  "validated": true
+}

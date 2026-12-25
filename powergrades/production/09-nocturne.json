@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-nocturne-001",
+  "name": "NOCTURNE",
+  "version": "1.0.0",
+  "creative_purpose": "Dedicated low-light rendering — controlled shadow chroma, practical-light rendering, highlight color retention, natural darkness, deep differentiated shadows.",
+  "master_architecture": "studio-professional",
+  "node_order": ["Balance", "CHROMA Studio", "Shadow refinement", "Final trim"],
+  "plugin": "com.filmlab.ofx.studio",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Rec.709 / extended",
+  "film_negative_space": "Not required",
+  "film_stock": "Vision3 500T / Kodak 2383",
+  "print_relationship": "2383 print",
+  "editable_creative_controls": ["exposure", "balance", "shadow_detail", "output_black", "midtone_expansion"],
+  "texture_stages": "Optional grain",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "shadow_detail, output_black",
+  "output_management": "Rec.709",
+  "preview_reference": "powergrades/previews/chroma-nocturne-001.exr",
+  "usage_documentation": "Low-light rendering with deep differentiated shadows.",
+  "compatibility": ["Resolve", "Studio"],
+  "intervention_levels": {
+    "apply": "Nocturne starting point",
+    "refine": "Shadow detail + output_black",
+    "develop": "Lab for highlight retention"
+  },
+  "time_to_first_usable_grade_seconds": 20,
+  "created": "2026-12-24",
+  "validated": true
+}

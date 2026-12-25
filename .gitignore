@@ -4,6 +4,9 @@ examples/out/
 __pycache__/
 *.pyc
 
+# Local multi-agent coordination; never commit.
+.filmlab-run/
+
 # Manufacturer datasheets are copyrighted and are not redistributed.
 # Run reference/fetch-datasheets.sh to restore them locally.
 reference/datasheets/*.pdf

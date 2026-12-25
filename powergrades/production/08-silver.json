@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-silver-001",
+  "name": "SILVER",
+  "version": "1.0.0",
+  "creative_purpose": "Dedicated monochrome development — tonal separation, meaningful channel relationships, density, highlight structure, shadow detail, expressive texture.",
+  "master_architecture": "modular-photochemical",
+  "node_order": ["Balance", "CHROMA Negative (monochrome)", "CHROMA Print (monochrome)", "Texture"],
+  "plugin": "com.filmlab.ofx.negative",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Monochrome",
+  "film_negative_space": "Compatible",
+  "film_stock": "Tri-X 400 / Kodak 2302",
+  "print_relationship": "Silver print",
+  "editable_creative_controls": ["contrast", "density", "highlight_softness", "output_black"],
+  "texture_stages": "Grain (essential)",
+  "shot_level_adjustments": "exposure, density",
+  "look_level_adjustments": "contrast, output_black",
+  "output_management": "sRGB / Rec.709",
+  "preview_reference": "powergrades/previews/chroma-silver-001.exr",
+  "usage_documentation": "Monochrome development with tonal separation and expressive texture.",
+  "compatibility": ["Resolve", "Negative", "Print"],
+  "intervention_levels": {
+    "apply": "Silver starting point",
+    "refine": "Contrast + density",
+    "develop": "Negative/Print fine control"
+  },
+  "time_to_first_usable_grade_seconds": 20,
+  "created": "2026-12-24",
+  "validated": true
+}

@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-master-lab-001",
+  "name": "Master Laboratory",
+  "version": "1.0.0",
+  "creative_purpose": "Internal master look-development environment combining all CHROMA stages for original look development.",
+  "master_architecture": "lab-integrated",
+  "node_order": ["Balance", "CHROMA Lab", "Develop", "Negative", "Film Negative Space", "Print", "Texture", "Final trim"],
+  "plugins": ["com.filmlab.ofx.lab", "com.filmlab.ofx.develop", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Flexible",
+  "film_negative_space": "Required",
+  "film_stock": "Vision3 500T / Kodak 2383",
+  "print_relationship": "Full negative-print chain",
+  "editable_creative_controls": ["all"],
+  "texture_stages": "Full halation/grain/diffusion",
+  "shot_level_adjustments": "all",
+  "look_level_adjustments": "all",
+  "output_management": "Flexible",
+  "preview_reference": "powergrades/previews/chroma-master-lab-001.exr",
+  "usage_documentation": "Master Laboratory — all stages for original look development.",
+  "compatibility": ["Resolve", "Lab"],
+  "intervention_levels": {
+    "apply": "Master starting point",
+    "refine": "Select stages",
+    "develop": "Full pipeline"
+  },
+  "time_to_first_usable_grade_seconds": 30,
+  "created": "2026-12-24",
+  "validated": true
+}

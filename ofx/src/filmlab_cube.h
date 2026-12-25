@@ -59,7 +59,7 @@ inline void decode(float *rgb,int transfer,bool signedCamera) {
     else if (signedCamera && transfer>=filmlab::kFirstCameraSpace &&
              transfer<filmlab::kFirstCameraSpace+filmlab::kCameraSpaceCount)
         filmlab::decodeCameraSpace(rgb,rgb,transfer,true);
-    else filmlab::decodeTransfer(rgb,rgb,3,transfer,signedCamera);
+    else filmlab::decodeTransfer(rgb,rgb,3,transfer);
 }
 
 inline OfxStatus film(const std::string &base, const FilmStock &stock, const filmlab::Calibration &cal,

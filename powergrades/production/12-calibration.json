@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-calibration-001",
+  "name": "Calibration",
+  "version": "1.0.0",
+  "creative_purpose": "Internal technical calibration — diagnostic stages for long-term engine evaluation and regression testing.",
+  "master_architecture": "calibration",
+  "node_order": ["Exposure ramps", "Grayscale", "Hue sweeps", "Chroma sweeps", "Density grids", "Gamut stress", "Skin rendering"],
+  "plugin": "com.filmlab.ofx.lab",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Test patterns",
+  "film_negative_space": "Optional",
+  "film_stock": "Vision3 500T / Kodak 2383",
+  "print_relationship": "Reference",
+  "editable_creative_controls": ["diagnostic parameters"],
+  "texture_stages": "Off",
+  "shot_level_adjustments": "none",
+  "look_level_adjustments": "none",
+  "output_management": "Analysis-ready linear",
+  "preview_reference": "powergrades/previews/chroma-calibration-001.exr",
+  "usage_documentation": "Calibration — not for creative grading.",
+  "compatibility": ["Resolve", "Lab"],
+  "intervention_levels": {
+    "apply": "Run diagnostic chart",
+    "refine": "Isolate stage",
+    "develop": "Compare baseline"
+  },
+  "time_to_first_usable_grade_seconds": 10,
+  "created": "2026-12-24",
+  "validated": true
+}

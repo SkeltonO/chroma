@@ -1,0 +1,182 @@
+// CHROMA — PRINT
+// CHROMA 1.0.0 · Negative density in (0..1 = density / 4), scene-linear out.
+//
+// Generated from filmlab/stocks.py. Do not hand-edit; regenerate instead.
+//
+// Pair with FilmLab_NEG. Printer lights are the trim: the negative
+// carries no print timing, so mid-grey is set here.
+
+#define LOG2_10 3.321928094887362f
+
+__DEVICE__ float logadd(float a, float b)
+{
+    float m = _fmaxf(a, b);
+    return m + _logf(_expf(a - m) + _expf(b - m));
+}
+
+__DEVICE__ float softmin(float a, float b, float t)
+{
+    if (t <= 0.0f) return _fminf(a, b);
+    return -t * logadd(-a / t, -b / t);
+}
+
+__DEVICE__ float softmax(float a, float b, float t)
+{
+    if (t <= 0.0f) return _fmaxf(a, b);
+    return t * logadd(a / t, b / t);
+}
+
+__DEVICE__ float hd(float x, float speed, float gamma, float dmin, float dmax, float toe, float shoulder)
+{
+    float straight = gamma * (x - speed);
+    return softmax(softmin(straight, dmax, shoulder), dmin, toe);
+}
+
+DEFINE_UI_PARAMS(STOCK, Print stock, DCTLUI_SLIDER_INT, 0, 0, 26, 1)
+DEFINE_UI_PARAMS(CONTRAST, Print contrast, DCTLUI_SLIDER_FLOAT, 1.0f, 0.4f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_R, Printer R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_G, Printer G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(PRINTER_B, Printer B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(BLEACH, Bleach bypass, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(AIM_TRIM, Print aim trim, DCTLUI_SLIDER_FLOAT, 0.0f, -0.4f, 0.4f, 0.005f)
+
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float d0 = p_R * 4.0f, d1 = p_G * 4.0f, d2 = p_B * 4.0f;
+
+    if (BLEACH > 0.0f) {
+        float luma = (d0 + d1 + d2) / 3.0f;
+        d0 = luma + (d0 - luma) * (1.0f - BLEACH);
+        d1 = luma + (d1 - luma) * (1.0f - BLEACH);
+        d2 = luma + (d2 - luma) * (1.0f - BLEACH);
+    }
+
+    float g = 0.72f, dmin = 0.06f, dmax = 3.0f, toe = 0.30f, sh = 0.25f, aim = 0.82f;
+    switch (STOCK) {
+        case 0:  // kodak_2383
+            g = 0.78000f; dmin = 0.06000f; dmax = 3.10000f; toe = 0.30000f; sh = 0.28000f;
+            aim = 1.06000f;
+            break;
+        case 1:  // kodak_2393
+            g = 0.86000f; dmin = 0.04000f; dmax = 3.30000f; toe = 0.26000f; sh = 0.24000f;
+            aim = 1.10000f;
+            break;
+        case 2:  // fuji_3510
+            g = 0.74000f; dmin = 0.06000f; dmax = 2.95000f; toe = 0.32000f; sh = 0.30000f;
+            aim = 1.04000f;
+            break;
+        case 3:  // fuji_3513di
+            g = 0.76000f; dmin = 0.05000f; dmax = 3.00000f; toe = 0.30000f; sh = 0.28000f;
+            aim = 1.05000f;
+            break;
+        case 4:  // kodak_2302
+            g = 0.85000f; dmin = 0.04000f; dmax = 2.90000f; toe = 0.24000f; sh = 0.26000f;
+            aim = 0.95000f;
+            break;
+        case 5:  // kodak_5386
+            g = 0.81000f; dmin = 0.05000f; dmax = 3.15000f; toe = 0.29000f; sh = 0.27500f;
+            aim = 1.05000f;
+            break;
+        case 6:  // kodak_5384_1992
+            g = 0.79000f; dmin = 0.06000f; dmax = 3.04000f; toe = 0.30000f; sh = 0.29500f;
+            aim = 1.05000f;
+            break;
+        case 7:  // kodak_5380
+            g = 0.66000f; dmin = 0.08000f; dmax = 2.80000f; toe = 0.32000f; sh = 0.31000f;
+            aim = 1.05000f;
+            break;
+        case 8:  // kodak_5384_1982
+            g = 0.77000f; dmin = 0.07000f; dmax = 2.98000f; toe = 0.31000f; sh = 0.30500f;
+            aim = 1.05000f;
+            break;
+        case 9:  // kodak_5381_1972
+            g = 0.75000f; dmin = 0.08000f; dmax = 2.93000f; toe = 0.32000f; sh = 0.31400f;
+            aim = 1.05000f;
+            break;
+        case 10:  // kodak_5385_1962
+            g = 0.78000f; dmin = 0.09000f; dmax = 2.88000f; toe = 0.33000f; sh = 0.32500f;
+            aim = 1.05000f;
+            break;
+        case 11:  // kodak_5381_1950
+            g = 0.73000f; dmin = 0.11000f; dmax = 2.75000f; toe = 0.35000f; sh = 0.34000f;
+            aim = 1.05000f;
+            break;
+        case 12:  // kodak_5382_1952
+            g = 0.76000f; dmin = 0.10000f; dmax = 2.82000f; toe = 0.34000f; sh = 0.33500f;
+            aim = 1.05000f;
+            break;
+        case 13:  // kodak_2395
+            g = 0.69000f; dmin = 0.06000f; dmax = 2.85000f; toe = 0.30000f; sh = 0.28500f;
+            aim = 1.05000f;
+            break;
+        case 14:  // kodak_5385_1993
+            g = 0.68000f; dmin = 0.07500f; dmax = 2.86000f; toe = 0.31500f; sh = 0.30000f;
+            aim = 1.05000f;
+            break;
+        case 15:  // fuji_3523xd
+            g = 0.84000f; dmin = 0.04500f; dmax = 3.22000f; toe = 0.28500f; sh = 0.25500f;
+            aim = 1.05000f;
+            break;
+        case 16:  // fuji_3513d
+            g = 0.75500f; dmin = 0.05500f; dmax = 3.01000f; toe = 0.29500f; sh = 0.28200f;
+            aim = 1.05000f;
+            break;
+        case 17:  // kodak_5383
+            g = 0.76500f; dmin = 0.08000f; dmax = 2.94000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 1.05000f;
+            break;
+        case 18:  // supra_endura
+            g = 0.73000f; dmin = 0.06000f; dmax = 2.43000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 19:  // portrait_endura
+            g = 0.67000f; dmin = 0.07000f; dmax = 2.36000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 20:  // premier_endura
+            g = 0.78000f; dmin = 0.05000f; dmax = 2.53000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 21:  // kodak_edge
+            g = 0.71000f; dmin = 0.07500f; dmax = 2.34000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 22:  // ultra_endura
+            g = 0.81000f; dmin = 0.04500f; dmax = 2.58000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 23:  // crystal_archive_ii
+            g = 0.74000f; dmin = 0.05500f; dmax = 2.47000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        case 24:  // kodak_2383_b
+            g = 0.78000f; dmin = 0.05500f; dmax = 3.14000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 1.05000f;
+            break;
+        case 25:  // kodak_3_2383
+            g = 0.79500f; dmin = 0.05000f; dmax = 3.18000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 1.05000f;
+            break;
+        case 26:  // ilfobrom_galerie_fb1k
+            g = 0.82000f; dmin = 0.06000f; dmax = 2.55000f; toe = 0.30000f; sh = 0.25000f;
+            aim = 0.82000f;
+            break;
+        default: break;
+    }
+
+    g *= CONTRAST;
+    float x0 = -LOG2_10 * d0 + PRINTER_R;
+    float x1 = -LOG2_10 * d1 + PRINTER_G;
+    float x2 = -LOG2_10 * d2 + PRINTER_B;
+
+    float gain = 0.18f / _powf(10.0f, -(aim + AIM_TRIM));
+    float o0 = _powf(10.0f, -hd(x0, 0.0f, g, dmin, dmax, toe, sh)) * gain;
+    float o1 = _powf(10.0f, -hd(x1, 0.0f, g, dmin, dmax, toe, sh)) * gain;
+    float o2 = _powf(10.0f, -hd(x2, 0.0f, g, dmin, dmax, toe, sh)) * gain;
+
+    return make_float3(
+        _fminf(_fmaxf(o0, 0.0f), 1.0f),
+        _fminf(_fmaxf(o1, 0.0f), 1.0f),
+        _fminf(_fmaxf(o2, 0.0f), 1.0f)
+    );
+}

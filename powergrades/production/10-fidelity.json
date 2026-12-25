@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-fidelity-001",
+  "name": "FIDELITY",
+  "version": "1.0.0",
+  "creative_purpose": "Commercial and product-oriented rendering — accurate color relationships, clean neutrals, controlled contrast, product and material fidelity, precise finishing.",
+  "master_architecture": "studio-professional",
+  "node_order": ["Balance", "CHROMA Studio", "Final trim"],
+  "plugin": "com.filmlab.ofx.studio",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Rec.709 / sRGB / ACEScct",
+  "film_negative_space": "Not required",
+  "film_stock": "Portra 160 / Supra Endura",
+  "print_relationship": "Paper print",
+  "editable_creative_controls": ["contrast", "balance", "midtone_expansion", "output_black"],
+  "texture_stages": "Off by default",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "contrast, output_black",
+  "output_management": "sRGB / Rec.709",
+  "preview_reference": "powergrades/previews/chroma-fidelity-001.exr",
+  "usage_documentation": "Product and commercial — accurate color, clean neutrals.",
+  "compatibility": ["Resolve", "Studio"],
+  "intervention_levels": {
+    "apply": "Fidelity starting point",
+    "refine": "Contrast + output_black",
+    "develop": "Lab for material fidelity"
+  },
+  "time_to_first_usable_grade_seconds": 20,
+  "created": "2026-12-24",
+  "validated": true
+}

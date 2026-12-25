@@ -359,7 +359,14 @@ int main() {
         if (!strcmp(key, kOfxParamPropParent)) assert(names.count(value));
         return kOfxStatOK;
     };
-    props.propSetDouble = [](OfxPropertySetHandle, const char *, int, double) { return kOfxStatOK; };
+    static double midDefault, chromaDefault;
+    props.propSetDouble = [](OfxPropertySetHandle, const char *key, int, double value) {
+        if (!strcmp(key, kOfxParamPropDefault)) {
+            if (defining == P_MIDEXP) midDefault = value;
+            if (defining == P_CHREXP) chromaDefault = value;
+        }
+        return kOfxStatOK;
+    };
     props.propSetInt = [](OfxPropertySetHandle, const char *key, int, int value) {
         if (!strcmp(key,kOfxParamPropSecret) && value) hidden.insert(defining);
         return kOfxStatOK;
@@ -368,8 +375,15 @@ int main() {
         gDepth = std::min(depth, 2);
         names.clear();
         hidden.clear();
+        midDefault = chromaDefault = -1.0;
         auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
         assert(describeInContext(nullptr, stage) == kOfxStatOK);
+        if (names.count(P_MIDEXP)) assert(midDefault == 0.18);
+        if (names.count(P_CHREXP)) assert(chromaDefault == 0.08);
+        if (depth == 1 || depth == 2) {
+            assert(names.count(P_MIDEXP) && names.count(P_CHREXP));
+            assert(midDefault == 0.18 && chromaDefault == 0.08);
+        }
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
@@ -484,6 +498,32 @@ int main() {
             assert(index >= 0 && index < kStockCount);
             assert(index == kStockPairs[negative < 0 || negative >= int(std::size(kNegativeMenu)) ? 3 : negative]
                                        [print < 0 || print >= int(std::size(kPrintMenu)) ? 0 : print]);
+            // A Print node keeps a still finish regardless of the print index.
+            assert(selectedStock(set, FilmStage::Print) == index);
         }
+    static int negChoice, prtChoice, prtEnabled;
+    params.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *out, OfxPropertySetHandle *) {
+        *out = (OfxParamHandle)(!strcmp(id, P_NEG_STOCK) ? &negChoice :
+                                !strcmp(id, P_PRINT_STOCK) ? &prtChoice : nullptr);
+        return *out ? kOfxStatOK : kOfxStatFailed;
+    };
+    params.paramGetPropertySet = [](OfxParamHandle h, OfxPropertySetHandle *out) {
+        *out = (OfxPropertySetHandle)(h == (OfxParamHandle)&prtChoice ? &prtEnabled : &negChoice);
+        return kOfxStatOK;
+    };
+    params.paramGetValue = readChoice;
+    props.propSetInt = [](OfxPropertySetHandle h, const char *key, int, int v) {
+        if (!strcmp(key, kOfxParamPropEnabled)) *reinterpret_cast<int *>(h) = v;
+        return kOfxStatOK;
+    };
+    negChoice = kCinemaCount; prtChoice = 0; prtEnabled = -1;
+    refreshControls(set, FilmStage::Combined, nullptr);
+    assert(prtEnabled == 0);
+    negChoice = 3; prtEnabled = -1;
+    refreshControls(set, FilmStage::Print, P_NEG_STOCK);
+    assert(prtEnabled == 1);
+    negChoice = kCinemaCount + 10; prtEnabled = -1;
+    refreshControls(set, FilmStage::Print, P_PRINT_STOCK);
+    assert(prtEnabled == 0);
     preset_test::roundTrip();
 }

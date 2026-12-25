@@ -413,7 +413,7 @@ def _ref_highlight(rgb, p):
 # ---------------------------------------------------------------------------
 SATURATION_BODY = """
 DEFINE_UI_PARAMS(AMOUNT, Saturation amount, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(MODE, Mode (0 add, 1 sub, 2 perceptual), DCTLUI_SLIDER_INT, 0, 0, 2, 1)
+DEFINE_UI_PARAMS(MODE, Mode (0 add, 1 sub, 2 perceptual), DCTLUI_SLIDER_INT, 2, 0, 2, 1)
 DEFINE_UI_PARAMS(HUE_CENTER, Hue center, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 360.0f, 1.0f)
 DEFINE_UI_PARAMS(HUE_RANGE, Hue range, DCTLUI_SLIDER_FLOAT, 60.0f, 1.0f, 180.0f, 1.0f)
 DEFINE_UI_PARAMS(TONE, Tone bias (-shadow/+highlight), DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)

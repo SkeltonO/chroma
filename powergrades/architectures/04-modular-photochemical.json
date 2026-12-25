@@ -1,0 +1,37 @@
+{
+  "architecture_id": "modular-photochemical",
+  "name": "MODULAR PHOTOCHEMICAL",
+  "purpose": "Detailed negative and print workflows, advanced film-oriented grading, independent stage control.",
+  "conceptual_node_order": [
+    "Balance",
+    "Structure",
+    "Develop",
+    "Optical processing",
+    "Negative",
+    "Film Negative Space",
+    "Dye or density refinement",
+    "Printer lights",
+    "Print",
+    "Selective refinement",
+    "Texture",
+    "Final trim",
+    "Conditional output"
+  ],
+  "description": "Modular photochemical workflow with independent stage control. Correct physical and mathematical placement of grain, halation, optical effects and film-space conversions validated by engine audit. Negative and Print as dedicated modules with Film Negative Space contextual adaptation.",
+  "plugins": ["com.filmlab.ofx.develop", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "scene-linear / density",
+    "working": "FNWS / density-referred / print-referred",
+    "output": "print-transmittance / display-referred"
+  },
+  "intervention_levels": {
+    "apply": "Authored Negative/Print starting point",
+    "refine": "Printer lights + stock selection",
+    "develop": "Independent negative/print stage control"
+  },
+  "fnws_required": true,
+  "compatible_with": ["legacy", "fnws", "dns"],
+  "created": "2026-12-24",
+  "validated": true
+}
