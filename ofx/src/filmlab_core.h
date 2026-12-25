@@ -485,6 +485,37 @@ inline void encodeTimeline(const float *rgb, float *out, int output) {
             out[c] = powf(std::max(0.f, rgb[c]), 1.f / 2.4f);
         return;
     }
+    if (output == 7) {
+        // Rec.2100 PQ (ST 2084): Rec.709 linear (1.0 = 100 nits) -> Rec.2020 -> ST 2084
+        constexpr float rec709To2020[3][3] = {
+            {0.62740391f, 0.32928304f, 0.04331307f},
+            {0.06909729f, 0.91954040f, 0.01136232f},
+            {0.01639144f, 0.08801331f, 0.89559525f}
+        };
+        const float m1 = 2610.f / 16384.f, m2 = 2523.f / 32.f;
+        const float c1 = 3424.f / 4096.f, c2 = 2413.f / 4096.f * 32.f, c3 = 2392.f / 4096.f * 32.f;
+        for (int c = 0; c < 3; ++c) {
+            const float v = std::max(0.f, rec709To2020[c][0]*rgb[0] + rec709To2020[c][1]*rgb[1] + rec709To2020[c][2]*rgb[2]);
+            const float y = powf((v * 100.f) / 10000.f, m1);
+            out[c] = powf((c1 + c2 * y) / (1.f + c3 * y), m2);
+        }
+        return;
+    }
+    if (output == 8) {
+        // ARRI LogC4: Rec.709 linear -> AWG4 -> LogC4
+        constexpr float rec709ToAwg4[3][3] = {
+            {0.562070f, 0.312572f, 0.125358f},
+            {0.065995f, 0.880684f, 0.053321f},
+            {0.015615f, 0.106655f, 0.877730f}
+        };
+        const float a = 2231.8263090676883f, b = 0.9071358748778103f, c = 0.09286412512218964f;
+        const float s = 0.1135972086105891f, t = -0.01805699611991131f;
+        for (int i = 0; i < 3; ++i) {
+            const float v = rec709ToAwg4[i][0]*rgb[0] + rec709ToAwg4[i][1]*rgb[1] + rec709ToAwg4[i][2]*rgb[2];
+            out[i] = v >= t ? (log2f(std::max(a * v + 64.f, 1e-12f)) - 6.f) / 14.f * b + c : (v - t) / s;
+        }
+        return;
+    }
     constexpr float matrices[2][3][3] = {
         {{0.55197209f, 0.32077436f, 0.12725355f},
          {0.08055003f, 0.86869082f, 0.05075915f},
