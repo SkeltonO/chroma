@@ -916,9 +916,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                   "DaVinci Intermediate", "ACEScct / AP1",
                                   "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
                                   "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0"});
-    defineChoice(set, P_OUTPUT, "Output colour space", 7,
+    defineChoice(set, P_OUTPUT, "Output colour space", 9,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
-                                  "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0"});
+                                  "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0",
+                                  "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"});
     const auto personalLooks=personal::read();
     for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
@@ -1506,7 +1507,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int transfer = intOf(set, P_LINEAR, 0);
     const bool readsDensity = stage == FilmStage::Print;
     const int outputEncoding = intOf(set, P_OUTPUT, 0);
-    const bool transform = stage != FilmStage::Negative && outputEncoding >= 3 && outputEncoding <= 6;
+    const bool transform = stage != FilmStage::Negative && outputEncoding >= 3 && outputEncoding <= 8;
     const bool linearOutput = transform || outputEncoding == 1 ||
         (outputEncoding == 0 && (readsDensity ? intOf(set, P_PRINT_LINEAR, 0) != 0
                                                : transfer == filmlab::kTransferLinear));
@@ -1525,7 +1526,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.naturalV1 = intOf(set, P_NATURAL, 0);
     p.spectral = intOf(set, P_DNS, 0);
     p.dyeSeparation = valueOf(set, P_SEPARATION, 0.f);
-    p.extendedOutput = outputEncoding == 6 || ((p.spectral || p.naturalV1) && (outputEncoding == 1 || outputEncoding == 4 || outputEncoding == 5));
+    p.extendedOutput = outputEncoding == 6 || outputEncoding == 7 || outputEncoding == 8 || ((p.spectral || p.naturalV1) && (outputEncoding == 1 || outputEncoding == 4 || outputEncoding == 5));
     p.printPush = valueOf(set, P_PRINT_PUSH, 0.f);
     const int chart = intOf(set, P_CHART, 0);
     const float grainGain = 1.f + valueOf(set, P_GRAIN_GAIN, 0.f);
