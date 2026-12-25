@@ -29,6 +29,11 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 [Optional Natural examples and DNS bridge](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.0/CHROMA-v1.0.0-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
+## Camera & Output Transforms and PowerGrades
+
+- **Verified Python Transfers** (`filmlab/spaces.py`): ARRI LogC4, Panasonic V-Log, Fujifilm F-Log & F-Log2, DJI D-Log, Apple Log, and SMPTE ST 2084 PQ (unit-tested against published vectors).
+- **PowerGrade System** (`powergrades/`): 6 node architectures and 12 production PowerGrades with [manifest](powergrades/manifests/manifest.json), [pipeline profiles](powergrades/pipeline-profiles/profiles.json), and [PowerGrade docs](powergrades/docs/README.md).
+
 ## Save a grade or export a LUT
 
 CHROMA 1.0.0 retains the existing stock catalogue and adds Natural v1 highlight controls.
