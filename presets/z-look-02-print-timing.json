@@ -32,7 +32,7 @@
     },
     "print": {
       "enabled": true,
-      "contrast": 1.0,
+      "contrast": 1.08,
       "printer": [
         0,
         0,
@@ -168,8 +168,8 @@
   },
   "anti_halation": 0.0,
   "highlight_softness": 0.35,
-  "mid_expansion": 0.0,
-  "chroma_expansion": 0.0,
+  "mid_expansion": 0.18,
+  "chroma_expansion": 0.08,
   "blue_yellow": 0.0,
   "output_black": 0.0,
   "developer_competition": 0.0,

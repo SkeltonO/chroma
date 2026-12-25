@@ -22,7 +22,6 @@ import numpy as np
 from . import curve as C
 from . import spaces as SP
 from . import stocks as S
-from . import colour_registry as REG
 
 LOG2_10 = 3.321928094887362
 
@@ -54,19 +53,7 @@ def decode_output(encoded, output="srgb", *, signed=False):
 
     The panel renders the look in its chosen output space and uses this to show
     the same colours on screen whatever the output encoding is.
-
-    Display-referred outputs delegate to the central colour-space registry
-    (``filmlab.colour_registry``). Scene-referred outputs (DWG/Intermediate,
-    ACEScct, ACEScg, ACES2065-1, ARRI WG4/LogC4, linear Rec.709/2020, Cineon)
-    stay in the legacy table because they need signed-aware handling that the
-    generic registry transfer functions do not provide.
     """
-    try:
-        space = REG.get_space(output)
-        if space.kind == "output" and space.referred == "display":
-            return REG.decode_output(encoded, output, signed=signed)
-    except (KeyError, ValueError):
-        pass
     if output not in OUTPUTS:
         raise ValueError(f"unknown output space {output!r}; expected one of {OUTPUTS}")
     v = np.asarray(encoded, dtype=np.float64)
@@ -88,21 +75,7 @@ def decode_output(encoded, output="srgb", *, signed=False):
 
 
 def encode_output(linear, output="srgb", *, signed=False):
-    """Encode finished print transmittance for the timeline or the next node.
-
-    Display-referred outputs delegate to the central colour-space registry.
-    Scene-referred outputs (DWG/Intermediate, ACEScct, ACEScg,
-    ACES2065-1, ARRI WG4/LogC4, linear Rec.709/2020, Cineon) stay in the
-    legacy table because they need signed-aware handling that the generic
-    registry transfer functions do not provide — the registry ``tf.encode``
-    clamps negatives to zero, which would destroy extended-range scene data.
-    """
-    try:
-        space = REG.get_space(output)
-        if space.kind == "output" and space.referred == "display":
-            return REG.encode_output(linear, output, signed=signed)
-    except (KeyError, ValueError):
-        pass
+    """Encode finished print transmittance for the timeline or the next node."""
     if output not in OUTPUTS:
         raise ValueError(f"unknown output space {output!r}; expected one of {OUTPUTS}")
     v = np.asarray(linear, dtype=np.float64)
@@ -187,29 +160,7 @@ def _decode_log(v, transfer, *, signed=False):
 
 
 def decode_transfer(v, transfer="srgb", *, signed=False):
-    """Scene linear light from the space the source was encoded with.
-
-    First consults the central colour-space registry (``filmlab.colour_registry``)
-    so every camera space is defined in exactly one place. Falls back to the
-    legacy ``TRANSFERS`` / ``_SPACE_TRANSFER`` tables for keys not yet in the
-    registry, preserving existing behaviour.
-    """
-    # Registry lookup: a camera space key in the registry defines both transfer
-    # and primaries.
-    try:
-        space = REG.get_space(transfer)
-        if space.kind == "camera":
-            tf = REG.get_transfer(space.transfer)
-            x = np.asarray(v, dtype=np.float64)
-            if not signed and not tf.signed:
-                x = np.maximum(x, 0.0)
-            lin = tf.decode(x)
-            if not signed:
-                lin = np.maximum(lin, 0.0)
-            return SP.to_rec709(lin, space.primaries and _registry_primaries_key(space) or "rec709")
-    except KeyError:
-        pass
-
+    """Scene linear light from the space the source was encoded with."""
     if transfer == "linear":
         return np.asarray(v, dtype=np.float64)
     if transfer == "srgb":
@@ -219,25 +170,21 @@ def decode_transfer(v, transfer="srgb", *, signed=False):
     space = _SPACE_TRANSFER.get(transfer)
     if space is None:
         raise ValueError(f"unknown input transfer {transfer!r}; expected one of {TRANSFERS}")
+    # A named camera space is a transfer and a gamut. A flat list of code
+    # values is not RGB: matmul would treat the list length as the channel
+    # count and fail, or worse, succeed on a length that happens to be 3
+    # for the wrong reason. Callers pass RGB on the last axis.
+    rgb = np.asarray(v)
+    if rgb.shape[-1:] != (3,):
+        raise ValueError(
+            f"{transfer} decodes a gamut and a transfer, so the last axis must be RGB; "
+            f"got shape {rgb.shape}"
+        )
     log, primaries = space
     if signed:
         return SP.to_rec709(_decode_log(v, log, signed=True), primaries)
     lin = np.maximum(_decode_log(v, log), 0.0)
     return np.maximum(SP.to_rec709(lin, primaries), 0.0)
-
-
-def _registry_primaries_key(space):
-    """Map a registry ColourSpace to a spaces.py primaries key."""
-    from . import colour_registry as REG
-    for name in ("rec709", "aces_ap1", "davinci_wide", "arri_wide_gamut_3",
-                 "arri_wide_gamut_4", "s_gamut3", "s_gamut3_cine",
-                 "red_wide_gamut_rgb", "v_gamut", "cinema_gamut", "f_gamut",
-                 "n_gamut", "d_gamut", "display_p3", "adobe_rgb",
-                 "prophoto_rgb", "rec2020", "dci_p3"):
-        primaries = getattr(REG, name.upper() + "_PRIMARIES", None)
-        if primaries == space.primaries:
-            return name
-    return "rec709"
 
 
 

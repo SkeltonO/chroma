@@ -1,4 +1,4 @@
-// CHROMA — Kodak Eastman 5294 400T / Kodak 2383
+// CHROMA — Kodak Ektachrome 100D 5294 / Kodak 2383
 // CHROMA 1.0.0 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.

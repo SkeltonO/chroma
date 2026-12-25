@@ -83,14 +83,14 @@ STILLS = {
         label="Kodak Gold 200",
         neg=_neg(
             gamma=0.1774, dmin=0.646, dmax=2.341, toe=0.129, shoulder=0.205,
-            speed=-7.820,  # fitted to E-7022
+            speed=-7.820,  # modelled value; no digitised sheet in this repository
         ),
         prt=_prt(),
         print_density=0.82,
         crosstalk=[[1.00, 0.08, 0.03], [0.06, 1.00, 0.06], [0.04, 0.09, 1.00]],
         halation=0.38,
         grain=0.20,
-        speed_balance=(-0.1860, 0.0, -0.1920),  # measured layer speeds
+        speed_balance=(-0.1860, 0.0, -0.1920),  # modelled layer balance
     ),
     "pro400h": dict(
         label="Fuji Pro 400H",
@@ -239,6 +239,7 @@ def compose(negative, print_stock):
         monochrome=mono,
         negative=negative,
         print_stock=print_stock,
+        processing=n.get("processing", "negative"),
     )
 
 
@@ -282,7 +283,7 @@ _ARCHIVE_NEGATIVES = (
     ("5247_1974", "Eastman 5247 100T (1974)", .202, .23, -.025, .29),
     ("5293_1982", "Eastman 5293 250T (1982)", .196, .28, -.034, .31),
     ("5247_1983", "Eastman 5247 125T (1983)", .194, .21, -.028, .26),
-    ("5294", "Ektachrome 100D 5294", .187, .34, -.039, .34),  # Reversal/E-6 stock; standard reversal processing per directive §29. ECN-2 cross-processed variant is ektachrome_ecn2.
+    ("5294", "Ektachrome 100D 5294", .187, .34, -.039, .34),  # reversal/E-6 stock; key preserved for compatibility
     ("5297", "Eastman 5297 250D", .193, .29, .025, .29),
     ("5247_16d", "Eastman 5247 16D", .213, .20, .037, .34),
     ("5248_1952", "Eastman 5248 25T (1952)", .21, .24, -.017, .35),
@@ -314,8 +315,6 @@ for code, label, slope, grain, bias, halo in _ARCHIVE_NEGATIVES:
     toe, shoulder = _ROLL.get(code, (.15, .20))
     # Keep neutral highlights on soft-toe emulsions as layer speeds diverge.
     bias *= (.15 / toe) ** 2
-    # 5294 is Ektachrome 100D — a reversal (E-6) stock, not a negative.
-    # All other archive entries are camera negatives.
     processing = "reversal" if code == "5294" else "negative"
     NEGATIVE[key] = dict(mix=_MIX.get(code, 1.), label=("Fuji " if fuji else "Kodak ") + label,
                          neg=_neg(gamma=slope, dmin=.18 + grain*.15, dmax=3.05, toe=toe, shoulder=shoulder),
@@ -368,6 +367,7 @@ for key, label, slope, base, peak, overlap in (
 # CHROMA approximations. Each row specifies slope, grain and red speed bias.
 for key, label, slope, grain, bias in (
     ("kodak_5212", "Kodak Vision2 5212 100T", .192, .13, .012),
+    ("vision3_200d", "Vision3 200D", .188, .15, .007),
     ("kodak_3_250d", "Kodak 3.0 250D", .19, .145, .011),
     ("kodak_5299", "Kodak Vision2 HD Scan 5299", .166, .25, .009),
     ("kodak_5230", "Kodak Vision2 Indie 5230", .184, .28, .015),
@@ -384,7 +384,7 @@ for key, label, slope, grain, bias in (
     mono = key in {"kodak_5231", "kodak_5222", "kodak_7266"}
     NEGATIVE[key] = dict(label=label, neg=_neg(gamma=slope, dmax=3.05),
                          grain=grain, halation=.14 + grain * .5, monochrome=mono,
-                         speed_balance=(bias, 0., -bias))
+                         speed_balance=(bias, 0., -bias), processing="negative")
     DEFAULT_PRINT[key] = "kodak_2302" if mono else (
         "fuji_3523xd" if key.startswith("fuji") else "kodak_2383")
 
@@ -428,7 +428,10 @@ for label, contrast, texture, warmth in (
         profile["speed_balance"] = (warmth, 0., -warmth)
     if label.startswith("CineStill") and warmth is not None:
         profile["halation"] = .7
-    STILLS[label.lower().replace(" ", "").replace("-", "")] = profile
+    key = label.lower().replace(" ", "").replace("-", "")
+    if label in ("Ektachrome E6", "Velvia 100", "Velvia 50", "Provia 100F"):
+        profile["processing"] = "reversal"
+    STILLS[key] = profile
 STILLS["portra800"]["label"] = "Kodak Portra 800"
 STILLS["kodakkrome64"]["label"] = "Kodak Kodachrome 64"
 
@@ -466,7 +469,7 @@ for source, key, label, contrast, texture, balance in (
     ("superia400", "fujifilmxtra400", "Fujifilm X-Tra 400", 1.03, 1.05, (0.0, 0.0, 0.03)),
     ("ektachromee6", "kodakektachrome100", "Kodak Ektachrome 100", 1.04, 0.90, (-0.01, 0.0, 0.01)),
     ("purplexr", "violetshift", "Violet Shift (Lomography)", 1.0, 1.0, (-0.03, 0.02, 0.01)),
-    ("ektachromee6", "kodakchrome100", "Kodak Chrome 100", 1.03, 0.88, (0.0, 0.0, 0.0)),
+    ("ektachromee6", "kodakchrome100", "Kodak Kodachrome 100", 1.03, 0.88, (0.0, 0.0, 0.0)),
     ("velvia100", "fujivelvet100", "Fuji Velvet 100", 1.0, 0.94, (-0.01, 0.0, 0.01)),
     ("provia100f", "fujichrome100f", "Fuji Chrome 100F", 1.0, 0.92, (0.01, 0.0, 0.0)),
     ("hp5", "eastmanxx2302", "Eastman XX / Kodak 2302", 1.06, 1.08, (0.0, 0.0, 0.0)),
@@ -551,16 +554,44 @@ ARCHIVE_NEGATIVES = {
 }
 
 
+CATEGORY_ORDER = ("Cine", "Reversal", "Photo", "B&W", "Old Cine")
+
+
 def stock_category(key):
-    """Browse by capture stock, or by paper/positive for a print-only key."""
-    key = key.split("@", 1)[0]
-    profile = STOCKS.get(key, PRINT.get(key, {}))
-    if key in PHOTO_PRINTS:
-        return "Photo"
-    if key in STILLS or key in _ORIGINAL_STILLS:
-        return "B&W" if profile.get("monochrome") else "Photo"
-    if profile.get("monochrome"):
-        return "B&W"
-    if key in ARCHIVE_NEGATIVES or (key in _ORIGINAL_NEGATIVES and key not in LEGACY_NEGATIVES):
-        return "Old Cine"
-    return "Cine"
+    """Browse by capture stock, or by paper/positive for a print-only key.
+
+    Composed keys (`negative@print`) follow the negative unless either part is
+    monochrome, in which case the result is B&W. Unknown keys raise.
+    """
+    if not isinstance(key, str) or not key:
+        raise KeyError(f"unknown stock {key!r}")
+    if "@" in key:
+        negative, _print_stock = key.split("@", 1)
+        profile = get(key)
+        if profile.get("monochrome"):
+            return "B&W"
+        neg = NEGATIVE[_NEG_KEY[_key(negative)]]
+        if neg.get("processing") == "reversal":
+            return "Reversal"
+        if negative in ARCHIVE_NEGATIVES or (
+                negative in _ORIGINAL_NEGATIVES and negative not in LEGACY_NEGATIVES):
+            return "Old Cine"
+        return "Cine"
+    if key in STOCKS:
+        profile = STOCKS[key]
+        if profile.get("monochrome"):
+            return "B&W"
+        if profile.get("processing") == "reversal":
+            return "Reversal"
+        if key in STILLS:
+            return "Photo"
+        if key in ARCHIVE_NEGATIVES or (
+                key in _ORIGINAL_NEGATIVES and key not in LEGACY_NEGATIVES):
+            return "Old Cine"
+        return "Cine"
+    if key in PRINT:
+        profile = PRINT[key]
+        if profile.get("monochrome"):
+            return "B&W"
+        return "Photo" if key in PHOTO_PRINTS else "Cine"
+    raise KeyError(f"unknown stock {key!r}")

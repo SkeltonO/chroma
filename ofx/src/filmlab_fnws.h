@@ -172,16 +172,40 @@ struct Params {
     float hueShift = 0.0f;          // degrees in the FNWS opponent plane
     float printerPower = 0.0f;      // global stops subtracted after encoding
     float printerLight[3] = {0.0f, 0.0f, 0.0f};  // additive stops per channel
+    int chainPosition = 0;          // 0=Auto, 1=Scene input, 2=After input decode, 3=FNWS working, 4=Between neg/print, 5=After print, 6=Display referred
+    int autoContext = 1;            // resolve position from surrounding context
+    char contextStatus[64] = "resolving...";
 };
 
 inline void transform(float rgb[3], const Params &p) {
-    float dwg[3];
-    decodeInput(rgb, p.input, dwg);
-    const double gain = std::exp2((double)p.exposure);
-    for (int c = 0; c < 3; ++c)
-        dwg[c] = (float)((double)dwg[c] * (double)p.balance[c] * gain);
+    // Chain-position contextual adaptation: apply only the transforms needed
+    // for this node's position, suppressing duplicate input/output transforms.
+    // position 0=Auto behaves like 1 (scene input). Positions 4-6 reject: pixels
+    // are already density or display-referred and must not be re-encoded as FNWS.
+    const bool isSceneInput = (p.chainPosition == 0 || p.chainPosition == 1);
+    const bool isAfterInputDecode = (p.chainPosition == 2);
+    const bool isFnwsWorking = (p.chainPosition == 3);
+    const bool reject = (p.chainPosition >= 4 && p.chainPosition <= 6);
 
-    float y[3] = {encode(dwg[0]), encode(dwg[1]), encode(dwg[2])};
+    if (reject) return;  // passthrough: do not decode or encode as FNWS
+
+    float y[3];  // FNWS code values
+    if (isFnwsWorking) {
+        // input already FNWS code values: grade in place
+        y[0] = rgb[0]; y[1] = rgb[1]; y[2] = rgb[2];
+    } else {
+        float dwg[3];
+        if (isSceneInput)
+            decodeInput(rgb, p.input, dwg);
+        else {  // isAfterInputDecode: input already scene-linear DWG
+            dwg[0] = rgb[0]; dwg[1] = rgb[1]; dwg[2] = rgb[2];
+        }
+        const double gain = std::exp2((double)p.exposure);
+        for (int c = 0; c < 3; ++c)
+            dwg[c] = (float)((double)dwg[c] * (double)p.balance[c] * gain);
+        y[0] = encode(dwg[0]); y[1] = encode(dwg[1]); y[2] = encode(dwg[2]);
+    }
+
     if (p.contrast != 1.0f)
         for (float &v : y) v = contrast(v, p.contrast);
     if (p.density != 0.0f)
@@ -192,8 +216,13 @@ inline void transform(float rgb[3], const Params &p) {
         y[c] = (float)((double)y[c] + (double)p.printerLight[c] -
                        (double)p.printerPower);
 
-    float outDwg[3] = {decode(y[0]), decode(y[1]), decode(y[2])};
-    encodeOutput(outDwg, p.output, rgb);
+    if (isFnwsWorking) {
+        // already FNWS: leave output encoded
+        for (int c = 0; c < 3; ++c) rgb[c] = y[c];
+    } else {
+        float outDwg[3] = {decode(y[0]), decode(y[1]), decode(y[2])};
+        encodeOutput(outDwg, p.output, rgb);
+    }
 }
 
 }  // namespace fnws

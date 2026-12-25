@@ -1,0 +1,28 @@
+{
+  "architecture_id": "documentary",
+  "name": "DOCUMENTARY",
+  "purpose": "Large productions, mixed cameras, consistent scene aesthetics, efficient shot matching.",
+  "conceptual_node_order": [
+    "Camera normalization (Light-based)",
+    "Shared scene aesthetic (PowerGrade)",
+    "Shot-level balance (2-4 adjustments)",
+    "Film Negative Space (modular variant)"
+  ],
+  "description": "Documentary workflow: fast Light-based starting point + flexible modular workflow. Separate shot balancing from shared aesthetic development. Configure Film Negative Space correctly in modular variants. Respect Resolve project/group-level configuration limitations.",
+  "plugins": ["com.filmlab.ofx.light", "com.filmlab.ofx.studio", "com.filmlab.ofx.negative_space"],
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "mixed camera-log / Rec.709",
+    "working": "scene-linear Rec.709 / DaVinci Wide Gamut",
+    "output": "display-referred per delivery spec"
+  },
+  "intervention_levels": {
+    "apply": "Shared look once per scene/project",
+    "refine": "Per-shot balance only",
+    "develop": "Lab for difficult footage"
+  },
+  "fnws_optional": true,
+  "compatible_with": ["legacy", "fnws"],
+  "created": "2026-12-24",
+  "validated": true
+}

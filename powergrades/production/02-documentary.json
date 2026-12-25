@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-documentary-001",
+  "name": "DOCUMENTARY",
+  "version": "1.0.0",
+  "creative_purpose": "Mixed-camera consistency, natural lighting relationships, shot matching, shared scene aesthetics, reliable skin rendering, efficient production.",
+  "master_architecture": "documentary",
+  "node_order": ["Balance", "CHROMA Light", "Shared PowerGrade aesthetic", "Shot trim"],
+  "plugin": "com.filmlab.ofx.light",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Mixed camera-log input normalized per clip; output Rec.709",
+  "film_negative_space": "Optional (modular variant)",
+  "film_stock": "Vision3 250D / Kodak 2383",
+  "print_relationship": "Integrated",
+  "editable_creative_controls": ["exposure", "balance", "contrast", "midtone_expansion"],
+  "texture_stages": "Optional",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "shared aesthetic applied once per scene",
+  "output_management": "Broadcast Rec.709",
+  "preview_reference": "powergrades/previews/chroma-documentary-001.exr",
+  "usage_documentation": "Establish shared look once, balance individual shots. 2-4 adjustments per shot.",
+  "compatibility": ["Resolve", "Studio"],
+  "intervention_levels": {
+    "apply": "Shared aesthetic + stock",
+    "refine": "Per-shot exposure/balance",
+    "develop": "Lab for mixed-camera matching"
+  },
+  "time_to_first_usable_grade_seconds": 20,
+  "created": "2026-12-24",
+  "validated": true
+}

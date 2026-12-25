@@ -14,7 +14,7 @@ Status vocabulary:
              in reference/SOURCES.md.
   modelled   numbers are inside the published family's range but no curve was
              digitised for this exact stock. Still a data change to replace.
-  print      a print stock, defined by its own sheet where one exists.
+             This includes every print stock unless and until one is fitted.
 """
 
 PUBLICATIONS = {
@@ -35,6 +35,7 @@ PUBLICATIONS = {
 NEGATIVE_SOURCE = {
     # Creative approximations from the expanded catalog.
     "kodak_5212": ("modelled", None),
+    "vision3_200d": ("modelled", None),
     "kodak_3_250d": ("modelled", None),
     "kodak_5299": ("modelled", None),
     "kodak_5230": ("modelled", None),
@@ -84,7 +85,7 @@ NEGATIVE_SOURCE = {
     "kodak_5247_1974": ("modelled", None),
     "kodak_5293_1982": ("modelled", None),
     "kodak_5247_1983": ("modelled", None),
-    "kodak_5294": ("modelled", None),
+    "kodak_5294": ("modelled", None),  # E-6 reversal identity; no publication in repo
     "kodak_5297": ("modelled", None),
     "kodak_5247_16d": ("modelled", None),
     "kodak_5248_1952": ("modelled", None),

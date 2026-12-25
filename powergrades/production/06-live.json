@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-live-001",
+  "name": "LIVE",
+  "version": "1.0.0",
+  "creative_purpose": "Concerts, tours, live performance — saturated LED handling, highlight color retention, shadow separation, difficult mixed lighting, atmosphere preservation.",
+  "master_architecture": "studio-professional",
+  "node_order": ["Balance", "CHROMA Studio", "Selective refinement", "Final trim"],
+  "plugin": "com.filmlab.ofx.studio",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Rec.709 / DWG",
+  "film_negative_space": "Not required",
+  "film_stock": "Vision3 500T / Kodak 2383",
+  "print_relationship": "2383 print",
+  "editable_creative_controls": ["contrast", "chroma_expansion", "highlight_softness", "blue_yellow", "midtone_expansion"],
+  "texture_stages": "Optional",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "chroma_expansion, blue_yellow",
+  "output_management": "Rec.709 / HDR",
+  "preview_reference": "powergrades/previews/chroma-live-001.exr",
+  "usage_documentation": "Live performance — saturated LED, atmosphere, natural skin where appropriate.",
+  "compatibility": ["Resolve", "Studio", "Lab"],
+  "intervention_levels": {
+    "apply": "Live starting point",
+    "refine": "Contrast + chroma",
+    "develop": "Lab for mixed lighting"
+  },
+  "time_to_first_usable_grade_seconds": 25,
+  "created": "2026-12-24",
+  "validated": true
+}
