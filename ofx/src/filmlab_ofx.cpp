@@ -942,7 +942,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     // --- Light stops here
     if (gDepth == 0) {
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-        defineDouble(set, P_CONTRAST, "Print contrast", 1.15, 0.4, 2.0, 0.01);
+        defineDouble(set, P_CONTRAST, "Print contrast", 1.08, 0.4, 2.0, 0.01);
         defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
@@ -1015,8 +1015,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_CHREXP, "Chroma expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.18, 0.0, 1.0, 0.01);
+    defineDouble(set, P_CHREXP, "Chroma expansion", 0.08, 0.0, 1.0, 0.01);
     defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
@@ -1277,9 +1277,10 @@ static int selectedStock(OfxParamSetHandle set, FilmStage stage = FilmStage::Com
     int p = intOf(set, P_PRINT_STOCK, 0);
     if (n < 0 || n >= int(std::size(kNegativeMenu))) n = 3;
     if (p < 0 || p >= int(std::size(kPrintMenu))) p = 0;
-    // Fixed photo finishes have no selectable paper. A Print node must
-    // still respond to its visible menu after loading a still preset.
-    if (stage == FilmStage::Print && n >= kCinemaCount && p != 0) n = 3;
+    // A still finish carries its built-in paper. The print menu is disabled
+    // for stills, and any saved print index is ignored without changing n.
+    if (n >= kCinemaCount) return kStockPairs[n][0];
+    (void)stage;
     return kStockPairs[n][p];
 }
 
@@ -1639,8 +1640,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.outputBlack = valueOf(set, P_BLACK, 0.0f);
     p.blueYellow = valueOf(set, P_BLUYEL, 0.0f);
     p.developerCompetition = valueOf(set, P_DEVCOMP, 0.0f);
-    p.midtoneExpansion = valueOf(set, P_MIDEXP, 0.0f);
-    p.chromaExpansion = valueOf(set, P_CHREXP, 0.0f);
+    p.midtoneExpansion = valueOf(set, P_MIDEXP, 0.18f);
+    p.chromaExpansion = valueOf(set, P_CHREXP, 0.08f);
     p.bleachBias[0] = valueOf(set, P_BBR, 1.0f);
     p.bleachBias[1] = valueOf(set, P_BBG, 1.0f);
     p.bleachBias[2] = valueOf(set, P_BBB, 1.0f);
@@ -1939,7 +1940,9 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
                 gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
         }
     };
-    if (stage == FilmStage::Combined && matches(P_NEG_STOCK)) {
+    if ((stage == FilmStage::Combined || stage == FilmStage::Print) &&
+        (!changed || !std::strcmp(changed, P_NEG_STOCK) ||
+         (stage == FilmStage::Print && !std::strcmp(changed, P_PRINT_STOCK)))) {
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
     }

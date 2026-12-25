@@ -52,7 +52,7 @@ class NaturalTests(unittest.TestCase):
                 original = path.read_bytes()
                 grid = np.array([[[1.,0.,0.],[0.,0.,1.],[.25,.75,.5]]])
                 expected = p.chain(grid,stocks.get(KEY),natural_v1=True,grain_amount=0,halation_amount=0,
-                                   contrast=1.15, midtone_expansion=0.25, chroma_expansion=0.10)
+                                   contrast=1.08, midtone_expansion=0.18, chroma_expansion=0.08)
                 np.testing.assert_allclose(lut.apply(lut.read_cube(path),grid),expected,atol=5.1e-7)
                 doc['diffusion']['amount']=.5
                 doc['test_pattern']=True

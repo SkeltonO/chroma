@@ -29,7 +29,7 @@ class TestLookDocument(unittest.TestCase):
         img = np.array([[[0.4623, 0.4623, 0.4623], [0.8, 0.2, 0.1]]])
         look = look_mod.from_stock("portra400")
         b = pipeline.chain(img, stocks.get("portra400"), halation_amount=0, grain_amount=0,
-                           contrast=1.15, midtone_expansion=0.25, chroma_expansion=0.10)
+                           contrast=1.08, midtone_expansion=0.18, chroma_expansion=0.08)
         # the look carries the stock's own halation and grain, so compare with
         # those switched off in both
         for side in ("negative", "print"):
