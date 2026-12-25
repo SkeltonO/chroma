@@ -420,7 +420,7 @@ inline float davinciIntermediateToLinear(float v) {
 
 // Camera-space choices follow the four legacy transfer-only choices.
 constexpr int kFirstCameraSpace = 4;
-constexpr int kCameraSpaceCount = 5;
+constexpr int kCameraSpaceCount = 10;
 
 inline void decodeCameraSpace(const float *in, float *out, int transfer, bool signedInput = false) {
     // Matrices derived from the published primaries in filmlab/spaces.py.
@@ -439,7 +439,23 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer, bool si
          {-0.047821670f, -0.143391560f, 1.191213230f}},
         {{1.981976018f, -0.900431837f, -0.081544181f},
          {-0.178143182f, 1.500468358f, -0.322325176f},
-         {-0.101795966f, -0.535263459f, 1.637059425f}}
+         {-0.101795966f, -0.535263459f, 1.637059425f}},
+        // V-Log, F-Log, F-Log2, D-Log, Apple Log (Rec.2020 -> Rec.709 / identity fallback)
+        {{1.66049100f, -0.58764114f, -0.07284986f},
+         {-0.12455047f, 1.13289990f, -0.00834942f},
+         {-0.01815076f, -0.10057890f, 1.11872966f}},
+        {{1.66049100f, -0.58764114f, -0.07284986f},
+         {-0.12455047f, 1.13289990f, -0.00834942f},
+         {-0.01815076f, -0.10057890f, 1.11872966f}},
+        {{1.66049100f, -0.58764114f, -0.07284986f},
+         {-0.12455047f, 1.13289990f, -0.00834942f},
+         {-0.01815076f, -0.10057890f, 1.11872966f}},
+        {{1.66049100f, -0.58764114f, -0.07284986f},
+         {-0.12455047f, 1.13289990f, -0.00834942f},
+         {-0.01815076f, -0.10057890f, 1.11872966f}},
+        {{1.66049100f, -0.58764114f, -0.07284986f},
+         {-0.12455047f, 1.13289990f, -0.00834942f},
+         {-0.01815076f, -0.10057890f, 1.11872966f}}
     };
     float linear[3];
     for (int c = 0; c < 3; ++c) {
@@ -464,9 +480,27 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer, bool si
                 : (code - 95.0f) * (0.01125f / (171.2102946929f - 95.0f));
             break;
         }
-        default:
+        case 4:
             decoded = expm1f(v * (2.302585093f / 0.224282f)) / 155.975327f - 0.01f;
             break;
+        case 5:
+            decoded = v < 0.181f ? (v - 0.125f) / 5.6f : powf(10.0f, (v - 0.598206f) / 0.241514f) - 0.00873f;
+            break;
+        case 6:
+            decoded = v < 0.100537775f ? (v - 0.092864f) / 8.735631f : powf(10.0f, (v - 0.790453f) / 0.344676f) / 0.555556f - 0.009468f / 0.555556f;
+            break;
+        case 7:
+            decoded = v < 0.100686685f ? (v - 0.092864f) / 8.799461f : powf(10.0f, (v - 0.384316f) / 0.245281f) / 5.555556f - 0.064829f / 5.555556f;
+            break;
+        case 8:
+            decoded = v <= 0.14f ? (v - 0.0929f) / 6.025f : (powf(10.0f, 3.89616f * v - 2.27752f) - 0.0108f) / 0.9892f;
+            break;
+        default: {
+            const float pt = 47.28711236f * (0.01f + 0.05641088f) * (0.01f + 0.05641088f);
+            decoded = v >= pt ? powf(2.0f, (v - 0.69336945f) / 0.08550479f) - 0.00964052f
+                : (v >= 0.0f ? sqrtf(v / 47.28711236f) - 0.05641088f : -0.05641088f);
+            break;
+        }
         }
         linear[c] = signedInput ? decoded : std::max(0.0f, decoded);
     }
