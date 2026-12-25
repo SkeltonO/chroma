@@ -911,11 +911,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PRINT_PUSH, "Print push / pull (stops)", 0., -3., 3., .1);
     defineChoice(set, P_CHART, "Reference chart", 4,
                  (const char *[]){"Off", "Exposure ramp", "Halation points", "MTF sweep"});
-    defineChoice(set, P_LINEAR, "Input colour space", 10,
+    defineChoice(set, P_LINEAR, "Input colour space", 15,
                  (const char *[]){"sRGB (Rec.709)", "Scene-linear", "ACEScct",
                                   "DaVinci Intermediate", "ACEScct / AP1",
                                   "DaVinci Intermediate / Wide Gamut", "ARRI LogC3 EI 800 / AWG3",
-                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0"});
+                                  "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0",
+                                  "Panasonic V-Log / Rec.2020", "Fujifilm F-Log / Rec.2020",
+                                  "Fujifilm F-Log2 / Rec.2020", "DJI D-Log / Rec.2020",
+                                  "Apple Log / Rec.2020"});
     defineChoice(set, P_OUTPUT, "Output colour space", 9,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0",
