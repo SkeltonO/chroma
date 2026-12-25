@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "architectures": [
+    "01-light-essential.json",
+    "02-studio-professional.json",
+    "03-lab-integrated.json",
+    "04-modular-photochemical.json",
+    "05-documentary.json",
+    "06-calibration.json"
+  ],
+  "production": [
+    "01-natural.json",
+    "02-documentary.json",
+    "03-cinema.json",
+    "04-editorial.json",
+    "05-flash.json",
+    "06-live.json",
+    "07-experimental.json",
+    "08-silver.json",
+    "09-nocturne.json",
+    "10-fidelity.json",
+    "11-master-lab.json",
+    "12-calibration.json"
+  ],
+  "total": 18
+}
