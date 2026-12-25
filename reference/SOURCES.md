@@ -39,16 +39,19 @@ knob.
 
 ## What is now measured rather than modelled
 
-Four stills stocks have their negative curve fitted directly to the sheet:
+Three stills stocks have their negative curve fitted directly to the sheet:
 
 | Stock | Layer | Density RMSE |
 | --- | --- | --- |
 | Portra 400 | green (reference) | 0.0020 |
 | Portra 160 | green | 0.0028 |
 | Ektar 100 | green | 0.0023 |
-| Gold 200 | green | 0.0050 |
 
-Three thousandths of a density unit, solved by Levenberg-Marquardt against the
+Kodak Gold 200 is modelled, not fitted: no Gold 200 datasheet is present in
+`reference/datasheets/` and `filmlab/provenance.py` records it as `modelled`
+with no publication. Its curve and layer balance are family approximations.
+
+A few thousandths of a density unit, solved by Levenberg-Marquardt against the
 plotted curve. The layer speed offsets in `speed_balance` are measured from
 where each layer's normalised curve crosses 55% of its density range, not
 guessed.

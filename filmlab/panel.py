@@ -406,7 +406,9 @@ class PanelModel:
                           for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
                 "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks.STILLS}.items()},
                 "stills": list(stocks.STILLS),
-                "categories": {k: stocks.stock_category(k) for k in (*stocks.STOCKS, *stocks.PRINT)},
+                "categories": {k: stocks.stock_category(k)
+                               for k in (*stocks.NEGATIVE, *stocks.STILLS, *stocks.PRINT)},
+                "categoryOrder": list(stocks.CATEGORY_ORDER),
                 "print": {k: v["label"] for k, v in stocks.PRINT.items()}}
 
     def curves(self):
@@ -921,9 +923,13 @@ const names=()=>kind==='dye'?['Cyan','Mag','Yel']:['R','G','B'];
 const heightScale=()=>drag?.top ?? (spectral()?Math.max(1.1,...data.basis[key()].flatMap((v,c)=>v.map((y,i)=>y+layers()[c][i]+.05))):4);
 const stockField=document.querySelector('[data-path="stock"]');
 function grouped(menu,items){
-  for(const name of ['My presets','Cine','Photo','B&W','Old Cine']){
+  const order=['My presets',...(data.categoryOrder||[])]
+    .filter((c,i,all)=>all.indexOf(c)===i);
+  const extra=[...new Set(items.map(([category])=>category||'Other'))]
+    .filter(c=>!order.includes(c)).sort();
+  for(const name of [...order,...extra]){
     const group=document.createElement('optgroup');group.label=name;
-    const entries=items.filter(([category])=>category===name)
+    const entries=items.filter(([category])=>(category||'Other')===name)
       .sort((a,b)=>a[1].text.localeCompare(b[1].text));
     for(const [category,option] of entries)group.append(option);
     if(group.children.length)menu.append(group);
@@ -936,10 +942,12 @@ function stockMenu(){
   const filter=(byId('stockFilter')?.value||'').trim().toLowerCase();
   grouped(menu,Object.entries(data[stage])
     .filter(([code,label])=>!filter||label.toLowerCase().includes(filter)||code.toLowerCase().includes(filter))
-    .map(([code,label])=>[data.categories[code],new Option(label,code)]));
+    .map(([code,label])=>[data.categories[code]||'Other',new Option(label,code)]));
   const wanted=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
   menu.value=Array.from(menu.options).some(o=>o.value===wanted)?wanted:'';
-  byId('stockEvidence').textContent=data.evidence[wanted]||'';
+  byId('stockEvidence').textContent=stage==='print'&&data.stills.includes(stockField.value)
+    ?'Still finishes use their built-in paper; choose a cinema negative to pair a print.'
+    :(data.evidence[wanted]||'');
   byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
 }
 byId('stockFilter').oninput=stockMenu;
@@ -1471,13 +1479,13 @@ def _sidebar(model):
             categories = c.get("categories", {})
             by_group = {}
             for key in c["options"]:
-                by_group.setdefault(categories.get(key, "Cine"), []).append(key)
+                by_group.setdefault(categories.get(key, "Other"), []).append(key)
             opts = []
-            for group in ("Cine", "Photo", "B&W", "Old Cine"):
-                items = sorted(by_group.get(group, []),
+            groups = [g for g in stocks.CATEGORY_ORDER if g in by_group]
+            groups += sorted(g for g in by_group if g not in stocks.CATEGORY_ORDER)
+            for group in groups:
+                items = sorted(by_group[group],
                                key=lambda key: (labels.get(key, key).lower(), key))
-                if not items:
-                    continue
                 inner = "".join(
                     f'<option value="{_esc(key)}"'
                     f'{" selected" if key == c["value"] else ""}>'

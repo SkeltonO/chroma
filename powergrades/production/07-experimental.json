@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-experimental-001",
+  "name": "EXPERIMENTAL",
+  "version": "1.0.0",
+  "creative_purpose": "Advanced color relationships, selective density, unconventional palettes, creative flexibility, smooth perceptual control.",
+  "master_architecture": "lab-integrated",
+  "node_order": ["Balance", "CHROMA Lab", "Develop", "Optional texture"],
+  "plugin": "com.filmlab.ofx.lab",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Flexible",
+  "film_negative_space": "Optional",
+  "film_stock": "Eterna 250D / Fuji 3513DI",
+  "print_relationship": "Flexible",
+  "editable_creative_controls": ["density", "hue", "chroma_expansion", "midtone_expansion", "blue_yellow"],
+  "texture_stages": "Optional grain/halation",
+  "shot_level_adjustments": "exposure, density",
+  "look_level_adjustments": "hue, chroma_expansion, density",
+  "output_management": "Flexible",
+  "preview_reference": "powergrades/previews/chroma-experimental-001.exr",
+  "usage_documentation": "Built around Develop and Lab for advanced color relationships.",
+  "compatibility": ["Resolve", "Lab"],
+  "intervention_levels": {
+    "apply": "Experimental starting point",
+    "refine": "Density + hue",
+    "develop": "Full Lab/Develop"
+  },
+  "time_to_first_usable_grade_seconds": 30,
+  "created": "2026-12-24",
+  "validated": true
+}

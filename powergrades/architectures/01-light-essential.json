@@ -1,0 +1,32 @@
+{
+  "architecture_id": "light-essential",
+  "name": "LIGHT / ESSENTIAL",
+  "purpose": "Everyday production, photography, rapid turnaround, minimal intervention, consistently high image quality.",
+  "conceptual_node_order": [
+    "Balance",
+    "CHROMA Light",
+    "Optional Final Trim"
+  ],
+  "description": "Light is the fastest path to a finished image. A single CHROMA Light node with stock selection, exposure and balance, plus an optional final trim. Input/output transforms are conditional on project color management.",
+  "plugin": "com.filmlab.ofx.light",
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "scene-linear Rec.709 (or camera-log decode via input menu)",
+    "working": "scene-linear Rec.709",
+    "output": "display-referred per project output transform"
+  },
+  "default_parameters": {
+    "contrast": 1.15,
+    "midtone_expansion": 0.25,
+    "chroma_expansion": 0.10,
+    "amount": 1.0
+  },
+  "intervention_levels": {
+    "apply": "Stock + exposure + balance only",
+    "refine": "Add highlight softness / shadow detail",
+    "develop": "Open in Studio/Lab for advanced"
+  },
+  "compatible_with": ["natural_v1", "legacy"],
+  "created": "2026-12-24",
+  "validated": true
+}

@@ -1,4 +1,4 @@
-# Natural v1 extras · 1.3.0 release candidate 1
+# Natural v1 extras · CHROMA 1.0.0
 
 The main OFX installer already contains the Natural v1 switch. These examples are optional. Back up your project before testing. The example stock pair is the existing modelled Vision3 500T and 2383. Grain and halation start off for colour evaluation.
 
