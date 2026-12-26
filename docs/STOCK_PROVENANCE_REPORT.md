@@ -2,7 +2,7 @@
 
 Regenerate with `python3 tools/audit_stocks.py`. Source keys come from `filmlab/provenance.py`. An H&D fit is a reported fit to a plotted characteristic curve. It establishes neither spectral calibration nor independent physical measurements. A dash means no publication ID is attached. Modelled entries include family derivatives and creative variants. See `filmlab/stocks.py` for their construction and `reference/SOURCES.md` for the published residual claims.
 
-165 entries, 162 modelled, 3 reported fits, 148 without publication IDs.
+166 entries, 163 modelled, 3 reported fits, 149 without publication IDs.
 
 Stage | Key | Curve evidence | Publication
 ---|---|---|---
@@ -80,6 +80,7 @@ still | `violetshift` | modelled | —
 still | `vista200` | modelled | —
 still | `vista400` | modelled | —
 still | `xp2400` | modelled | —
+negative | `eastman_5294_400t` | modelled | —
 negative | `ektachrome_ecn2` | modelled | —
 negative | `eterna_250d` | modelled | KB-0707E
 negative | `eterna_500t` | modelled | KB-0707E

@@ -80,3 +80,14 @@ Escalate unresolved scientific disagreements with reproducible evidence and stat
 ## Session log (newest first)
 
 - 2026-12-25 — Branch feature/nemotron-scientific-validation created from 148c309; coordination record created; environment audited (NumPy only). Beginning Phase 0/1: oracle + mutation tests.
+
+## Integration checkpoint 2026-12-26
+
+| Owner and task | Baseline and files | Result and next dependency |
+|---|---|---|
+| Codex recovery | 148c309 to 7d32c79, validation/ | Original files preserved locally. Missing import removed. No claim of independent agent review |
+| Codex science | validation/, tests/test_omega.py | Colour and synthetic checks passed. See research/README.md for limits |
+| Codex calibration | filmlab/specdig.py, research/, reference/SOURCES.md | 165 reconciled. 31 documented P0 identities, 16 holds. Four private vector candidates await independent review and holdout strips |
+| Codex integration | filmlab/spaces.py and two OFX headers | LogC3 comparison passed. 38 local modules passed. Installed Resolve binary still differs |
+| External attempts | Isolated metrics and matrix tasks | Kiro quota exhausted, Cline returned no work, Claude connection refused. OpenBot local scripts unavailable. No child changes integrated |
+| Release preparation | private 1d67bad and public 4b8b6d5 | Isolated 1.0.1 proposal in build/ship-omega. Product patch applies to each base. No push, tag or live install |

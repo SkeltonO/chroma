@@ -1,5 +1,17 @@
 # CHROMA releases
 
+## [1.0.2] — Local candidate · 2026-12-26
+
+- Added 16 editable Factory Looks to Studio and Lab with intensity, two application modes, stock and texture locks, reset and preset file support.
+- Moved Negative Space diagnostics out of rendering. Corrected stage guidance and OFX references in the Resolve recipes.
+- Preserved camera transforms, stock tables, legacy presets and effect IDs. Host import and project playback review remain open.
+
+## [1.0.1] — Release candidate
+
+- Aligned the LogC3 EI 800 decoder breakpoint in Python and native processing.
+- Corrected split exposure labels and isolated normal-exposure curves from push and pull plots in the offline sheet reader.
+- Preserved existing stock parameters, presets and effect identifiers.
+
 ## [1.0.0] — 2026-12-24
 
 Official CHROMA v1 release of the full bundle. Formerly FilmLab; renamed to CHROMA for release.
