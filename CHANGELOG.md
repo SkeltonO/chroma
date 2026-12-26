@@ -1,5 +1,11 @@
 # CHROMA releases
 
+## [1.0.1] — Release candidate
+
+- Aligned the LogC3 EI 800 decoder breakpoint in Python and native processing.
+- Corrected split exposure labels and isolated normal-exposure curves from push and pull plots in the offline sheet reader.
+- Preserved existing stock parameters, presets and effect identifiers.
+
 ## [1.0.0] — 2026-12-24
 
 Official CHROMA v1 release of the full bundle. Formerly FilmLab; renamed to CHROMA for release.
