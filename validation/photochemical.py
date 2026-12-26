@@ -69,14 +69,47 @@ def _integrate(values, wl):
     return np.tensordot(np.diff(wl), (values[1:] + values[:-1])/2, axes=1)
 
 
-def resample_spectrum(wavelengths, values, new_wavelengths):
-    """Linear resample of a spectrum onto a new wavelength grid.
+def _pchip_spectrum(wl, values, target):
+    """Shape-preserving Hermite interpolation for a single measured channel."""
+    h = np.diff(wl)
+    secant = np.diff(values) / h
+    slopes = np.zeros_like(values)
+    # Weighted harmonic means on monotone runs, zero at peaks and plateaus.
+    left, right = secant[:-1], secant[1:]
+    same = (left != 0) & (np.sign(left) == np.sign(right))
+    w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+    slopes[1:-1][same] = ((w1 + w2)[same] /
+                          (w1[same] / left[same] + w2[same] / right[same]))
+
+    def endpoint(a, b, first, second):
+        estimate = ((2 * a + b) * first - a * second) / (a + b)
+        if np.sign(estimate) != np.sign(first):
+            return 0.0
+        return np.sign(first) * min(abs(estimate), 3 * abs(first))
+
+    slopes[0] = endpoint(h[0], h[1], secant[0], secant[1])
+    slopes[-1] = endpoint(h[-1], h[-2], secant[-1], secant[-2])
+    i = np.minimum(np.searchsorted(wl, target, side="right") - 1, len(h) - 1)
+    t = (target - wl[i]) / h[i]
+    u = 1 - t
+    # Bound roundoff to the local sample range, including flat plateaus.
+    lo, hi = values[i], values[i+1]
+    result = (u*u * ((1 + 2*t) * lo + t * h[i] * slopes[i])
+              + t*t * ((1 + 2*u) * hi - u * h[i] * slopes[i+1]))
+    return np.clip(result, np.minimum(lo, hi), np.maximum(lo, hi))
+
+
+def resample_spectrum(wavelengths, values, new_wavelengths, *, method="linear"):
+    """Resample linear spectral values within their measured wavelength range.
 
     Parameters
     ----------
     wavelengths : (m,) float64, ascending.
     values : (m,) or (m, k) float64.
     new_wavelengths : (p,) float64.
+    method : "linear" (default) or "pchip" for shape-preserving piecewise
+        cubic interpolation. With two samples both methods are linear.
+        Channels retain their measured amplitudes, without normalization.
 
     Returns
     -------
@@ -87,14 +120,18 @@ def resample_spectrum(wavelengths, values, new_wavelengths):
     if target[0] < wl[0] or target[-1] > wl[-1]:
         raise ValueError("extrapolation outside measured spectrum")
     data, = _spectra(wl, values)
+    if method not in ("linear", "pchip"):
+        raise ValueError("expected linear or pchip spectral interpolation")
+    if method == "pchip" and wl.size > 2:
+        return np.apply_along_axis(lambda v: _pchip_spectrum(wl, v, target), 0, data)
     return np.apply_along_axis(lambda v: np.interp(target, wl, v), 0, data)
 
 
 def layer_exposure(wavelengths, illuminant, reflectance, sensitivity,
-                   integrate_trapezoid=True):
+                   integrate_trapezoid=True, *, filter_transmission=None):
     """Compute film-layer exposure by spectral integration.
 
-    H_i = sum[ E(lambda) * R(lambda) * S_i(lambda) * d lambda ]
+    H_i = sum[ E(lambda) * T(lambda) * R(lambda) * S_i(lambda) * d lambda ]
 
     Parameters
     ----------
@@ -103,6 +140,9 @@ def layer_exposure(wavelengths, illuminant, reflectance, sensitivity,
     reflectance : (n,) float64 — object spectral reflectance R(lambda).
     sensitivity : (n,) float64 — film-layer spectral sensitivity S_i(lambda).
     integrate_trapezoid : bool — trapezoidal rule (else simple sum * step).
+    filter_transmission : optional (n,) passive transmission fractions in [0, 1].
+        Applied to incident light before integration. No gain compensation or
+        automatic white balance is applied, so filter exposure loss survives.
 
     Returns
     -------
@@ -110,6 +150,11 @@ def layer_exposure(wavelengths, illuminant, reflectance, sensitivity,
     """
     wl = _grid(wavelengths)
     E, R, S = _spectra(wl, illuminant, reflectance, sensitivity)
+    if filter_transmission is not None:
+        transmission, = _spectra(wl, filter_transmission)
+        if transmission.ndim != 1 or np.any(transmission > 1):
+            raise ValueError("expected one passive transmission fraction per wavelength")
+        E = E * transmission.reshape((wl.size,) + (1,) * (E.ndim - 1))
     product = E * R * S
     if integrate_trapezoid:
         return _integrate(product, wl)

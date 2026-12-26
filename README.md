@@ -141,7 +141,7 @@ Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
 beta projects.
 
-The original ZIP installer copies the OpenFX bundle, the 208 DCTLs and the guide to the
+The original ZIP installer copies the OpenFX bundle, the 210 DCTLs and the guide to the
 folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 

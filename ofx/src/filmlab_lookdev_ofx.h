@@ -130,6 +130,9 @@ static const Module modules[] = {
         TRIM("lookHighlightG", "Green (stops)", highlight[1], -2, 2),
         TRIM("lookHighlightB", "Blue (stops)", highlight[2], -2, 2),
     }},
+    {"lookGroupTetra", "Tetra", "lookEnableTetra", "lookResetTetra", {
+#include "tetra_controls.inc"
+    }},
 };
 #undef TRIM
 #undef FLAG
@@ -209,7 +212,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     Params defaults;
     // Preserve descriptor order for stored presets. Put the six grading
     // sections first in the host, with balancing tools below them.
-    for (int index : {1,2,3,4,5,6,0,7,8,9}) {
+    for (int index : {1,2,3,4,5,6,0,7,8,9,10}) {
         const auto &module=modules[index];
         const std::string label = std::string("Enable ") + module.label;
         defineBool(set,module.enabled,label.c_str(),1);

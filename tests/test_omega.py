@@ -73,6 +73,76 @@ class OracleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.resample_spectrum(wl[::-1], s, [500])
 
+    def test_shape_preserving_spectra(self):
+        from validation.photochemical import resample_spectrum
+
+        wl = np.array([400, 410, 440, 460, 487, 521, 622])
+        values = np.array([[0, 1, 2, 0, 0, 3, 0.01], [4, 4, 1, 5, 0, 2, 0]]).T
+        target = np.arange(400, 623)
+        out = resample_spectrum(wl, values, target, method="pchip")
+        np.testing.assert_array_equal(out[wl - 400], values)
+        for i, (left, right) in enumerate(zip(wl, wl[1:])):
+            section = out[left - 400:right - 400 + 1]
+            direction = np.sign(values[i + 1] - values[i])
+            self.assertTrue(np.all(np.diff(section, axis=0) * direction >= -1e-14))
+            self.assertTrue(np.all(section >= np.minimum(values[i], values[i + 1])))
+            self.assertTrue(np.all(section <= np.maximum(values[i], values[i + 1])))
+        # Uneven spacing exercises weighted slopes and one-sided endpoints.
+        np.testing.assert_allclose(
+            resample_spectrum(wl[:4], values[:4, 0], [405, 425, 450], method="pchip"),
+            [305/528, 75/44, 83/60])
+        np.testing.assert_allclose(
+            resample_spectrum(wl[:2], [3, 1], [405], method="pchip"), [2])
+        with self.assertRaises(ValueError):
+            resample_spectrum(wl, values, [399], method="pchip")
+        with self.assertRaises(ValueError):
+            resample_spectrum(wl, values, [450], method="unknown")
+
+    def test_synthetic_capture_illumination(self):
+        from validation.photochemical import layer_exposure
+
+        # Synthetic blue, green, red layers integrate to 100 each under equal
+        # energy. Neither the illuminants nor the filter represent products.
+        wl = np.arange(400, 601, 50)
+        layers = np.array([[2, 1, 0, 0, 0], [0, 0, 2, 0, 0], [0, 0, 0, 1, 2]]).T
+        flat = np.ones(5)
+        cool = np.array([2, 1.5, 1, 0.75, 0.5])
+        warm = cool[::-1]
+
+        def capture(light, subject=flat, transmission=None):
+            return layer_exposure(wl, light, subject, layers, filter_transmission=transmission)
+
+        reference = capture(flat)
+        native = capture(cool)
+        np.testing.assert_allclose(reference, [100, 100, 100])
+        np.testing.assert_allclose(native, [175, 100, 62.5])
+        # A fixed neutral calibration for the cool source leaves a warm cast
+        # in regions lit by the other source.
+        gains = reference / native
+        np.testing.assert_allclose(capture(cool, 0.18 * flat) * gains, [18, 18, 18])
+        np.testing.assert_allclose(capture(warm) * gains, [250/7, 100, 280])
+        mixed = 0.25 * cool + 0.75 * warm
+        np.testing.assert_allclose(capture(mixed), [90.625, 100, 146.875])
+
+        # A passive correcting filter flattens the light at half power.
+        correction = 0.5 / cool
+        corrected = capture(cool, transmission=correction)
+        np.testing.assert_allclose(corrected, [50, 50, 50])
+        np.testing.assert_allclose(np.log2(reference / corrected), [1, 1, 1])
+        np.testing.assert_allclose(capture(mixed, transmission=0.5 * flat), capture(mixed)/2)
+        # Equal layer values under flat light can diverge after filtration.
+        a, b = np.eye(5)[:2]
+        np.testing.assert_array_equal(capture(flat, a), capture(flat, b))
+        np.testing.assert_allclose(capture(flat, a, correction), [12.5, 0, 0])
+        np.testing.assert_allclose(capture(flat, b, correction), [50/3, 0, 0])
+
+    def test_invalid_filter_transmission(self):
+        from validation.photochemical import layer_exposure
+
+        for bad in ([1, 1.01], [0, -0.1], [0, np.nan], [0], [[1], [1]]):
+            with self.subTest(transmission=bad), self.assertRaises(ValueError):
+                layer_exposure([450, 500], [1, 1], [1, 1], [1, 1], filter_transmission=bad)
+
     def test_density(self):
         from validation import cineon, characteristic as hd
         np.testing.assert_allclose(cineon.linear_to_cineon([0, 1])*1023, [95, 685])

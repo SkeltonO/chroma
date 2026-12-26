@@ -6,7 +6,10 @@
 
 namespace filmlab {
 
+#include "tetra_generated.h"
+
 struct LookDevParams {
+    TetraParams tetra;
     float preserveColor=1, hueFocus=0, chromaSat[3]={1,1,1};
     float satOn[3]={1,1,1}, densityOn[3]={1,1,1};
     float invert[3]={}, highlightMask[3]={};
@@ -220,6 +223,9 @@ inline void applyLookDev(float *rgb, const LookDevParams &params) {
                            params.midtone[c] * midtones + params.highlight[c] * highlights;
         rgb[c] *= densityGain * std::exp2(trim);
         rgb[c] = params.black + rgb[c]*(params.white-params.black);
+    }
+    params.tetra.apply(rgb);
+    for (int c = 0; c < 3; ++c) {
         if (params.mix < 1) rgb[c] = source[c] + params.mix*(rgb[c]-source[c]);
     }
 }

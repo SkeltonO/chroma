@@ -8,7 +8,7 @@ CHROMA follows [Semantic Versioning](https://semver.org/) (SemVer): `MAJOR.MINOR
 - **MINOR** — New features, new stocks, new controls (backward compatible)
 - **PATCH** — Bug fixes, documentation, internal refactors (no user-facing change)
 
-Current version: **1.1.0** (release candidate)
+Current version: **1.0.3** (release candidate)
 
 ## Release Checklist
 
@@ -17,7 +17,7 @@ Before every release, the following must be complete:
 ### P0 — Mandatory gates
 - [ ] Full test gate passes (`./build.sh` — 336+ tests, 0 failures)
 - [ ] `python3 -m filmlab doctor` reports `verdict: consistent`
-- [ ] All 208 DCTLs match the C++ core (0 additional, 0 changed)
+- [ ] All 210 DCTLs match the C++ core (0 additional, 0 changed)
 - [ ] Default image quality validated across all 138 stocks
 - [ ] Skin-tone validation across diverse complexions
 - [ ] Legacy saved grades load unchanged (backward compatibility)

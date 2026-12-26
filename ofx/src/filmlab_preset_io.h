@@ -119,6 +119,18 @@ inline bool snapshot(OfxParamSetHandle set,int index,std::vector<Value> &values)
     return !values.empty();
 }
 
+// Older Look Development files have no Tetra block. Restore its full
+// identity when loading one over a previously adjusted node.
+inline bool tetraDefault(const char *id, double &number) {
+    if (!strcmp(id,"lookEnableTetra")) { number=1; return true; }
+    if (strncmp(id,"lookTetra",9)) return false;
+    filmlab::LookDevParams defaults;
+    for (const auto &c : filmlab_lookdev_ofx::modules[10].controls) {
+        if (!strcmp(id,c.name)) { number=c.value(defaults); return true; }
+    }
+    return false;
+}
+
 inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHandle set) {
     namespace fs=std::filesystem;
     std::vector<Value> original;
@@ -138,8 +150,14 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         const bool preserve=std::any_of(original.begin(),original.end(),[](const Value &v) {
             return !strcmp(v.id,P_PRESERVE_NEGATIVES) && v.number!=0;
         });
-        out<<(preserve ? "CHROMAPreset3 " : natural ? "CHROMAPreset2 " : "CHROMAPreset1 ")<<index<<'\n'<<std::setprecision(17);
+        const bool tetra=index==4 && std::any_of(original.begin(),original.end(),[](const Value &v) {
+            double initial;
+            return tetraDefault(v.id,initial) && v.number!=initial;
+        });
+        out<<(tetra ? "CHROMAPreset4 " : preserve ? "CHROMAPreset3 " : natural ? "CHROMAPreset2 " : "CHROMAPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
+            double initial;
+            if (index==4 && !tetra && tetraDefault(v.id,initial)) continue;
             if (!preserve && !strcmp(v.id,P_PRESERVE_NEGATIVES)) continue;
             if (!preserve && !natural && !strcmp(v.id,P_NATURAL)) continue;
             out<<v.id<<' '<<v.type<<' ';
@@ -162,8 +180,9 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     if (!(in>>token>>effect) || effect!=index) return false;
     const bool v1=token=="CHROMAPreset1";
     const bool v3=token=="CHROMAPreset3";
+    const bool v4=token=="CHROMAPreset4" && index==4;
     if (v3 && (index<0 || index>2)) return false;
-    if (!v1 && !v3 && (token!="CHROMAPreset2" || (index>2 && index!=5 && index!=6))) return false;
+    if (!v1 && !v3 && !v4 && (token!="CHROMAPreset2" || (index>2 && index!=5 && index!=6))) return false;
     // Visual group order may change. Validate by stable ID before applying.
     auto loaded=original;
     std::vector<bool> seen(loaded.size());
@@ -172,6 +191,8 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         if (pos==loaded.end() || seen[pos-loaded.begin()]) return false;
         seen[pos-loaded.begin()]=true;
         auto &v=*pos;
+        double initial;
+        if (index==4 && !v4 && tetraDefault(v.id,initial)) return false;
         if ((v1 && token==P_NATURAL) || (!v3 && token==P_PRESERVE_NEGATIVES)) return false;
         char type;
         if (!(in>>type) || type!=v.type) return false;
@@ -184,6 +205,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     for (size_t i=0;i<loaded.size();++i) {
         if (seen[i]) continue;
         auto &v=loaded[i];
+        if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;
         if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES)) ||
             !strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) v.number=0;
         else if (index==0 && !strcmp(v.id,P_MIDEXP)) v.number=.18;

@@ -262,6 +262,31 @@ int main() {
             filmlab::applyLookDev(identity,defaults);
             for (int c=0;c<3;++c) assert(identity[c]==original[c]);
         }
+        {
+            const auto &tetra=findModule("lookGroupTetra");
+            assert(tetra.controls.size()==33);
+            assert(!std::strcmp(tetra.enabled,"lookEnableTetra"));
+            assert(!std::strcmp(tetra.reset,"lookResetTetra"));
+            for (const auto &c : tetra.controls) {
+                const std::string id=c.name;
+                const bool one=id=="lookTetraAMOUNT" || id=="lookTetraMAT_RR" ||
+                               id=="lookTetraMAT_GG" || id=="lookTetraMAT_BB";
+                assert(c.value(defaults)==(one ? 1.f : 0.f));
+            }
+            Params grade;
+            float wide[]={-1.f,.5f,16.f};
+            filmlab::applyLookDev(wide,grade);
+            assert(wide[0]==-1.f && wide[1]==.5f && wide[2]==16.f);
+            grade.tetra.RED_G=.5f;
+            grade.tetra.MAT_BR=-.25f;
+            for (float mix : {0.f,.5f,1.f}) for (float amount : {0.f,.5f,1.f,2.f}) {
+                grade.mix=mix;
+                grade.tetra.AMOUNT=amount;
+                float red[]={1.f,0.f,0.f};
+                filmlab::applyLookDev(red,grade);
+                assert(red[0]==1.f && red[1]==.5f*amount*mix && red[2]==-.25f*amount*mix);
+            }
+        }
         // Curve Start/End bound the split window; divergence and mask flags alter it.
         Params splitParams;
         splitParams.split=.8f;

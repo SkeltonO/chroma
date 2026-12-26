@@ -1,6 +1,7 @@
 """Package previously built macOS, Linux and Windows OFX artifacts."""
 from hashlib import sha256
 import subprocess
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -14,7 +15,8 @@ subprocess.run(["/bin/sh", "packaging/build-panel.sh"], check=True)
 checksums = []
 for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win64'),
                          ('Linux-x86_64', 'cross/Linux-x86-64')]:
-    bundle = Path('build') / folder / 'FilmLab.ofx.bundle'
+    base = Path(os.environ.get('CHROMA_CROSS_DIR', 'build/cross')) / Path(folder).name if folder.startswith('cross/') else Path('build') / folder
+    bundle = base / 'FilmLab.ofx.bundle'
     binary, = bundle.glob('Contents/*/FilmLab.ofx')
     if __version__.encode() not in binary.read_bytes():
         raise ValueError(f'Stale binary in {folder}')
@@ -29,6 +31,9 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
              Path('install.sh'), Path('install.ps1'), Path('install.cmd')]
     files.extend([Path('docs/Factory-Looks.md'), Path('docs/Resolve-Stage-Setup.md')])
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
+        z.write('docs/SPLIT_CALIBRATION.md', root / 'docs/SPLIT_CALIBRATION.md')
+        z.write('tools/sync_split_calibration.py', root / 'tools/sync_split_calibration.py')
+        z.write('powergrades/docs/collections.md', root / 'docs/powergrades/docs/collections.md')
         z.write('factory/looks.json', root / 'docs/factory/looks.json')
         for group in ('architectures', 'production', 'manifests', 'pipeline-profiles'):
             for recipe in sorted((Path('powergrades') / group).glob('*.json')):
@@ -54,7 +59,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 209
+        assert sum(n.endswith('.dctl') for n in names) == 210
         assert len([n for n in names if '/powergrades/production/' in n]) == 12
         assert f'{root}/docs/factory/looks.json' in names
         assert not any('/drx/' in n or '/research/' in n or '/private-photo/' in n for n in names)

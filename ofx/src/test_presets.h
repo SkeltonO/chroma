@@ -28,6 +28,94 @@ static OfxStatus write(OfxParamHandle handle,...) {
     va_end(a);
     return kOfxStatOK;
 }
+static OfxStatus readAtTime(OfxParamHandle handle, OfxTime time,...) {
+    auto &p=*reinterpret_cast<Param *>(handle);
+    va_list args;
+    va_start(args,time);
+    if (p.type==kOfxParamTypeDouble) *va_arg(args,double *)=p.value;
+    else *va_arg(args,int *)=int(p.value);
+    va_end(args);
+    return kOfxStatOK;
+}
+
+template<class Button>
+static void tetraPresets(const std::string &file, Button button) {
+    using namespace filmlab_lookdev_ofx;
+    const auto initial=fields;
+    auto version=[&](const char *expected) {
+        assert(button("filmPresetSave")==kOfxStatOK);
+        std::ifstream stream(file);
+        std::string header;
+        std::getline(stream,header);
+        assert(header==expected);
+        return std::string(std::istreambuf_iterator<char>(stream),{});
+    };
+    const auto &tetra=modules[10];
+    assert(!strcmp(tetra.enabled,"lookEnableTetra"));
+    const auto edited=version("CHROMAPreset4 4");
+    assert(edited.find("lookTetraRED_G d 2\n")!=std::string::npos);
+    fields.at(tetra.enabled).value=0;
+    assert(button(tetra.reset)==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==1);
+    const auto legacy=version("CHROMAPreset1 4");
+    assert(legacy.find("lookTetra")==std::string::npos);
+    assert(legacy.find(tetra.enabled)==std::string::npos);
+
+    fields=initial;
+    fields.at(tetra.enabled).value=0;
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    Params defaults;
+    assert(fields.at(tetra.enabled).value==1);
+    for (const auto &c : tetra.controls) assert(fields.at(c.name).value==c.value(defaults));
+
+    // Reject incomplete v4 and mislabelled v1 files without applying any values.
+    for (int v : {1,4}) {
+        std::ofstream invalid(file);
+        invalid<<"CHROMAPreset"<<v<<" 4\n"<<(v==1 ? edited : legacy);
+        invalid.close();
+        fields.at("lookTetraRED_G").value=-.375;
+        assert(button("filmPresetLoad")==kOfxStatFailed);
+        assert(fields.at("lookTetraRED_G").value==-.375);
+    }
+    fields.at("lookTetraRED_G").value=0;
+
+    // A disabled block is a saved user choice, even with identity coefficients.
+    fields.at(tetra.enabled).value=0;
+    version("CHROMAPreset4 4");
+    fields.at(tetra.enabled).value=1;
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==0);
+
+    // Exercise actual OFX sampling, including the enable switch and global mix.
+    for (const auto &m : modules) fields.at(m.enabled).value=0;
+    fields.at("lookEncoding").value=0;
+    fields.at("lookAmount").value=.5;
+    fields.at("lookTetraRED_G").value=.5;
+    version("CHROMAPreset4 4");
+    assert(button(tetra.reset)==kOfxStatOK);
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==0 && fields.at("lookTetraRED_G").value==.5);
+    const auto previous=gParam->paramGetValueAtTime;
+    gParam->paramGetValueAtTime=readAtTime;
+    auto cube=std::filesystem::path(file).replace_extension(".cube");
+    for (int enabled : {0,1}) {
+        fields.at(tetra.enabled).value=enabled;
+        auto in=reinterpret_cast<OfxPropertySetHandle>(&fields.at("lookAmount"));
+        assert(filmlab_lookdev_ofx::render(nullptr,in,true)==kOfxStatOK);
+        std::ifstream stream(cube);
+        std::string line;
+        std::getline(stream,line);
+        std::getline(stream,line);
+        float red,green,blue;
+        for (int x=0;x<filmlab_cube::edge;++x) assert(stream>>red>>green>>blue);
+        assert(red==1 && green==enabled*.25f && blue==0);
+        stream.close();
+        std::filesystem::remove(cube);
+    }
+    gParam->paramGetValueAtTime=previous;
+    fields=initial;
+}
+
 static void roundTrip() {
     gParam->paramDefine=[](OfxParamSetHandle,const char *type,const char *id,OfxPropertySetHandle *out) {
         assert(!fields.count(id));
@@ -111,6 +199,7 @@ static void roundTrip() {
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
         assert(bool(fields.count(P_REFERENCE)) == (i < 3));
+        if (i==4) tetraPresets(file,button);
         if (i < 3) {
             auto before = fields;
             fields.at("stockFamily").value=3;

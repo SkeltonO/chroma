@@ -1,5 +1,12 @@
 # CHROMA releases
 
+## [1.0.3] — Private candidate · 2026-12-26
+
+- Added Tetra to Look Development and the standalone DCTL catalogue. Adjusted Tetra presets require the new reader. Older Look Development presets reset Tetra to identity.
+- Corrected signed DCTL math and added a split calibration transfer utility.
+- Added collection mappings for existing PowerGrade recipes. Native DRX files are outside this package.
+- Windows and Linux builds await native validation. macOS uses ad hoc signing.
+
 ## [1.0.2] — Local candidate · 2026-12-26
 
 - Added 16 editable Factory Looks to Studio and Lab with intensity, two application modes, stock and texture locks, reset and preset file support.
@@ -109,6 +116,13 @@ macOS builds are ad-hoc signed. Windows and Linux binaries are cross-compiled. N
 - Renamed the look presets and nine matching DCTL files. Keep older DCTLs
   when opening projects that use their original filenames.
 - Included the photographic grading guide with labelled comparisons in all installers.
+
+## [1.0.3] — Private candidate · 2026-12-26
+
+- Added Tetra to Look Development and the standalone DCTL catalogue. Adjusted Tetra presets require the new reader. Older Look Development presets reset Tetra to identity.
+- Corrected signed DCTL math and added a split calibration transfer utility.
+- Added collection mappings for existing PowerGrade recipes. Native DRX files are outside this package.
+- Windows and Linux builds await native validation. macOS uses ad hoc signing.
 
 ## [1.0.2] — 2026-12-19
 
