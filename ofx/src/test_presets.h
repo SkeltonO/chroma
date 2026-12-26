@@ -173,6 +173,8 @@ static void roundTrip() {
         return kOfxStatOK;
     };
     const auto file="build/preset-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".flpreset";
+    testStockFolder=file+".browser";
+    assert(std::filesystem::create_directory(testStockFolder));
     for (int i=0;i<OfxGetNumberOfPlugins();++i) {
         fields.clear();
         auto entry=OfxGetPlugin(i)->mainEntry;
@@ -187,7 +189,7 @@ static void roundTrip() {
         for (auto &[id,p] : fields) {
             if (p.type==kOfxParamTypeDouble || p.type==kOfxParamTypeChoice ||
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
-                if (id=="stock" || id=="stockFamily") continue; // migration sentinel
+                if (id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
                 p.value=p.type==kOfxParamTypeChoice ? p.choices-1 : p.hi;
@@ -202,6 +204,31 @@ static void roundTrip() {
         if (i==4) tetraPresets(file,button);
         if (film) {
             const auto initial=fields;
+            if (i!=0) {
+                fields.at("stockQuery").text="8673";
+                const auto neg=fields.at(P_NEG_STOCK).value, prt=fields.at(P_PRINT_STOCK).value;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(fields.at(P_NEG_STOCK).value==neg && fields.at(P_PRINT_STOCK).value==prt);
+                assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==5);
+                assert(button("stockClear")==kOfxStatOK);
+                fields.at("stockScope").value=2;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(button("stockStar")==kOfxStatOK);
+                fields.at("stockScope").value=1;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(button("stockStar")==kOfxStatOK);
+                assert(button("stockBrowseNeg")==kOfxStatOK && fields.at("stockCandidate").text.find("No match")==0);
+                fields.at("stockScope").value=0;
+                fields.at("stockQuery").text="8673";
+                fields.at("stockMaker").value=1;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("No match")==0);
+                assert(button("stockClear")==kOfxStatOK && fields.at("stockQuery").text.empty());
+                assert(fields.at(P_NEG_STOCK).value==5 && fields.at(P_PRINT_STOCK).value==prt);
+            }
             const bool print=fields.count(P_PRG_SIZE);
             const char *selector=i==0 ? P_GAUGE : P_TEX_FORMAT;
             assert(fields.at(selector).choices==9);
@@ -346,5 +373,6 @@ static void roundTrip() {
         assert(button("filmPresetLoad")==kOfxStatFailed);
         std::filesystem::remove(file);
     }
+    std::filesystem::remove_all(testStockFolder);
 }
 }

@@ -1,4 +1,5 @@
 // Headless OFX checks for parameter sampling and UI actions.
+#define CHROMA_MOCK_HOST
 #include "filmlab_ofx.cpp"
 #include <cassert>
 #include <set>

@@ -243,3 +243,11 @@ def summary():
         for status, _pub in table.values():
             counts[status] = counts.get(status, 0) + 1
     return counts
+
+
+# Alternate gauge codes from research/identities.json. They describe stock
+# identity only. They do not change the calibration status or grade key.
+STOCK_ALIASES = {"fuji_8547": "8647", "eterna_500t": "8573 8673",
+           "eterna_vivid_250d": "8546 8646", "eterna_250d": "8563 8663",
+           "fuji_8563": "8663", "fuji_8592": "8692", "kodak_5293_1992": "7293",
+           "kodak_5218": "7218", "kodak_2302": "3302", "kodak_5222": "7222"}

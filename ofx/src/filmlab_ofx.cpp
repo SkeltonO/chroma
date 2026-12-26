@@ -912,7 +912,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     defineStockSearch(set,stage);
-    addPage(set,"stockSearchPage","Stock Search",{"stockFamily","stockQuery","stockFindNeg","stockFindPrint","stockResult"});
+    addPage(set,"stockSearchPage","Stock Search",{"stockFamily","stockMaker","stockScope","stockQuery","stockBrowseNeg","stockBrowsePrint","stockCandidate","stockStar","stockClear","stockFindNeg","stockFindPrint","stockResult"});
     editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
                  stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
     OfxPropertySetHandle curves = nullptr;
@@ -2081,14 +2081,30 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     if (!strcmp(name,P_FNWS_CHAIN_POSITION)) updateContextStatus(set);
                     return kOfxStatOK;
                 }
-                if (!strcmp(name,"stockFindNeg") || !strcmp(name,"stockFindPrint")) {
+                if (!strcmp(name,"stockResult") || !strcmp(name,"stockCandidate")) return kOfxStatReplyDefault;
+                const bool filter=!strcmp(name,"stockFamily") || !strcmp(name,"stockQuery") ||
+                    !strcmp(name,"stockMaker") || !strcmp(name,"stockScope");
+                const bool browse=!strcmp(name,"stockBrowseNeg") || !strcmp(name,"stockBrowsePrint");
+                const bool star=!strcmp(name,"stockStar");
+                if (filter || browse || star || !strcmp(name,"stockClear") ||
+                    !strcmp(name,"stockFindNeg") || !strcmp(name,"stockFindPrint")) {
                     char *reason=nullptr;
                     if (gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
                         !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
-                    if (searchStock(set,!strcmp(name,"stockFindPrint"))) refreshControls(set,stage);
+                    if (!strcmp(name,"stockClear")) {
+                        for (auto key : {"stockFamily","stockMaker","stockScope"}) setIfExists(set,key,0);
+                        if (auto h=getParam(set,"stockQuery")) gParam->paramSetValue(h,"");
+                    }
+                    if (filter || !strcmp(name,"stockClear")) {
+                        if (getParam(set,"stockCandidate")) stockMessage(set,"");
+                        showStockPair(set);
+                    } else {
+                        const bool print=!strcmp(name,"stockFindPrint") || !strcmp(name,"stockBrowsePrint") ||
+                            (star && stockText(set,"stockCandidate").rfind("Print | ",0)==0);
+                        if (searchStock(set,print,browse,star)) refreshControls(set,stage);
+                    }
                     return kOfxStatOK;
                 }
-                if (!strcmp(name,"stockFamily") || !strcmp(name,"stockQuery") || !strcmp(name,"stockResult")) return kOfxStatReplyDefault;
                 char *editReason=nullptr;
                 if (stage==FilmStage::Combined && gDepth>0 &&
                     gProp->propGetString(inArgs,kOfxPropChangeReason,0,&editReason)==kOfxStatOK &&
