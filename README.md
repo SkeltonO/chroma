@@ -573,3 +573,12 @@ You may use CHROMA for commercial work, embed it in a facility pipeline, and
 redistribute it, provided the license and notice files travel with it. The
 Apache 2.0 patent grant covers this code; it says nothing about the host
 application you run it in.
+### Resolve DCTL picker on macOS
+
+If the DCTL effect lists only five CHROMA tools, run
+`python3 Tools/sync_resolve_dctls.py` from the extracted macOS archive.
+The script backs up changed CHROMA copies and adds the full catalogue with
+the existing `ZZ_CHROMA_` prefix in Resolve’s system LUT folder. It requires
+write access to that folder. Refresh the LUT list under Project Settings →
+Colour Management and reopen the DCTL selector. Existing node selections
+keep their names.

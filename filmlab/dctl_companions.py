@@ -48,6 +48,7 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
+from . import dctl_math
 from . import fnws as _FNWS
 from . import spaces as _SPACES
 
@@ -534,6 +535,7 @@ def _assemble(name, header, defines, helpers, body):
     return (
         header
         + defines
+        + (dctl_math.ABS if "fl_abs(" in body else "")
         + helpers
         + _controls_source(name)
         + "\n"
@@ -1034,21 +1036,21 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     if (p_R > 0.0f) {
         float x = _log2f(p_R / 0.18f);
         x = (x + PUSH) * CONTRAST * GAMMA_R;
-        x = x / (1.0f + 0.10f * SHAPE * _fabsf(x));
+        x = x / (1.0f + 0.10f * SHAPE * fl_abs(x));
         x -= 2.0f * FOG;
         v0 = 0.18f * _exp2f(x);
     }
     if (p_G > 0.0f) {
         float x = _log2f(p_G / 0.18f);
         x = (x + PUSH) * CONTRAST * GAMMA_G;
-        x = x / (1.0f + 0.10f * SHAPE * _fabsf(x));
+        x = x / (1.0f + 0.10f * SHAPE * fl_abs(x));
         x -= 2.0f * FOG;
         v1 = 0.18f * _exp2f(x);
     }
     if (p_B > 0.0f) {
         float x = _log2f(p_B / 0.18f);
         x = (x + PUSH) * CONTRAST * GAMMA_B;
-        x = x / (1.0f + 0.10f * SHAPE * _fabsf(x));
+        x = x / (1.0f + 0.10f * SHAPE * fl_abs(x));
         x -= 2.0f * FOG;
         v2 = 0.18f * _exp2f(x);
     }
