@@ -296,13 +296,14 @@ class TestPluginPages(unittest.TestCase):
             names += re.findall(r"P_\w+", m.group(1))
         for m in re.finditer(r'%s\.insert\(%s\.end\(\), \{([^}]*)\}\)' % (name, name), body):
             names += re.findall(r"P_\w+", m.group(1))
+        names += re.findall(r'%s\.push_back\((P_\w+)\)' % name, body)
         return names
 
     def test_every_control_reaches_a_page(self):
         src = open(self.SRC).read()
         body = src[src.index("static OfxStatus describeInContext"):
                    src.index("// ---------------------------------------------------------------- texture sync")]
-        define = r'define(?:Double|Bool|Int|Choice)\(set, (P_\w+)'
+        define = r'define(?:Double|Bool|Int|Choice|Gauge)\(set, (P_\w+)'
         # The dedicated Negative Space effect returns early with its own
         # controls; audit its pages separately so they do not leak into the
         # flagship depths as "defined but unplaced".
@@ -325,7 +326,7 @@ class TestPluginPages(unittest.TestCase):
         light_blk = body[body.index("// --- Light stops here"):
                          body.index("    // --- Studio and Lab")]
         studio_blk = body[body.index("    // --- Studio and Lab"):
-                          body.index("    std::vector<const char *> printPage")]
+                          body.index("if (gDepth == 2) {")]
         lab_blk = body[body.index("if (gDepth == 2) {"):body.index("// Pages follow")]
         depths = {
             "Light": base | set(re.findall(define, light_blk)),
