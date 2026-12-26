@@ -149,7 +149,7 @@ BLOCKS = [
           "preset to keep it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then "
           "apply it on a clean node. Grain and the optical effects stay separate, in the plugin. "
           "Python 3 with NumPy is required."),
-    ("p", "The 1.0.0 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
+    ("p", "The 1.0.1 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
           "presets. New finishes include Portra 800 Push 1 and Push 2, Verita 200D, Fujifilm C200, "
           "X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Kodachrome 100, Fuji Velvet 100, Fuji "
           "Chrome 100F, Eastman XX / Kodak 2302, Fuji Eterna 8563 250D and Ilford Ilfobrom Galerie "
