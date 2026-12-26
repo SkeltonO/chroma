@@ -59,18 +59,67 @@ static bool markStock(const StockInfo &entry,bool favourite) {
 
 static constexpr const char *stockFamilies[]={"All families","Cine","Old Cine","Photo","B&W","Reversal"};
 
+// The host owns the saved indices. Filtered menus are disposable views of
+// those indices and do not participate in animation or preset snapshots.
+static constexpr const char *familyViews[]={"","stockViewCine","stockViewArchive","stockViewPhoto","stockViewBW","stockViewReversal"};
+static constexpr const char *familyLabels[]={"All families","Motion picture negative","Historical cinema","Photographic","Black and white","Reversal"};
+static std::vector<int> familyIndices(int family) {
+    std::vector<int> indices;
+    if (family<=0 || family>=int(std::size(stockFamilies))) return indices;
+    const std::string prefix=std::string(stockFamilies[family])+" · ";
+    for (int n=0;n<int(std::size(kNegativeMenu));++n)
+        if (!std::strncmp(kNegativeMenu[n],prefix.c_str(),prefix.size())) indices.push_back(n);
+    return indices;
+}
+
+static void syncFamilyView(OfxParamSetHandle set) {
+    if (!getParam(set,familyViews[1])) return;
+    const int family=intOf(set,"stockFamily",0), active=intOf(set,P_NEG_STOCK,2);
+    for (int f=0;f<int(std::size(familyViews));++f) {
+        const auto id=f ? familyViews[f] : P_NEG_STOCK;
+        auto h=getParam(set,id);
+        OfxPropertySetHandle props=nullptr;
+        if (!h || gParam->paramGetPropertySet(h,&props)!=kOfxStatOK || !props) continue;
+        gProp->propSetInt(props,kOfxParamPropSecret,0,f!=family);
+        if (f && f==family) {
+            const auto indices=familyIndices(f);
+            const auto it=std::find(indices.begin(),indices.end(),active);
+            const int selected=it==indices.end() ? 0 : int(it-indices.begin())+1;
+            if (intOf(set,id,0)!=selected) setIfExists(set,id,selected);
+        }
+    }
+}
+
 static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
-    const char *parent=stageParent(stage,stage==FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK);
+    const char *parent="filmBrowser";
     OfxPropertySetHandle family=nullptr;
     if (gParam->paramDefine(set,kOfxParamTypeChoice,"stockFamily",&family)==kOfxStatOK && family) {
-        gProp->propSetString(family,kOfxParamPropParent,0,parent);
-        gProp->propSetString(family,kOfxPropLabel,0,"Search family");
+        gProp->propSetString(family,kOfxParamPropParent,0,stage==FilmStage::Print ? parent : stageParent(stage,P_NEG_STOCK));
+        gProp->propSetString(family,kOfxPropLabel,0,"Film family");
         gProp->propSetInt(family,kOfxParamPropDefault,0,0);
         gProp->propSetInt(family,kOfxParamPropAnimates,0,0);
         gProp->propSetInt(family,kOfxParamPropPersistant,0,0);
         gProp->propSetInt(family,kOfxParamPropEvaluateOnChange,0,0);
         for (int i=0;i<int(std::size(stockFamilies));++i)
-            gProp->propSetString(family,kOfxParamPropChoiceOption,i,stockFamilies[i]);
+            gProp->propSetString(family,kOfxParamPropChoiceOption,i,familyLabels[i]);
+    }
+    if (stage!=FilmStage::Print) {
+        for (int f=1;f<int(std::size(familyViews));++f) {
+            OfxPropertySetHandle h=nullptr;
+            if (gParam->paramDefine(set,kOfxParamTypeChoice,familyViews[f],&h)!=kOfxStatOK || !h) continue;
+            gProp->propSetString(h,kOfxParamPropParent,0,stageParent(stage,P_NEG_STOCK));
+            gProp->propSetString(h,kOfxPropLabel,0,"Film stock");
+            gProp->propSetInt(h,kOfxParamPropDefault,0,0);
+            gProp->propSetInt(h,kOfxParamPropSecret,0,1);
+            for (auto key : {kOfxParamPropAnimates,kOfxParamPropPersistant,kOfxParamPropEvaluateOnChange})
+                gProp->propSetInt(h,key,0,0);
+            gProp->propSetString(h,kOfxParamPropChoiceOption,0,"Select stock…");
+            int row=1;
+            for (int n : familyIndices(f)) {
+                const auto label=std::strstr(kNegativeMenu[n]," · ")+std::strlen(" · ");
+                gProp->propSetString(h,kOfxParamPropChoiceOption,row++,label);
+            }
+        }
     }
     const bool deep=gDepth>0;
     if (deep) {
@@ -79,7 +128,7 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
             if (gParam->paramDefine(set,kOfxParamTypeChoice,id,&h)!=kOfxStatOK || !h) continue;
             const bool maker=!strcmp(id,"stockMaker");
             gProp->propSetString(h,kOfxParamPropParent,0,parent);
-            gProp->propSetString(h,kOfxPropLabel,0,maker ? "Manufacturer filter" : "Browse");
+            gProp->propSetString(h,kOfxPropLabel,0,maker ? "Manufacturer" : "Collection");
             gProp->propSetInt(h,kOfxParamPropDefault,0,0);
             for (auto key : {kOfxParamPropAnimates,kOfxParamPropPersistant,kOfxParamPropEvaluateOnChange})
                 gProp->propSetInt(h,key,0,0);
@@ -93,20 +142,20 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
             }
         }
     }
-    for (const char *id : {"stockQuery","stockBrowseNeg","stockBrowsePrint","stockCandidate","stockStar","stockClear","stockFindNeg","stockFindPrint","stockResult"}) {
+    for (const char *id : {"stockQuery","stockCandidate","stockEvidence","stockBrowseNeg","stockFindNeg","stockBrowsePrint","stockFindPrint","stockStar","stockClear","stockResult"}) {
         const bool neg=!strcmp(id,"stockFindNeg"), print=!strcmp(id,"stockFindPrint");
 
         const bool query=!strcmp(id,"stockQuery"), result=!strcmp(id,"stockResult");
-        const bool candidate=!strcmp(id,"stockCandidate");
+        const bool candidate=!strcmp(id,"stockCandidate"), evidence=!strcmp(id,"stockEvidence");
         if (!deep && !(query || neg || print || result)) continue;
-        const bool button=!(candidate || query || result);
+        const bool button=!(candidate || evidence || query || result);
         OfxPropertySetHandle props=nullptr;
         if (gParam->paramDefine(set,button ? kOfxParamTypePushButton : kOfxParamTypeString,id,&props)!=kOfxStatOK || !props) continue;
-        gProp->propSetString(props,kOfxParamPropParent,0,parent);
+        gProp->propSetString(props,kOfxParamPropParent,0,result ? stageParent(stage,stage==FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK) : parent);
         const char *label=neg ? (stage==FilmStage::Print ? "Set matching negative" : "Apply negative") :
             print ? (stage==FilmStage::Negative ? "Set matching print" : "Apply print") :
-            query ? "Name, code or alias" : result ? "Active pair" : candidate ? "Preview selection" :
-            !strcmp(id,"stockBrowseNeg") ? "Browse negatives" : !strcmp(id,"stockBrowsePrint") ? "Browse prints" :
+            query ? "Name or code" : result ? "Active pair" : candidate ? "Selection" : evidence ? "Profile" :
+            !strcmp(id,"stockBrowseNeg") ? "Next negative" : !strcmp(id,"stockBrowsePrint") ? "Next print" :
             !strcmp(id,"stockStar") ? "Toggle favourite" : "Clear filters";
         gProp->propSetString(props,kOfxPropLabel,0,label);
         gProp->propSetString(props,kOfxParamPropHint,0,deep ?
@@ -116,7 +165,7 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
         gProp->propSetInt(props,kOfxParamPropPersistant,0,0);
         gProp->propSetInt(props,kOfxParamPropEvaluateOnChange,0,0);
         if (!button) gProp->propSetString(props,kOfxParamPropDefault,0,"");
-        if (candidate || result) gProp->propSetInt(props,kOfxParamPropEnabled,0,0);
+        if (candidate || result || evidence) gProp->propSetString(props,kOfxParamPropStringMode,0,kOfxParamStringIsLabel);
     }
 }
 
@@ -130,6 +179,12 @@ static void stockMessage(OfxParamSetHandle set,const std::string &message) {
     auto h=getParam(set,"stockCandidate");
     if (!h) h=getParam(set,"stockResult");
     if (h) gParam->paramSetValue(h,message.c_str());
+    if (auto e=getParam(set,"stockEvidence")) gParam->paramSetValue(e,"");
+}
+
+static std::string stockName(const char *raw) {
+    const char *sep=std::strstr(raw," · ");
+    return sep ? sep+std::strlen(" · ") : raw;
 }
 
 static int stockMaker(const std::string &label) {
@@ -140,8 +195,8 @@ static int stockMaker(const std::string &label) {
     return 5;
 }
 
-// Only explicit button actions touch the filesystem. No render-thread work.
-static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star) {
+// List access stays on UI callbacks. Browsing never writes grade parameters.
+static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star,bool first=false) {
     namespace fs=std::filesystem;
     const char *id=print ? P_PRINT_STOCK : P_NEG_STOCK;
     const auto menu=print ? kPrintMenu : kNegativeMenu;
@@ -150,24 +205,24 @@ static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star) 
     const auto words=stockWords(stockText(set,"stockQuery").c_str());
     const int n=intOf(set,P_NEG_STOCK,2);
     if (print && n>=0 && n<int(std::size(kCanPrint)) && !kCanPrint[n]) {
-        stockMessage(set,"Fixed finish. Choose a cinema negative first.");
+        stockMessage(set,"Fixed finish");
         return false;
     }
     const int filter=intOf(set,"stockFamily",0), maker=intOf(set,"stockMaker",0), scope=intOf(set,"stockScope",0);
     const auto folder=stockFolder();
     auto pending=stockText(set,"stockCandidate");
-    if (pending.rfind("Print | ",0)!=0 && pending.rfind("Negative | ",0)!=0) pending.clear();
-    const std::string prefix=print ? "Print | " : "Negative | ";
+    if (pending.rfind("P · ",0)!=0 && pending.rfind("N · ",0)!=0) pending.clear();
+    const std::string prefix=print ? "P · " : "N · ";
     if (!browse && !pending.empty() && pending.rfind(prefix,0)!=0) {
-        stockMessage(set,"Browse the desired stage before applying.");
+        stockMessage(set,"Choose the stage first.");
         return false;
     }
-    auto description=[&](int i) { return prefix+menu[i]+" | "+info[i].evidence; };
+    auto description=[&](int i) { return prefix+stockName(menu[i]); };
     int cursor=intOf(set,id,0), chosen=-1;
     std::vector<std::pair<fs::file_time_type,int>> hits;
     for (int i=0;i<count;++i) {
         std::string raw=menu[i];
-        if (filter>0 && filter<int(std::size(stockFamilies)) && raw.substr(0,raw.find(" · "))!=stockFamilies[filter]) continue;
+        if (!print && filter>0 && filter<int(std::size(stockFamilies)) && raw.substr(0,raw.find(" · "))!=stockFamilies[filter]) continue;
         const auto label=stockWords((raw+" "+info[i].search).c_str());
         if ((maker && maker!=stockMaker(label)) || !matchesStock(words,label)) continue;
         fs::file_time_type time{};
@@ -181,7 +236,7 @@ static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star) 
         if (pending==description(i)) chosen=i;
     }
     if (scope==2) std::stable_sort(hits.begin(),hits.end(),[](auto a,auto b){return a.first>b.first;});
-    if (hits.empty()) { stockMessage(set,"No match. Clear filters or try another code."); return false; }
+    if (hits.empty()) { stockMessage(set,"No match. Clear filters."); return false; }
     if (star) {
         if (chosen<0) { stockMessage(set,"Browse a stock first."); return false; }
         if (!markStock(info[chosen],true)) stockMessage(set,"Could not save favourite.");
@@ -197,14 +252,21 @@ static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star) 
     }
     if (browse || chosen<0) {
         if (!browse && (!pending.empty() || (words.empty() && !filter && !scope && !maker))) {
-            stockMessage(set,"Browse a stock or enter a search first."); return false;
+            stockMessage(set,"Choose a stock first."); return false;
         }
         if (chosen>=0) cursor=chosen;
         auto it=std::find_if(hits.begin(),hits.end(),[&](auto item){return item.second==cursor;});
-        if (it==hits.end() || (scope==2 && chosen<0) || ++it==hits.end()) it=hits.begin();
+        if (first || it==hits.end() || (scope==2 && chosen<0) || ++it==hits.end()) it=hits.begin();
         chosen=it->second;
     }
-    if (browse) { stockMessage(set,description(chosen)); return false; }
+    if (browse) {
+        stockMessage(set,description(chosen));
+        const auto position=std::find_if(hits.begin(),hits.end(),[&](auto h){return h.second==chosen;});
+        const auto detail=std::to_string(1+(position-hits.begin()))+" / "+std::to_string(hits.size())+
+            " · "+info[chosen].evidence;
+        if (auto e=getParam(set,"stockEvidence")) gParam->paramSetValue(e,detail.c_str());
+        return false;
+    }
     setIfExists(set,id,chosen);
     if (getParam(set,"stockCandidate")) stockMessage(set,"");
     markStock(info[chosen],false);
@@ -217,6 +279,12 @@ static void showStockPair(OfxParamSetHandle set) {
     if (!result) return;
     int n=intOf(set,P_NEG_STOCK,2), p=intOf(set,P_PRINT_STOCK,0);
     if (n<0 || n>=int(std::size(kNegativeMenu)) || p<0 || p>=int(std::size(kPrintMenu))) return;
-    std::string pair=std::string(kNegativeMenu[n])+" / "+(kCanPrint[n] ? kPrintMenu[p] : "Fixed finish");
+    auto shortName=[](const char *raw) {
+        auto name=stockName(raw);
+        for (const char *brand : {"Kodak Vision3 ","Kodak Vision Color ","Kodak Vision Premier ","Kodak ","Fuji "})
+            if (name.rfind(brand,0)==0) return name.substr(std::strlen(brand));
+        return name;
+    };
+    std::string pair=shortName(kNegativeMenu[n])+" / "+(kCanPrint[n] ? shortName(kPrintMenu[p]) : "Fixed finish");
     gParam->paramSetValue(result,pair.c_str());
 }

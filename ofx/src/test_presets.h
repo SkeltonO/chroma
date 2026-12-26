@@ -189,7 +189,7 @@ static void roundTrip() {
         for (auto &[id,p] : fields) {
             if (p.type==kOfxParamTypeDouble || p.type==kOfxParamTypeChoice ||
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
-                if (id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
+                if (id.rfind("stockView",0)==0 || id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
                 p.value=p.type==kOfxParamTypeChoice ? p.choices-1 : p.hi;
@@ -204,6 +204,21 @@ static void roundTrip() {
         if (i==4) tetraPresets(file,button);
         if (film) {
             const auto initial=fields;
+            if (fields.count("stockViewCine")) {
+                std::set<int> mapped;
+                for (int f=1;f<6;++f) {
+                    const auto indices=familyIndices(f);
+                    fields.at("stockFamily").value=f;
+                    const auto prior=fields.at(P_NEG_STOCK).value;
+                    assert(button("stockFamily")==kOfxStatOK && fields.at(P_NEG_STOCK).value==prior);
+                    assert(fields.at(familyViews[f]).choices==int(indices.size())+1);
+                    for (int n:indices) assert(mapped.insert(n).second);
+                    fields.at(familyViews[f]).value=1;
+                    assert(button(familyViews[f])==kOfxStatOK && fields.at(P_NEG_STOCK).value==indices.front());
+                }
+                assert(mapped.size()==std::size(kNegativeMenu));
+                fields=initial;
+            }
             if (i!=0) {
                 fields.at("stockQuery").text="8673";
                 const auto neg=fields.at(P_NEG_STOCK).value, prt=fields.at(P_PRINT_STOCK).value;

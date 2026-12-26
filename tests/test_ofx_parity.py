@@ -312,7 +312,13 @@ class TestPluginPages(unittest.TestCase):
                              body.index("return kOfxStatOK;", neg_start))
         neg_blk = body[neg_start:neg_end]
         shared = body[:neg_start] + body[neg_end:body.index("// --- Light stops here")]
-        base = set(re.findall(define, shared))
+        # Film format and rendering mode are declared in menu order before
+        # the Light return, under the same depth guard as Studio and Lab.
+        guard = re.search(r"^    if \(gDepth>0\) \{(.*?)^    \}", shared, re.S | re.M)
+        self.assertIsNotNone(guard)
+        film_options = set(re.findall(define, guard.group(1)))
+        self.assertEqual(film_options, {"P_TEX_FORMAT", "P_MODE"})
+        base = set(re.findall(define, shared[:guard.start()] + shared[guard.end():]))
         neg_pages_match = re.search(
             r'static const std::vector<StagePage> negativeSpacePages = \{(.*?)\n\s*\};',
             src, re.S)
@@ -330,8 +336,8 @@ class TestPluginPages(unittest.TestCase):
         lab_blk = body[body.index("if (gDepth == 2) {"):body.index("// Pages follow")]
         depths = {
             "Light": base | set(re.findall(define, light_blk)),
-            "Studio": base | set(re.findall(define, studio_blk)),
-            "Lab": base | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
+            "Studio": base | film_options | set(re.findall(define, studio_blk)),
+            "Lab": base | film_options | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
         }
 
         # Light builds its pages from literal children; Studio and Lab from vectors

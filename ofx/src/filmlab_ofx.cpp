@@ -337,8 +337,11 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
         (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
         gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);
-    for (int i = 0; i < count; ++i)
-        gProp->propSetString(p, kOfxParamPropChoiceOption, i, options[i]);
+    const bool stock=!strcmp(name,P_NEG_STOCK) || !strcmp(name,P_PRINT_STOCK);
+    for (int i=0;i<count;++i) {
+        const char *divider=stock ? std::strstr(options[i]," · ") : nullptr;
+        gProp->propSetString(p,kOfxParamPropChoiceOption,i,divider ? divider+std::strlen(" · ") : options[i]);
+    }
 }
 
 static void defineGauge(OfxParamSetHandle set, const char *name, const char *label) {
@@ -683,8 +686,8 @@ struct StagePage {
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
-        {"filmQuick", "Quick Grade", {P_REFERENCE,P_MODE,P_EXPOSURE,P_COMP,P_CONTRAST,P_PRINT_SAT,P_AMOUNT}},
-        {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_PRINT_STOCK,P_PRESET}},
+        {"filmQuick", "Quick Grade", {P_REFERENCE,P_EXPOSURE,P_COMP,P_CONTRAST,P_PRINT_SAT,P_AMOUNT}},
+        {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_TEX_FORMAT,P_MODE,P_PRINT_STOCK,P_PRESET}},
         {"filmPrint", "Output", {P_OUTPUT,P_CHREXP,P_NAT_SHOULDER}},
         {"filmDevelop", "Development", {P_PUSH,P_DEVCOMP,P_SATURATION,P_BLEACH,P_DEVFOG,P_SILVERTONE,
             P_BBR,P_BBG,P_BBB,P_MIDEXP,P_NEG_INTERACTION_R,P_NEG_INTERACTION_G,P_NEG_INTERACTION_B,
@@ -699,7 +702,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
         {"filmGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE,
             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B, P_GR_DENS, P_GRAINCOL, P_SEED}},
         {"filmDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD}},
-        {"filmDetail", "Texture and Sharpness", {P_TEX_FORMAT, P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
+        {"filmDetail", "Texture and Sharpness", {P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE}},
         {"filmPrintTexture", "Print Texture", {P_TEX_SYNC, P_PRH_ON, P_PRH_AMT, P_PRH_RAD,
             P_PRH_THR,
             P_PRINT_SPREAD_R, P_PRINT_SPREAD_G, P_PRINT_SPREAD_B, P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_ON, P_PRG_GAUGE, P_PRG_AMT,
@@ -734,7 +737,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     }
     static const std::vector<StagePage> negativePages = {
         {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART}},
-        {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_LINEAR, P_FILTER, P_TESTPAT,
+        {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_TEX_FORMAT, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
         {"negativeDevelopment", "Negative Development",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP,
@@ -742,7 +745,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
           P_BBR, P_BBG, P_BBB, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
           P_LD_R, P_LD_G, P_LD_B, P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE}},
         {"negativeTextures", "Negative Textures",
-         {P_TEX_FORMAT, P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
+         {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
             P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B, P_ANTIHAL,
           P_HAL_WR, P_HAL_WG, P_HAL_WB, P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G,
           P_WRAP_B, P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE,
@@ -902,7 +905,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     int groupIndex = 0;
     for (const StagePage &page : stagePages(stage)) {
         const int index = groupIndex++;
-        if (stage == FilmStage::Combined && index == 2 && gDepth>0) defineFactory(set);
+        if (index==2) {
+            OfxPropertySetHandle browser=nullptr;
+            if (gParam->paramDefine(set,kOfxParamTypeGroup,"filmBrowser",&browser)==kOfxStatOK && browser) {
+                gProp->propSetString(browser,kOfxPropLabel,0,"Stock Browser");
+                gProp->propSetInt(browser,kOfxParamPropGroupOpen,0,0);
+            }
+            if (stage==FilmStage::Combined && gDepth>0) defineFactory(set);
+        }
         if (stage == FilmStage::Combined && gDepth == 0 && index >= 9) break;
         OfxPropertySetHandle props = nullptr;
         if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props) {
@@ -912,14 +922,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     defineStockSearch(set,stage);
-    addPage(set,"stockSearchPage","Stock Search",{"stockFamily","stockMaker","stockScope","stockQuery","stockBrowseNeg","stockBrowsePrint","stockCandidate","stockStar","stockClear","stockFindNeg","stockFindPrint","stockResult"});
+    addPage(set,"stockSearchPage","Stock Search",{"stockFamily","stockMaker","stockScope","stockQuery","stockCandidate","stockEvidence","stockBrowseNeg","stockFindNeg","stockBrowsePrint","stockFindPrint","stockStar","stockClear","stockResult"});
     editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
-                 stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
+                 "filmBrowser");
     OfxPropertySetHandle curves = nullptr;
     if (gParam->paramDefine(set, kOfxParamTypeString, P_MASTER_CURVES, &curves) == kOfxStatOK && curves) {
         gProp->propSetString(curves, kOfxPropLabel, 0, "Master curves");
         gProp->propSetString(curves, kOfxParamPropParent, 0,
-            stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
+            "filmBrowser");
         gProp->propSetString(curves, kOfxParamPropDefault, 0, "");
         gProp->propSetInt(curves, kOfxParamPropAnimates, 0, 0);
         gProp->propSetInt(curves, kOfxParamPropEvaluateOnChange, 0, 1);
@@ -996,8 +1006,14 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(legacy, kOfxParamPropChoiceOption, kLegacyCount, "Separate menus");
         gProp->propSetInt(legacy, kOfxParamPropDefault, 0, kLegacyCount);
     }
-    defineChoice(set, P_NEG_STOCK, "Negative stock", std::size(kNegativeMenu), kNegativeMenu, 2);
-    defineChoice(set, P_PRINT_STOCK, "Print stock", std::size(kPrintMenu), kPrintMenu);
+    defineChoice(set, P_NEG_STOCK, "Film stock", std::size(kNegativeMenu), kNegativeMenu, 2);
+    if (gDepth>0) {
+        defineGauge(set, P_TEX_FORMAT, "Film format");
+        defineChoice(set, P_MODE, "Rendering mode", 5,
+                     (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
+                                      "Digital Look", "Technicolor 3-strip (estimated)"});
+    }
+    defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
 
     defineDouble(set, P_COMP, "Compensation (stops)", 0.0, -4.0, 4.0, 0.01);
@@ -1106,7 +1122,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
     defineInt(set, P_SEED, "Neg seed", 0, 0, 999);
 
-    defineGauge(set, P_TEX_FORMAT, "Texture format");
+
     defineDouble(set, P_PRT_BLEACH, "Print bleach bypass", 0.0, 0.0, 1.0, 0.01);
 
     // --- Textures, block 2: the print. Same five shapes as the negative's,
@@ -1158,9 +1174,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
     defineDouble(set, P_DIG_CONTRAST, "Digital contrast", 1.0, 0.2, 3.0, 0.01);
     defineDouble(set, P_DIG_PIVOT, "Digital pivot", 0.18, 0.01, 1.0, 0.01);
-    defineChoice(set, P_MODE, "Processing mode", 5,
-                 (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
-                                  "Digital Look", "Technicolor 3-strip (estimated)"});
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
     defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
@@ -1998,6 +2011,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         }
     };
     if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK))) {
+        if (stage!=FilmStage::Print) syncFamilyView(set);
         showStockPair(set);
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
@@ -2023,7 +2037,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         enable(intOf(set, P_WRAP_ON, 0), {P_WRAP_AMT,P_WRAP_RAD,P_WRAP_R,P_WRAP_G,P_WRAP_B});
     if (matches(P_GR_ON))
         enable(intOf(set, P_GR_ON, 1), {P_GR_AMT,P_GR_SIZE,P_GR_DENS,P_GRAINCOL,P_SEED, P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B});
-    if (matches(P_OUTPUT) && getParam(set, P_PRINT_LINEAR))
+    if (stage==FilmStage::Print && matches(P_OUTPUT) && getParam(set, P_PRINT_LINEAR))
         enable(intOf(set, P_OUTPUT, 0) == 0, {P_PRINT_LINEAR});
     if ((matches(P_TEX_SYNC) || matches(P_PRH_ON) || matches(P_PRG_ON)) && getParam(set, P_TEX_SYNC)) {
         const bool separate = !intOf(set, P_TEX_SYNC, 1);
@@ -2081,7 +2095,24 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     if (!strcmp(name,P_FNWS_CHAIN_POSITION)) updateContextStatus(set);
                     return kOfxStatOK;
                 }
-                if (!strcmp(name,"stockResult") || !strcmp(name,"stockCandidate")) return kOfxStatReplyDefault;
+                if (!strncmp(name,"stockView",9)) {
+                    char *reason=nullptr;
+                    const int f=intOf(set,"stockFamily",0);
+                    if (f<=0 || f>=int(std::size(familyViews)) || strcmp(name,familyViews[f]) ||
+                        gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
+                        !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
+                    const int row=intOf(set,name,0);
+                    const auto indices=familyIndices(f);
+                    if (row>0 && row<=int(indices.size())) {
+                        const int n=indices[row-1];
+                        setIfExists(set,P_NEG_STOCK,n);
+                        markStock(kNegativeInfo[n],false);
+                        if (gDepth>0) stockMessage(set,"");
+                    }
+                    refreshControls(set,stage,P_NEG_STOCK);
+                    return kOfxStatOK;
+                }
+                if (!strcmp(name,"stockEvidence") || !strcmp(name,"stockResult") || !strcmp(name,"stockCandidate")) return kOfxStatReplyDefault;
                 const bool filter=!strcmp(name,"stockFamily") || !strcmp(name,"stockQuery") ||
                     !strcmp(name,"stockMaker") || !strcmp(name,"stockScope");
                 const bool browse=!strcmp(name,"stockBrowseNeg") || !strcmp(name,"stockBrowsePrint");
@@ -2096,11 +2127,20 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         if (auto h=getParam(set,"stockQuery")) gParam->paramSetValue(h,"");
                     }
                     if (filter || !strcmp(name,"stockClear")) {
-                        if (getParam(set,"stockCandidate")) stockMessage(set,"");
+                        if (stage!=FilmStage::Print) syncFamilyView(set);
+                        if (getParam(set,"stockCandidate")) {
+                            const bool print=stage==FilmStage::Print || stockText(set,"stockCandidate").rfind("P · ",0)==0;
+                            stockMessage(set,"");
+                            if (filter) {
+                                searchStock(set,print,true,false,true);
+                                if (stockText(set,"stockCandidate").find("No match")==0)
+                                    searchStock(set,!print,true,false,true);
+                            }
+                        }
                         showStockPair(set);
                     } else {
                         const bool print=!strcmp(name,"stockFindPrint") || !strcmp(name,"stockBrowsePrint") ||
-                            (star && stockText(set,"stockCandidate").rfind("Print | ",0)==0);
+                            (star && stockText(set,"stockCandidate").rfind("P · ",0)==0);
                         if (searchStock(set,print,browse,star)) refreshControls(set,stage);
                     }
                     return kOfxStatOK;

@@ -10,6 +10,7 @@ referenceChart i 0
 preset i 0
 negativeStock i 0
 printStock i 0
+textureFormat i 0
 linearInput i 5
 filmFilter i 0
 testPattern i 0
@@ -44,7 +45,6 @@ layerDmaxB d 1
 negToeScale d 1
 negShoulderScale d 1.1399999999999999
 negDminOffset d 0
-textureFormat i 0
 halationOn i 1
 halationGauge i 0
 halationAmount d 0.029999999999999999
