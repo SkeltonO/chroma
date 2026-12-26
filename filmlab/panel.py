@@ -398,10 +398,44 @@ class PanelModel:
             linear = pipeline.natural_display(linear)
         return np.clip(pipeline.linear_to_srgb(np.clip(linear, 0.0, 1.0)), 0.0, 1.0)
 
+    def stock_lists(self, action=None, code=None):
+        """One marker per stable key, shared by local editors but never embedded in grades."""
+        folder = Path(self.presets_dir) / ".stock-browser"
+        if action is not None:
+            if (action not in ("star", "unstar", "recent") or not isinstance(code, str)
+                    or (code not in stocks.STOCKS and code not in stocks.PRINT)):
+                raise ValueError("Unknown stock preference")
+            folder.mkdir(parents=True, exist_ok=True)
+            marker = folder / (code + (".recent" if action == "recent" else ".star"))
+            if action == "unstar":
+                marker.unlink(missing_ok=True)
+            else:
+                marker.touch()
+        favourites, recent = [], []
+        for entry in folder.glob("*"):
+            if entry.stem not in stocks.STOCKS and entry.stem not in stocks.PRINT:
+                continue
+            if entry.suffix == ".star":
+                favourites.append(entry.stem)
+            elif entry.suffix == ".recent":
+                recent.append((entry.stat().st_mtime_ns, entry.stem))
+        return {"favourites": sorted(favourites),
+                "recent": [k for _, k in sorted(recent, reverse=True)]}
+
     def editor_data(self):
         sources = {**provenance.STILL_SOURCE, **provenance.NEGATIVE_SOURCE, **provenance.PRINT_SOURCE}
-        return {"evidence": {k: ("Fitted H&D" if status == "measured" else "Modelled")
-                             + (f" · {pub}" if pub else "") for k, (status, pub) in sources.items()},
+        # Alternate gauge codes from research/identities.json. They describe stock
+        # identity only. They do not change the calibration status or grade key.
+        aliases = {"fuji_8547": "8647", "eterna_500t": "8573 8673",
+                   "eterna_vivid_250d": "8546 8646", "eterna_250d": "8563 8663",
+                   "fuji_8563": "8663", "fuji_8592": "8692", "kodak_5293_1992": "7293",
+                   "kodak_5218": "7218", "kodak_2302": "3302", "kodak_5222": "7222"}
+        return {"evidence": {k: ("Reported H&D fit" if status == "measured" else "Modelled")
+                             + (f" · {pub}" if pub else " · no publication ID") for k, (status, pub) in sources.items()},
+                "aliases": {k: (provenance.PUBLICATIONS.get(pub, "") + " " + aliases.get(k, "")).strip()
+                            for k, (_, pub) in sources.items()},
+                "lists": self.stock_lists(),
+                "defaultPrint": stocks.DEFAULT_PRINT,
                 "basis": {stage + "_" + kind: C.response_basis(stage, kind).tolist()
                           for stage in ("negative", "print") for kind in ("sensitivity", "dye")},
                 "negative": {k: v["label"] for k, v in {**stocks.NEGATIVE, **stocks.STILLS}.items()},
@@ -555,12 +589,16 @@ class PanelModel:
             options = stocks.NEGATIVE if stage == "negative" else stocks.PRINT
             if not isinstance(value, str) or value not in options:
                 raise ValueError("Unknown stage stock")
-            pair = {"negative": "vision3_500t", "print": "kodak_2383"}
-            pair.update(self.look["stock"])
+            pair = self.look["stock"].copy()
+            fixed = "still" in pair
+            if fixed:
+                if stage == "print":
+                    raise ValueError("Fixed finish. Choose a cinema negative before changing print.")
+                pair = {"print": stocks.DEFAULT_PRINT[value]}
             pair[stage] = value
             selected = look_mod.from_stock(pair["negative"] + "@" + pair["print"])
             retained = {k: v for k, v in self.look.get("curves", {}).items()
-                        if k.split("_")[0] != stage}
+                        if not fixed and k.split("_")[0] != stage}
             candidate = {**self.look, "stock": selected["stock"], "name": selected["name"],
                          "curves": retained}
             look_mod.validate(candidate)
@@ -725,8 +763,13 @@ PAGE = """<!doctype html>
   <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
   <div class="tools"><div class="strip" id="channels"></div>
    <select hidden id="layer"><option value="2">B</option><option value="1">G</option><option value="0">R</option></select>
-   <b>Stock</b><input type="search" id="stockFilter" placeholder="Filter…" aria-label="Filter stocks" style="max-width:110px"><select id="stockChoice" aria-label="Stage stock"></select><span class="cap" id="stockEvidence"></span>
+   <select id="stockScope" aria-label="Stock category"><option value="">All stocks</option><option value="favourites">Favourites</option><option value="recent">Recent</option></select>
+   <input type="search" id="stockFilter" placeholder="Name or code…" aria-label="Filter stocks" style="max-width:125px">
+   <select id="stockChoice" aria-label="Stage stock"></select>
+   <button id="stockStar" aria-label="Favourite stock" aria-pressed="false">★</button>
+   <button id="stockApply">Apply stock</button>
    <label><input type="checkbox" checked id="handles">Handles</label></div>
+  <div class="cap" id="stockEvidence" role="status"></div>
   <div id="meters" class="meters"></div><div id="readout"></div>
   <footer><input id="stockName" placeholder="Stock preset name"><button id="stockSave">Save preset</button><button id="stockExport">Export JSON</button>
   <button id="stockImport">Import JSON</button><input hidden type="file" id="stockFile" accept=".json,application/json">
@@ -935,22 +978,67 @@ function grouped(menu,items){
     if(group.children.length)menu.append(group);
   }
 }
-function stockMenu(){
-  const [neg,print]=stockField.value.split('@');
-  const menu=byId('stockChoice');menu.replaceChildren();
-  if(stage==='print'&&!print)menu.add(new Option('Choose print…',''));
-  const filter=(byId('stockFilter')?.value||'').trim().toLowerCase();
-  grouped(menu,Object.entries(data[stage])
-    .filter(([code,label])=>!filter||label.toLowerCase().includes(filter)||code.toLowerCase().includes(filter))
-    .map(([code,label])=>[data.categories[code]||'Other',new Option(label,code)]));
-  const wanted=data.negative[neg]?(stage==='negative'?neg:print)||'':'';
-  menu.value=Array.from(menu.options).some(o=>o.value===wanted)?wanted:'';
-  byId('stockEvidence').textContent=stage==='print'&&data.stills.includes(stockField.value)
-    ?'Still finishes use their built-in paper; choose a cinema negative to pair a print.'
-    :(data.evidence[wanted]||'');
-  byId('catalog').options[0].text=print?data.negative[neg]+' / '+data.print[print]:neg;
+function stockMatch(code,label,query){
+  const words=[label,...code.split('@').flatMap(k=>[k,data.aliases[k],data.categories[k],data.evidence[k]])]
+    .join(' ').toLowerCase().replace(/fujifilm/g,'fuji');
+  return query.toLowerCase().replace(/fujifilm/g,'fuji').split(/[^a-z0-9]+/).every(t=>words.includes(t));
 }
-byId('stockFilter').oninput=stockMenu;
+function stockInfo(){
+  const [neg,print]=stockField.value.split('@');
+  const active=stage==='negative'?neg:print;
+  const code=byId('stockChoice').value;
+  const star=byId('stockStar');
+  star.disabled=!code;
+  star.setAttribute('aria-pressed',String(data.lists.favourites.includes(code)));
+  byId('stockApply').disabled=!code||code===active;
+  const pair=data.negative[neg]+(print?' / '+data.print[print]:'');
+  byId('catalog').options[0].text=pair;
+  let note=code?data.evidence[code]:'No matches';
+  if(stage==='print'&&!print)note='Fixed finish. Choose a cinema negative to change print.';
+  else if(code&&code!==active){
+    note='Browsing '+data[stage][code]+' · '+note;
+    if(data.stills.includes(code))note+=' · Applying resets the complete look';
+    else if(!print)note+=' · Pairs with '+data.print[data.defaultPrint[code]]+' and clears both curve edits';
+    else note+=' · Replaces '+stage+' curve edits';
+  }
+  if(code==='fuji_8552')note+=' · Legacy 250D label. Source identifies 250T.';
+  if(code==='kodak_5293_1992')note+=' · Legacy 250T label. Source identifies 200T.';
+  byId('stockEvidence').textContent='Active · '+pair+' — '+note;
+}
+function stockMenu(preferred){
+  const [neg,print]=stockField.value.split('@');
+  const menu=byId('stockChoice'),scope=byId('stockScope').value;
+  menu.replaceChildren();
+  const fixed=stage==='print'&&!print;
+  const keys=scope==='recent'?data.lists.recent.filter(k=>Object.hasOwn(data[stage],k)).slice(0,12)
+    :Object.keys(data[stage]).filter(k=>!scope||(scope==='favourites'?data.lists.favourites.includes(k):data.categories[k]===scope));
+  const items=fixed?[]:keys.filter(k=>stockMatch(k,data[stage][k],byId('stockFilter').value))
+    .map(k=>[data.categories[k],new Option(data[stage][k],k)]);
+  if(scope==='recent')for(const [,option] of items)menu.add(option);
+  else grouped(menu,items);
+  menu.disabled=!items.length;
+  if(!items.length)menu.add(new Option(fixed?'Fixed finish':'No matches',''));
+  const wanted=preferred||(stage==='negative'?neg:print);
+  if(items.some(([,item])=>item.value===wanted))menu.value=wanted;
+  stockInfo();
+}
+for(const category of data.categoryOrder)byId('stockScope').add(new Option(category,category));
+byId('stockFilter').oninput=()=>stockMenu();
+byId('stockScope').onchange=()=>stockMenu();
+byId('stockChoice').onchange=stockInfo;
+async function markStock(action,code){
+  try{
+    const [status,body]=await post('/api/stock-list',{action,code});
+    if(status===200){data.lists=body;return}
+  }catch{}
+  say('Could not save stock list.',true);
+}
+byId('stockStar').onclick=async()=>{
+  const code=byId('stockChoice').value;
+  byId('stockStar').disabled=true;
+  await markStock(data.lists.favourites.includes(code)?'unstar':'star',code);
+  stockMenu(byId('stockChoice').value);
+};
 const sidebarStock=document.querySelector('#side select[data-kind="stock"]');
 const sidebarFilter=document.querySelector('.stock-filter');
 if(sidebarStock&&sidebarFilter){
@@ -959,15 +1047,15 @@ if(sidebarStock&&sidebarFilter){
     for(const group of sidebarStock.querySelectorAll('optgroup')){
       let visible=0;
       for(const option of group.querySelectorAll('option')){
-        const match=!query||option.text.toLowerCase().includes(query)||option.value.toLowerCase().includes(query);
+        const match=stockMatch(option.value,option.text,query);
         option.hidden=!match;if(match)visible++;
       }
       group.hidden=!visible;
     }
   };
 }
-byId('stockChoice').onchange=async e=>{
-  const value=e.target.value;
+byId('stockApply').onclick=async()=>{
+  const value=byId('stockChoice').value;
   if(!value)return;
   const stockPath=data.stills.includes(value)?'stock':'stock.'+stage;
   // Commit the previous layer before changing stocks, including its last drag.
@@ -975,7 +1063,10 @@ byId('stockChoice').onchange=async e=>{
   editor.inert=true;
   try{
     await finishCurve();
-    if(await commit(stockPath,value)){byId('catalog').value='';manageLooks()}
+    if(await commit(stockPath,value)){
+      byId('catalog').value='';manageLooks();
+      await markStock('recent',value);
+    }
     chooseLayer();
   }finally{editor.inert=false}
 };
@@ -1127,6 +1218,7 @@ function meters(){
   }
 }
 function chooseLayer(){
+  if(stage!==byId('stage').value)byId('stockScope').value=byId('stockFilter').value='';
   stage=byId('stage').value;channel=Number(byId('layer').value);kind=byId('kind').value;
   strip('stages','stage');strip('charts','kind');strip('channels','layer');
   byId('chartTitle').textContent=byId('stage').selectedOptions[0].text+' '+(spectral()?byId('kind').selectedOptions[0].text:'HD Curve');
@@ -1689,6 +1781,12 @@ class _Handler(BaseHTTPRequestHandler):
                 result = self.live.exchange(body)
             except (OSError, ValueError, KeyError, TypeError, OverflowError):
                 return self._send(400, json.dumps({"message": "Node update failed"}))
+            return self._send(200, json.dumps(result))
+        if self.path == "/api/stock-list":
+            try:
+                result = self.model.stock_lists(body.get("action"), body.get("code"))
+            except (OSError, ValueError):
+                return self._send(400, json.dumps({"message": "Could not update stock list"}))
             return self._send(200, json.dumps(result))
         if self.path == "/api/draft":
             try:
