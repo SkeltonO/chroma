@@ -277,7 +277,7 @@ static float valueAt(OfxParamSetHandle set, const char *name, OfxTime time, doub
 static float decodeLog(float v, int encoding) {
     if (encoding==2) return filmlab::acescctToLinear(v);
     if (encoding==3) return filmlab::davinciIntermediateToLinear(v);
-    return v > .149658f ? (std::pow(10.f,(v-.385537f)/.247190f)-.052272f)/5.555556f
+    return v > 0.149657834105f ? (std::pow(10.f,(v-.385537f)/.247190f)-.052272f)/5.555556f
                         : (v-.092809f)/5.367655f;
 }
 static float encodeLog(float v, int encoding) {

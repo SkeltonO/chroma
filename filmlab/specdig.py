@@ -124,9 +124,14 @@ def _axis_ticks(paths, vertical):
     return sorted(set(out))
 
 
-def _monotone(p, tol=1e-6):
-    ys = [q[1] for q in p]
-    return all(b >= a - tol for a, b in zip(ys, ys[1:]))
+def _monotone(p, tol=0.1):
+    """Bound PDF path drawdown, including accumulated small tangent errors."""
+    peak = -math.inf
+    for _, y in p:
+        peak = max(peak, y)
+        if peak - y > tol:
+            return False
+    return True
 
 
 def _curves(paths, frame):
@@ -144,7 +149,9 @@ def _curves(paths, frame):
             continue
         if max(xs) - min(xs) < 0.5 * (x1 - x0):
             continue
-        if not _monotone(p):
+        # A Bézier tangent may dip slightly at the toe. Bound the whole
+        # drawdown (0.1 PDF point is about 0.0022 D on these sheets).
+        if any(b < a for a, b in zip(xs, xs[1:])) or not _monotone(p):
             continue
         cand.append(p)
     cand.sort(key=lambda p: (-len(p), -p[-1][1]))
@@ -161,20 +168,21 @@ def _labels(runs, frame):
     x0, y0, x1, y1 = frame[:4]
     density = []
     for x, y, _s, t in runs:
-        if _numeric(t) and x < x0 - 4 and y0 - 10 < y < y1 + 10:
+        if _numeric(t) and x0 - 30 < x < x0 - 4 and y0 - 10 < y < y1 + 10:
             density.append((float(t), y))
-    logh_text = [t for x, y, _s, t in runs if y < y0 - 2 and y > y0 - 30 and "-" in t]
     if len(density) < 3:
         raise ValueError(f"only {len(density)} density labels found")
-    values = None
-    for t in logh_text:
-        found = [float(v) for v in re.findall(r"-?\d+\.\d", t)]
-        if len(found) >= 3 and all(b > a for a, b in zip(found, found[1:])):
-            values = found
-            break
-    if values is None:
+    # PDF text runs can be disjoint or concatenate several labels without
+    # whitespace. Use the entire baseline confined to this plot, including
+    # isolated ticks preceding a longer run (notably E-4046 and E-4051).
+    values = set()
+    for x, y, _, text in runs:
+        if x0-10 <= x <= x1+3 and y0-20 < y < y0-2:
+            if re.fullmatch(r"(?:-?\d+\.\d)+", text):
+                values.update(float(t) for t in re.findall(r"-?\d+\.\d", text))
+    if len(values) < 3:
         raise ValueError("no log-exposure tick labels found")
-    return sorted(density), values
+    return sorted(density), sorted(values)
 
 
 def read_curves(path):
@@ -191,6 +199,11 @@ def read_curves(path):
     last = None
     for frame in _frames(paths):
         try:
+            fx, fy, right, top = frame[:4]
+            local_runs = [(x,y,size,t) for x,y,size,t in runs
+                          if fx <= x <= right and fy <= y <= top+20]
+            if any("push" in t.lower() or "pull" in t.lower() for *_, t in local_runs):
+                continue
             density_labels, logh_values = _labels(runs, frame)
             _curves(paths, frame)
         except ValueError as exc:
@@ -232,7 +245,10 @@ def read_curves(path):
         return m_x * x + c_x
 
     def to_density(y):
-        return (y - c_d) / m_d
+        # Text baselines sit below the corresponding tick. Use the verified
+        # plot boundaries to avoid a constant density bias from glyph height.
+        low, high = density_labels[0][0], density_labels[-1][0]
+        return low + (y-y0) * (high-low)/(y1-y0)
 
     curves = _curves(paths, frame)
     names = ("blue", "green", "red")
@@ -244,7 +260,7 @@ def read_curves(path):
             raise ValueError(f"{name} curve has only {len(pts)} usable points")
         out[name] = pts
 
-    text = " ".join(t for *_s, t in runs)
+    text = " ".join(t for *_s, t in local_runs)
     ref = re.search(r"Log H Ref\s*:?\s*(-?\d+\.\d+)", text)
     logh_ref = float(ref.group(1)) if ref else None
 

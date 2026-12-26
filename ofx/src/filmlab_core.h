@@ -469,7 +469,7 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer, bool si
             decoded = davinciIntermediateToLinear(v);
             break;
         case 2:
-            decoded = v > 0.149658f
+            decoded = v > 0.149657834105f
                 ? (powf(10.0f, (v - 0.385537f) / 0.247190f) - 0.052272f) / 5.555556f
                 : (v - 0.092809f) / 5.367655f;
             break;
