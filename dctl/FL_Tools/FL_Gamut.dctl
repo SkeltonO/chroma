@@ -13,6 +13,18 @@ DEFINE_UI_PARAMS(SOFTNESS, Softness, DCTLUI_SLIDER_FLOAT, 0.25f, 0.05f, 0.5f, 0.
 DEFINE_UI_PARAMS(HUE_PRESERVE, Hue preserving, DCTLUI_SLIDER_INT, 1, 0, 1, 1)
 DEFINE_UI_PARAMS(EXPOSURE_AWARE, Exposure-aware boundary, DCTLUI_SLIDER_FLOAT, 0.5f, 0.0f, 1.0f, 0.01f)
 
+__DEVICE__ float fl_abs(float x)
+{
+    return _fmaxf(x, -x);
+}
+
+__DEVICE__ float fl_cbrt(float x)
+{
+    if (x == 0.0f) return x;
+    float magnitude = _powf(fl_abs(x), 1.0f / 3.0f);
+    return x < 0.0f ? -magnitude : magnitude;
+}
+
 __DEVICE__ float fl_clamp(float v, float lo, float hi)
 {
     return _fminf(_fmaxf(v, lo), hi);
@@ -31,19 +43,19 @@ __DEVICE__ float fl_smoothstep(float e0, float e1, float x)
 
 __DEVICE__ float fl_angdist(float a, float b)
 {
-    float d = _fabsf(a - b);
+    float d = fl_abs(a - b);
     return d > 180.0f ? 360.0f - d : d;
 }
 
 __DEVICE__ float3 fl_oklab_from_rgb(float r, float g, float b)
 {
-    // Guard negative/AI inputs before cube roots (documented conversion guard).
-    float l = _fmaxf(0.4122214708f*r + 0.5363325363f*g + 0.0514459929f*b, 1e-8f);
-    float m = _fmaxf(0.2119034982f*r + 0.6806995451f*g + 0.1073969566f*b, 1e-8f);
-    float s = _fmaxf(0.0883024619f*r + 0.2817188376f*g + 0.6299787005f*b, 1e-8f);
-    float l_ = _cbrtf(l);
-    float m_ = _cbrtf(m);
-    float s_ = _cbrtf(s);
+    // Keep signed LMS for out-of-gamut colours.
+    float l = 0.4122214708f*r + 0.5363325363f*g + 0.0514459929f*b;
+    float m = 0.2119034982f*r + 0.6806995451f*g + 0.1073969566f*b;
+    float s = 0.0883024619f*r + 0.2817188376f*g + 0.6299787005f*b;
+    float l_ = fl_cbrt(l);
+    float m_ = fl_cbrt(m);
+    float s_ = fl_cbrt(s);
     return make_float3(
         0.2104542553f*l_ + 0.7936177850f*m_ - 0.0040720468f*s_,
         1.9779984951f*l_ - 2.4285922050f*m_ + 0.4505937099f*s_,

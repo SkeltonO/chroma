@@ -26,11 +26,12 @@ No tool removes texture; complexion tools are pointwise colour operations.
 import numpy as np
 
 from . import __version__
+from . import dctl_math
 
 LUMA = (0.2126, 0.7152, 0.0722)
 PI = 3.141592653589793
 
-COMMON = """
+COMMON = dctl_math.ABS + dctl_math.SIGNED_CBRT + """
 __DEVICE__ float fl_clamp(float v, float lo, float hi)
 {
     return _fminf(_fmaxf(v, lo), hi);
@@ -49,19 +50,19 @@ __DEVICE__ float fl_smoothstep(float e0, float e1, float x)
 
 __DEVICE__ float fl_angdist(float a, float b)
 {
-    float d = _fabsf(a - b);
+    float d = fl_abs(a - b);
     return d > 180.0f ? 360.0f - d : d;
 }
 
 __DEVICE__ float3 fl_oklab_from_rgb(float r, float g, float b)
 {
-    // Guard negative/AI inputs before cube roots (documented conversion guard).
-    float l = _fmaxf(0.4122214708f*r + 0.5363325363f*g + 0.0514459929f*b, 1e-8f);
-    float m = _fmaxf(0.2119034982f*r + 0.6806995451f*g + 0.1073969566f*b, 1e-8f);
-    float s = _fmaxf(0.0883024619f*r + 0.2817188376f*g + 0.6299787005f*b, 1e-8f);
-    float l_ = _cbrtf(l);
-    float m_ = _cbrtf(m);
-    float s_ = _cbrtf(s);
+    // Keep signed LMS for out-of-gamut colours.
+    float l = 0.4122214708f*r + 0.5363325363f*g + 0.0514459929f*b;
+    float m = 0.2119034982f*r + 0.6806995451f*g + 0.1073969566f*b;
+    float s = 0.0883024619f*r + 0.2817188376f*g + 0.6299787005f*b;
+    float l_ = fl_cbrt(l);
+    float m_ = fl_cbrt(m);
+    float s_ = fl_cbrt(s);
     return make_float3(
         0.2104542553f*l_ + 0.7936177850f*m_ - 0.0040720468f*s_,
         1.9779984951f*l_ - 2.4285922050f*m_ + 0.4505937099f*s_,
@@ -127,14 +128,14 @@ def _emit(name, params, body, domain, clamps, note=""):
 # 1. Exposure
 # ---------------------------------------------------------------------------
 EXPOSURE_BODY = """
-DEFINE_UI_PARAMS(EXPOSURE, Exposure (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(EXPOSURE, Exposure stops, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLLOFF, Highlight soft roll, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLL_START, Roll start, DCTLUI_SLIDER_FLOAT, 0.5f, 0.1f, 0.9f, 0.01f)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
     if (EXPOSURE == 0.0f && ROLLOFF <= 0.0f) return make_float3(p_R, p_G, p_B);
-    float k = _exp2f(EXPOSURE);
+    float k = _powf(2.0f, EXPOSURE);
     float r = p_R * k, g = p_G * k, b = p_B * k;
     if (ROLLOFF > 0.0f) {
         float s = ROLL_START;
@@ -269,7 +270,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
     float y = fl_luma(p_R, p_G, p_B);
     float y2 = fl_curve_one(y);
-    if (_fabsf(y) < 1e-6f) return make_float3(y2, y2, y2);
+    if (fl_abs(y) < 1e-6f) return make_float3(y2, y2, y2);
     float k = y2 / y;
     return make_float3(p_R * k, p_G * k, p_B * k);
 }
@@ -461,9 +462,9 @@ def _hue_np(rgb):
 
 def _oklab_np(rgb):
     r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
-    l = np.maximum(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 1e-8)
-    m = np.maximum(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 1e-8)
-    s = np.maximum(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 1e-8)
+    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
     l_, m_, s_ = np.cbrt(l), np.cbrt(m), np.cbrt(s)
     return np.stack([
         0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
@@ -500,7 +501,7 @@ def _ref_saturation(rgb, p):
     chroma = rgb.max(axis=1) - rgb.min(axis=1)
     nw = 1.0 - p.get("NEUTRAL_GUARD", 1.0) * (1.0 - _smoothstep(0.0, 0.02, chroma))
     amp = amt0 * hw * tw * nw
-    mode = int(p.get("MODE", 0))
+    mode = int(p.get("MODE", 2))
     if mode == 0:
         return rgb + amp[:, None] * (rgb - y[:, None])
     if mode == 1:
@@ -734,7 +735,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         hw = 1.0f - fl_smoothstep(edge - soft, edge + soft, fl_angdist(fl_hue(p_R, p_G, p_B), HUE_CENTER));
     }
     float t = fl_clamp((_log2f(y / 0.18f) + 3.0f) / 6.0f, 0.0f, 1.0f);
-    float td = _fabsf(t - TONE_CENTER);
+    float td = fl_abs(t - TONE_CENTER);
     float tw = 1.0f - fl_smoothstep(0.5f * TONE_RANGE, 0.5f * TONE_RANGE + 0.15f, td);
     float w = fl_clamp(AMOUNT * hw * tw, 0.0f, 1.0f);
     float r = p_R + w * (y - p_R);
@@ -833,7 +834,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     if (PRESERVE_LUMA) {
         float y0 = fl_luma(p_R, p_G, p_B);
         float y1 = fl_luma(o.x, o.y, o.z);
-        if (_fabsf(y1) > 1e-5f) {
+        if (fl_abs(y1) > 1e-5f) {
             float k = y0 / y1;
             o = make_float3(o.x*k, o.y*k, o.z*k);
         }
@@ -1448,7 +1449,7 @@ SPECS = [
      "OKLab D65 reference; hue range and broad complexion protection reduce the effect."),
     ("Separation", SEPARATION_BODY,
      "Input: scene-linear Rec.709 RGB. Output: scene-linear Rec.709 RGB (OKLab a/b opponent shifts).",
-     "No output clamp; neutral guard scales adjustment by chroma. OKLab conversion guards negatives.",
+     "No output clamp; neutral guard scales adjustment by chroma. OKLab conversion uses signed roots.",
      "Warm/cool (b), green/magenta (a), and hue-family separation on opposite a/b axes."),
     ("Hue", HUE_BODY,
      "Input: scene-linear Rec.709 RGB. Output: scene-linear Rec.709 RGB (OKLab hue remap).",
@@ -1464,7 +1465,7 @@ SPECS = [
      "Hue- and tone-targeted desaturation with soft qualification."),
     ("Lab", LAB_BODY,
      "Input: scene-linear Rec.709 RGB (D65). Output: scene-linear Rec.709 RGB (OKLab L/a/b).",
-     "When active, conversion guards negative LMS at 1e-8 and floors L at 0; no output clamp. Not HDR-validated.",
+     "When active, conversion preserves signed LMS and floors L at 0; no output clamp. Not HDR-validated.",
      "Explicit OKLab (not CIELAB) with L/a/b shifts and chroma scale; identity at defaults."),
     ("RGB Mixer", RGB_MIXER_BODY,
      "Input: scene-linear Rec.709 RGB. Output: scene-linear Rec.709 RGB (3x3 matrix, optional mono/invert).",

@@ -13,6 +13,7 @@ import math
 import numpy as np
 
 from . import __version__
+from . import dctl_math
 from . import spaces as SP
 
 TOOL_NAMES = (
@@ -587,11 +588,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 {
     int mode = (int)MODE;
     float y = 0.2126f * p_R + 0.7152f * p_G + 0.0722f * p_B;
-    float den = _fmaxf(_fabsf(y), 1e-4f);
-    float chroma = _fmaxf(_fabsf(p_R - y), _fmaxf(_fabsf(p_G - y), _fabsf(p_B - y))) / den;
+    float den = _fmaxf(fl_abs(y), 1e-4f);
+    float chroma = _fmaxf(fl_abs(p_R - y), _fmaxf(fl_abs(p_G - y), fl_abs(p_B - y))) / den;
     float warm = (p_R - p_B) / den;
     if (chroma < DEADBAND) chroma = 0.0f;
-    if (_fabsf(warm) < DEADBAND) warm = 0.0f;
+    if (fl_abs(warm) < DEADBAND) warm = 0.0f;
 
     if (mode == 0) {
         float c = _fminf(_fmaxf(chroma * GAIN, 0.0f), 1.0f);
@@ -624,7 +625,7 @@ def build_neutral_inspector():
             "Rec.709 luma weights are used; this is not a CIE Lab neutral-axis measurement.",
         ],
     )
-    return head + _NEUTRAL_SRC
+    return head + dctl_math.ABS + _NEUTRAL_SRC
 
 
 # ---------------------------------------------------------------- Skin Inspector
@@ -868,13 +869,13 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         float v = _fminf(_fmaxf((stops + LIMIT_STOPS) / (2.0f * LIMIT_STOPS), 0.0f), 1.0f);
         float q = stops / CONTOUR_STOPS;
         float near = _floorf(q + 0.5f);
-        if (_fabsf(q - near) <= EDGE) return make_float3(1.0f, 1.0f, 1.0f);
+        if (fl_abs(q - near) <= EDGE) return make_float3(1.0f, 1.0f, 1.0f);
         float g = v * 0.35f;
         return make_float3(g, g, g);
     }
     if (y < 0.0f) return make_float3(1.0f, 0.0f, 1.0f);
     if (stops > LIMIT_STOPS) return make_float3(1.0f, 0.0f, 0.0f);
-    if (_fabsf(ratio - 1.0f) <= EDGE) return make_float3(1.0f, 1.0f, 1.0f);
+    if (fl_abs(ratio - 1.0f) <= EDGE) return make_float3(1.0f, 1.0f, 1.0f);
     if (stops >= 0.0f) return make_float3(1.0f, 1.0f, 0.0f);
     if (stops >= -CONTOUR_STOPS) return make_float3(0.0f, 1.0f, 0.0f);
     return make_float3(0.0f, 0.0f, 1.0f);
@@ -898,7 +899,7 @@ def build_hdr_inspector():
             "Limitations: no PQ/HLG decoding, no HDR metadata, no display peak or metadata validation; it is an inspection aid only.",
         ],
     )
-    return head + _HDR_SRC
+    return head + dctl_math.ABS + _HDR_SRC
 
 
 # ---------------------------------------------------------------- Difference
@@ -915,10 +916,10 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     float y = 0.2126f * p_R + 0.7152f * p_G + 0.0722f * p_B;
     float3 d;
     if (mode == 0) {
-        d = make_float3(_fabsf(p_R - y), _fabsf(p_G - y), _fabsf(p_B - y));
+        d = make_float3(fl_abs(p_R - y), fl_abs(p_G - y), fl_abs(p_B - y));
     } else if (mode == 1) {
         float mean = (p_R + p_G + p_B) / 3.0f;
-        d = make_float3(_fabsf(p_R - mean), _fabsf(p_G - mean), _fabsf(p_B - mean));
+        d = make_float3(fl_abs(p_R - mean), fl_abs(p_G - mean), fl_abs(p_B - mean));
     } else {
         float spread = _fmaxf(p_R, _fmaxf(p_G, p_B)) - _fminf(p_R, _fminf(p_G, p_B));
         d = make_float3(spread, spread, spread);
@@ -950,7 +951,7 @@ def build_difference():
             "For a real two-frame difference, use a Resolve difference/merge operation or an OFX host with multiple inputs; this DCTL does not fake that capability.",
         ],
     )
-    return head + _DIFFERENCE_SRC
+    return head + dctl_math.ABS + _DIFFERENCE_SRC
 
 
 # ---------------------------------------------------------------- builder API
