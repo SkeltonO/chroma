@@ -24,6 +24,7 @@ done
 
 echo "── presets"
 python3 tools/make_presets.py
+python3 tools/factory.py
 
 echo
 echo "── plugin tables (stocks + presets)"
@@ -62,6 +63,12 @@ PY
 mkdir -p dctl
 rm -f dctl/*.dctl
 cp build/dctl/*.dctl dctl/
+# Keep the existing category mirrors consistent with the installed flat set.
+for mirror in dctl/Core/*.dctl dctl/FL_Tools/*.dctl dctl/Looks/*.dctl dctl/Stocks/*.dctl; do
+    [ -f "$mirror" ] && [ ! -L "$mirror" ] || continue
+    src="build/dctl/${mirror##*/}"
+    if [ -f "$src" ]; then cp "$src" "$mirror"; fi
+done
 echo "  mirrored to dctl/"
 
 echo

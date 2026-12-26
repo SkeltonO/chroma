@@ -92,11 +92,11 @@ def logc3_to_linear(v):
     """ARRI LogC3, EI 800. Published encoding, inverted.
 
     A 5.555556, B 0.052272, C 0.247190, D 0.385537, E 5.367655, F 0.092809,
-    cut at 0.149658.
+    cut at the encoded EI 800 linear breakpoint.
     """
     x = np.asarray(v, dtype=np.float64)
     a, b, c, d, e, f = 5.555556, 0.052272, 0.247190, 0.385537, 5.367655, 0.092809
-    cut = 0.149658
+    cut = e * 0.010591 + f
     with np.errstate(invalid="ignore", over="ignore"):
         log_branch = (np.power(10.0, (x - d) / c) - b) / a
         lin_branch = (x - f) / e

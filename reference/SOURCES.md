@@ -13,7 +13,7 @@ them, then `python3 -m filmlab.pdftext <file>.pdf` to read them.
 | Stock | Publication | Gives us | In the code |
 | --- | --- | --- | --- |
 | Kodak Portra 400 | **E-4050**, Jan 2025 | EI 400 daylight / 125 photolamp / 100 tungsten. Grey card reads **0.77–0.87** density. Log H Ref **−1.44**. Curve axes 0.0–4.0 density over −4.0…1.0 log H. | `print_density = 0.82` (midpoint of the grey-card aim) |
-| Kodak Portra 160 | **E-4051**, Feb 2016 | Same grey-card aim, same Log H Ref. | `print_density = 0.82` |
+| Kodak Portra 160 | **E-4051**, Feb 2016 | Same grey-card aim. The E-4051 characteristic plot reads Log H Ref −1.051. | `print_density = 0.82` |
 | Kodak Ektar 100 | **E-4046**, Feb 2016 | ISO 100. Higher contrast and saturation than Portra. | `print_density = 0.80`, `neg.gamma = 0.21` |
 | Fujicolor Pro 400H | Fujifilm EMEA datasheet, 2020 | Fourth cyan-sensitive layer; "negative density level unified with other PRO series films". | `print_density = 0.82`, low `neg.gamma` |
 | Kodak Vision3 50D | 5203/7203 technical information | EI 50 daylight (5500 K). | `vision3_50d` |
@@ -70,23 +70,24 @@ it finds the plot frame, calibrates both axes from the tick marks, and takes the
 three monotone polylines as B, G and R. Calibration is cross-checked against the
 frame corners and refused if it does not land.
 
-This works on the 2025 Kodak sheets (E-4050, E-4046) because those draw the
-curves as vector paths. The Vision3 and 2383 revisions draw them as raster
-images, so those stocks use a documented third-party digitisation (in
-`curves/`, gitignored) until an image tracer exists.
+The private re-extraction on 2026-12-26 used the pinned E-4050, E-4051
+and E-4046 files below. Run `python3 -m validation.datasheets` from the root.
+The extractor combines split exposure labels and uses the graph edges after
+checking the density labels. A 0.1 PDF point maximum drawdown allows minor
+Bézier tangent variations. The chart samples still need independent review.
 
-## Not yet extracted
+| Sheet | Log H Ref | Green training RMS, density units |
+| --- | ---: | ---: |
+| E-4050 | −1.44 | 0.002364 |
+| E-4051 | −1.051 | 0.002782 |
+| E-4046 | −0.84 | 0.002253 |
+| E-4040, EI 800 | −1.74 | 0.002091 |
 
-The characteristic *curves* are vector paths inside the PDFs, not text. The
-`pdftext` module reads the prose and the axis labels; it does not follow paths.
-Digitising the curves is the next step and would replace the modelled
-`neg.gamma` / `dmax` / `toe` / `shoulder` values with measured ones. Until then
-those four numbers per stock are explicitly modelled, and every one of them is
-a value that `filmlab.fit` can overwrite from a real scan.
-
-Curve data that has already been digitised by a third party exists in
-`curves/` — see the note there. It is used as a cross-check, not as shipped
-content.
+These fits use the sheet itself for training. They do not reproduce every
+historical residual above or establish independent stock accuracy. Existing
+profiles remain unchanged. The current vector reader could not extract the
+four VISION3 sheets, 2383 or VERITA. No third-party curve directory was
+present in the recovered checkout.
 
 ## File hashes
 

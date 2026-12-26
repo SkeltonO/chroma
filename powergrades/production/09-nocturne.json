@@ -5,7 +5,7 @@
   "creative_purpose": "Dedicated low-light rendering — controlled shadow chroma, practical-light rendering, highlight color retention, natural darkness, deep differentiated shadows.",
   "master_architecture": "studio-professional",
   "node_order": ["Balance", "CHROMA Studio", "Shadow refinement", "Final trim"],
-  "plugin": "com.filmlab.ofx.studio",
+  "plugin": "com.filmlab.ofx",
   "plugin_version": "1.0.0",
   "color_space_requirements": "Rec.709 / extended",
   "film_negative_space": "Not required",
@@ -26,5 +26,5 @@
   },
   "time_to_first_usable_grade_seconds": 20,
   "created": "2026-12-24",
-  "validated": true
+  "validated": false
 }

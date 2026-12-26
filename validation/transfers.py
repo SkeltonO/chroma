@@ -79,17 +79,15 @@ DI_BREAK = 0.02740668
 
 # PQ (SMPTE ST 2084).
 PQ_M1 = 2610.0 / 16384.0
-PQ_M2 = 2523.0 / 4096.0
-PQ_C1 = 3424.0 / 4096.0
-PQ_C2 = 2413.0 / 4096.0
-PQ_C3 = 2392.0 / 4096.0
+PQ_M2 = 2523 / 32
+PQ_C1 = 3424 / 4096
+PQ_C2 = 2413 / 128
+PQ_C3 = 2392 / 128
 PQ_MAX_LUMINANCE = 10000.0
 
-# HLG (ARIB STD-B67).
-HLG_A = 0.5
-HLG_B = 0.99
-HLG_C = 0.5 * (HLG_B - HLG_A) / (HLG_A - 1.0)  # = 0.182017...
-HLG_GAMMA = 1.2 / 1.22  # ~0.9836
+HLG_A = 0.17883277
+HLG_B = 1 - 4 * HLG_A
+HLG_C = 0.5 - HLG_A * np.log(4 * HLG_A)
 
 
 def clip_nonnegative(x):
@@ -120,8 +118,14 @@ def srgb_oetf(linear):
     )
 
 
-rec709_eotf = srgb_eotf
-rec709_oetf = srgb_oetf
+def rec709_eotf(encoded):
+    x = clip_nonnegative(encoded)
+    return np.where(x < 1.099 * 0.018**0.45 - 0.099, x / 4.5, ((x + 0.099) / 1.099)**(1 / 0.45))
+
+
+def rec709_oetf(linear):
+    x = clip_nonnegative(linear)
+    return np.where(x < 0.018, 4.5 * x, 1.099 * x**0.45 - 0.099)
 
 
 # --------------------------------------------------------------------------- #
@@ -153,11 +157,11 @@ def acescct_eotf(encoded):
 
 def acescct_oetf(linear):
     """ACEScct OETF: linear light -> encoded."""
-    l = clip_nonnegative(linear)
+    l = np.asarray(linear, dtype=np.float64)
     with np.errstate(over="ignore", invalid="ignore"):
         log_branch = l * ACESCCT_A + ACESCCT_B
         lin_branch = (np.log2(np.maximum(l, 1e-30)) + ACESCCT_D) / ACESCCT_C
-    return np.where(l <= ACESCCT_BREAK * ACESCCT_A, log_branch, lin_branch)
+    return np.where(l <= 0.0078125, log_branch, lin_branch)
 
 
 # --------------------------------------------------------------------------- #
@@ -173,7 +177,7 @@ def davinci_intermediate_eotf(encoded):
 
 
 def davinci_intermediate_oetf(linear):
-    l = clip_nonnegative(linear)
+    l = np.asarray(linear, dtype=np.float64)
     dwg = np.where(l > 0.00262409,
                    (np.log2(np.maximum(l + DI_A, 1e-30)) + DI_B) * DI_C,
                    l * DI_M)
@@ -185,153 +189,65 @@ def davinci_intermediate_oetf(linear):
 # --------------------------------------------------------------------------- #
 
 # ARRI LogC3 constants (published).
-LOGC3_C1 = 0.4425
-LOGC3_C2 = 0.04
-LOGC3_C3 = 0.247199
-LOGC3_C4 = 0.395457
-LOGC3_C5 = 0.081812
-LOGC3_C6 = 0.614876
-LOGC3_C7 = 0.053474
-
-
+# SUP 3.x, EI 800, linear scene exposure.
 def logc3_eotf(encoded):
-    """ARRI LogC3 EOTF: encoded -> linear light."""
-    e = np.asarray(encoded, dtype=np.float64)
-    out = np.where(
-        e > LOGC3_C6,
-        np.power(10.0, (e - LOGC3_C4) / LOGC3_C5),
-        np.maximum((e - LOGC3_C3) / (LOGC3_C1 * LOGC3_C2) - LOGC3_C2, 0.0),
-    )
-    return out
+    x = np.asarray(encoded, dtype=np.float64)
+    return np.where(x > 5.367655 * 0.010591 + 0.092809,
+                    (10**((x - 0.385537) / 0.247190) - 0.052272) / 5.555556,
+                    (x - 0.092809) / 5.367655)
 
 
 def logc3_oetf(linear):
-    """ARRI LogC3 OETF: linear light -> encoded."""
-    l = clip_nonnegative(linear)
-    out = np.where(
-        l > LOGC3_C7,
-        LOGC3_C4 + LOGC3_C5 * np.log10(np.maximum(l, 1e-30)),
-        (LOGC3_C1 * LOGC3_C2 * (l + LOGC3_C2) + LOGC3_C3),
-    )
-    return out
-
-
-# --------------------------------------------------------------------------- #
-# Sony S-Log3
-# --------------------------------------------------------------------------- #
-
-SLOG3_C1 = 0.01125
-SLOG3_C2 = 0.0222222222
-SLOG3_C3 = 0.3043
-SLOG3_C4 = 0.638739
-SLOG3_C5 = 1.0
+    x = np.asarray(linear, dtype=np.float64)
+    return np.where(x > 0.010591,
+                    0.247190 * np.log10(np.maximum(5.555556*x + 0.052272, 1e-30)) + 0.385537,
+                    5.367655*x + 0.092809)
 
 
 def slog3_eotf(encoded):
-    e = np.asarray(encoded, dtype=np.float64)
-    out = np.where(
-        e > SLOG3_C2,
-        np.power(10.0, (e - SLOG3_C4) / SLOG3_C3),
-        (e - SLOG3_C4) / SLOG3_C3 + SLOG3_C1,
-    )
-    return out
+    x = np.asarray(encoded, dtype=np.float64) * 1023
+    return np.where(x >= 171.2102946929, 0.19 * 10**((x - 420)/261.5) - 0.01,
+                    (x - 95) * 0.01125 / (171.2102946929 - 95))
 
 
 def slog3_oetf(linear):
-    l = clip_nonnegative(linear)
-    out = np.where(
-        l > SLOG3_C1,
-        SLOG3_C4 + SLOG3_C3 * np.log10(np.maximum(l, 1e-30)),
-        SLOG3_C3 * (l - SLOG3_C1) + SLOG3_C4,
-    )
-    return out
-
-
-# --------------------------------------------------------------------------- #
-# RED Log3G10
-# --------------------------------------------------------------------------- #
-
-LOG3G10_C1 = 0.04375
-LOG3G10_C2 = 0.07875
-LOG3G10_C3 = 0.14875
-LOG3G10_C4 = 0.45875
-LOG3G10_C5 = 0.82
-LOG3G10_C6 = 0.86
+    x = np.asarray(linear, dtype=np.float64)
+    return np.where(x >= 0.01125, 420 + 261.5*np.log10(np.maximum(x + 0.01, 1e-30)/0.19),
+                    95 + x*(171.2102946929 - 95)/0.01125) / 1023
 
 
 def log3g10_eotf(encoded):
-    e = np.asarray(encoded, dtype=np.float64)
-    out = np.where(
-        e > LOG3G10_C6,
-        np.power(10.0, (e - LOG3G10_C4) / LOG3G10_C3),
-        (e - LOG3G10_C2) / LOG3G10_C1,
-    )
-    return out
+    x = np.asarray(encoded, dtype=np.float64)
+    return np.where(x < 0, x / 15.1927, (10**(x / 0.224282) - 1) / 155.975327) - 0.01
 
 
 def log3g10_oetf(linear):
-    l = clip_nonnegative(linear)
-    out = np.where(
-        l > LOG3G10_C5,
-        LOG3G10_C4 + LOG3G10_C3 * np.log10(np.maximum(l, 1e-30)),
-        LOG3G10_C2 + LOG3G10_C1 * l,
-    )
-    return out
+    x = np.asarray(linear, dtype=np.float64) + 0.01
+    return np.where(x < 0, 15.1927*x, 0.224282*np.log10(1 + 155.975327*np.maximum(x, 0)))
 
-
-# --------------------------------------------------------------------------- #
-# PQ (SMPTE ST 2084)
-# --------------------------------------------------------------------------- #
 
 def pq_eotf(encoded, Lp=PQ_MAX_LUMINANCE):
-    """PQ EOTF: encoded (0..1) -> absolute luminance cd/m^2."""
-    e = np.asarray(encoded, dtype=np.float64)
-    m = np.power(np.maximum(e, 0.0), PQ_M2)
-    num = np.maximum(m - PQ_C1, 0.0)
-    den = PQ_C2 - PQ_C3 * m
-    with np.errstate(divide="ignore", invalid="ignore"):
-        L = np.power(num / np.maximum(den, 1e-30), 1.0 / PQ_M1) * Lp
-    return L
+    """ST 2084 normalized code to cd/m²."""
+    x = clip_nonnegative(encoded)**(1/PQ_M2)
+    return Lp * (np.maximum(x-PQ_C1, 0)/(PQ_C2-PQ_C3*x))**(1/PQ_M1)
 
 
 def pq_oetf(linear, Lp=PQ_MAX_LUMINANCE):
-    l = clip_nonnegative(linear) / Lp
-    m = np.power(
-        (np.maximum(l, 0.0) ** PQ_M1 * PQ_C3 + PQ_C1) /
-        np.maximum(1.0 - np.maximum(l, 0.0) ** PQ_M1 * PQ_C2, 1e-30),
-        1.0 / PQ_M2,
-    )
-    return m
+    x = (clip_nonnegative(linear)/Lp)**PQ_M1
+    return ((PQ_C1 + PQ_C2*x)/(1 + PQ_C3*x))**PQ_M2
 
-
-# --------------------------------------------------------------------------- #
-# HLG
-# --------------------------------------------------------------------------- #
 
 def hlg_eotf(encoded):
-    """HLG EOTF: encoded (0..1) -> linear light (nominal 1.0 reference white)."""
-    e = np.asarray(encoded, dtype=np.float64)
-    out = np.where(
-        e <= HLG_A,
-        np.power(e, 2.0) / 3.0,
-        np.exp((e - HLG_C) / HLG_A) * HLG_B,
-    )
-    return out
+    """Inverse scene OETF, without display OOTF."""
+    x = clip_nonnegative(encoded)
+    return np.where(x <= 0.5, x*x/3, (np.exp((x-HLG_C)/HLG_A)+HLG_B)/12)
 
 
 def hlg_oetf(linear):
-    l = clip_nonnegative(linear)
-    out = np.where(
-        l <= 1.0 / 12.0,
-        np.sqrt(np.maximum(l * 3.0, 0.0)),
-        HLG_A * np.log(np.maximum(l, 1e-30) / HLG_B) + HLG_C,
-    )
-    return out
+    x = clip_nonnegative(linear)
+    return np.where(x <= 1/12, np.sqrt(3*x),
+                    HLG_A*np.log(np.maximum(12*x-HLG_B, 1e-30)) + HLG_C)
 
-
-# --------------------------------------------------------------------------- #
-# Dispatch
-# --------------------------------------------------------------------------- #
 
 TRANSFERS = {
     "srgb": (srgb_eotf, srgb_oetf),
@@ -370,47 +286,34 @@ def oetf(linear, transfer="srgb"):
 # --------------------------------------------------------------------------- #
 
 def cross_check_transfer(transfer="srgb", n=5000, tol=1e-6):
-    """Round-trip and value cross-check of one transfer against colour-science.
-
-    Returns dict with max abs errors (None where colour lacks the transfer).
-    """
+    """Compare both directions on independent grids, plus a round trip."""
     if colour is None:
-        return {"skipped": "colour not installed"}
-    rng = np.random.default_rng(1)
-    lin = rng.uniform(0.0, 4.0, n)
-    enc = oetf(lin, transfer)
-    back = eotf(enc, transfer)
-    rt_err = float(np.max(np.abs(back - lin)))
-
-    info = {"transfer": transfer, "round_trip_error": rt_err,
-            "round_trip_pass": rt_err < tol, "samples": int(n)}
-
-    # Absolute-value cross-check where colour exposes the transfer.
-    try:
-        from colour.models import (
-            eotf_inverse_ST2084, eotf_ST2084,
-            eotf_inverse_HLG_BT2100, eotf_HLG_BT2100,
-        )
-    except Exception:
-        info["colour_absolute_check"] = None
-        return info
-
-    try:
-        if transfer == "pq":
-            cs_enc = eotf_ST2084(lin / PQ_MAX_LUMINANCE)
-            cs_lin = eotf_inverse_ST2084(enc) * PQ_MAX_LUMINANCE
-        elif transfer == "hlg":
-            cs_enc = eotf_HLG_BT2100(lin)
-            cs_lin = eotf_inverse_HLG_BT2100(enc)
-        else:
-            cs_enc = cs_lin = None
-        if cs_enc is not None:
-            info["max_abs_error_oetf"] = float(np.max(np.abs(enc - cs_enc)))
-            info["max_abs_error_eotf"] = float(np.max(np.abs(back - cs_lin)))
-            info["colour_absolute_pass"] = (
-                info["max_abs_error_oetf"] < tol and
-                info["max_abs_error_eotf"] < tol
-            )
-    except Exception as exc:  # pragma: no cover
-        info["colour_absolute_error"] = str(exc)
-    return info
+        raise RuntimeError("colour-science required for independent checks")
+    m = colour.models
+    refs = {
+        "linear": (np.copy, np.copy),
+        "srgb": (m.eotf_inverse_sRGB, m.eotf_sRGB),
+        "rec709": (m.oetf_BT709, m.oetf_inverse_BT709),
+        "acescct": (m.log_encoding_ACEScct, m.log_decoding_ACEScct),
+        "davinci_intermediate": (m.oetf_DaVinciIntermediate, m.oetf_inverse_DaVinciIntermediate),
+        "logc3": (m.log_encoding_ARRILogC3, m.log_decoding_ARRILogC3),
+        "slog3": (m.log_encoding_SLog3, m.log_decoding_SLog3),
+        "log3g10": (m.log_encoding_Log3G10, m.log_decoding_Log3G10),
+        "pq": (m.eotf_inverse_ST2084, m.eotf_ST2084),
+        "hlg": (m.oetf_BT2100_HLG, m.oetf_inverse_BT2100_HLG),
+    }
+    if transfer.startswith("gamma"):
+        g = int(transfer[5:])/10
+        encode, decode = lambda v: colour.algebra.spow(v, 1/g), lambda v: colour.algebra.spow(v, g)
+    else:
+        encode, decode = refs[{"davinci_wide": "davinci_intermediate",
+                               "redlog3g10": "log3g10"}.get(transfer, transfer)]
+    code = np.linspace(0, 1, n)
+    x = code * (10000 if transfer == "pq" else 1)
+    y = oetf(x, transfer)
+    errors = [float(np.max(np.abs(d))) for d in
+              (y-encode(x), eotf(code, transfer)-decode(code), eotf(y, transfer)-x)]
+    return dict(transfer=transfer, samples=n, max_abs_error_oetf=errors[0],
+                max_abs_error_eotf=errors[1], round_trip_error=errors[2],
+                colour_absolute_pass=all(e <= tol for e in errors[:2]),
+                round_trip_pass=errors[2] <= tol)

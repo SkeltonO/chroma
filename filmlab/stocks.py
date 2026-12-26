@@ -484,6 +484,24 @@ for source, key, label, contrast, texture, balance in (
         profile["speed_balance"] = balance
     STILLS[key] = profile
 
+# 5294 was reused for Ektachrome. Preserve the reversal key and original
+# OFX positions. The 1980s EI 400 negative is a labelled family approximation.
+# Log-speed interpolation between our 250T and 500T models is not a curve fit.
+import math
+APPENDED_NEGATIVES = ("eastman_5294_400t",)
+def _eastman_high_speed():
+    a, b = NEGATIVE["kodak_5293_1982"], NEGATIVE["kodak_5296"]
+    weight = math.log2(400 / 250)
+    def blend(x, y):
+        return x + weight * (y - x)
+    return dict(label="Eastman 5294 400T (1983, modelled)", processing="negative",
+                neg={k: blend(v, b["neg"][k]) for k, v in a["neg"].items()},
+                speed_balance=tuple(map(blend, a["speed_balance"], b["speed_balance"])),
+                **{k: blend(a[k], b[k]) for k in ("mix", "halation", "grain")})
+
+
+NEGATIVE["eastman_5294_400t"] = _eastman_high_speed()
+DEFAULT_PRINT["eastman_5294_400t"] = "kodak_2383"
 STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
 
@@ -503,8 +521,14 @@ def all_stocks():
     for neg in _ORIGINAL_NEGATIVES:
         for prt in _ORIGINAL_PRINTS:
             out[f"{neg}@{prt}"] = compose(neg, prt)
-    out.update(STOCKS)
+    out.update({k: v for k,v in STOCKS.items() if k not in APPENDED_NEGATIVES})
     for neg in NEGATIVE:
+        if neg in APPENDED_NEGATIVES:
+            continue
+        for prt in PRINT:
+            out[f"{neg}@{prt}"] = compose(neg, prt)
+    for neg in APPENDED_NEGATIVES:
+        out[neg] = STOCKS[neg]
         for prt in PRINT:
             out[f"{neg}@{prt}"] = compose(neg, prt)
     return out
@@ -545,7 +569,7 @@ PHOTO_PRINTS = {
     "ultra_endura", "crystal_archive_ii", "ilfobrom_galerie_fb1k",
 }
 
-ARCHIVE_NEGATIVES = {
+ARCHIVE_NEGATIVES = set(APPENDED_NEGATIVES) | {
     "kodak_5212", "kodak_5299", "kodak_5230", "kodak_5247_1974_85",
     "kodak_5293_1982_85", "fuji_8563",
 } | {

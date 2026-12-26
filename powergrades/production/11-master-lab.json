@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "creative_purpose": "Internal master look-development environment combining all CHROMA stages for original look development.",
   "master_architecture": "lab-integrated",
-  "node_order": ["Balance", "CHROMA Lab", "Develop", "Negative", "Film Negative Space", "Print", "Texture", "Final trim"],
-  "plugins": ["com.filmlab.ofx.lab", "com.filmlab.ofx.develop", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+  "node_order": ["Balance", "Film Negative Space", "CHROMA Lab", "Final trim"],
+  "plugins": ["com.filmlab.ofx.negative_space", "com.filmlab.ofx.lab"],
   "plugin_version": "1.0.0",
-  "color_space_requirements": "Flexible",
+  "color_space_requirements": "Negative Space in Scene input mode, Linear Rec.709 output. Lab input Scene-linear.",
   "film_negative_space": "Required",
   "film_stock": "Vision3 500T / Kodak 2383",
   "print_relationship": "Full negative-print chain",
@@ -26,5 +26,5 @@
   },
   "time_to_first_usable_grade_seconds": 30,
   "created": "2026-12-24",
-  "validated": true
+  "validated": false
 }

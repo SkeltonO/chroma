@@ -48,6 +48,27 @@ __all__ = [
 ]
 
 
+def _grid(wavelengths, minimum=2):
+    wl = np.asarray(wavelengths, float)
+    if (wl.ndim != 1 or wl.size < minimum or not np.all(np.isfinite(wl) & (wl > 0))
+            or np.any(np.diff(wl) <= 0)):
+        raise ValueError("expected strictly increasing positive wavelengths in nm")
+    return wl
+
+
+def _spectra(wl, *arrays):
+    data = [np.asarray(v, float) for v in arrays]
+    rank = max(v.ndim for v in data)
+    for v in data:
+        if v.shape[:1] != wl.shape or not np.all(np.isfinite(v) & (v >= 0)):
+            raise ValueError("expected finite nonnegative spectra with wavelength on axis zero")
+    return [v.reshape((len(wl),) + (1,)*(rank-v.ndim) + v.shape[1:]) for v in data]
+
+
+def _integrate(values, wl):
+    return np.tensordot(np.diff(wl), (values[1:] + values[:-1])/2, axes=1)
+
+
 def resample_spectrum(wavelengths, values, new_wavelengths):
     """Linear resample of a spectrum onto a new wavelength grid.
 
@@ -61,10 +82,12 @@ def resample_spectrum(wavelengths, values, new_wavelengths):
     -------
     (p,) or (p, k) float64.
     """
-    wavelengths = np.asarray(wavelengths, dtype=np.float64)
-    values = np.asarray(values, dtype=np.float64)
-    new_wavelengths = np.asarray(new_wavelengths, dtype=np.float64)
-    return np.interp(new_wavelengths, wavelengths, values)
+    wl = _grid(wavelengths)
+    target = _grid(new_wavelengths, 1)
+    if target[0] < wl[0] or target[-1] > wl[-1]:
+        raise ValueError("extrapolation outside measured spectrum")
+    data, = _spectra(wl, values)
+    return np.apply_along_axis(lambda v: np.interp(target, wl, v), 0, data)
 
 
 def layer_exposure(wavelengths, illuminant, reflectance, sensitivity,
@@ -85,28 +108,16 @@ def layer_exposure(wavelengths, illuminant, reflectance, sensitivity,
     -------
     float64 exposure value (arbitrary units; relative).
     """
-    wl = np.asarray(wavelengths, dtype=np.float64)
-    E = np.asarray(illuminant, dtype=np.float64)
-    R = np.asarray(reflectance, dtype=np.float64)
-    S = np.asarray(sensitivity, dtype=np.float64)
+    wl = _grid(wavelengths)
+    E, R, S = _spectra(wl, illuminant, reflectance, sensitivity)
     product = E * R * S
     if integrate_trapezoid:
-        return float(np.trapezoid(product, wl))
-    step = np.diff(wl)
-    return float(np.sum(product[:-1] * step))
+        return _integrate(product, wl)
+    return np.tensordot(np.diff(wl), product[:-1], axes=1)
 
 
-def density_from_transmittance(transmittance):
-    """D = -log10(T). T>0; T<=0 -> +inf."""
-    t = np.asarray(transmittance, dtype=np.float64)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return -np.log10(np.maximum(t, 1e-300))
-
-
-def transmittance_from_density(density):
-    """T = 10^(-D)."""
-    d = np.asarray(density, dtype=np.float64)
-    return np.power(10.0, -d)
+from .cineon import (transmittance_to_density as density_from_transmittance,
+                     density_to_transmittance as transmittance_from_density)
 
 
 def dye_density(concentration, absorption_coefficient, path_length=1.0):
@@ -147,14 +158,13 @@ def spectral_transmission_curve(wavelengths, dye_concentrations,
     -------
     (n,) float64 transmission T(lambda).
     """
-    wl = np.asarray(wavelengths, dtype=np.float64)
+    wl = _grid(wavelengths)
     c = np.asarray(dye_concentrations, dtype=np.float64)
     eps = np.asarray(dye_absorption_spectra, dtype=np.float64)
-    if eps.shape[0] != c.shape[0]:
-        raise ValueError(
-            f"dye_absorption_spectra rows ({eps.shape[0]}) must match "
-            f"dye_concentrations ({c.shape[0]})"
-        )
+    if c.ndim != 1 or eps.shape != (c.size, wl.size):
+        raise ValueError("expected one absorption spectrum per dye")
+    if any(not np.all(np.isfinite(v) & (v >= 0)) for v in (eps, c, np.asarray(base_density), np.asarray(path_length))):
+        raise ValueError("invalid dye parameters")
     d_lambda = float(base_density) + np.tensordot(c, eps, axes=1) * path_length
     return transmittance_from_density(d_lambda)
 
@@ -177,15 +187,13 @@ def integral_density(spectral_transmission, illuminant, observer_bar_y,
     -------
     float64 integral density.
     """
-    T = np.asarray(spectral_transmission, dtype=np.float64)
-    E = np.asarray(illuminant, dtype=np.float64)
-    y = np.asarray(observer_bar_y, dtype=np.float64)
-    wl = np.asarray(wavelengths, dtype=np.float64)
-    weight = E * y
-    num = np.trapezoid(T * weight, wl)
-    den = np.trapezoid(weight, wl)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return float(-np.log10(num / max(den, 1e-300)))
+    wl = _grid(wavelengths)
+    T, E, y = _spectra(wl, spectral_transmission, illuminant, observer_bar_y)
+    weight = E*y
+    den = _integrate(weight, wl)
+    if np.any(den <= 0):
+        raise ValueError("zero observer weight")
+    return density_from_transmittance(_integrate(T*weight, wl)/den)
 
 
 def cross_check_density_transmittance(n=10000, tol=1e-12):

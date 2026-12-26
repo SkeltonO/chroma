@@ -79,9 +79,15 @@ say() {
     printf '%s\n' "$*"
 }
 
-# Root is only used when the plugin folder is outside this user's reach.
+# A package can leave a root-owned bundle in a user-writable plugin directory.
+# Keep the same privilege through the swap, even after moving the old bundle.
+protected_bundle=0
+if [ -d "$OFX_DIR/FilmLab.ofx.bundle" ] && [ ! -w "$OFX_DIR/FilmLab.ofx.bundle" ]; then
+    protected_bundle=1
+fi
 need_root() {
     [ "$(id -u)" -ne 0 ] || return 1
+    [ "$protected_bundle" -eq 0 ] || return 0
     if [ -d "$OFX_DIR" ]; then
         [ -w "$OFX_DIR" ] && return 1
         return 0

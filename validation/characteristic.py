@@ -54,7 +54,7 @@ def hd_curve(x, *, speed, gamma, dmin, dmax, toe, shoulder):
     x : (...,) float64
         log2(exposure / 0.18).
     speed : float
-        Exposure where straight line lifts off the toe floor.
+        Zero-density intercept of the extrapolated straight line, in stops.
     gamma : float
         Straight-line slope (density per stop).
     dmin : float
@@ -62,15 +62,18 @@ def hd_curve(x, *, speed, gamma, dmin, dmax, toe, shoulder):
     dmax : float
         Maximum density (ceiling).
     toe : float
-        Toe softness (stops of density).
+        Toe softness (density units).
     shoulder : float
-        Shoulder softness (stops of density).
+        Shoulder softness (density units).
 
     Returns
     -------
     (...,) float64 density, monotone non-decreasing, dmin <= D <= ~dmax.
     """
-    straight = gamma * (x - speed)
+    if not np.isfinite([speed, gamma, dmin, dmax, toe, shoulder]).all() or (
+            gamma <= 0 or not 0 <= dmin < dmax or min(toe, shoulder) < 0):
+        raise ValueError("invalid H&D parameters")
+    straight = gamma * (np.asarray(x, float) - speed)
     return _softmax(_softmin(straight, dmax, shoulder), dmin, toe)
 
 

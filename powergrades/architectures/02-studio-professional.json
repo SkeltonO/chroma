@@ -11,7 +11,7 @@
     "Final Trim"
   ],
   "description": "Studio provides integrated professional grading — strong Natural foundation, efficient primary grading, integrated film-oriented controls, broad perceptual shaping, selective refinement. Complete a professional grade without unnecessary effect switching.",
-  "plugin": "com.filmlab.ofx.studio",
+  "plugin": "com.filmlab.ofx",
   "plugin_version": "1.0.0",
   "processing_domains": {
     "input": "scene-linear Rec.709 / camera-log",
@@ -32,5 +32,5 @@
   },
   "compatible_with": ["natural_v1", "legacy", "fnws"],
   "created": "2026-12-24",
-  "validated": true
+  "validated": false
 }

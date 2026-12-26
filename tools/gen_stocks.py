@@ -189,16 +189,25 @@ def main():
         lines.append(f'    "{key}",\n')
     lines.append('};\nstatic_assert(sizeof(kStockKeys)/sizeof(*kStockKeys) == kStockCount, "stock keys");\n')
     # Generate menus from stable keys, independent of display punctuation.
-    negatives = {**stocks.NEGATIVE, **stocks.STILLS}
+    negatives = {k:v for k,v in stocks.NEGATIVE.items() if k not in stocks.APPENDED_NEGATIVES}
+    cinema_prefix = len(negatives)
+    negatives.update(stocks.STILLS)
+    negatives.update({k:stocks.NEGATIVE[k] for k in stocks.APPENDED_NEGATIVES})
+    labels = {"vision3_50d":"Kodak Vision3 5203 50D", "vision3_200t":"Kodak Vision3 5213 200T",
+              "vision3_250d":"Kodak Vision3 5207 250D", "vision3_500t":"Kodak Vision3 5219 500T",
+              "kodak_2383":"Kodak Vision Color 2383", "fuji_8518":"Fuji 8518 250T",
+              "fuji_8532":"Fuji 8532 F-125T"}
     prints = stocks.PRINT
     lines.append("static constexpr int kLegacyCount = 817;\n")
-    lines.append(f"static constexpr int kCinemaCount = {len(stocks.NEGATIVE)};\n")
+    lines.append(f"static constexpr int kCinemaCount = {cinema_prefix};\n")
     indices = {key: i for i, key in enumerate(table)}
     for name, options in (("Negative", negatives), ("Print", prints)):
         lines.append(f"static const char *const k{name}Menu[] = {{\n")
         for code, option in options.items():
-            lines.append(f'    "{stocks.stock_category(code)} · {option["label"]}",\n')
+            lines.append(f'    "{stocks.stock_category(code)} · {labels.get(code, option["label"])}",\n')
         lines.append("};\n")
+    lines.append("static constexpr bool kCanPrint[] = {" +
+                 ", ".join("true" if k in stocks.NEGATIVE else "false" for k in negatives) + "};\n")
     lines.append("static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {\n")
     for key in negatives:
         row = [indices.get(f"{key}@{prt}", indices[key]) for prt in prints]

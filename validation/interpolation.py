@@ -1,7 +1,7 @@
 """Independent LUT interpolation reference.
 
 Mathematically independent of the production engine (no shared LUT code).
-Implements tetrahedral interpolation for 3D LUTs and nearest/trilinear fallbacks.
+Implements tetrahedral interpolation for 3D LUTs and a separate trilinear evaluator.
 
 Conventions
 -----------
@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = [
-    "TetrahedralLUT",
+    "TetrahedralLUT", "TrilinearLUT",
     "trilinear_interpolate",
     "cross_check_lut_identity",
 ]
@@ -47,8 +47,8 @@ class TetrahedralLUT:
         self.domain_min = float(domain_min)
         self.domain_max = float(domain_max)
         self.span = self.domain_max - self.domain_min
-        if self.span <= 0:
-            raise ValueError("domain_max must exceed domain_min")
+        if self.n < 2 or not np.isfinite(self.span) or self.span <= 0:
+            raise ValueError("need at least two nodes and a finite positive domain")
 
     def _to_index(self, rgb):
         rgb = np.asarray(rgb, dtype=np.float64)
@@ -57,30 +57,34 @@ class TetrahedralLUT:
 
     def __call__(self, rgb):
         rgb = np.asarray(rgb, dtype=np.float64)
-        single = rgb.ndim == 1
-        rgb = rgb.reshape(-1, 3) if rgb.ndim > 1 else rgb[None, :]
-        idx = self._to_index(rgb)                       # (m, 3)
-        i0 = np.floor(idx).astype(np.int64)
-        f = idx - i0
-        i0 = np.clip(i0, 0, self.n - 2)
-        # gather 8 cube corners
-        c = np.stack([
-            self.lut[i0[..., 0], i0[..., 1], i0[..., 2]],
-            self.lut[np.minimum(i0[..., 0] + 1, self.n - 1), i0[..., 1], i0[..., 2]],
-            self.lut[i0[..., 0], np.minimum(i0[..., 1] + 1, self.n - 1), i0[..., 2]],
-            self.lut[i0[..., 0], i0[..., 1], np.minimum(i0[..., 2] + 1, self.n - 1)],
-            self.lut[np.minimum(i0[..., 0] + 1, self.n - 1),
-                     np.minimum(i0[..., 1] + 1, self.n - 1), i0[..., 2]],
-            self.lut[np.minimum(i0[..., 0] + 1, self.n - 1), i0[..., 1],
-                     np.minimum(i0[..., 2] + 1, self.n - 1)],
-            self.lut[i0[..., 0], np.minimum(i0[..., 1] + 1, self.n - 1),
-                     np.minimum(i0[..., 2] + 1, self.n - 1)],
-            self.lut[np.minimum(i0[..., 0] + 1, self.n - 1),
-                     np.minimum(i0[..., 1] + 1, self.n - 1),
-                     np.minimum(i0[..., 2] + 1, self.n - 1)],
-        ], axis=1)                                        # (m, 8, 3)
-        out = trilinear_interpolate(f, c)
-        return out[0] if single else out
+        if rgb.shape[-1:] != (3,) or not np.isfinite(rgb).all():
+            raise ValueError("expected finite RGB triples")
+        idx = self._to_index(rgb.reshape(-1, 3))
+        base = np.minimum(np.floor(idx).astype(int), self.n - 2)
+        f = idx - base
+        # The largest fractional coordinate selects the first edge from 000.
+        order = np.argsort(-f, axis=1, kind="stable")
+        steps = np.eye(3, dtype=int)[order]
+        vertices = np.concatenate([base[:, None], base[:, None] + steps.cumsum(axis=1)], axis=1)
+        values = self.lut[tuple(vertices.transpose(2, 0, 1))]
+        weights = -np.diff(np.take_along_axis(f, order, axis=1), axis=1, prepend=1., append=0.)
+        return np.einsum("ij,ijk->ik", weights, values).reshape(rgb.shape)
+
+
+class TrilinearLUT(TetrahedralLUT):
+    """Tensor-product interpolation with red as the first table axis."""
+
+    def __call__(self, rgb):
+        rgb = np.asarray(rgb, dtype=float)
+        if rgb.shape[-1:] != (3,) or not np.isfinite(rgb).all():
+            raise ValueError("expected finite RGB triples")
+        idx = self._to_index(rgb.reshape(-1, 3))
+        base = np.minimum(np.floor(idx).astype(int), self.n - 2)
+        offsets = np.array([[0,0,0],[1,0,0],[0,1,0],[0,0,1],
+                            [1,1,0],[1,0,1],[0,1,1],[1,1,1]])
+        vertices = base[:, None] + offsets
+        values = self.lut[tuple(vertices.transpose(2, 0, 1))]
+        return trilinear_interpolate(idx-base, values).reshape(rgb.shape)
 
 
 def trilinear_interpolate(f, corners):

@@ -27,14 +27,12 @@ struct float3 { float x, y, z; };
 static float3 make_float3(float x, float y, float z) { return {x, y, z}; }
 #define _fminf fminf
 #define _fmaxf fmaxf
-#define _fabsf fabsf
 #define _expf expf
 #define _logf logf
 #define _exp2f exp2f
 #define _log2f log2f
 #define _powf powf
 #define _sqrtf sqrtf
-#define _cbrtf cbrtf
 #define _sinf sinf
 #define _cosf cosf
 #define _atan2f atan2f

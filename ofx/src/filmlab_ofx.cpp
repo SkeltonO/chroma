@@ -108,6 +108,7 @@ static const char *P_MTF_A = "mtfAcutance";
 static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
 static const char *P_SEPARATION = "dyeSeparation";
+static constexpr const char *P_REFERENCE = "reference250D";
 static const char *P_RESET_TRIMS = "resetResponseTrims";
 static const char *P_NATURAL = "naturalV1";
 static const char *P_PRESERVE_NEGATIVES = "preserveNegatives";
@@ -397,7 +398,8 @@ static void defineString(OfxParamSetHandle set, const char *name, const char *la
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetString(p, kOfxParamPropDefault, 0, def);
-    gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
+    gProp->propSetInt(p, kOfxParamPropEnabled, 0, 0);
+    gProp->propSetInt(p, kOfxParamPropAnimates, 0, 0);
 }
 
 // OFX hands us the host's native depth. We declared Float, Short and Byte, so
@@ -516,7 +518,7 @@ static const Hint kHints[] = {
     {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
     {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
     {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
-    {P_MODE, "Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
+    {P_MODE, "Technicolor models three records and complementary dye transfer without the stock curves. Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
     {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
@@ -596,7 +598,7 @@ static const Hint kFnwsHints[] = {
     {P_FNWS_PRINTER_POWER, "Global stop subtracted in FNWS after encoding. Positive power removes a stop from every channel and darkens."},
     {P_FNWS_OUTPUT, "Output colour space. FNWS is decoded to scene-linear DaVinci Wide Gamut, then converted here."},
     {P_FNWS_CHAIN_POSITION, "Chain position this node occupies. Auto resolves from upstream/downstream context; manual overrides suppress duplicate input/output transforms."},
-    {P_FNWS_AUTO_CONTEXT, "Automatically resolve chain position from surrounding compatible effects and project color management. When off, manual position is used."},
+    {P_FNWS_AUTO_CONTEXT, "Auto defaults to scene input. Choose chain position explicitly. Resolve does not expose adjacent nodes."},
     {P_FNWS_CONTEXT_STATUS, "Resolved chain position and diagnostic state. Read-only."},
 };
 
@@ -614,7 +616,7 @@ static void applyFnwsHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.0.0";
+static const char *kVersion = "1.0.3";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("CHROMA Negative ") + kVersion;
@@ -657,14 +659,15 @@ struct StagePage {
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
-        {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
-        {"filmCamera", "Camera and Film", {P_LINEAR, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE}},
-        {"filmDevelop", "Development", {P_COMP, P_CONTRAST, P_PUSH, P_DEVCOMP,
-            P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B, P_SATURATION,
-            P_BLEACH, P_DEVFOG, P_SILVERTONE, P_BBR, P_BBG, P_BBB, P_MIDEXP}},
-        {"filmPrint", "Print and Output", {P_OUTPUT, P_GANG, P_PP_R, P_PP_G, P_PP_B,
-            P_PRPOWER, P_PRINT_SAT, P_PRT_BLEACH,
-            P_PRINT_INTERACTION_R, P_PRINT_INTERACTION_G, P_PRINT_INTERACTION_B, P_PR_R, P_PR_G, P_PR_B, P_PDTRIM}},
+        {"filmQuick", "Quick Grade", {P_REFERENCE,P_MODE,P_EXPOSURE,P_COMP,P_CONTRAST,P_PRINT_SAT,P_AMOUNT}},
+        {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_PRINT_STOCK,P_PRESET}},
+        {"filmPrint", "Output", {P_OUTPUT,P_CHREXP,P_NAT_SHOULDER}},
+        {"filmDevelop", "Development", {P_PUSH,P_DEVCOMP,P_SATURATION,P_BLEACH,P_DEVFOG,P_SILVERTONE,
+            P_BBR,P_BBG,P_BBB,P_MIDEXP,P_NEG_INTERACTION_R,P_NEG_INTERACTION_G,P_NEG_INTERACTION_B,
+            P_PRINT_INTERACTION_R,P_PRINT_INTERACTION_G,P_PRINT_INTERACTION_B,P_PRT_BLEACH,P_PDTRIM}},
+        {"filmLights", "Printer Lights", {P_GANG,P_PP_R,P_PP_G,P_PP_B,P_PRPOWER,P_PR_R,P_PR_G,P_PR_B}},
+        {"filmResponse", "Scene Preparation and Texture", {P_RESET_TRIMS,P_NATURAL,P_PRESERVE_NEGATIVES,P_DNS,
+            P_HALO_GAIN,P_REACH,P_GRAIN_GAIN,P_UHD,P_CHART,P_SEPARATION,P_PRINT_PUSH}},
         {"filmHalation", "Halation and Light Wrap", {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT,
             P_HAL_RAD, P_HAL_THR,
             P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B, P_HAL_WR, P_HAL_WG, P_HAL_WB, P_ANTIHAL, P_WRAP_ON,
@@ -679,11 +682,11 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
             P_PRG_SIZE,
             P_PRINT_MIX_R, P_PRINT_MIX_G, P_PRINT_MIX_B, P_PRG_DENS, P_PRG_COL, P_PRG_SEED, P_PMTF_A, P_PMTF_S, P_PMTF_R}},
         {"filmProjection", "Projection", {P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT,
-            P_SCREEN, P_HIGHSOFT, P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL, P_CHREXP, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL}},
+            P_SCREEN, P_HIGHSOFT, P_SKIN_BALANCE, P_SHADOW_DETAIL, P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL}},
         {"filmEmulsion", "Stock Lab", {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE, P_PRT_TOE,
             P_PRT_SHOULDER, P_PRT_BASE, P_LS_R, P_LS_G, P_LS_B, P_LG_R, P_LG_G, P_LG_B,
             P_LD_R, P_LD_G, P_LD_B}},
-        {"filmAdvanced", "Advanced", {P_MODE, P_FILTER, P_TESTPAT, P_IN_RANGE, P_TG_RANGE,
+        {"filmAdvanced", "Advanced", {P_FILTER, P_TESTPAT, P_IN_RANGE, P_TG_RANGE,
             P_PIVOT, P_SAT_AWARE, P_DIG_CONTRAST, P_DIG_PIVOT,
             // Negative Space control names, recorded here only so preset
             // exports of plugin 8 can enumerate them; this effect never
@@ -802,6 +805,25 @@ static void editorButton(OfxParamSetHandle set, const char *id, const char *labe
     gProp->propSetInt(props, kOfxParamPropEvaluateOnChange, 0, 0);
 }
 
+static void mirrorTextures(OfxParamSetHandle set, const char *changed = nullptr);
+#include "factory.h"
+#include "stock_search.h"
+
+static void updateContextStatus(OfxParamSetHandle set) {
+    int position=intOf(set,P_FNWS_CHAIN_POSITION,0);
+    // Resolve and publish the context status string (read-only diagnostic).
+    const char *positions[] = {"Auto (scene input)", "Scene input", "After input decode",
+                               "FNWS working", "Between negative and print", "After print",
+                               "Display referred"};
+    const char *status = positions[position < 0 || position > 6 ? 0 : position];
+    if (position >= 4 && position <= 6)
+        status = "REJECT — pixels already density or display-referred, FNWS suppressed";
+    if (OfxParamHandle h = nullptr;
+        gParam->paramGetHandle(set, P_FNWS_CONTEXT_STATUS, &h, nullptr) == kOfxStatOK && h)
+        gParam->paramSetValue(h, status);
+
+}
+
 static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stage) {
     struct DescribeScope {
         FilmStage previous;
@@ -856,14 +878,17 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     int groupIndex = 0;
     for (const StagePage &page : stagePages(stage)) {
         const int index = groupIndex++;
-        if (stage == FilmStage::Combined && gDepth == 0 && index >= 7) break;
+        if (stage == FilmStage::Combined && index == 2 && gDepth>0) defineFactory(set);
+        if (stage == FilmStage::Combined && gDepth == 0 && index >= 9) break;
         OfxPropertySetHandle props = nullptr;
         if (gParam->paramDefine(set, kOfxParamTypeGroup, page.name, &props) == kOfxStatOK && props) {
             gProp->propSetString(props, kOfxPropLabel, 0, page.label);
-            gProp->propSetInt(props, kOfxParamPropGroupOpen, 0, index > 0 && index <= 3);
+            gProp->propSetInt(props, kOfxParamPropGroupOpen, 0, stage == FilmStage::Combined ? index < 2 : index == 1);
         }
     }
 
+    defineStockSearch(set,stage);
+    addPage(set,"stockSearchPage","Stock Search",{"stockFamily","stockQuery","stockFindNeg","stockFindPrint","stockResult"});
     editorButton(set, P_OPEN_STOCK, "Open Film Stock Editor",
                  stageParent(stage, stage == FilmStage::Print ? P_PRINT_STOCK : P_NEG_STOCK));
     OfxPropertySetHandle curves = nullptr;
@@ -893,6 +918,15 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             presets.push_back(kPresets[i].name);
         }
     }
+    if (stage == FilmStage::Combined) {
+        OfxPropertySetHandle button = nullptr;
+        if (gParam->paramDefine(set,kOfxParamTypePushButton,P_REFERENCE,&button)==kOfxStatOK && button) {
+            gProp->propSetString(button,kOfxPropLabel,0,"250D / 2383 reference");
+            gProp->propSetString(button,kOfxParamPropParent,0,"filmQuick");
+            gProp->propSetString(button,kOfxParamPropHint,0,
+                "Apply to a fresh node. DWG Intermediate to Rec.709 Gamma 2.4. Sets colour and disables halation. Grain is unchanged.");
+        }
+    }
     OfxPropertySetHandle reset = nullptr;
     if (gParam->paramDefine(set, kOfxParamTypePushButton, P_RESET_TRIMS, &reset) == kOfxStatOK && reset) {
         gProp->propSetString(reset, kOfxPropLabel, 0, "Reset texture and colour trims");
@@ -900,7 +934,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(reset, kOfxParamPropHint, 0,
             "Zero the added trims and turn off the reference chart. Keep stock, DNS, scaling and original grade.");
     }
-    defineBool(set, P_NATURAL, "Natural v1", 0);
+    // New film nodes share the 250D / 2383 comparison setup. Preserve
+    // existing menu order and saved values, including legacy input fallbacks.
+    defineBool(set, P_NATURAL, "Natural v1", 1);
     defineBool(set, P_PRESERVE_NEGATIVES, "Preserve negative RGB", 0);
     defineBool(set, P_DNS, "Digital Negative Space (81 bands)", 0);
     defineDouble(set, P_SEPARATION, "Dye separation", 0., 0., 1., .01);
@@ -918,11 +954,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                   "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0",
                                   "Panasonic V-Log / Rec.2020", "Fujifilm F-Log / Rec.2020",
                                   "Fujifilm F-Log2 / Rec.2020", "DJI D-Log / Rec.2020",
-                                  "Apple Log / Rec.2020"});
+                                  "Apple Log / Rec.2020"}, 5);
     defineChoice(set, P_OUTPUT, "Output colour space", 9,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0",
-                                  "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"});
+                                  "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"}, 3);
     const auto personalLooks=personal::read();
     for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
@@ -936,17 +972,21 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(legacy, kOfxParamPropChoiceOption, kLegacyCount, "Separate menus");
         gProp->propSetInt(legacy, kOfxParamPropDefault, 0, kLegacyCount);
     }
-    defineChoice(set, P_NEG_STOCK, "Negative stock", std::size(kNegativeMenu), kNegativeMenu, 3);
+    defineChoice(set, P_NEG_STOCK, "Negative stock", std::size(kNegativeMenu), kNegativeMenu, 2);
     defineChoice(set, P_PRINT_STOCK, "Print stock", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
 
-    defineDouble(set, P_COMP, "Exposure compensation (stops)", 0.0, -4.0, 4.0, 0.01);
+    defineDouble(set, P_COMP, "Compensation (stops)", 0.0, -4.0, 4.0, 0.01);
     defineDouble(set, P_PRINT_SAT, "Print saturation", 1.0, 0.0, 2.0, 0.01);
+
+    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_CHREXP, "Chroma expansion", 0.0, 0.0, 1.0, 0.01);
 
     // --- Light stops here
     if (gDepth == 0) {
+        defineDouble(set, P_NAT_SHOULDER, "Highlight roll-off", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-        defineDouble(set, P_CONTRAST, "Print contrast", 1.08, 0.4, 2.0, 0.01);
+        defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
         defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
@@ -955,7 +995,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_PP_G, "Printer points G", 25.0, 0.0, 50.0, 1.0);
         defineDouble(set, P_PP_B, "Printer points B", 25.0, 0.0, 50.0, 1.0);
         defineBool(set, P_GANG, "Gang printer points", 0);
-        defineBool(set, P_HAL_ON, "Neg halation on", 1);
+        defineBool(set, P_HAL_ON, "Neg halation on", 0);
         defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
                      (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
         defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
@@ -976,9 +1016,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         addPage(set, "pageResponse", "Digital Negative Space and Texture",
                 {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
         addPage(set, "pageFilm", "Film",
-                {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
+                {P_REFERENCE, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
         addPage(set, "pageDevelopment", "Development",
-                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION});
+                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION, P_MIDEXP, P_CHREXP, P_NAT_SHOULDER});
         addPage(set, "pageLights", "Printer Points",
                 {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER});
         addPage(set, "pageHalation", "Halation",
@@ -1019,8 +1059,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_B, "Printer B", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.18, 0.0, 1.0, 0.01);
-    defineDouble(set, P_CHREXP, "Chroma expansion", 0.08, 0.0, 1.0, 0.01);
     defineDouble(set, P_BBR, "Retained silver R", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBG, "Retained silver G", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_BBB, "Retained silver B", 1.0, 0.0, 2.0, 0.01);
@@ -1028,7 +1066,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     // so the two blocks read as stages in a flat page.
     defineBool(set, P_TEX_SYNC,
                stage == FilmStage::Print ? "Use negative texture only" : "Sync neg / print", 1);
-    defineBool(set, P_HAL_ON, "Neg halation on", 1);
+    defineBool(set, P_HAL_ON, "Neg halation on", 0);
     defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
                  (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
     defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
@@ -1054,7 +1092,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     // --- Textures, block 2: the print. Same five shapes as the negative's,
     // which is what makes Sync a straight copy.
-    defineBool(set, P_PRH_ON, "Print halation on", 1);
+    defineBool(set, P_PRH_ON, "Print halation on", 0);
     defineDouble(set, P_PRH_AMT, "Print halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);
@@ -1102,15 +1140,15 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
     defineDouble(set, P_DIG_CONTRAST, "Digital contrast", 1.0, 0.2, 3.0, 0.01);
     defineDouble(set, P_DIG_PIVOT, "Digital pivot", 0.18, 0.01, 1.0, 0.01);
-    defineChoice(set, P_MODE, "Processing mode", 4,
+    defineChoice(set, P_MODE, "Processing mode", 5,
                  (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
-                                  "Digital Look"});
+                                  "Digital Look", "Technicolor 3-strip (estimated)"});
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
     defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
     defineDouble(set, P_SKIN_BALANCE, "Skin balance", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_SHADOW_DETAIL, "Shadow detail", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_NAT_SHOULDER, "Natural highlight compression", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_NAT_SHOULDER, "Highlight roll-off", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
     // a filter in front of the film: the thing you actually screw onto the lens
@@ -1171,9 +1209,13 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                        P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_DENS});
     }
 
+    if (stage==FilmStage::Combined && gDepth>0) {
+        addPage(set,"pageFactory","Factory Looks",{"factoryLook","factoryMode","factoryIntensity",
+            "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryReset","factoryModified"});
+    }
     // Pages follow the grading order. Keep the primary controls together.
     std::vector<const char *> quick = {
-        P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
+        P_REFERENCE, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
         P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
         P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
         P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,
@@ -1253,7 +1295,7 @@ static const TexturePair kTexturePairs[] = {
     {P_MTF_R, P_PMTF_R},
 };
 
-static void mirrorTextures(OfxParamSetHandle set, const char *changed = nullptr) {
+static void mirrorTextures(OfxParamSetHandle set, const char *changed) {
     for (const TexturePair &t : kTexturePairs) {
         if (changed && std::strcmp(changed, t.neg)) continue;
         OfxParamHandle src = getParam(set, t.neg);
@@ -1283,7 +1325,7 @@ static int selectedStock(OfxParamSetHandle set, FilmStage stage = FilmStage::Com
     if (p < 0 || p >= int(std::size(kPrintMenu))) p = 0;
     // A still finish carries its built-in paper. The print menu is disabled
     // for stills, and any saved print index is ignored without changing n.
-    if (n >= kCinemaCount) return kStockPairs[n][0];
+    if (!kCanPrint[n]) return kStockPairs[n][0];
     (void)stage;
     return kStockPairs[n][p];
 }
@@ -1344,17 +1386,6 @@ static OfxStatus renderNegativeSpace(OfxImageEffectHandle instance, OfxParamSetH
     if (p.output < 0 || p.output > 2) p.output = 0;
     p.chainPosition = intOf(set, P_FNWS_CHAIN_POSITION, 0);
     p.autoContext = intOf(set, P_FNWS_AUTO_CONTEXT, 1);
-
-    // Resolve and publish the context status string (read-only diagnostic).
-    const char *positions[] = {"Auto (scene input)", "Scene input", "After input decode",
-                               "FNWS working", "Between negative and print", "After print",
-                               "Display referred"};
-    const char *status = positions[p.chainPosition < 0 || p.chainPosition > 6 ? 0 : p.chainPosition];
-    if (p.chainPosition >= 4 && p.chainPosition <= 6)
-        status = "REJECT — pixels already density or display-referred, FNWS suppressed";
-    if (OfxParamHandle h = nullptr;
-        gParam->paramGetHandle(set, P_FNWS_CONTEXT_STATUS, &h, nullptr) == kOfxStatOK && h)
-        gParam->paramSetValue(h, status);
 
     p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
     p.balance[0] = valueOf(set, P_FNWS_BALANCE_R, 1.0f);
@@ -1502,6 +1533,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         return renderNegativeSpace(instance, set, time, cube, rw, cubeBase);
 
     int choice = selectedStock(set, stage);
+    if (stage == FilmStage::Combined && intOf(set,P_MODE,0)==4) choice=kStockPairs[2][0];
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
 
@@ -1620,6 +1652,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         p.processingMode = filmlab::kModePrintDevelopedDensity;
     else
         p.processingMode = intOf(set, P_MODE, 0);
+    if (stage == FilmStage::Combined && p.processingMode == 4) p.processingMode = filmlab::kModeThreeStrip;
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
     p.skinBalance = valueOf(set, P_SKIN_BALANCE, 0.f);
@@ -1948,7 +1981,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         (!changed || !std::strcmp(changed, P_NEG_STOCK) ||
          (stage == FilmStage::Print && !std::strcmp(changed, P_PRINT_STOCK)))) {
         const int n = intOf(set, P_NEG_STOCK, 3);
-        enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
+        enable(n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
     }
     if (matches(P_NATURAL) || matches(P_OUTPUT)) {
         const int output = intOf(set, P_OUTPUT, 0);
@@ -1986,7 +2019,8 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
         if (std::strcmp(action, kOfxActionCreateInstance) == 0) {
             OfxParamSetHandle set = nullptr;
             gEffect->getParamSet(instance, &set);
-            if (stage != FilmStage::NegativeSpace) {
+            if (stage == FilmStage::NegativeSpace) updateContextStatus(set);
+            else {
                 const int old = intOf(set, "stock", kLegacyCount);
                 if (old >= 0 && old < kLegacyCount) {
                     setIfExists(set, P_NEG_STOCK, kStockMenus[old][0]);
@@ -2016,7 +2050,49 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 OfxParamSetHandle set = nullptr;
                 if (gEffect->getParamSet(instance, &set) != kOfxStatOK || !set) return kOfxStatFailed;
                 if (filmlab_cube::requested(inArgs)) return render(instance,inArgs,stage,true);
-                if (stage == FilmStage::NegativeSpace) return kOfxStatOK;
+                if (stage == FilmStage::NegativeSpace) {
+                    if (!strcmp(name,P_FNWS_CHAIN_POSITION)) updateContextStatus(set);
+                    return kOfxStatOK;
+                }
+                if (!strcmp(name,"stockFindNeg") || !strcmp(name,"stockFindPrint")) {
+                    char *reason=nullptr;
+                    if (gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
+                        !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
+                    searchStock(set,!strcmp(name,"stockFindPrint"));
+                    refreshControls(set,stage);
+                    return kOfxStatOK;
+                }
+                if (!strcmp(name,"stockFamily") || !strcmp(name,"stockQuery") || !strcmp(name,"stockResult")) return kOfxStatReplyDefault;
+                char *editReason=nullptr;
+                if (stage==FilmStage::Combined && gDepth>0 &&
+                    gProp->propGetString(inArgs,kOfxPropChangeReason,0,&editReason)==kOfxStatOK &&
+                    editReason && !strcmp(editReason,kOfxChangeUserEdited) && factoryChange(set,name)) {
+                    refreshControls(set,stage);
+                    return kOfxStatOK;
+                }
+                if (stage == FilmStage::Combined && !std::strcmp(name, P_REFERENCE)) {
+                    char *reason = nullptr;
+                    if (gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason) != kOfxStatOK ||
+                        !reason || std::strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
+                    const bool grouped = gParam->paramEditBegin && gParam->paramEditEnd &&
+                        gParam->paramEditBegin(set,"250D / 2383 reference") == kOfxStatOK;
+                    for (const char *id : {P_PRESET,P_PRINT_STOCK,P_DNS,P_EXPOSURE,P_PUSH,P_PRINT_PUSH,
+                            P_BLEACH,P_PRT_BLEACH,P_MIDEXP,P_CHREXP,P_HAL_ON,P_PRH_ON,P_WRAP_ON,
+                            P_MODE,P_PRPOWER,P_SKIN_BALANCE,P_SHADOW_DETAIL})
+                        setIfExists(set,id,0);
+                    setIfExists(set,P_LINEAR,5);
+                    setIfExists(set,P_OUTPUT,3);
+                    setIfExists(set,P_NEG_STOCK,2);
+                    for (const char *id : {P_AMOUNT,P_NATURAL,P_SATURATION}) setIfExists(set,id,1);
+                    for (const char *id : {P_PP_R,P_PP_G,P_PP_B}) setIfExists(set,id,25);
+                    setIfExists(set,P_COMP,-1.10);
+                    setIfExists(set,P_CONTRAST,1.25);
+                    setIfExists(set,P_PRINT_SAT,.83);
+                    setIfExists(set,P_NAT_SHOULDER,.23);
+                    if (grouped) gParam->paramEditEnd(set);
+                    refreshControls(set,stage);
+                    return kOfxStatOK;
+                }
                 if (!std::strcmp(name, P_RESET_TRIMS)) {
                     char *reason = nullptr;
                     if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) != kOfxStatOK ||

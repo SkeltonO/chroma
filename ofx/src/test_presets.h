@@ -99,7 +99,7 @@ static void roundTrip() {
         for (auto &[id,p] : fields) {
             if (p.type==kOfxParamTypeDouble || p.type==kOfxParamTypeChoice ||
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
-                if (id=="stock") continue; // migration sentinel
+                if (id=="stock" || id=="stockFamily") continue; // migration sentinel
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
                 p.value=p.type==kOfxParamTypeChoice ? p.choices-1 : p.hi;
@@ -110,6 +110,64 @@ static void roundTrip() {
             changed=name;
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
+        assert(bool(fields.count(P_REFERENCE)) == (i < 3));
+        if (i < 3) {
+            auto before = fields;
+            fields.at("stockFamily").value=3;
+            fields.at("stockQuery").text="portra 400";
+            assert(button("stockFindNeg")==kOfxStatOK && !kCanPrint[int(fields.at(P_NEG_STOCK).value)]);
+            fields.at("stockFamily").value=0;
+            fields.at("stockQuery").text="5207";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="2393";
+            assert(button("stockFindPrint")==kOfxStatOK && fields.at(P_PRINT_STOCK).value==1);
+            fields.at("stockQuery").text="nonexistent";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="vision3";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==3);
+            assert(button(P_REFERENCE)==kOfxStatOK);
+            assert(fields.at(P_NEG_STOCK).value == 2 && fields.at(P_PRINT_STOCK).value == 0);
+            assert(fields.at(P_LINEAR).value == 5 && fields.at(P_OUTPUT).value == 3);
+            assert(fields.at(P_COMP).value == -1.10 && fields.at(P_CONTRAST).value == 1.25);
+            assert(fields.at(P_PRINT_SAT).value == .83 && fields.at(P_NAT_SHOULDER).value == .23);
+            assert(fields.at(P_GR_AMT).value == before.at(P_GR_AMT).value);
+            assert(fields.at(P_HAL_ON).value == 0 && fields.at(P_PP_G).value == 25);
+            fields = before;
+        }
+        if (i==1 || i==2) {
+            auto before=fields;
+            fields.at("factoryMode").value=fields.at("factoryStockLock").value=0;
+            fields.at("factoryPrintLock").value=fields.at("factoryTrimLock").value=1;
+            fields.at("factoryLook").value=1;
+            fields.at(P_PRINT_STOCK).value=2;
+            fields.at(P_CONTRAST).value=.93;
+            assert(button("factoryLook")==kOfxStatOK);
+            assert(fields.at(P_PRINT_STOCK).value==2 && fields.at(P_CONTRAST).value==.93);
+            fields.at("factoryPrintLock").value=fields.at("factoryTrimLock").value=0;
+            fields.at("factoryTextureLock").value=0;
+            for (size_t j=0;j<std::size(factoryLooks);++j) {
+                const auto &look=factoryLooks[j];
+                fields.at("factoryLook").value=j+1;
+                fields.at("factoryIntensity").value=.5;
+                assert(button("factoryLook")==kOfxStatOK);
+                assert(std::abs(fields.at(P_CONTRAST).value-std::sqrt(look.contrast))<1e-6);
+                assert(fields.at(P_NEG_STOCK).value==kStockMenus[kPresets[look.preset].stockIndex][0]);
+                assert(fields.at(P_GR_AMT).value==look.grain*.5);
+                assert(button(P_CONTRAST)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==1);
+                assert(button("factoryReset")==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0 && fields.at(P_GR_AMT).value==look.grain);
+            }
+            fields.at("factoryMode").value=1;
+            fields.at("factoryTextureLock").value=1;
+            fields.at(P_NEG_STOCK).value=2;
+            fields.at(P_GR_AMT).value=.68;
+            fields.at("factoryIntensity").value=0;
+            assert(button("factoryIntensity")==kOfxStatOK);
+            assert(fields.at(P_NEG_STOCK).value==2 && fields.at(P_GR_AMT).value==.68);
+            assert(fields.at(P_CONTRAST).value==1);
+            fields=before;
+        }
         if (i<3 && std::getenv("FILMLAB_TEST_PERSONAL_MENU")) {
             auto &menu=fields.at(P_PRESET);
             assert(menu.labels.at(kPresetCount)=="My presets - Sample");
@@ -121,6 +179,28 @@ static void roundTrip() {
             assert(fields.at(P_MASTER_CURVES).text.find("FL2 ")==0);
         }
         assert(button("filmPresetSave")==kOfxStatOK);
+        if (i<3) {
+            // Reproduce the previous schema without the new controls, in reverse order.
+            std::ifstream prior(file);
+            std::string header,line;
+            std::getline(prior,header);
+            std::vector<std::string> rows;
+            while (std::getline(prior,line)) {
+                std::string id=line.substr(0,line.find(' '));
+                if (id=="factoryPrintLock" || id=="factoryTrimLock" ||
+                    (i==0 && (id==P_MIDEXP || id==P_CHREXP || id==P_NAT_SHOULDER))) continue;
+                rows.push_back(line);
+            }
+            prior.close();
+            std::ofstream legacy(file);
+            legacy<<header<<'\n';
+            for (auto row=rows.rbegin();row!=rows.rend();++row) legacy<<*row<<'\n';
+            legacy.close();
+            assert(button("filmPresetLoad")==kOfxStatOK);
+            if (i==0) assert(fields.at(P_MIDEXP).value==.18 && fields.at(P_CHREXP).value==.08);
+            else assert(fields.at("factoryPrintLock").value==0 && fields.at("factoryTrimLock").value==0);
+            assert(button("filmPresetSave")==kOfxStatOK);
+        }
         auto saved=fields;
         for (auto &[id,p] : fields) if (ids.count(id)) { p.value=0; p.text.clear(); }
         assert(button("filmPresetLoad")==kOfxStatOK);

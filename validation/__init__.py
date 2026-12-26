@@ -11,7 +11,3 @@ transfer-function breakpoints) are permitted and recorded where used.
 All principal computation is float64 on NumPy so the CPU reference is portable
 and deterministic on Apple Silicon M1 Pro (no CUDA assumed).
 """
-
-from .oracle import __all__ as _oracle_all  # noqa: F401
-
-__all__ = ["oracle"]

@@ -6,7 +6,7 @@ log encoding (Cineon DPX / .cin) and the optical-density relationship D = -log10
 Conventions
 -----------
 - All float64.
-- Cineon: code value 0..1023 (10-bit), black at code 95 (0.18 density reference),
+- Cineon: code value 0..1023 (10-bit), black at code 95 (zero relative scanner density),
   white at code 685. Density range handled generically via reference density and
   density per code value.
 - Optical density: D = -log10(T), T = 10^(-D). Transmission T in [0, +inf).
@@ -27,14 +27,14 @@ __all__ = [
     "transmittance_to_density",
     "cineon_encode",
     "cineon_decode",
-    "cineon_density",
-    "density_to_cineon",
+    "linear_to_cineon",
+    "cineon_to_linear",
     "cross_check_cineon",
 ]
 
 # Kodak Cineon reference (10-bit, code 0..1023).
-CINEON_BLACK_CODE = 95.0          # code value at density reference (0.18 grey)
-CINEON_REFERENCE_DENSITY = 0.18   # density at the black reference
+CINEON_BLACK_CODE = 95.0          # code value at density reference
+CINEON_REFERENCE_DENSITY = 0.0    # relative density at the black reference
 CINEON_DENSITY_PER_CODE = 0.002   # density units per code (approx.)
 
 
@@ -56,10 +56,27 @@ def density_to_transmittance(density):
 
 
 def transmittance_to_density(transmittance):
-    """T -> D = -log10(T). Positive T required; T<=0 yields +inf."""
+    """T -> D = -log10(T). Zero gives +inf. Negative or nonfinite inputs are invalid."""
     t = np.asarray(transmittance, dtype=np.float64)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return -np.log10(np.maximum(t, 1e-300))
+    if not np.all(np.isfinite(t) & (t >= 0)):
+        raise ValueError("invalid transmission")
+    with np.errstate(divide="ignore"):
+        return -np.log10(t)
+
+
+def linear_to_cineon(linear):
+    """Scene linear to normalized Cineon, printing gamma 0.6, codes 95 and 685."""
+    black = 10**((95-685)/300)
+    x = np.asarray(linear, float)
+    if not np.all(np.isfinite(x) & (x >= 0)):
+        raise ValueError("expected nonnegative finite scene light")
+    return (685 + 300*np.log10(black + (1-black)*x))/1023
+
+
+def cineon_to_linear(signal):
+    """Normalized Cineon signal to scene linear, allowing below-black output."""
+    black = 10**((95-685)/300)
+    return (10**((1023*np.asarray(signal, float)-685)/300)-black)/(1-black)
 
 
 def cineon_encode(density, black_code=CINEON_BLACK_CODE,

@@ -220,6 +220,7 @@ constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
 // carry developed optical densities directly, in the engine's layer order.
 constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
+constexpr int kModeThreeStrip = 6;
 
 struct Params {
     int masterCurves;
@@ -469,7 +470,7 @@ inline void decodeCameraSpace(const float *in, float *out, int transfer, bool si
             decoded = davinciIntermediateToLinear(v);
             break;
         case 2:
-            decoded = v > 0.149658f
+            decoded = v > 0.149657834105f
                 ? (powf(10.0f, (v - 0.385537f) / 0.247190f) - 0.052272f) / 5.555556f
                 : (v - 0.092809f) / 5.367655f;
             break;
@@ -976,6 +977,28 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     if (sourceOut) {
         for (int i = 0; i < 3; ++i)
             sourceOut[i] = (p.extendedOutput || p.naturalV1) ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+    }
+
+    if (p.processingMode == kModeThreeStrip) {
+        // Estimated No. IV capture. Separate green and a red/blue bipack.
+        // Rows preserve achromatic exposure. No measured filter spectra.
+        const float record[3] = {
+            .945f*lin[0]+.050f*lin[1]+.005f*lin[2],
+            .035f*lin[0]+.935f*lin[1]+.030f*lin[2],
+            .010f*lin[0]+.065f*lin[1]+.925f*lin[2]};
+        float dye[3];
+        for (int j=0;j<3;++j) {
+            // Inverse relief loading in log2 optical density, anchored at grey.
+            float stops = log2f(fmaxf(record[j],1e-8f)/.18f);
+            float gain = 1.38f*p.contrast;
+            float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
+            dye[j] = load/(1.f+load*.015f) * 1.037108f;
+        }
+        // Complementary cyan, magenta and yellow absorption adds in density.
+        out[0]=exp2f(-(.947f*dye[0]+.041f*dye[1]+.012f*dye[2]));
+        out[1]=exp2f(-(.047f*dye[0]+.916f*dye[1]+.037f*dye[2]));
+        out[2]=exp2f(-(.018f*dye[0]+.062f*dye[1]+.920f*dye[2]));
+        return;
     }
 
     if (p.processingMode == 3) {

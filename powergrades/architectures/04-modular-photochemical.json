@@ -5,10 +5,9 @@
   "conceptual_node_order": [
     "Balance",
     "Structure",
-    "Develop",
+    "Film Negative Space",
     "Optical processing",
     "Negative",
-    "Film Negative Space",
     "Dye or density refinement",
     "Printer lights",
     "Print",
@@ -17,11 +16,11 @@
     "Final trim",
     "Conditional output"
   ],
-  "description": "Modular photochemical workflow with independent stage control. Correct physical and mathematical placement of grain, halation, optical effects and film-space conversions validated by engine audit. Negative and Print as dedicated modules with Film Negative Space contextual adaptation.",
-  "plugins": ["com.filmlab.ofx.develop", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+  "description": "Set Negative Space to Scene input with Scene-linear Rec.709 input and Linear Rec.709 output. Set Negative to Scene-linear. Keep the density path between Negative and Print intact.",
+  "plugins": ["com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
   "plugin_version": "1.0.0",
   "processing_domains": {
-    "input": "scene-linear / density",
+    "input": "scene-linear Rec.709",
     "working": "FNWS / density-referred / print-referred",
     "output": "print-transmittance / display-referred"
   },
@@ -33,5 +32,5 @@
   "fnws_required": true,
   "compatible_with": ["legacy", "fnws", "dns"],
   "created": "2026-12-24",
-  "validated": true
+  "validated": false
 }

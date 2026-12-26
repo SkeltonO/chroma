@@ -33,6 +33,7 @@ PUBLICATIONS = {
 }
 
 NEGATIVE_SOURCE = {
+    "eastman_5294_400t": ("modelled", None),
     # Creative approximations from the expanded catalog.
     "kodak_5212": ("modelled", None),
     "vision3_200d": ("modelled", None),

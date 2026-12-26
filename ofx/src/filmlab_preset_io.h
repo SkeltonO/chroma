@@ -61,9 +61,11 @@ inline std::vector<const char *> names(int index) {
         }
     } else {
         ids={P_MASTER_CURVES};
-        if (stageFor(index) == FilmStage::Combined) ids.push_back(P_PRESERVE_NEGATIVES);
+        if (index==1 || index==2)
+            ids.insert(ids.end(),{"factoryLook","factoryMode","factoryIntensity",
+                                  "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified"});
         for (auto &page : stagePages(stageFor(index)))
-            for (auto id : page.controls) if (strcmp(id,P_RESET_TRIMS)) ids.push_back(id);
+            for (auto id : page.controls) if (strcmp(id,P_RESET_TRIMS) && strcmp(id,P_REFERENCE)) ids.push_back(id);
     }
     return ids;
 }
@@ -162,20 +164,33 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     const bool v3=token=="CHROMAPreset3";
     if (v3 && (index<0 || index>2)) return false;
     if (!v1 && !v3 && (token!="CHROMAPreset2" || (index>2 && index!=5 && index!=6))) return false;
+    // Visual group order may change. Validate by stable ID before applying.
     auto loaded=original;
-    for (auto &v : loaded) {
-        if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES))) {
-            v.number=0;
-            continue;
-        }
+    std::vector<bool> seen(loaded.size());
+    while (in>>token) {
+        auto pos=std::find_if(loaded.begin(),loaded.end(),[&](const Value &v){return token==v.id;});
+        if (pos==loaded.end() || seen[pos-loaded.begin()]) return false;
+        seen[pos-loaded.begin()]=true;
+        auto &v=*pos;
+        if ((v1 && token==P_NATURAL) || (!v3 && token==P_PRESERVE_NEGATIVES)) return false;
         char type;
-        if (!(in>>token>>type) || token!=v.id || type!=v.type) return false;
+        if (!(in>>type) || type!=v.type) return false;
         if (type=='s') {
             if (!(in>>std::quoted(v.text)) || v.text.find('\0')!=std::string::npos) return false;
         } else if (!(in>>v.number) || !std::isfinite(v.number) || v.number<v.lo || v.number>v.hi ||
                    (type=='i' && v.number!=std::trunc(v.number))) return false;
     }
-    if (!(in>>std::ws).eof()) return false;
+    if (!in.eof()) return false;
+    for (size_t i=0;i<loaded.size();++i) {
+        if (seen[i]) continue;
+        auto &v=loaded[i];
+        if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES)) ||
+            !strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) v.number=0;
+        else if (index==0 && !strcmp(v.id,P_MIDEXP)) v.number=.18;
+        else if (index==0 && !strcmp(v.id,P_CHREXP)) v.number=.08;
+        else if (index==0 && !strcmp(v.id,P_NAT_SHOULDER)) v.number=0;
+        else return false;
+    }
     const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
         gParam->paramEditBegin(set,"Load CHROMA preset")==kOfxStatOK;
     bool ok=true;

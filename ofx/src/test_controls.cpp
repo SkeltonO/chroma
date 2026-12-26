@@ -219,7 +219,7 @@ int main() {
                 "Lo vs Hi Strength","Pivot","Subtractive Lo","Subtractive Hi",
                 "Neutral Segment Width","Transition (stops)","Curve Start","Curve End",
                 "Floor Divergence","Peak Divergence","Sat Mask","Invert Sat Mask",
-                "Highlight Mode"};
+                "Show Mask (can appear in exports)"};
             assert(split.controls.size()==std::size(ids));
             for (size_t i=0;i<split.controls.size();++i) {
                 assert(!std::strcmp(split.controls[i].name,ids[i]));
@@ -250,10 +250,10 @@ int main() {
         bool showSat=false, showHue=false;
         for (const auto &preview : previews) {
             if (!std::strcmp(preview.id,"lookShowSat")) {
-                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve"));
+                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve (can appear in exports)"));
             }
             if (!std::strcmp(preview.id,"lookShowHue")) {
-                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve"));
+                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve (can appear in exports)"));
             }
         }
         assert(showSat && showHue);
@@ -362,6 +362,10 @@ int main() {
     static double midDefault, chromaDefault;
     props.propSetDouble = [](OfxPropertySetHandle, const char *key, int, double value) {
         if (!strcmp(key, kOfxParamPropDefault)) {
+            if (defining == P_CONTRAST || defining == P_SATURATION || defining == P_PRINT_SAT)
+                assert(value == 1.0);
+            if (defining == P_PP_R || defining == P_PP_G || defining == P_PP_B)
+                assert(value == 25.0);
             if (defining == P_MIDEXP) midDefault = value;
             if (defining == P_CHREXP) chromaDefault = value;
         }
@@ -369,6 +373,14 @@ int main() {
     };
     props.propSetInt = [](OfxPropertySetHandle, const char *key, int, int value) {
         if (!strcmp(key,kOfxParamPropSecret) && value) hidden.insert(defining);
+        if (!strcmp(key,kOfxParamPropDefault)) {
+            if (defining == P_NEG_STOCK) assert(value == 2);
+            if (defining == P_PRINT_STOCK || defining == P_HAL_ON || defining == P_PRH_ON)
+                assert(value == 0);
+            if (defining == P_LINEAR) assert(value == 5);
+            if (defining == P_OUTPUT) assert(value == 3);
+            if (defining == P_NATURAL) assert(value == 1);
+        }
         return kOfxStatOK;
     };
     for (int depth : {0, 1, 2, 3, 4}) {
@@ -378,11 +390,11 @@ int main() {
         midDefault = chromaDefault = -1.0;
         auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
         assert(describeInContext(nullptr, stage) == kOfxStatOK);
-        if (names.count(P_MIDEXP)) assert(midDefault == 0.18);
-        if (names.count(P_CHREXP)) assert(chromaDefault == 0.08);
-        if (depth == 1 || depth == 2) {
+        if (names.count(P_MIDEXP)) assert(midDefault == 0.0);
+        if (names.count(P_CHREXP)) assert(chromaDefault == 0.0);
+        if (depth <= 2) {
             assert(names.count(P_MIDEXP) && names.count(P_CHREXP));
-            assert(midDefault == 0.18 && chromaDefault == 0.08);
+            assert(midDefault == 0.0 && chromaDefault == 0.0);
         }
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
@@ -525,5 +537,9 @@ int main() {
     negChoice = kCinemaCount + 10; prtEnabled = -1;
     refreshControls(set, FilmStage::Print, P_PRINT_STOCK);
     assert(prtEnabled == 0);
+    negChoice = std::size(kNegativeMenu)-1;
+    refreshControls(set, FilmStage::Combined, P_NEG_STOCK);
+    assert(prtEnabled == 1);
+    assert(!strcmp(kStockKeys[kStockPairs[negChoice][0]], "eastman_5294_400t@kodak_2383"));
     preset_test::roundTrip();
 }

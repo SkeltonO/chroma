@@ -36,7 +36,7 @@ __all__ = [
     "xyz_error",
     "linear_rgb_error",
     "delta_e_itp",
-    "neutral_axis_deviation",
+    "neutral_axis_deviation", "exposure_error",
     "hue_chroma_deviation",
     "cross_check_ciede2000",
 ]
@@ -109,6 +109,7 @@ def ciede2000(lab1, lab2, kl=1.0, kc=1.0, kh=1.0):
     -------
     (...,) float64 Delta E 00.
     """
+    lab1, lab2 = np.asarray(lab1, float), np.asarray(lab2, float)
     L1, a1, b1 = lab1[..., 0], lab1[..., 1], lab1[..., 2]
     L2, a2, b2 = lab2[..., 0], lab2[..., 1], lab2[..., 2]
 
@@ -140,84 +141,28 @@ def ciede2000(lab1, lab2, kl=1.0, kc=1.0, kh=1.0):
     dhp = np.where(C1p * C2p == 0.0, 0.0, dhp)
     dhp = np.where(dhp > 180.0, dhp - 360.0, dhp)
     dhp = np.where(dhp < -180.0, dhp + 360.0, dhp)
-    dH = 2.0 * np.sqrt(C1p * C2p) * np.sin(np.radians(dhp))
+    dH = 2.0 * np.sqrt(C1p * C2p) * np.sin(np.radians(dhp / 2))
 
     Lavg = (L1 + L2) / 2.0
     Cavgp_safe = Cavgp
 
     SL = 1.0 + (0.015 * (Lavg - 50.0) ** 2) / np.sqrt(20.0 + (Lavg - 50.0) ** 2)
     SC = 1.0 + 0.045 * Cavgp_safe
-    SH = 1.0 + 0.015 * Cavgp_safe * T(h1p, h2p, C1p, C2p)
-
-    # Rotation term R_T.
-    avgHp = np.where(np.abs(h1p - h2p) > 180.0,
-                     (h1p + h2p + 360.0) / 2.0,
-                     (h1p + h2p) / 2.0)
-    avgHp = np.where(C1p * C2p == 0.0, h1p + h2p, avgHp)
-    Tval = T(h1p, h2p, C1p, C2p)
-    R_T = -2.0 * np.sqrt(np.power(Cavgp_safe, 7) /
-                         (np.power(Cavgp_safe, 7) + np.power(25.0, 7))) * \
-        np.sin(np.radians(2.0 * avgHp))  # placeholder; see below
-
-    # Correct R_T: uses T from hue and the 275° exponent term.
-    # Recompute cleanly below.
-    R_T = compute_RT(Cavgp_safe, h1p, h2p, C1p, C2p)
+    total = h1p + h2p
+    mean = np.where(np.abs(h1p-h2p) <= 180, total/2,
+                    total/2 + np.where(total < 360, 180, -180))
+    h = np.where(C1p*C2p == 0, total, mean)
+    t = (1 - 0.17*np.cos(np.radians(h-30)) + 0.24*np.cos(np.radians(2*h))
+         + 0.32*np.cos(np.radians(3*h+6)) - 0.20*np.cos(np.radians(4*h-63)))
+    SH = 1 + 0.015*Cavgp*t
+    theta = 30*np.exp(-((h-275)/25)**2)
+    R_T = -2*np.sqrt(Cavgp**7/(Cavgp**7 + 25**7))*np.sin(np.radians(2*theta))
 
     term1 = (dL / (kl * SL)) ** 2
     term2 = (dC / (kc * SC)) ** 2
     term3 = (dH / (kh * SH)) ** 2
     cross = R_T * (dC / (kc * SC)) * (dH / (kh * SH))
     return np.sqrt(np.maximum(term1 + term2 + term3 + cross, 0.0))
-
-
-def T(h1p, h2p, C1p, C2p):
-    """Hue-dependent weighting term for CIEDE2000."""
-    avgHp = np.where(np.abs(h1p - h2p) > 180.0,
-                     (h1p + h2p + 360.0) / 2.0,
-                     (h1p + h2p) / 2.0)
-    avgHp = np.where(C1p * C2p == 0.0, h1p + h2p, avgHp)
-    return (1.0
-            + 0.006 * Cavg_placeholder()  # placeholder replaced below
-            )  # unused stub; real T below
-
-
-def compute_RT(Cavgp, h1p, h2p, C1p, C2p):
-    """Full CIEDE2000 rotation term."""
-    avgHp = np.where(np.abs(h1p - h2p) > 180.0,
-                     (h1p + h2p + 360.0) / 2.0,
-                     (h1p + h2p) / 2.0)
-    avgHp = np.where(C1p * C2p == 0.0, h1p + h2p, avgHp)
-    Tval = 1.0 \
-        + 0.006 * np.cos(np.radians(avgHp)) \
-        * 0  # placeholder
-    # Correct standard T:
-    Tval = (1.0
-            - 0.17 * np.cos(np.radians(avgHp - 30.0))
-            + 0.24 * np.cos(np.radians(2.0 * avgHp))
-            + 0.32 * np.cos(np.radians(3.0 * avgHp + 6.0))
-            - 0.20 * np.cos(np.radians(4.0 * avgHp - 63.0)))
-    R_T = -2.0 * np.sqrt(np.power(Cavgp, 7) /
-                         (np.power(Cavgp, 7) + np.power(25.0, 7))) * \
-        np.sin(np.radians(2.0 * avgHp - 60.0)) * 0
-    # Note: the standard R_T multiplies sin(2*avgHp - 60) by the sqrt term,
-    # and T is used in SH. We return R_T only; T used in SH via separate fn.
-    return -2.0 * np.sqrt(np.power(Cavgp, 7) /
-                          (np.power(Cavgp, 7) + np.power(25.0, 7))) * \
-        np.sin(np.radians(2.0 * avgHp - 60.0))
-
-
-def ciede2000_sh(h1p, h2p, C1p, C2p, Cavgp):
-    """Hue-dependent SH term."""
-    avgHp = np.where(np.abs(h1p - h2p) > 180.0,
-                     (h1p + h2p + 360.0) / 2.0,
-                     (h1p + h2p) / 2.0)
-    avgHp = np.where(C1p * C2p == 0.0, h1p + h2p, avgHp)
-    Tval = (1.0
-            - 0.17 * np.cos(np.radians(avgHp - 30.0))
-            + 0.24 * np.cos(np.radians(2.0 * avgHp))
-            + 0.32 * np.cos(np.radians(3.0 * avgHp + 6.0))
-            - 0.20 * np.cos(np.radians(4.0 * avgHp - 63.0)))
-    return 1.0 + 0.015 * Cavgp * Tval
 
 
 def delta_e_00(rgb1, rgb2, xyz1=None, xyz2=None, space_transform=None):
@@ -239,27 +184,22 @@ def delta_e_00(rgb1, rgb2, xyz1=None, xyz2=None, space_transform=None):
 # --------------------------------------------------------------------------- #
 
 def _rgb_to_itp(rgb):
-    """Linear Rec.709/RGB -> ICtCp (simplified, matrix form).
-
-    Assumption: linear-light Rec.709 RGB -> ICtCp via published matrix.
-    """
-    M = np.array([
-        [0.5, 0.5, 0.0],
-        [1.0, -1.0, 0.0],
-        [0.5, 0.5, -1.0],
-    ], dtype=np.float64)
-    return rgb @ M.T
+    """BT.2100 PQ ICtCp from absolute linear BT.2020 RGB in cd/m²."""
+    from .transfers import pq_oetf
+    rgb = np.asarray(rgb, dtype=np.float64)
+    if rgb.shape[-1:] != (3,) or not np.all(np.isfinite(rgb) & (rgb >= 0) & (rgb <= 10000)):
+        raise ValueError("expected absolute BT.2020 RGB in [0, 10000]")
+    lms = np.array([[1688,2146,262], [683,2951,462], [99,309,3688]]) / 4096
+    opponent = np.array([[2048,2048,0], [6610,-13613,7003], [17933,-17390,-543]]) / 4096
+    return pq_oetf(rgb @ lms.T) @ opponent.T
 
 
 def delta_e_itp(rgb1, rgb2):
-    """Delta E ITP for HDR: Euclidean in ICtCp (unweighted, documented)."""
-    itp1 = _rgb_to_itp(np.asarray(rgb1, dtype=np.float64))
-    itp2 = _rgb_to_itp(np.asarray(rgb2, dtype=np.float64))
-    diff = itp1 - itp2
-    return np.sqrt(np.sum(diff * diff, axis=-1))
+    """BT.2124 difference for absolute linear BT.2020 RGB in cd/m²."""
+    diff = _rgb_to_itp(rgb1) - _rgb_to_itp(rgb2)
+    return 720 * np.linalg.norm(diff * [1, 0.5, 1], axis=-1)
 
 
-# --------------------------------------------------------------------------- #
 # Simple metrics
 # --------------------------------------------------------------------------- #
 
@@ -271,33 +211,29 @@ def linear_rgb_error(rgb1, rgb2):
     return np.linalg.norm(np.asarray(rgb1) - np.asarray(rgb2), axis=-1)
 
 
-def neutral_axis_deviation(rgb, grey=0.18):
-    """Max channel deviation from neutral for a nominally grey ramp."""
-    rgb = np.asarray(rgb, dtype=np.float64)
-    grey_arr = np.full_like(rgb, grey)
-    return linear_rgb_error(rgb, grey_arr)
+def neutral_axis_deviation(rgb):
+    """Distance to the equal-channel axis, independent of the target exposure."""
+    x = np.asarray(rgb, dtype=float)
+    return np.linalg.norm(x - x.mean(axis=-1, keepdims=True), axis=-1)
+
+
+def exposure_error(measured, reference):
+    """Signed stops for positive luminances. Undefined samples return NaN."""
+    a, b = np.broadcast_arrays(np.asarray(measured, float), np.asarray(reference, float))
+    return np.log2(np.divide(a, b, where=(a > 0) & (b > 0), out=np.full(a.shape, np.nan)))
 
 
 def hue_chroma_deviation(rgb1, rgb2):
-    """Hue angle and chroma deviation in rg-chromaticity (simple, domain-flagged).
-
-    Returns (hue_dev_deg, chroma_dev). Domain-appropriate error metric should be
-    chosen per comparison context.
-    """
+    """Signed hue and radial chroma differences in rg, relative to equal energy."""
     def hc(rgb):
-        s = rgb.sum(axis=-1, keepdims=True)
-        rg = rgb / np.maximum(s, 1e-12)
-        return rg
-    rg1, rg2 = hc(rgb1), hc(rgb2)
-    diff = rg1 - rg2
-    hue_dev = np.degrees(np.arctan2(diff[..., 1], diff[..., 0]))
-    chroma_dev = np.linalg.norm(diff, axis=-1)
-    return hue_dev, chroma_dev
+        x = np.asarray(rgb, dtype=float)
+        total = x.sum(axis=-1, keepdims=True)
+        rg = np.divide(x, total, where=total > 0, out=np.full_like(x, np.nan))[..., :2] - 1/3
+        return np.degrees(np.arctan2(rg[..., 1], rg[..., 0])), np.linalg.norm(rg, axis=-1)
+    h1, c1 = hc(rgb1)
+    h2, c2 = hc(rgb2)
+    return np.where(np.minimum(c1,c2) > 1e-12, (h1-h2+180)%360-180, np.nan), c1-c2
 
-
-# --------------------------------------------------------------------------- #
-# Cross-check CIEDE2000 against colour-science
-# --------------------------------------------------------------------------- #
 
 def cross_check_ciede2000(n=2000, tol=1e-3):
     if colour is None:

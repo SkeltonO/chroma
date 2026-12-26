@@ -27,7 +27,12 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
                  'FNWS_SPECIFICATION', 'IMAGE_FORMATION_ARCHITECTURE', 'MIGRATION_GUIDE',
                  'NATURAL_EXTRACTION', 'RESOLVE_VALIDATION_GUIDE', 'STOCK_PROVENANCE_REPORT')),
              Path('install.sh'), Path('install.ps1'), Path('install.cmd')]
+    files.extend([Path('docs/Factory-Looks.md'), Path('docs/Resolve-Stage-Setup.md')])
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
+        z.write('factory/looks.json', root / 'docs/factory/looks.json')
+        for group in ('architectures', 'production', 'manifests', 'pipeline-profiles'):
+            for recipe in sorted((Path('powergrades') / group).glob('*.json')):
+                z.write(recipe, root / 'docs' / recipe)
         for f in files + sorted(Path('dctl').glob('*.dctl')):
             z.write(f, root / f)
         if platform.startswith('macOS'):
@@ -49,7 +54,10 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 208
+        assert sum(n.endswith('.dctl') for n in names) == 209
+        assert len([n for n in names if '/powergrades/production/' in n]) == 12
+        assert f'{root}/docs/factory/looks.json' in names
+        assert not any('/drx/' in n or '/research/' in n or '/private-photo/' in n for n in names)
         for script in ('install.sh', 'install.ps1', 'install.cmd'):
             assert f'{root}/{script}' in names, script
     checksums.append(f'{sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')

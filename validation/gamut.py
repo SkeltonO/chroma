@@ -57,9 +57,9 @@ def gamut_excursion(rgb, lo=0.0, hi=1.0):
 
 
 def clipping_percentage(rgb, lo=0.0, hi=1.0):
-    """Fraction of pixels (or channel-samples) clipped to the boundary."""
+    """Fraction requiring clipping before mapping. Boundary samples are valid."""
     rgb = np.asarray(rgb, dtype=np.float64)
-    clipped = np.any((rgb <= lo) | (rgb >= hi), axis=-1)
+    clipped = np.any((rgb < lo) | (rgb > hi), axis=-1)
     return float(np.mean(clipped))
 
 
@@ -67,7 +67,7 @@ def constant_luminance_chroma_compression(rgb, limit=1.0):
     """Compress chroma toward luminance so the result lies in [0, limit]^3.
 
     For each pixel, scale the chroma offset (rgb - y) by the largest factor that
-    keeps every channel within [0, limit], preserving hue and luminance.
+    keeps every channel within [0, limit], preserving feasible luminance. Outside that range return black or white.
 
     Equation:
       y = luminance(rgb)
@@ -106,11 +106,16 @@ def cross_check_compression_bounds(n=50000, tol=1e-9):
     rgb = rng.uniform(-2.0, 4.0, (n, 3))
     out = constant_luminance_chroma_compression(rgb)
     inside = in_gamut(out)
-    luma_ok = np.allclose(luminance(out), luminance(rgb), atol=tol)
+    y = luminance(rgb)
+    feasible = (0 <= y) & (y <= 1)
+    luma_ok = np.allclose(luminance(out)[feasible], y[feasible], atol=tol, rtol=0)
+    endpoints = np.allclose(out[~feasible], np.clip(y[~feasible, None], 0, 1), atol=tol, rtol=0)
     return {
         "all_in_gamut": bool(np.all(inside)),
-        "luminance_preserved": bool(luma_ok),
+        "endpoint_mapping": bool(endpoints),
+        "feasible_count": int(feasible.sum()),
+        "feasible_luminance_preserved": bool(luma_ok),
         "max_channel_violation": float(np.max(np.abs(gamut_excursion(out)))),
-        "pass": bool(np.all(inside) and luma_ok),
+        "pass": bool(np.all(inside) and luma_ok and endpoints),
         "samples": int(n),
     }

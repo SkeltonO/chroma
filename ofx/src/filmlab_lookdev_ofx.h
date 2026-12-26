@@ -52,7 +52,7 @@ static const Module modules[] = {
         TRIM("lookSplitPeakDiverge", "Peak Divergence", splitPeakDiverge, 0, 1),
         TRIM("lookSplitMask", "Sat Mask", splitMask, -1, 1),
         FLAG("lookSplitInvert", "Invert Sat Mask", splitInvert),
-        FLAG("lookSplitHighlight", "Highlight Mode", splitHighlight),
+        FLAG("lookSplitHighlight", "Show Mask (can appear in exports)", splitHighlight),
     }},
     {"lookGroupSat", "Saturation", "lookEnableSat", "lookResetSat", {
         TRIM("lookChromaLo", "Lo Sat Strength", chromaSat[0], 0, 2),
@@ -67,7 +67,7 @@ static const Module modules[] = {
         FLAG("lookSatOn1", "Enable Green/Magenta Sat", satOn[1]),
         FLAG("lookSatOn2", "Enable Blue/Yellow Sat", satOn[2]),
         FLAG("lookSatInvert", "Invert Lum Mask", invert[0]),
-        FLAG("lookSatHighlight", "Highlight Mode", highlightMask[0]),
+        FLAG("lookSatHighlight", "Show Mask (can appear in exports)", highlightMask[0]),
         TRIM("lookSatRed", "Red", hueSat[0], -1, 1),
         TRIM("lookSatGreen", "Green", hueSat[1], -1, 1),
         TRIM("lookSatBlue", "Blue", hueSat[2], -1, 1),
@@ -94,7 +94,7 @@ static const Module modules[] = {
         FLAG("lookDensityOn2", "Enable Blue/Yellow Density", densityOn[2]),
         TRIM("lookDensityMask", "Lum Mask", densityMask, -1, 1),
         FLAG("lookDensityInvert", "Invert Lum Mask", invert[1]),
-        FLAG("lookDensityHighlight", "Highlight Mode", highlightMask[1]),
+        FLAG("lookDensityHighlight", "Show Mask (can appear in exports)", highlightMask[1]),
         TRIM("lookHueRed", "Red (stops)", hueDensity[0], -2, 2),
         TRIM("lookHueGreen", "Green (stops)", hueDensity[1], -2, 2),
         TRIM("lookHueBlue", "Blue (stops)", hueDensity[2], -2, 2),
@@ -113,7 +113,7 @@ static const Module modules[] = {
         TRIM("lookHueFocus", "Focus", hueFocus, 0, 4),
         TRIM("lookHueMask", "Lum Mask", hueMask, -1, 1),
         FLAG("lookHueInvert", "Invert Lum Mask", invert[2]),
-        FLAG("lookHueHighlight", "Highlight Mode", highlightMask[2]),
+        FLAG("lookHueHighlight", "Show Mask (can appear in exports)", highlightMask[2]),
     }},
     {"lookGroupShadow", "Shadows RGB", "lookEnableShadow", "lookResetShadow", {
         TRIM("lookShadowR", "Red (stops)", shadow[0], -2, 2),
@@ -136,11 +136,11 @@ static const Module modules[] = {
 
 struct Preview { int section, mode; const char *id, *label; };
 static constexpr Preview previews[] = {
-    {1,2,"lookShowContrast","Show Contrast Curve"},
-    {2,3,"lookShowSplit","Show Split Curve"},
-    {3,4,"lookShowSat","Show Sat Curve"},
-    {5,5,"lookShowDensity","Show Density Curve"},
-    {6,6,"lookShowHue","Show Hue Curve"},
+    {1,2,"lookShowContrast","Show Contrast Curve (can appear in exports)"},
+    {2,3,"lookShowSplit","Show Split Curve (can appear in exports)"},
+    {3,4,"lookShowSat","Show Sat Curve (can appear in exports)"},
+    {5,5,"lookShowDensity","Show Density Curve (can appear in exports)"},
+    {6,6,"lookShowHue","Show Hue Curve (can appear in exports)"},
 };
 
 static const std::vector<StagePreset> kPresets = {
@@ -204,7 +204,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
     const char *plots[] = {"Off", "Net RGB", "Contrast", "Split", "Saturation", "Density", "Hue"};
-    defineChoice(set,"lookPlot","Show plot",7,plots);
+    defineChoice(set,"lookPlot","Show plot (can appear in exports)",7,plots);
     addPage(set,"lookGeneral","Look Development",{"lookPreset","lookEncoding","lookAmount","lookPlot"});
     Params defaults;
     // Preserve descriptor order for stored presets. Put the six grading
@@ -277,7 +277,7 @@ static float valueAt(OfxParamSetHandle set, const char *name, OfxTime time, doub
 static float decodeLog(float v, int encoding) {
     if (encoding==2) return filmlab::acescctToLinear(v);
     if (encoding==3) return filmlab::davinciIntermediateToLinear(v);
-    return v > .149658f ? (std::pow(10.f,(v-.385537f)/.247190f)-.052272f)/5.555556f
+    return v > 0.149657834105f ? (std::pow(10.f,(v-.385537f)/.247190f)-.052272f)/5.555556f
                         : (v-.092809f)/5.367655f;
 }
 static float encodeLog(float v, int encoding) {
@@ -314,6 +314,21 @@ static std::array<float,3> curveSample(float x, int mode, Params p, float chroma
     return sample;
 }
 
+static bool diagnosticsAllowed(OfxPropertySetHandle in) {
+    int background = 0;
+    if (gHost && gHost->host &&
+        gProp->propGetInt(gHost->host,kOfxImageEffectHostPropIsBackground,0,&background)==kOfxStatOK &&
+        background==1)
+        return false;
+
+    // A non-interactive frame alone can still be a viewer refresh.
+    int sequential = 0, interactive = 0;
+    return !(gProp->propGetInt(in,kOfxImageEffectPropSequentialRenderStatus,0,&sequential)==kOfxStatOK &&
+             sequential==1 &&
+             gProp->propGetInt(in,kOfxImageEffectPropInteractiveRenderStatus,0,&interactive)==kOfxStatOK &&
+             interactive==0);
+}
+
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, bool cube=false) {
     OfxTime time = 0.0;
     gProp->propGetDouble(in, kOfxPropTime, 0, &time);
@@ -325,17 +340,26 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
         gParam->paramGetValueAtTime(handle, time, &encoding);
     bool altered = false;
     params.mix = std::clamp(valueAt(set,"lookAmount",time,1),0.f,1.f);
+    const bool diagnostics = !cube && diagnosticsAllowed(in);
+    bool showMask = false;
+    bool moduleEnabled[sizeof(modules)/sizeof(modules[0])] = {};
     for (const auto &module : modules) {
         int on = 1;
         if (auto h = getParam(set,module.enabled)) gParam->paramGetValueAtTime(h,time,&on);
+        moduleEnabled[&module-modules] = on != 0;
         if (!on || !(params.mix > 0)) continue;
         for (auto &control : module.controls) {
             float &v = control.value(params);
             if (control.toggle) {
+                const bool maskToggle = &v==&params.splitHighlight ||
+                    &v==&params.highlightMask[0] || &v==&params.highlightMask[1] ||
+                    &v==&params.highlightMask[2];
+                if (maskToggle && !diagnostics) continue;
                 int flag=int(v);
                 if (auto h=getParam(set,control.name)) gParam->paramGetValueAtTime(h,time,&flag);
                 altered |= flag!=v;
                 v=flag!=0;
+                showMask |= maskToggle && flag!=0;
                 continue;
             }
             const float input = valueAt(set,control.name,time,v);
@@ -351,13 +375,12 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
         if (encoding >= 5 && encoding <= 7) filmlab::decodeWorking(rgb, encoding);
         else if (encoding >= 2 && encoding <= 4) for (int c=0;c<3;++c) rgb[c] = decodeLog(rgb[c],encoding);
         filmlab::applyLookDev(rgb, params);
+        if (showMask) return;
         if (encoding >= 5 && encoding <= 7) filmlab::encodeWorking(rgb, encoding);
         else if (encoding >= 2 && encoding <= 4) for (int c=0;c<3;++c) rgb[c] = encodeLog(rgb[c],encoding);
         if (encoding == 1) filmlab::linearToSrgb(rgb, rgb, 3);
     };
     if (cube) {
-        for (float &mask : params.highlightMask) mask=0;
-        params.splitHighlight=0;
         filmlab::prepareLookDev(params);
         auto v=filmlab_cube::grid();
         if (altered) for (size_t i=0;i<v.size();i+=3) grade(v.data()+i);
@@ -379,11 +402,16 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
     const int bottom = std::max({window.y1, src.bounds.y1, dst.bounds.y1});
     const int top = std::min({window.y2, src.bounds.y2, dst.bounds.y2});
     int plot=0;
-    if (auto h=getParam(set,"lookPlot")) gParam->paramGetValueAtTime(h,time,&plot);
-    for (auto &preview : previews) {
-        int on=0;
-        if (auto h=getParam(set,preview.id)) gParam->paramGetValueAtTime(h,time,&on);
-        if (on) plot=preview.mode;
+    if (diagnostics && !showMask) {
+        if (auto h=getParam(set,"lookPlot")) gParam->paramGetValueAtTime(h,time,&plot);
+        for (const auto &preview : previews)
+            if (plot==preview.mode && !moduleEnabled[preview.section]) plot=0;
+        for (const auto &preview : previews) {
+            if (!moduleEnabled[preview.section]) continue;
+            int on=0;
+            if (auto h=getParam(set,preview.id)) gParam->paramGetValueAtTime(h,time,&on);
+            if (on) plot=preview.mode;
+        }
     }
     std::vector<std::array<float,3>> curve;
     const int width=src.bounds.x2-src.bounds.x1, height=src.bounds.y2-src.bounds.y1;
