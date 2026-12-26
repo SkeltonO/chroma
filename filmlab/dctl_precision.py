@@ -501,7 +501,7 @@ def _ref_saturation(rgb, p):
     chroma = rgb.max(axis=1) - rgb.min(axis=1)
     nw = 1.0 - p.get("NEUTRAL_GUARD", 1.0) * (1.0 - _smoothstep(0.0, 0.02, chroma))
     amp = amt0 * hw * tw * nw
-    mode = int(p.get("MODE", 0))
+    mode = int(p.get("MODE", 2))
     if mode == 0:
         return rgb + amp[:, None] * (rgb - y[:, None])
     if mode == 1:

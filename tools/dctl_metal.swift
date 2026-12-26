@@ -39,9 +39,8 @@ kernel void probe(device float4 *data [[buffer(0)]], uint i [[thread_position_in
 """
 let samples: [SIMD4<Float>] = [.zero, .init(repeating:0.18), .init(repeating:1),
     .init(-1,-0.2,-0.01,0), .init(-0.5,1.5,0,0), .init(16,-4,32,0), .init(64,64,64,0)]
-func test(_ file: URL) throws -> String {
-    let source = try String(contentsOf:file,encoding:.utf8)
-    let library = try device.makeLibrary(source:prefix + source + suffix,options:nil)
+func execute(_ source: String, kernel: String = suffix) throws -> [Float] {
+    let library = try device.makeLibrary(source:prefix + source + kernel,options:nil)
     let pipeline = try device.makeComputePipelineState(function:library.makeFunction(name:"probe")!)
     let buffer = device.makeBuffer(bytes:samples,length:samples.count * MemoryLayout<SIMD4<Float>>.stride,options:.storageModeShared)!
     let command = queue.makeCommandBuffer()!
@@ -54,7 +53,32 @@ func test(_ file: URL) throws -> String {
     command.waitUntilCompleted()
     if let error = command.error { throw error }
     let data = buffer.contents().assumingMemoryBound(to:Float.self)
-    return (0..<samples.count*4).allSatisfy { data[$0].isFinite } ? "pass" : "nonfinite"
+    return Array(UnsafeBufferPointer(start:data,count:samples.count*4))
+}
+
+func test(_ file: URL) throws -> String {
+    let source = try String(contentsOf:file,encoding:.utf8)
+    let values = try execute(source)
+    guard values.allSatisfy({ $0.isFinite }) else { return "nonfinite" }
+    guard file.lastPathComponent == "FL_Balance.dctl" else { return "pass" }
+    // Balance defaults are identity. Its transform does not call the shared
+    // math helpers, so exercise those explicitly to avoid dead-code removal.
+    let math = suffix.replacingOccurrences(
+        of:"transform(1920,1080,960,540,c.x,c.y,c.z)",
+        with:"float3(fl_cbrt(c.x),fl_cbrt(c.y),fl_cbrt(c.z))")
+    let roots = try execute(source,kernel:math)
+    for (i, sample) in samples.enumerated() {
+        for channel in 0..<3 {
+            let index = i*4 + channel
+            let x = sample[channel]
+            guard values[index] == x else { return "balance identity mismatch at sample \(i) channel \(channel)" }
+            let expected = cbrtf(x)
+            guard abs(roots[index] - expected) <= 2e-6 * max(1,abs(expected)) else {
+                return "signed cube root mismatch at sample \(i) channel \(channel)"
+            }
+        }
+    }
+    return "pass"
 }
 var results = [[String:String]]()
 for file in files {
