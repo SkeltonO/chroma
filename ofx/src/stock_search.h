@@ -47,11 +47,12 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
     }
     for (const char *id : {"stockQuery","stockFindNeg","stockFindPrint","stockResult"}) {
         const bool neg=!strcmp(id,"stockFindNeg"), print=!strcmp(id,"stockFindPrint");
-        if ((neg && stage==FilmStage::Print) || (print && stage==FilmStage::Negative)) continue;
+
         OfxPropertySetHandle props=nullptr;
         if (gParam->paramDefine(set,neg||print ? kOfxParamTypePushButton : kOfxParamTypeString,id,&props)!=kOfxStatOK || !props) continue;
         gProp->propSetString(props,kOfxParamPropParent,0,parent);
-        gProp->propSetString(props,kOfxPropLabel,0,neg ? "Find next negative" : print ? "Find next print" :
+        gProp->propSetString(props,kOfxPropLabel,0,neg ? (stage==FilmStage::Print ? "Set matching negative" : "Apply next negative") :
+            print ? (stage==FilmStage::Negative ? "Set matching print" : "Apply next print") :
             !strcmp(id,"stockQuery") ? "Name or code" : "Match");
         gProp->propSetString(props,kOfxParamPropHint,0,"Enter a family, stock name or code. Repeated clicks cycle matching stocks. Try Vision3, 5207 or Portra.");
         gProp->propSetInt(props,kOfxParamPropAnimates,0,0);
@@ -62,20 +63,31 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
     }
 }
 
-static void searchStock(OfxParamSetHandle set,bool print) {
+static bool searchStock(OfxParamSetHandle set,bool print) {
     const char *id=print ? P_PRINT_STOCK : P_NEG_STOCK;
     const auto menu=print ? kPrintMenu : kNegativeMenu;
     const int count=print ? std::size(kPrintMenu) : std::size(kNegativeMenu);
     char *query=nullptr;
     auto input=getParam(set,"stockQuery");
-    if (!input || gParam->paramGetValue(input,&query)!=kOfxStatOK) return;
+    if (!input || gParam->paramGetValue(input,&query)!=kOfxStatOK) return false;
     int n=intOf(set,P_NEG_STOCK,2);
     bool fixed=print && n>=0 && n<int(std::size(kCanPrint)) && !kCanPrint[n];
     int filter=intOf(set,"stockFamily",0);
     const char *family=filter>0 && filter<int(std::size(stockFamilies)) ? stockFamilies[filter] : "";
-    int index=fixed ? -1 : findStock(query,menu,count,intOf(set,id,0),family);
-    if (index>=0) setIfExists(set,id,index);
+    int index=fixed ? -1 : findStock(query,menu,count,intOf(set,id,0),print ? "" : family);
+    if (index>=0) { setIfExists(set,id,index); return true; }
     if (auto result=getParam(set,"stockResult"))
         gParam->paramSetValue(result,fixed ? "Still film has a fixed finish" :
-            index<0 ? "No match. Try a name or code." : menu[index]);
+            "No match. Try a name or code.");
+    return false;
+}
+
+// Read both saved selectors without changing either stage or the preset schema.
+static void showStockPair(OfxParamSetHandle set) {
+    auto result=getParam(set,"stockResult");
+    if (!result) return;
+    int n=intOf(set,P_NEG_STOCK,2), p=intOf(set,P_PRINT_STOCK,0);
+    if (n<0 || n>=int(std::size(kNegativeMenu)) || p<0 || p>=int(std::size(kPrintMenu))) return;
+    std::string pair=std::string(kNegativeMenu[n])+" / "+(kCanPrint[n] ? kPrintMenu[p] : "Fixed finish");
+    gParam->paramSetValue(result,pair.c_str());
 }

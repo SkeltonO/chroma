@@ -158,6 +158,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         for (const auto &v : original) {
             double initial;
             if (index==4 && !tetra && tetraDefault(v.id,initial)) continue;
+            if (index==1 && !strcmp(v.id,P_PDTRIM) && v.number==0) continue;
             if (!preserve && !strcmp(v.id,P_PRESERVE_NEGATIVES)) continue;
             if (!preserve && !natural && !strcmp(v.id,P_NATURAL)) continue;
             out<<v.id<<' '<<v.type<<' ';
@@ -208,6 +209,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;
         if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES)) ||
             !strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) v.number=0;
+        else if (index==1 && !strcmp(v.id,P_PDTRIM)) v.number=0;
         else if (index==0 && !strcmp(v.id,P_MIDEXP)) v.number=.18;
         else if (index==0 && !strcmp(v.id,P_CHREXP)) v.number=.08;
         else if (index==0 && !strcmp(v.id,P_NAT_SHOULDER)) v.number=0;

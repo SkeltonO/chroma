@@ -306,6 +306,24 @@ static void addPage(OfxParamSetHandle set, const char *name, const char *label,
 
 static thread_local FilmStage describeStage = FilmStage::Combined;
 
+// Append-only OFX choice indices. The first three gauges retain their original
+// values. Additional formats are creative enlargement presets, not measurements.
+struct TextureGauge {
+    const char *label;
+    double size, grain, radius, halo, soft, acutance;
+};
+static constexpr TextureGauge gauges[] = {
+    {"Set by hand", 0, 0, 0, 0, 0, 0},
+    {"65mm", .45, .07, 5, .15, .15, .30},
+    {"35mm", .8, .20, 9, .30, .30, .45},
+    {"16mm", 1.7, .45, 16, .55, .55, .60},
+    {"Super 8", 2.9, .65, 24, .70, .70, .68},
+    {"Super 16", 1.45, .38, 14, .48, .48, .56},
+    {"VistaVision", .60, .13, 7, .22, .22, .37},
+    {"70mm projection", .42, .065, 4.8, .14, .14, .29},
+    {"15-perf 65mm", .32, .045, 3.6, .10, .10, .24},
+};
+
 static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
                          int count, const char *const *options, int initial = 0) {
     OfxPropertySetHandle p = nullptr;
@@ -321,6 +339,12 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);
     for (int i = 0; i < count; ++i)
         gProp->propSetString(p, kOfxParamPropChoiceOption, i, options[i]);
+}
+
+static void defineGauge(OfxParamSetHandle set, const char *name, const char *label) {
+    const char *labels[std::size(gauges)];
+    for (size_t i=0; i<std::size(gauges); ++i) labels[i]=gauges[i].label;
+    defineChoice(set,name,label,std::size(gauges),labels);
 }
 
 static void defineDouble(OfxParamSetHandle set, const char *name, const char *label,
@@ -499,7 +523,7 @@ static const Hint kHints[] = {
     {P_CAL_G, "Calibration offset for green."},
     {P_CAL_B, "Calibration offset for blue."},
     {P_SCREEN, "Print base density. Raises the black point: higher is milkier, lower is deeper."},
-    {P_IN_RANGE, "The scene's dynamic range in stops, before the stock sees it."},
+    {P_IN_RANGE, "Set both ranges above zero to remap scene exposure. Either zero bypasses the mapping."},
     {P_TG_RANGE, "The stock's usable window in stops. Compress a 16-stop capture into 6."},
     {P_PIVOT, "The point the rescale hinges on. 0.18 is mid-grey."},
     {P_MTF_A, "Film's adjacency overshoot: edges gain bite without a digital halo."},
@@ -550,7 +574,7 @@ static const Hint kHints[] = {
     {P_PRH_WG, "Print bleed weight, green."},
     {P_PRH_WB, "Print bleed weight, blue."},
     {P_PRT_BLEACH, "Bleach bypass on the print: retained silver replaces dye, so the print greys and firms. The negative has its own, on the Film Development page."},
-    {P_TEX_FORMAT, "Gauge for the whole texture module: 65 / 35 / 16mm seeds grain, halation and MTF together, because a smaller gauge is grainier, softer and blooms more. Per-subsystem gauges still override it."},
+    {P_TEX_FORMAT, "Apply grain, halation and MTF starting values for the selected format. Set by hand keeps current values. For independent print texture disable sync."},
     {P_PRG_ON, "Grain in the print, laid on after the print curve."},
     {P_PRG_AMT, "Print grain strength at mid density."},
     {P_PRG_SIZE, "Print grain clump size."},
@@ -996,8 +1020,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_PP_B, "Printer points B", 25.0, 0.0, 50.0, 1.0);
         defineBool(set, P_GANG, "Gang printer points", 0);
         defineBool(set, P_HAL_ON, "Neg halation on", 0);
-        defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
-                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+        defineGauge(set, P_HAL_GAUGE, "Neg halation gauge");
         defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
         defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
         defineBool(set, P_WRAP_ON, "Light wrap on", 0);
@@ -1007,8 +1030,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
         defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
         defineBool(set, P_GR_ON, "Neg grain on", 1);
-        defineChoice(set, P_GAUGE, "Neg grain gauge", 4,
-                     (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+        defineGauge(set, P_GAUGE, "Neg grain gauge");
         defineDouble(set, P_GR_AMT, "Neg grain amount", 0.2, 0.0, 1.0, 0.01);
         defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
         defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
@@ -1067,8 +1089,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineBool(set, P_TEX_SYNC,
                stage == FilmStage::Print ? "Use negative texture only" : "Sync neg / print", 1);
     defineBool(set, P_HAL_ON, "Neg halation on", 0);
-    defineChoice(set, P_HAL_GAUGE, "Neg halation gauge", 4,
-                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineGauge(set, P_HAL_GAUGE, "Neg halation gauge");
     defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_HAL_THR, "Neg threshold", 0.55, 0.0, 2.0, 0.01);
@@ -1079,15 +1100,13 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_WRAP_G, "Light wrap tint G", 0.85, 0.0, 2.0, 0.01);
     defineDouble(set, P_WRAP_B, "Light wrap tint B", 0.65, 0.0, 2.0, 0.01);
     defineBool(set, P_GR_ON, "Neg grain on", 1);
-    defineChoice(set, P_GAUGE, "Neg grain gauge", 4,
-                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineGauge(set, P_GAUGE, "Neg grain gauge");
     defineBool(set, P_GANG, "Gang printer points", 0);
     defineDouble(set, P_GR_AMT, "Neg grain amount", 0.2, 0.0, 1.0, 0.01);
     defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
     defineInt(set, P_SEED, "Neg seed", 0, 0, 999);
 
-    defineChoice(set, P_TEX_FORMAT, "Texture format", 4,
-                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineGauge(set, P_TEX_FORMAT, "Texture format");
     defineDouble(set, P_PRT_BLEACH, "Print bleach bypass", 0.0, 0.0, 1.0, 0.01);
 
     // --- Textures, block 2: the print. Same five shapes as the negative's,
@@ -1097,8 +1116,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);
     defineBool(set, P_PRG_ON, "Print grain on", 1);
-    defineChoice(set, P_PRG_GAUGE, "Print grain gauge", 4,
-                 (const char *[]){"Set by hand", "65mm", "35mm", "16mm"});
+    defineGauge(set, P_PRG_GAUGE, "Print grain gauge");
     defineDouble(set, P_PRG_AMT, "Print grain amount", 0.2, 0.0, 1.0, 0.01);
     defineDouble(set, P_PRG_SIZE, "Print grain size", 0.8, 0.0, 8.0, 0.1);
     defineDouble(set, P_PRG_COL, "Print grain colour", 0.35, 0.0, 1.0, 0.01);
@@ -1179,10 +1197,12 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         P_PMTF_A, P_PMTF_S, P_PMTF_R,
     };
 
+    defineDouble(set, P_PDTRIM, "Print aim trim", 0.0, -0.4, 0.4, 0.005);
+    printPage.push_back(P_PDTRIM);
     if (gDepth == 2) {
         // the process itself
         defineDouble(set, P_DEVFOG, "Developer fog", 0.0, -0.2, 0.5, 0.005);
-        defineDouble(set, P_PDTRIM, "Print aim trim", 0.0, -0.4, 0.4, 0.005);
+
         defineDouble(set, P_SILVERTONE, "Silver tone", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_LS_R, "Layer speed R", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_LS_G, "Layer speed G", 0.0, -1.0, 1.0, 0.01);
@@ -1204,7 +1224,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
         dev.insert(dev.end(), {P_DEVFOG, P_LS_R, P_LS_G, P_LS_B});
         dev.insert(dev.end(), {P_LG_R, P_LG_G, P_LG_B, P_LD_R, P_LD_G, P_LD_B});
-        printPage.insert(printPage.end(), {P_PDTRIM, P_SILVERTONE});
+        printPage.push_back(P_SILVERTONE);
         texPage.insert(texPage.end(), {P_HAL_WR, P_HAL_WG, P_HAL_WB, P_GR_DENS,
                                        P_PRH_WR, P_PRH_WG, P_PRH_WB, P_PRG_DENS});
     }
@@ -1977,21 +1997,28 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
                 gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
         }
     };
-    if ((stage == FilmStage::Combined || stage == FilmStage::Print) &&
-        (!changed || !std::strcmp(changed, P_NEG_STOCK) ||
-         (stage == FilmStage::Print && !std::strcmp(changed, P_PRINT_STOCK)))) {
+    if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK))) {
+        showStockPair(set);
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
     }
+    if (stage==FilmStage::Print && matches(P_TEX_SYNC))
+        enable(!intOf(set,P_TEX_SYNC,1),{P_TEX_FORMAT,P_REACH,P_GRAIN_GAIN,P_HALO_GAIN});
     if (matches(P_NATURAL) || matches(P_OUTPUT)) {
         const int output = intOf(set, P_OUTPUT, 0);
         const bool natural = intOf(set, P_NATURAL, 0);
         enable(!natural, {P_HIGHSOFT});
         enable(natural && (output == 0 || output == 2 || output == 3), {P_NAT_SHOULDER, P_SKIN_BALANCE, P_SHADOW_DETAIL});
     }
+    if (matches(P_IN_RANGE) || matches(P_TG_RANGE)) {
+        const bool mapping=valueOf(set,P_IN_RANGE,0)>0 && valueOf(set,P_TG_RANGE,0)>0;
+        enable(mapping,{P_PIVOT,P_SAT_AWARE});
+    }
     if (matches(P_DNS)) enable(intOf(set, P_DNS, 0), {P_SEPARATION});
+    if (matches(P_HAL_ON) || matches(P_WRAP_ON))
+        enable(intOf(set,P_HAL_ON,0) || intOf(set,P_WRAP_ON,0), {P_HAL_THR});
     if (matches(P_HAL_ON))
-        enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_THR,P_HAL_WR,P_HAL_WG,P_HAL_WB, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B});
+        enable(intOf(set, P_HAL_ON, 1), {P_HAL_AMT,P_HAL_RAD,P_HAL_WR,P_HAL_WG,P_HAL_WB, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B});
     if (matches(P_WRAP_ON))
         enable(intOf(set, P_WRAP_ON, 0), {P_WRAP_AMT,P_WRAP_RAD,P_WRAP_R,P_WRAP_G,P_WRAP_B});
     if (matches(P_GR_ON))
@@ -2058,8 +2085,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     char *reason=nullptr;
                     if (gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
                         !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
-                    searchStock(set,!strcmp(name,"stockFindPrint"));
-                    refreshControls(set,stage);
+                    if (searchStock(set,!strcmp(name,"stockFindPrint"))) refreshControls(set,stage);
                     return kOfxStatOK;
                 }
                 if (!strcmp(name,"stockFamily") || !strcmp(name,"stockQuery") || !strcmp(name,"stockResult")) return kOfxStatReplyDefault;
@@ -2148,66 +2174,41 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         if(gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
                            reason && !strcmp(reason,kOfxChangeUserEdited)) personal::apply(set,index,stage);
                     }
-                } else if (std::strcmp(name, P_GAUGE) == 0) {
-                    // one gauge, not two independent sliders: size and strength
-                    // move together on real stock
-                    const int gauge = intOf(set, P_GAUGE, 0);
-                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
-                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
-                    if (gauge > 0 && gauge < 4) {
-                        setIfExists(set, P_GR_SIZE, sizes[gauge]);
-                        setIfExists(set, P_GR_AMT, amounts[gauge]);
-                        setIfExists(set, P_GR_ON, 1);
-                    }
-                } else if (std::strcmp(name, P_TEX_FORMAT) == 0) {
-                    // one gauge for the whole texture module: smaller gauge is
-                    // grainier, softer and blooms more, so all three move as a set
-                    const int fmt = intOf(set, P_TEX_FORMAT, 0);
-                    const double grainSize[4] = {0.8, 0.45, 0.8, 1.7};
-                    const double grainAmt[4] = {0.20, 0.07, 0.20, 0.45};
-                    const double halRadius[4] = {9.0, 5.0, 9.0, 16.0};
-                    const double halAmt[4] = {0.30, 0.15, 0.30, 0.55};
-                    const double mtfSoft[4] = {0.30, 0.15, 0.30, 0.55};
-                    const double mtfAcut[4] = {0.45, 0.30, 0.45, 0.60};
-                    if (fmt > 0 && fmt < 4) {
-                        for (int side = 0; side < 2; ++side) {
-                            const char *gsize = side ? P_PRG_SIZE : P_GR_SIZE;
-                            const char *gamt = side ? P_PRG_AMT : P_GR_AMT;
-                            const char *hrad = side ? P_PRH_RAD : P_HAL_RAD;
-                            const char *hamt = side ? P_PRH_AMT : P_HAL_AMT;
-                            const char *msoft = side ? P_PMTF_S : P_MTF_S;
-                            const char *macut = side ? P_PMTF_A : P_MTF_A;
-                            const char *gon = side ? P_PRG_ON : P_GR_ON;
-                            const char *hon = side ? P_PRH_ON : P_HAL_ON;
-                            setIfExists(set, gsize, grainSize[fmt]);
-                            setIfExists(set, gamt, grainAmt[fmt]);
-                            setIfExists(set, gon, 1);
-                            setIfExists(set, hrad, halRadius[fmt]);
-                            setIfExists(set, hamt, halAmt[fmt]);
-                            setIfExists(set, hon, 1);
-                            setIfExists(set, msoft, mtfSoft[fmt]);
-                            setIfExists(set, macut, mtfAcut[fmt]);
+                } else if (!strcmp(name,P_GAUGE) || !strcmp(name,P_PRG_GAUGE) ||
+                           !strcmp(name,P_HAL_GAUGE) || !strcmp(name,P_TEX_FORMAT)) {
+                    // Loading a preset or scrubbing a keyframe must not reseed authored trims.
+                    char *reason=nullptr;
+                    const int index=intOf(set,name,0);
+                    if (index>0 && index<int(std::size(gauges)) &&
+                        gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
+                        reason && !strcmp(reason,kOfxChangeUserEdited)) {
+                        const auto &g=gauges[index];
+                        const bool all=!strcmp(name,P_TEX_FORMAT);
+                        const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
+                            gParam->paramEditBegin(set,"Apply texture format")==kOfxStatOK;
+                        if (all || !strcmp(name,P_GAUGE)) {
+                            setIfExists(set,P_GR_SIZE,g.size);
+                            setIfExists(set,P_GR_AMT,g.grain);
+                            setIfExists(set,P_GR_ON,1);
                         }
-                    }
-                } else if (std::strcmp(name, P_HAL_GAUGE) == 0) {
-                    // radius and strength move together, as they do on real stock
-                    const int gauge = intOf(set, P_HAL_GAUGE, 0);
-                    const double radii[4] = {9.0, 5.0, 9.0, 16.0};
-                    const double amounts[4] = {0.30, 0.15, 0.30, 0.55};
-                    if (gauge > 0 && gauge < 4) {
-                        setIfExists(set, P_HAL_RAD, radii[gauge]);
-                        setIfExists(set, P_HAL_AMT, amounts[gauge]);
-                        setIfExists(set, P_HAL_ON, 1);
-                    }
-                } else if (std::strcmp(name, P_PRG_GAUGE) == 0) {
-                    // the print's Format: same gauge argument as the negative's
-                    const int gauge = intOf(set, P_PRG_GAUGE, 0);
-                    const double sizes[4] = {0.8, 0.45, 0.8, 1.7};
-                    const double amounts[4] = {0.20, 0.07, 0.20, 0.45};
-                    if (gauge > 0 && gauge < 4) {
-                        setIfExists(set, P_PRG_SIZE, sizes[gauge]);
-                        setIfExists(set, P_PRG_AMT, amounts[gauge]);
-                        setIfExists(set, P_PRG_ON, 1);
+                        if (all || !strcmp(name,P_PRG_GAUGE)) {
+                            setIfExists(set,P_PRG_SIZE,g.size);
+                            setIfExists(set,P_PRG_AMT,g.grain);
+                            setIfExists(set,P_PRG_ON,1);
+                        }
+                        if (all || !strcmp(name,P_HAL_GAUGE)) {
+                            setIfExists(set,P_HAL_RAD,g.radius);
+                            setIfExists(set,P_HAL_AMT,g.halo);
+                            setIfExists(set,P_HAL_ON,1);
+                        }
+                        if (all) {
+                            setIfExists(set,P_PRH_RAD,g.radius);
+                            setIfExists(set,P_PRH_AMT,g.halo);
+                            setIfExists(set,P_PRH_ON,1);
+                            for (auto id : {P_MTF_S,P_PMTF_S}) setIfExists(set,id,g.soft);
+                            for (auto id : {P_MTF_A,P_PMTF_A}) setIfExists(set,id,g.acutance);
+                        }
+                        if (grouped) gParam->paramEditEnd(set);
                     }
                 } else if ((std::strcmp(name, P_GANG) == 0 || std::strcmp(name, P_PP_R) == 0 ||
                             std::strcmp(name, P_PP_G) == 0 || std::strcmp(name, P_PP_B) == 0) &&

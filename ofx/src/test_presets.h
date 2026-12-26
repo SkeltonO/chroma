@@ -200,6 +200,27 @@ static void roundTrip() {
         };
         assert(bool(fields.count(P_REFERENCE)) == (i < 3));
         if (i==4) tetraPresets(file,button);
+        if (film) {
+            const auto initial=fields;
+            const bool print=fields.count(P_PRG_SIZE);
+            const char *selector=i==0 ? P_GAUGE : P_TEX_FORMAT;
+            assert(fields.at(selector).choices==9);
+            for (int j=1;j<9;++j) {
+                fields.at(selector).value=j;
+                assert(button(selector)==kOfxStatOK);
+                if (fields.count(P_GR_SIZE)) assert(fields.at(P_GR_SIZE).value==gauges[j].size);
+                if (print) assert(fields.at(P_PRH_RAD).value==gauges[j].radius);
+            }
+            fields.at(selector).value=0;
+            assert(button(selector)==kOfxStatOK);
+            assert(fields.at(print ? P_PRG_SIZE : P_GR_SIZE).value==gauges[8].size);
+            fields.at("stockFamily").value=0;
+            fields.at("stockQuery").text="5207";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="2393";
+            assert(button("stockFindPrint")==kOfxStatOK && fields.at(P_PRINT_STOCK).value==1);
+            fields=initial;
+        }
         if (i < 3) {
             auto before = fields;
             fields.at("stockFamily").value=3;
@@ -242,10 +263,12 @@ static void roundTrip() {
                 assert(std::abs(fields.at(P_CONTRAST).value-std::sqrt(look.contrast))<1e-6);
                 assert(fields.at(P_NEG_STOCK).value==kStockMenus[kPresets[look.preset].stockIndex][0]);
                 assert(fields.at(P_GR_AMT).value==look.grain*.5);
+                assert(fields.at(P_PDTRIM).value==look.density*.5);
                 assert(button(P_CONTRAST)==kOfxStatOK);
                 assert(fields.at("factoryModified").value==1);
                 assert(button("factoryReset")==kOfxStatOK);
                 assert(fields.at("factoryModified").value==0 && fields.at(P_GR_AMT).value==look.grain);
+                assert(fields.at(P_PDTRIM).value==look.density);
             }
             fields.at("factoryMode").value=1;
             fields.at("factoryTextureLock").value=1;
@@ -276,7 +299,7 @@ static void roundTrip() {
             std::vector<std::string> rows;
             while (std::getline(prior,line)) {
                 std::string id=line.substr(0,line.find(' '));
-                if (id=="factoryPrintLock" || id=="factoryTrimLock" ||
+                if (id=="factoryPrintLock" || id=="factoryTrimLock" || (i==1 && id==P_PDTRIM) ||
                     (i==0 && (id==P_MIDEXP || id==P_CHREXP || id==P_NAT_SHOULDER))) continue;
                 rows.push_back(line);
             }
@@ -286,6 +309,7 @@ static void roundTrip() {
             for (auto row=rows.rbegin();row!=rows.rend();++row) legacy<<*row<<'\n';
             legacy.close();
             assert(button("filmPresetLoad")==kOfxStatOK);
+            if (i==1) assert(fields.at(P_PDTRIM).value==0);
             if (i==0) assert(fields.at(P_MIDEXP).value==.18 && fields.at(P_CHREXP).value==.08);
             else assert(fields.at("factoryPrintLock").value==0 && fields.at("factoryTrimLock").value==0);
             assert(button("filmPresetSave")==kOfxStatOK);
