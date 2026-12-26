@@ -41,6 +41,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
         for f in files + sorted(Path('dctl').glob('*.dctl')):
             z.write(f, root / f)
         if platform.startswith('macOS'):
+            z.write('tools/sync_resolve_dctls.py', root / 'Tools/sync_resolve_dctls.py')
             z.write('build/FilmLabWindow', root / 'Tools/FilmLabWindow')
         if platform.startswith('Windows'):
             z.write('ofx/LICENSE.md', root / 'Tools/OpenFX-LICENSE.md')

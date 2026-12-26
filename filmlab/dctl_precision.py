@@ -128,14 +128,14 @@ def _emit(name, params, body, domain, clamps, note=""):
 # 1. Exposure
 # ---------------------------------------------------------------------------
 EXPOSURE_BODY = """
-DEFINE_UI_PARAMS(EXPOSURE, Exposure (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(EXPOSURE, Exposure stops, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLLOFF, Highlight soft roll, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLL_START, Roll start, DCTLUI_SLIDER_FLOAT, 0.5f, 0.1f, 0.9f, 0.01f)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
     if (EXPOSURE == 0.0f && ROLLOFF <= 0.0f) return make_float3(p_R, p_G, p_B);
-    float k = _exp2f(EXPOSURE);
+    float k = _powf(2.0f, EXPOSURE);
     float r = p_R * k, g = p_G * k, b = p_B * k;
     if (ROLLOFF > 0.0f) {
         float s = ROLL_START;
