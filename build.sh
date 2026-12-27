@@ -36,7 +36,7 @@ rm -rf build/dctl
 mkdir -p build/dctl
 python3 - <<'PY'
 from pathlib import Path
-from filmlab import stocks, dctl, dctl_tools, look, dctl_companions, dctl_science, dctl_precision, dctl_tetra
+from filmlab import stocks, dctl, dctl_tools, look, dctl_companions, dctl_science, dctl_precision, dctl_tetra, dctl_two_strip
 import tools.gen_production_pg_dctls as pg_dctls
 
 count = 0
@@ -64,6 +64,8 @@ extra += len(dctl_science.write_all("build/dctl"))
 extra += len(dctl_precision.write_all("build/dctl"))
 dctl_tetra.write_native(Path("ofx/src"))
 Path("build/dctl/FL_Tetra.dctl").write_text(dctl_tetra.build())
+extra += 1
+Path("build/dctl/FL_Technicolor_2Strip.dctl").write_text(dctl_two_strip.build(), encoding="utf-8")
 extra += 1
 extra += len(pg_dctls.generate("build/dctl"))
 print(f"  {count + len(presets) + extra} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks, {extra} companion)")
