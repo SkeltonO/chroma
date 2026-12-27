@@ -32731,6 +32731,8 @@ static const char *const kStockKeys[] = {
 static_assert(sizeof(kStockKeys)/sizeof(*kStockKeys) == kStockCount, "stock keys");
 static constexpr int kLegacyCount = 817;
 static constexpr int kCinemaCount = 64;
+static constexpr int kProcessThreeStripIdx = 167;
+static constexpr int kProcessTwoStripIdx = 168;
 struct StockInfo { const char *key, *search, *evidence; };
 static const char *const kNegativeMenu[] = {
     "Cine · Kodak Vision3 5203 50D",
@@ -32900,6 +32902,8 @@ static const char *const kNegativeMenu[] = {
     "B&W · Agfa Scala 200X (interpretive)",
     "Photo · Agfa Vista 100 (interpretive)",
     "B&W · Foma Fomapan Creative 200 (interpretive)",
+    "Process · Technicolor 3-strip (estimated)",
+    "Process · Technicolor 2-strip (estimated)",
 };
 static const StockInfo kNegativeInfo[] = {
     {"vision3_50d", "vision3_50d Kodak Vision3 50D ", "Modelled · H-1-5203t"},
@@ -33069,6 +33073,8 @@ static const StockInfo kNegativeInfo[] = {
     {"agfa_scala_200x", "agfa_scala_200x Agfa Scala 200X (interpretive) ", "Modelled · H03"},
     {"agfa_vista_100", "agfa_vista_100 Agfa Vista 100 (interpretive) ", "Modelled · D05"},
     {"fomapan200", "fomapan200 Foma Fomapan Creative 200 (interpretive) ", "Modelled · X01"},
+    {"technicolor_3strip", "technicolor_3strip technicolor 3 strip three strip dye transfer no iv process estimated", "Modelled · H05 (estimated)"},
+    {"technicolor_2strip", "technicolor_2strip technicolor 2 strip two strip colour dye transfer no ii iii process estimated", "Modelled · H01 (estimated)"},
 };
 static const char *const kPrintMenu[] = {
     "Cine · Kodak Vision Color 2383",
@@ -33128,7 +33134,7 @@ static const StockInfo kPrintInfo[] = {
     {"kodak_3_2383", "kodak_3_2383 Kodak 3.0 2383 ", "Modelled"},
     {"ilfobrom_galerie_fb1k", "ilfobrom_galerie_fb1k Ilford Ilfobrom Galerie FB 1K ", "Modelled"},
 };
-static constexpr bool kCanPrint[] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false};
+static constexpr bool kCanPrint[] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false};
 static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {
     {14, 15, 16, 17, 18, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912},
     {19, 20, 21, 22, 23, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 913, 914, 915, 916, 917, 918, 919, 920, 921, 922},
@@ -33297,6 +33303,8 @@ static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {
     {1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919, 1919},
     {1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920, 1920},
     {1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921, 1921},
+    {24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24},
+    {24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24},
 };
 static constexpr int kStockMenus[][2] = {
     {0, 0},

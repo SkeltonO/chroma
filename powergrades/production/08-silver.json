@@ -9,7 +9,7 @@
   "plugin_version": "1.0.0",
   "color_space_requirements": "Monochrome",
   "film_negative_space": "Compatible",
-  "film_stock": "Tri-X 400 / Kodak 2302",
+  "film_stock": "Kodak Double-X 5222 / Kodak 2302",
   "print_relationship": "Silver print",
   "editable_creative_controls": ["contrast", "density", "highlight_softness", "output_black"],
   "texture_stages": "Grain (essential)",
@@ -17,7 +17,7 @@
   "look_level_adjustments": "contrast, output_black",
   "output_management": "sRGB / Rec.709",
   "preview_reference": "powergrades/previews/chroma-silver-001.exr",
-  "usage_documentation": "Monochrome development with tonal separation and expressive texture.",
+  "usage_documentation": "Pair kodak_5222 with kodak_2302 in the split OFX nodes. The single-node DCTL reference uses the fixed Tri-X 400 finish.",
   "compatibility": ["Resolve", "Negative", "Print"],
   "intervention_levels": {
     "apply": "Silver starting point",

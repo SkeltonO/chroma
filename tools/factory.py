@@ -37,9 +37,13 @@ recipes = [
  (2,'Slide Projector','z-look-12-eterna-chrome',1.165,1.065,.075,.045,0,0,-.01,.2,.035,.03),
  (2,'Archive Print','vision3-250d-2393',1.105,.835,.225,.125,.035,.115,.05,.335,.135,.025),
  (1,'Dense Red','z-look-11-tungsten-premier',1.145,.975,.165,.11,.005,.095,.035,.325,.075,.045),
- (5,'Silver Screen','z-look-15-silver-2302',1.085,0,.195,.105,.015,0,0,.36,.13,.015)]
+ (5,'Silver Screen','z-look-15-silver-2302',1.085,0,.195,.105,.015,0,0,.36,.13,.015),
+ (4,'Pocket Camera','z-look-03-small-format',.885,1.14,.39,.315,.07,0,.075,.55,.24,-.045),
+ (6,'Cold Silver','bleach-bypass-80',1.22,.47,.12,.035,0,.58,-.085,.21,.065,.065)]
 # Operating notes are keyed by name so an insertion cannot shift their meaning.
 intent = {
+ 'Pocket Camera':'Warm, soft small-format colour with visible grain. Check bright practicals before raising halation.',
+ 'Cold Silver':'Cool, nearly monochrome silver retention. Preserve one saturated accent and inspect shadow separation.',
  'Arc Light':'Tungsten stage light. Set faces first and check the warm rims on practical lights.',
  'Summer Reel':'Warm daylight print. Balance on a grey card and watch sunlit red fabric.',
  'Glass Station':'Cool urban exteriors. Retain neutral concrete and inspect shadow detail.',

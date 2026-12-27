@@ -221,6 +221,7 @@ constexpr float kNoiseScale = 3.4641016f;  // uniform sigma 1/sqrt(12) -> 1
 constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
 constexpr int kModeThreeStrip = 6;
+constexpr int kModeTwoStrip = 7;
 
 struct Params {
     int masterCurves;
@@ -977,6 +978,26 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     if (sourceOut) {
         for (int i = 0; i < 3; ++i)
             sourceOut[i] = (p.extendedOutput || p.naturalV1) ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
+    }
+
+    if (p.processingMode == kModeTwoStrip) {
+        // Estimated Technicolor No. II / III two-colour dye transfer.
+        // Two separation records (red-orange and blue-green), rows preserve grey.
+        const float recR = .80f*lin[0] + .19f*lin[1] + .01f*lin[2];
+        const float recBG = .02f*lin[0] + .62f*lin[1] + .36f*lin[2];
+        const float gain = fmaxf(0.05f, 1.38f*p.contrast);
+        float dye[2];
+        const float rec[2] = {recR, recBG};
+        for (int j=0;j<2;++j) {
+            float stops = log2f(fmaxf(rec[j],1e-8f)/.18f);
+            float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
+            dye[j] = load/(1.f+load*.015f) * 1.037108968f;
+        }
+        // Cyan and red-orange subtractive dye absorption adds in optical density.
+        out[0]=exp2f(-(.94f*dye[0]+.06f*dye[1]));
+        out[1]=exp2f(-(.30f*dye[0]+.70f*dye[1]));
+        out[2]=exp2f(-(.12f*dye[0]+.88f*dye[1]));
+        return;
     }
 
     if (p.processingMode == kModeThreeStrip) {

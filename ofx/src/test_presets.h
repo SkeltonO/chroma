@@ -206,7 +206,7 @@ static void roundTrip() {
             const auto initial=fields;
             if (fields.count("stockViewCine")) {
                 std::set<int> mapped;
-                for (int f=1;f<6;++f) {
+                for (int f=1;f<fields.at("stockFamily").choices;++f) {
                     const auto indices=familyIndices(f);
                     fields.at("stockFamily").value=f;
                     const auto prior=fields.at(P_NEG_STOCK).value;
@@ -216,10 +216,37 @@ static void roundTrip() {
                     fields.at(familyViews[f]).value=1;
                     assert(button(familyViews[f])==kOfxStatOK && fields.at(P_NEG_STOCK).value==indices.front());
                 }
-                assert(mapped.size()==std::size(kNegativeMenu));
+                assert(mapped.size()==size_t(fields.at(P_NEG_STOCK).choices));
+                assert(bool(fields.count("stockViewProcess"))==(i<3));
+                if (i<3) {
+                    fields.at("stockViewProcess").value=2;
+                    assert(button("stockViewProcess")==kOfxStatOK);
+                    assert(fields.at(P_NEG_STOCK).value==kProcessTwoStripIdx);
+                    if (i>0) {
+                        assert(fields.at(P_MODE).value==5);
+                        fields.at(P_MODE).value=4;
+                        assert(button(P_MODE)==kOfxStatOK);
+                        assert(fields.at(P_NEG_STOCK).value==kProcessThreeStripIdx);
+                        fields.at(P_NEG_STOCK).value=2;
+                        assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==0);
+                        fields.at(P_NEG_STOCK).value=kProcessTwoStripIdx;
+                        assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==5);
+                        fields.at(P_PRESET).value=1;
+                        assert(button(P_PRESET)==kOfxStatOK);
+                        assert(fields.at(P_MODE).value==0);
+                    }
+                }
                 fields=initial;
             }
             if (i!=0) {
+                fields.at("stockQuery").text="technicolor 2 strip";
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                if (i<3) {
+                    assert(fields.at("stockCandidate").text.find("2-strip")!=std::string::npos);
+                    assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_MODE).value==5);
+                    assert(fields.at(P_NEG_STOCK).value==kProcessTwoStripIdx);
+                } else assert(fields.at("stockCandidate").text.find("No match")==0);
+                assert(button("stockClear")==kOfxStatOK);
                 fields.at("stockQuery").text="8673";
                 const auto neg=fields.at(P_NEG_STOCK).value, prt=fields.at(P_PRINT_STOCK).value;
                 assert(button("stockBrowseNeg")==kOfxStatOK);
@@ -288,6 +315,15 @@ static void roundTrip() {
         }
         if (i==1 || i==2) {
             auto before=fields;
+            for (int mode : {4,5}) {
+                const std::string prefix=mode==4 ? "powergrades/three-strip/Three" : "powergrades/two-strip/Two";
+                const auto path=prefix+"-strip-"+(i==1 ? "Studio" : "Lab")+".flpreset";
+                assert(filmlab_presets::transfer(path,i,false,nullptr));
+                assert(fields.at(P_MODE).value==mode);
+                assert(fields.at(P_NEG_STOCK).value==(mode==4 ? 2 : kProcessTwoStripIdx));
+                assert(fields.at(P_LINEAR).value==5 && fields.at(P_OUTPUT).value==4);
+                fields=before;
+            }
             fields.at("factoryMode").value=fields.at("factoryStockLock").value=0;
             fields.at("factoryPrintLock").value=fields.at("factoryTrimLock").value=1;
             fields.at("factoryLook").value=1;

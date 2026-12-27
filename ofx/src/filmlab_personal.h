@@ -55,6 +55,7 @@ inline void apply(OfxParamSetHandle set, int index, FilmStage stage) {
         if(!curves) return;
         if(stage!=FilmStage::Print) {
             setIfExists(set,P_NEG_STOCK,kStockMenus[v.stock][0]);
+            if (stage==FilmStage::Combined) syncStockMode(set,kStockMenus[v.stock][0]);
             setIfExists(set,P_EXPOSURE,v.exposure);
         }
         if(stage!=FilmStage::Negative) {

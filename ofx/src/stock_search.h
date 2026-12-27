@@ -57,12 +57,12 @@ static bool markStock(const StockInfo &entry,bool favourite) {
     return !ec;
 }
 
-static constexpr const char *stockFamilies[]={"All families","Cine","Old Cine","Photo","B&W","Reversal"};
+static constexpr const char *stockFamilies[]={"All families","Cine","Old Cine","Photo","B&W","Reversal","Process"};
 
 // The host owns the saved indices. Filtered menus are disposable views of
 // those indices and do not participate in animation or preset snapshots.
-static constexpr const char *familyViews[]={"","stockViewCine","stockViewArchive","stockViewPhoto","stockViewBW","stockViewReversal"};
-static constexpr const char *familyLabels[]={"All families","Motion picture negative","Historical cinema","Photographic","Black and white","Reversal"};
+static constexpr const char *familyViews[]={"","stockViewCine","stockViewArchive","stockViewPhoto","stockViewBW","stockViewReversal","stockViewProcess"};
+static constexpr const char *familyLabels[]={"All families","Motion picture negative","Historical cinema","Photographic","Black and white","Reversal","Process (dye transfer)"};
 static std::vector<int> familyIndices(int family) {
     std::vector<int> indices;
     if (family<=0 || family>=int(std::size(stockFamilies))) return indices;
@@ -91,6 +91,7 @@ static void syncFamilyView(OfxParamSetHandle set) {
 }
 
 static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
+    const int families=int(std::size(stockFamilies)) - (stage!=FilmStage::Combined);
     const char *parent="filmBrowser";
     OfxPropertySetHandle family=nullptr;
     if (gParam->paramDefine(set,kOfxParamTypeChoice,"stockFamily",&family)==kOfxStatOK && family) {
@@ -100,11 +101,11 @@ static void defineStockSearch(OfxParamSetHandle set,FilmStage stage) {
         gProp->propSetInt(family,kOfxParamPropAnimates,0,0);
         gProp->propSetInt(family,kOfxParamPropPersistant,0,0);
         gProp->propSetInt(family,kOfxParamPropEvaluateOnChange,0,0);
-        for (int i=0;i<int(std::size(stockFamilies));++i)
+        for (int i=0;i<families;++i)
             gProp->propSetString(family,kOfxParamPropChoiceOption,i,familyLabels[i]);
     }
     if (stage!=FilmStage::Print) {
-        for (int f=1;f<int(std::size(familyViews));++f) {
+        for (int f=1;f<families;++f) {
             OfxPropertySetHandle h=nullptr;
             if (gParam->paramDefine(set,kOfxParamTypeChoice,familyViews[f],&h)!=kOfxStatOK || !h) continue;
             gProp->propSetString(h,kOfxParamPropParent,0,stageParent(stage,P_NEG_STOCK));
@@ -201,7 +202,8 @@ static bool searchStock(OfxParamSetHandle set,bool print,bool browse,bool star,b
     const char *id=print ? P_PRINT_STOCK : P_NEG_STOCK;
     const auto menu=print ? kPrintMenu : kNegativeMenu;
     const auto info=print ? kPrintInfo : kNegativeInfo;
-    const int count=print ? std::size(kPrintMenu) : std::size(kNegativeMenu);
+    const int count=print ? std::size(kPrintMenu) :
+        getParam(set,"stockViewProcess") ? std::size(kNegativeMenu) : kProcessThreeStripIdx;
     const auto words=stockWords(stockText(set,"stockQuery").c_str());
     const int n=intOf(set,P_NEG_STOCK,2);
     if (print && n>=0 && n<int(std::size(kCanPrint)) && !kCanPrint[n]) {
@@ -285,6 +287,8 @@ static void showStockPair(OfxParamSetHandle set) {
             if (name.rfind(brand,0)==0) return name.substr(std::strlen(brand));
         return name;
     };
-    std::string pair=shortName(kNegativeMenu[n])+" / "+(kCanPrint[n] ? shortName(kPrintMenu[p]) : "Fixed finish");
+    std::string pair=(n==kProcessThreeStripIdx ? "Technicolor 3-strip (estimated) / Dye transfer" :
+                      n==kProcessTwoStripIdx ? "Technicolor 2-strip (estimated) / Dye transfer" :
+                      shortName(kNegativeMenu[n])+" / "+(kCanPrint[n] ? shortName(kPrintMenu[p]) : "Fixed finish"));
     gParam->paramSetValue(result,pair.c_str());
 }

@@ -67,6 +67,58 @@ static void testWorkingSpaces() {
 int main() {
     testWorkingSpaces();
     {
+        // Frozen at 7c68622. Linear warm skin proxy through the default pair
+        // and Natural display, without spatial effects or output encoding.
+        const float expected[][3] = {
+            {0.00660854205f,0.00423639221f,0.00358800101f},
+            {0.0308466889f,0.0132804019f,0.00829067547f},
+            {0.165290937f,0.066270411f,0.0369617343f},
+            {0.532078028f,0.229953542f,0.1285519f},
+            {0.798731804f,0.429216921f,0.255288601f},
+            {0.790912688f,0.654652894f,0.505506217f},
+        };
+        const float natural[][3] = {
+            {0.0133592431f,0.00867554173f,0.00720409164f},
+            {0.0436454713f,0.0190560929f,0.0114963995f},
+            {0.170211136f,0.0690106452f,0.0373162553f},
+            {0.526697874f,0.228771284f,0.126208171f},
+            {0.774578273f,0.411567807f,0.250964642f},
+            {0.742883444f,0.61211437f,0.475628167f},
+        };
+        auto p=filmlab::defaultParams();
+        p.naturalV1=1;
+        const auto &stock=kStocks[kStockPairs[2][0]];
+        const auto cal=filmlab::calibrate(stock,1,0);
+        int i=0;
+        for (float v : {.018f,.06f,.18f,.42f,.8f,2.f}) {
+            float q[3];
+            filmlab::renderPixel(stock,cal,p,v,v*.52f,v*.34f,0,0,q);
+            filmlab::projectPixel(q,p);
+            for (int c=0;c<3;++c) assert(std::abs(q[c]-expected[i][c])<2e-5f);
+            auto trimmed=p;
+            trimmed.skinBalance=.72f;
+            trimmed.shadowDetail=.65f;
+            trimmed.naturalShoulder=.35f;
+            filmlab::renderPixel(stock,cal,trimmed,v,v*.52f,v*.34f,0,0,q);
+            filmlab::projectPixel(q,trimmed);
+            for (int c=0;c<3;++c) assert(std::abs(q[c]-natural[i][c])<2e-5f);
+            ++i;
+        }
+        p.processingMode=filmlab::kModeTwoStrip;
+        for (float contrast : {.4f,1.f,2.f}) {
+            p.contrast=contrast;
+            float prev=-1;
+            for (int step=-24;step<=24;++step) {
+                float v=.18f*exp2f(float(step)),q[3];
+                filmlab::renderPixel(stock,cal,p,v,v,v,0,0,q);
+                for (float channel:q) assert(std::isfinite(channel) && std::abs(channel-q[0])<2e-6f);
+                assert(q[0]>=prev && q[0]<=1.f);
+                if (!step) assert(std::abs(q[0]-.18f)<1e-5f);
+                prev=q[0];
+            }
+        }
+    }
+    {
         auto p = filmlab::defaultParams();
         assert(p.naturalShoulder == 0.f && p.skinBalance == 0.f && p.shadowDetail == 0.f);
         for (float v : {.002f, .02f, .18f, .6f, 1.2f}) {

@@ -1,6 +1,6 @@
 # CHROMA factory looks
 
-Studio and Lab share an append-only Factory Looks menu. The first 16 choices retain their saved positions. Each entry in [looks.json](looks.json) gives a working note, the source stock pair or still stock and the actual creative settings. The named preset supplies the stock selection only. All 30 looks are creative recipes. Slide Projector uses a negative and print pair, and Dye Theatre interprets a historical palette.
+Studio and Lab share an append-only Factory Looks menu. The first 16 choices retain their saved positions. Each entry in [looks.json](looks.json) gives a working note, the source stock pair or still stock and the actual creative settings. The named preset supplies the stock selection only. All 32 looks are creative recipes. Slide Projector uses a negative and print pair, and Dye Theatre interprets a historical palette.
 
 Start on a fresh combined node with one input decode and one output transform. Balance upstream and leave exposure at zero for the first comparison. Use Fixed with locks off to recall stock and Natural v1. Creative Only keeps the existing stock and rendering profile. Adjust Creative intensity before fine trims. Zero intensity leaves the selected stock active. Reset to factory restores full intensity and respects current locks. A stock lock also protects the print. The print lock alone allows the negative to change. Check the resulting pair because still stocks have no independent print.
 

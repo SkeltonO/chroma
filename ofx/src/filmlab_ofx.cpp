@@ -545,7 +545,7 @@ static const Hint kHints[] = {
     {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
     {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
     {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
-    {P_MODE, "Technicolor models three records and complementary dye transfer without the stock curves. Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
+    {P_MODE, "Technicolor 3-strip and 2-strip model dye-transfer separation without the stock curves. Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
     {P_GRAINCOL, "0 is shared monochrome grain, 1 is independent per channel. Real stock sits near 0.35."},
@@ -819,6 +819,16 @@ static bool readMasterCurves(const char *text, filmlab::Params &p) {
     return true;
 }
 
+// Host restores and animation may deliver the two choices independently.
+// Only explicit stock actions may change the authored rendering mode.
+static void syncStockMode(OfxParamSetHandle set, int n) {
+    if (!getParam(set,P_MODE)) return;
+    const int current=intOf(set,P_MODE,0);
+    const int mode=n==kProcessThreeStripIdx ? 4 : n==kProcessTwoStripIdx ? 5 :
+                   (current==4 || current==5) ? 0 : current;
+    if (mode!=current) setIfExists(set,P_MODE,mode);
+}
+
 #include "filmlab_personal.h"
 
 static void editorButton(OfxParamSetHandle set, const char *id, const char *label,
@@ -1007,12 +1017,13 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(legacy, kOfxParamPropChoiceOption, kLegacyCount, "Separate menus");
         gProp->propSetInt(legacy, kOfxParamPropDefault, 0, kLegacyCount);
     }
-    defineChoice(set, P_NEG_STOCK, "Film stock", std::size(kNegativeMenu), kNegativeMenu, split ? 3 : 2);
+    defineChoice(set, P_NEG_STOCK, "Film stock", split ? kProcessThreeStripIdx : std::size(kNegativeMenu), kNegativeMenu, split ? 3 : 2);
     if (gDepth>0) {
         defineGauge(set, P_TEX_FORMAT, "Film format");
-        defineChoice(set, P_MODE, "Rendering mode", 5,
+        defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 6,
                      (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
-                                      "Digital Look", "Technicolor 3-strip (estimated)"});
+                                      "Digital Look", "Technicolor 3-strip (estimated)",
+                                      "Technicolor 2-strip (estimated)"});
     }
     defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
@@ -1178,9 +1189,9 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineBool(set, P_TESTPAT, "Mid-grey test pattern", 0);
     defineDouble(set, P_ANTIHAL, "Neg anti-halation", 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_GRAINCOL, "Neg grain colour", 0.35, 0.0, 1.0, 0.01);
-    defineDouble(set, P_SKIN_BALANCE, "Skin balance", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_SHADOW_DETAIL, "Shadow detail", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_NAT_SHOULDER, "Highlight roll-off", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_SKIN_BALANCE, "Skin balance", stage == FilmStage::Combined ? .72 : 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_SHADOW_DETAIL, "Shadow detail", stage == FilmStage::Combined ? .65 : 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_NAT_SHOULDER, "Highlight roll-off", stage == FilmStage::Combined ? .35 : 0.0, 0.0, 1.0, 0.01);
     defineDouble(set, P_HIGHSOFT, "Highlight softness", 0.35, 0.0, 1.0, 0.01);
 
     // a filter in front of the film: the thing you actually screw onto the lens
@@ -1369,6 +1380,7 @@ static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
     const FilmPreset &pr = kPresets[index];
     if (pr.stockIndex >= 0 && pr.stockIndex < kStockCount) {
         setIfExists(set, P_NEG_STOCK, kStockMenus[pr.stockIndex][0]);
+        if (stage==FilmStage::Combined) syncStockMode(set,kStockMenus[pr.stockIndex][0]);
         setIfExists(set, P_PRINT_STOCK, kStockMenus[pr.stockIndex][1]);
     }
     setIfExists(set, P_EXPOSURE, pr.exposure);
@@ -1566,8 +1578,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (stage == FilmStage::NegativeSpace)
         return renderNegativeSpace(instance, set, time, cube, rw, cubeBase);
 
+    const int modeChoice = intOf(set, P_MODE, 0);
+    const int negChoice = intOf(set, P_NEG_STOCK, 2);
     int choice = selectedStock(set, stage);
-    if (stage == FilmStage::Combined && intOf(set,P_MODE,0)==4) choice=kStockPairs[2][0];
+    if (stage == FilmStage::Combined &&
+        (modeChoice == 4 || modeChoice == 5 ||
+         negChoice == kProcessThreeStripIdx || negChoice == kProcessTwoStripIdx))
+        choice = kStockPairs[2][0];
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
 
@@ -1685,8 +1702,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     else if (readsDensity)
         p.processingMode = filmlab::kModePrintDevelopedDensity;
     else
-        p.processingMode = intOf(set, P_MODE, 0);
-    if (stage == FilmStage::Combined && p.processingMode == 4) p.processingMode = filmlab::kModeThreeStrip;
+        p.processingMode = modeChoice;
+    if (stage == FilmStage::Combined) {
+        if (negChoice == kProcessThreeStripIdx || (negChoice != kProcessTwoStripIdx && modeChoice == 4))
+            p.processingMode = filmlab::kModeThreeStrip;
+        else if (modeChoice == 5 || negChoice == kProcessTwoStripIdx)
+            p.processingMode = filmlab::kModeTwoStrip;
+    }
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
     p.skinBalance = valueOf(set, P_SKIN_BALANCE, 0.f);
@@ -2011,7 +2033,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
                 gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
         }
     };
-    if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK))) {
+    if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK) || matches(P_MODE))) {
         if (stage!=FilmStage::Print) syncFamilyView(set);
         showStockPair(set);
         const int n = intOf(set, P_NEG_STOCK, 3);
@@ -2107,6 +2129,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     if (row>0 && row<=int(indices.size())) {
                         const int n=indices[row-1];
                         setIfExists(set,P_NEG_STOCK,n);
+                        if (stage==FilmStage::Combined) syncStockMode(set,n);
                         markStock(kNegativeInfo[n],false);
                         if (gDepth>0) stockMessage(set,"");
                     }
@@ -2142,7 +2165,10 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     } else {
                         const bool print=!strcmp(name,"stockFindPrint") || !strcmp(name,"stockBrowsePrint") ||
                             (star && stockText(set,"stockCandidate").rfind("P · ",0)==0);
-                        if (searchStock(set,print,browse,star)) refreshControls(set,stage);
+                        if (searchStock(set,print,browse,star)) {
+                            if (!print && stage==FilmStage::Combined) syncStockMode(set,intOf(set,P_NEG_STOCK,2));
+                            refreshControls(set,stage);
+                        }
                     }
                     return kOfxStatOK;
                 }
@@ -2214,14 +2240,28 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     // Only a deliberate menu change loads texture defaults.
                     // Preset application, animation and project restore keep authored values.
                     char *reason = nullptr;
+                    const int n = intOf(set, P_NEG_STOCK, 2);
+                    const bool isProcess = (n == kProcessThreeStripIdx || n == kProcessTwoStripIdx);
+                    const bool userEdited = gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
+                        reason && !std::strcmp(reason, kOfxChangeUserEdited);
+                    if (userEdited && stage==FilmStage::Combined) syncStockMode(set,n);
                     const int selected = selectedStock(set, stage);
-                    if (selected >= 0 && selected < kStockCount &&
-                        gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
-                        reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
+                    if (!isProcess && selected >= 0 && selected < kStockCount && userEdited) {
                         setIfExists(set, P_GR_AMT, double(kStocks[selected].grain));
                         setIfExists(set, P_HAL_AMT, double(kStocks[selected].halation));
                         if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1))
                             mirrorTextures(set);
+                    }
+                } else if (!std::strcmp(name, P_MODE) && stage == FilmStage::Combined) {
+                    char *reason = nullptr;
+                    if (gProp->propGetString(inArgs, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
+                        reason && !std::strcmp(reason, kOfxChangeUserEdited)) {
+                        const int mode = intOf(set, P_MODE, 0);
+                        const int n = intOf(set, P_NEG_STOCK, 2);
+                        if (mode == 4 && n != kProcessThreeStripIdx) setIfExists(set, P_NEG_STOCK, kProcessThreeStripIdx);
+                        else if (mode == 5 && n != kProcessTwoStripIdx) setIfExists(set, P_NEG_STOCK, kProcessTwoStripIdx);
+                        else if (mode < 4 && (n == kProcessThreeStripIdx || n == kProcessTwoStripIdx))
+                            setIfExists(set, P_NEG_STOCK, 2);
                     }
                 } else if (std::strcmp(name, P_PRESET) == 0) {
                     const int index=intOf(set,P_PRESET,0);

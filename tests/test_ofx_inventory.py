@@ -28,3 +28,10 @@ class DescriptorInventory(unittest.TestCase):
             for key in ("filmPresetFile", "filmPresetSave", "filmPresetLoad"):
                 self.assertIn(key, fields, name)
         self.assertEqual(effects["NegativeSpace"]["fnwsAutoContext"]["explicit_default"], "1")
+        for effect in ("Light", "Studio", "Lab", "Negative", "Print"):
+            for key, value in (("naturalSkinBalance", .72), ("naturalShadowDetail", .65),
+                               ("naturalShoulder", .35)):
+                if effect in ("Studio", "Lab") or key in effects[effect]:
+                    expected = value if effect in ("Studio", "Lab") else 0.0
+                    self.assertEqual(float(effects[effect][key]["explicit_default"]), expected,
+                                     (effect, key))

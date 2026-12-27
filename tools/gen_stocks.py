@@ -201,11 +201,26 @@ def main():
     lines.append("static constexpr int kLegacyCount = 817;\n")
     lines.append(f"static constexpr int kCinemaCount = {cinema_prefix};\n")
     indices = {key: i for i, key in enumerate(table)}
+    # Append virtual Process entries strictly after all stock indices so saved
+    # menus (0..166) and kStockKeys (0..1921) remain unchanged.
+    process_entries = [
+        ("technicolor_3strip", "Technicolor 3-strip (estimated)",
+         "technicolor_3strip technicolor 3 strip three strip dye transfer no iv process estimated",
+         "Modelled · H05 (estimated)"),
+        ("technicolor_2strip", "Technicolor 2-strip (estimated)",
+         "technicolor_2strip technicolor 2 strip two strip colour dye transfer no ii iii process estimated",
+         "Modelled · H01 (estimated)"),
+    ]
+    lines.append(f"static constexpr int kProcessThreeStripIdx = {len(negatives)};\n")
+    lines.append(f"static constexpr int kProcessTwoStripIdx = {len(negatives) + 1};\n")
     lines.append("struct StockInfo { const char *key, *search, *evidence; };\n")
     for name, options in (("Negative", negatives), ("Print", prints)):
         lines.append(f"static const char *const k{name}Menu[] = {{\n")
         for code, option in options.items():
             lines.append(f'    "{stocks.stock_category(code)} · {labels.get(code, option["label"])}",\n')
+        if name == "Negative":
+            for _key, label, _search, _ev in process_entries:
+                lines.append(f'    "Process · {label}",\n')
         lines.append("};\n")
         sources = {**provenance.STILL_SOURCE, **provenance.NEGATIVE_SOURCE, **provenance.PRINT_SOURCE}
         lines.append(f"static const StockInfo k{name}Info[] = {{\n")
@@ -214,13 +229,20 @@ def main():
             evidence = ("H&D fit" if status == "measured" else "Modelled") + (" · " + pub if pub else "")
             search = " ".join([code, option["label"], provenance.STOCK_ALIASES.get(code, "")])
             lines.append("    {" + ", ".join(json.dumps(v, ensure_ascii=False) for v in (code, search, evidence)) + "},\n")
+        if name == "Negative":
+            for key, _label, search, evidence in process_entries:
+                lines.append("    {" + ", ".join(json.dumps(v, ensure_ascii=False) for v in (key, search, evidence)) + "},\n")
         lines.append("};\n")
-    lines.append("static constexpr bool kCanPrint[] = {" +
-                 ", ".join("true" if k in stocks.NEGATIVE else "false" for k in negatives) + "};\n")
+    can_print = ["true" if k in stocks.NEGATIVE else "false" for k in negatives]
+    can_print.extend("false" for _ in process_entries)
+    lines.append("static constexpr bool kCanPrint[] = {" + ", ".join(can_print) + "};\n")
     lines.append("static constexpr int kStockPairs[][sizeof(kPrintMenu)/sizeof(*kPrintMenu)] = {\n")
+    ref_row = [indices[f"vision3_250d@{next(iter(prints))}"]] * len(prints)
     for key in negatives:
         row = [indices.get(f"{key}@{prt}", indices[key]) for prt in prints]
         lines.append("    {" + ", ".join(map(str, row)) + "},\n")
+    for _ in process_entries:
+        lines.append("    {" + ", ".join(map(str, ref_row)) + "},\n")
     lines.append("};\nstatic constexpr int kStockMenus[][2] = {\n")
     for key, profile in table.items():
         n = list(negatives).index(profile.get("negative", key))

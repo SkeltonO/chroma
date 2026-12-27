@@ -60,6 +60,7 @@ static bool factoryChange(OfxParamSetHandle set,const char *name) {
     double t=reset ? 1. : std::clamp(double(valueOf(set,"factoryIntensity",1)),0.,1.);
     if (!intOf(set,"factoryMode",0) && !intOf(set,"factoryStockLock",0)) {
         setIfExists(set,P_NEG_STOCK,kStockMenus[stock][0]);
+        syncStockMode(set,kStockMenus[stock][0]);
         if (!intOf(set,"factoryPrintLock",0)) setIfExists(set,P_PRINT_STOCK,kStockMenus[stock][1]);
         setIfExists(set,P_NATURAL,1);
     }

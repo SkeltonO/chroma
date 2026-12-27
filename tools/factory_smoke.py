@@ -30,7 +30,7 @@ int main(int argc, char **) {
     }
     for (const auto &l:factoryLooks) {
         auto p=defaultParams();
-        p.naturalV1=1; p.grain=l.grain; p.contrast=l.contrast;
+        p.naturalV1=1; p.skinBalance=.72f; p.grain=l.grain; p.contrast=l.contrast;
         p.printSaturation=l.saturation; p.bleach=l.bleach;
         p.printer[0]=l.warmth; p.printer[2]=-l.warmth;
         p.naturalShoulder=l.shoulder; p.shadowDetail=l.shadows;
