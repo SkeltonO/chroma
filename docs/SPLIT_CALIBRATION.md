@@ -2,9 +2,26 @@
 
 Use a duplicate timeline for comparisons. Start with a fresh **Negative → Print** pair and a separate combined node at **Look amount 1.0**. Feed both branches the same input. The procedure below covers cinema negative and print pairs.
 
+## Saved grades and defaults
+
+Negative and Print retain the 1.0.2 defaults because Resolve can inherit new defaults on reopening a saved grade. Combined Light, Studio and Lab keep the 1.0.3 starting point.
+
+| Control | Split default | To reproduce the earlier 1.0.3 QA default |
+|---|---|---|
+| Negative stock on both stages | 500T (5219) | 250D (5207) |
+| Print stock | 2383 | 2383 |
+| Natural v1 on both stages | Off | On |
+| Negative input | sRGB | DWG/Intermediate |
+| Print output | Legacy | Rec.709 Gamma 2.4 |
+| Negative midtone expansion | 0.18 | 0 |
+| Print chroma expansion | 0.08 | 0 |
+| Negative and print halation switches | On | Off |
+
+If a grade was created with the earlier 1.0.3 QA build, export both node presets and a reference frame with that build before upgrading. On a duplicate, load the saved pair and compare the frame. Check the last column only for controls left at their defaults. Preserve intentional edits and keyframes. All fourteen matched pairs explicitly store their settings.
+
 ## Match the two nodes
 
-1. For the simplest check, start with the default Kodak Vision3 5207 250D and Kodak Vision Color 2383. On the development build, verify **Active pair** on both nodes. Both display the active pair. Use **Set matching negative** in Print and **Set matching print** in Negative to apply the corresponding stock by name or code. Browse buttons preview the selection. Apply commits it. Check both names after each application. Editing the search text alone does not grade the image. Each node remains independent. On older builds apply the same preset to both and compare exported settings. Fixed-finish still stocks ignore the print menu.
+1. For the simplest check, select Kodak Vision3 5207 250D on both branches and Kodak Vision Color 2383. On the development build, verify **Active pair** on both nodes. Both display the active pair. Use **Set matching negative** in Print and **Set matching print** in Negative to apply the corresponding stock by name or code. Browse buttons preview the selection. Apply commits it. Check both names after each application. Editing the search text alone does not grade the image. Each node remains independent. On older builds apply the same preset to both and compare exported settings. Fixed-finish still stocks ignore the print menu.
 2. Set the input colour space on Negative and the output colour space on Print. Use the same Natural v1 and Digital Negative Space settings on both nodes as on the combined reference. Keep the connection between them floating point, without a CST, LUT, display transform, clipping or resizing. RGB mode carries developed density. Digital Negative Space (DNS) carries density relative to the negative's own mid-grey.
 3. In RGB mode, copy the following controls from **Negative → Negative Development** to **Print → Negative Calibration**. Repeat for changes or keyframes. These controls let Print reconstruct the negative's grey reference. They do not apply development twice.
 
@@ -33,7 +50,7 @@ The tool accepts complete CHROMAPreset1 and CHROMAPreset2 split exports from thi
 
 ## Why mismatches occur
 
-The [OFX wrapper](../ofx/src/filmlab_ofx.cpp) calls `selectedStock` and `calibrate` separately for every instance. The hidden negative selector starts at index 2 and the print selector at 0. The index 3 fallback in `selectedStock` is for missing or invalid negative choices. Built-in `applyPreset` writes both indices for a valid stock. The two split effects expose the full development calibration groups through `stagePages`.
+The [OFX wrapper](../ofx/src/filmlab_ofx.cpp) calls `selectedStock` and `calibrate` separately for every instance. The hidden negative selector starts at index 3 and the print selector at 0. The index 3 fallback in `selectedStock` is for missing or invalid negative choices. Built-in `applyPreset` writes both indices for a valid stock. The two split effects expose the full development calibration groups through `stagePages`.
 
 In [the native core](../ofx/src/filmlab_core.h), RGB printing uses the calibrated balance and speed. The historically named **Print contrast** scales the negative slope. DNS subtracts the negative's mid-density before transport, then uses the print's own anchor. This removes the dependence on Print's copy of negative contrast and push in the measured DNS cases. The print stock and print aim still matter. Switching DNS on changes the rendering model.
 

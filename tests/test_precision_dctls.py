@@ -56,8 +56,14 @@ def params_of(source):
 
 def make_shader(source, outdir, stamp):
     params = params_of(source)
-    patched = PARAM_RE.sub(lambda m: f"static float {m.group(1)} = {m.group(4).strip()};", source)
-    assigns = "".join(f"    {p['name']} = (float)atof(argv[{i + 1}]);\n" for i, p in enumerate(params))
+    # Resolve injects UI controls into transform. File-scope variables would
+    # let helper functions compile here and fail in Resolve's Metal compiler.
+    patched = PARAM_RE.sub("", source)
+    start = patched.index("{", patched.index("float3 transform(")) + 1
+    locals_ = "".join(f"    const float {p['name']} = ui_{p['name']};\n" for p in params)
+    storage = "".join(f"static float ui_{p['name']} = {p['default']};\n" for p in params)
+    patched = storage + patched[:start] + "\n" + locals_ + patched[start:]
+    assigns = "".join(f"    ui_{p['name']} = (float)atof(argv[{i + 1}]);\n" for i, p in enumerate(params))
     main = f"""
 int main(int argc, char **argv)
 {{
@@ -288,6 +294,10 @@ class PrecisionDCTLTests(unittest.TestCase):
                 self.assertIn("__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)", src)
                 for word in banned:
                     self.assertNotIn(word, src)
+                for line in src.splitlines():
+                    if line.startswith("DEFINE_UI_PARAMS("):
+                        self.assertEqual(line.count(","), 6, line)
+                        self.assertNotRegex(line.split(",")[1], r"[()]", line)
                 ps = params_of(src)
                 self.assertGreaterEqual(len(ps), 3, name)
                 self.assertLessEqual(len(ps), 12, name)
@@ -295,6 +305,7 @@ class PrecisionDCTLTests(unittest.TestCase):
                     self.assertLess(p["lo"], p["hi"], f"{name}.{p['name']}")
                 if "MATTE_PREVIEW" in src or "PREVIEW" in src:
                     self.assertIn("Disable", src, name)
+        self.assertIn("return make_float3(o.x, o.y, o.z);", self.sources["RGB Mixer"])
         # Export files are valid standalone names.
         with tempfile.TemporaryDirectory() as td:
             paths = D.write_all(td)

@@ -968,9 +968,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(reset, kOfxParamPropHint, 0,
             "Zero the added trims and turn off the reference chart. Keep stock, DNS, scaling and original grade.");
     }
-    // New film nodes share the 250D / 2383 comparison setup. Preserve
-    // existing menu order and saved values, including legacy input fallbacks.
-    defineBool(set, P_NATURAL, "Natural v1", 1);
+    // Resolve can omit controls left at their descriptor defaults in saved grades.
+    // Keep the split pair's 1.0.2 defaults together, including Print's hidden negative.
+    const bool split = stage == FilmStage::Negative || stage == FilmStage::Print;
+    defineBool(set, P_NATURAL, "Natural v1", !split);
     defineBool(set, P_PRESERVE_NEGATIVES, "Preserve negative RGB", 0);
     defineBool(set, P_DNS, "Digital Negative Space (81 bands)", 0);
     defineDouble(set, P_SEPARATION, "Dye separation", 0., 0., 1., .01);
@@ -988,11 +989,11 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                   "Sony S-Log3 / S-Gamut3.Cine", "RED Log3G10 / REDWideGamutRGB", "ACES2065-1 / AP0",
                                   "Panasonic V-Log / Rec.2020", "Fujifilm F-Log / Rec.2020",
                                   "Fujifilm F-Log2 / Rec.2020", "DJI D-Log / Rec.2020",
-                                  "Apple Log / Rec.2020"}, 5);
+                                  "Apple Log / Rec.2020"}, split ? 0 : 5);
     defineChoice(set, P_OUTPUT, "Output colour space", 9,
                  (const char *[]){"Legacy", "Linear Rec.709", "sRGB", "Rec.709 Gamma 2.4",
                                   "DaVinci Intermediate / Wide Gamut", "ACEScct / AP1", "ACES2065-1 / AP0",
-                                  "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"}, 3);
+                                  "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"}, split ? 0 : 3);
     const auto personalLooks=personal::read();
     for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
     defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
@@ -1006,7 +1007,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         gProp->propSetString(legacy, kOfxParamPropChoiceOption, kLegacyCount, "Separate menus");
         gProp->propSetInt(legacy, kOfxParamPropDefault, 0, kLegacyCount);
     }
-    defineChoice(set, P_NEG_STOCK, "Film stock", std::size(kNegativeMenu), kNegativeMenu, 2);
+    defineChoice(set, P_NEG_STOCK, "Film stock", std::size(kNegativeMenu), kNegativeMenu, split ? 3 : 2);
     if (gDepth>0) {
         defineGauge(set, P_TEX_FORMAT, "Film format");
         defineChoice(set, P_MODE, "Rendering mode", 5,
@@ -1019,8 +1020,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_COMP, "Compensation (stops)", 0.0, -4.0, 4.0, 0.01);
     defineDouble(set, P_PRINT_SAT, "Print saturation", 1.0, 0.0, 2.0, 0.01);
 
-    defineDouble(set, P_MIDEXP, "Midtone expansion", 0.0, 0.0, 1.0, 0.01);
-    defineDouble(set, P_CHREXP, "Chroma expansion", 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_MIDEXP, "Midtone expansion", split ? 0.18 : 0.0, 0.0, 1.0, 0.01);
+    defineDouble(set, P_CHREXP, "Chroma expansion", split ? 0.08 : 0.0, 0.0, 1.0, 0.01);
 
     // --- Light stops here
     if (gDepth == 0) {
@@ -1035,7 +1036,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_PP_G, "Printer points G", 25.0, 0.0, 50.0, 1.0);
         defineDouble(set, P_PP_B, "Printer points B", 25.0, 0.0, 50.0, 1.0);
         defineBool(set, P_GANG, "Gang printer points", 0);
-        defineBool(set, P_HAL_ON, "Neg halation on", 0);
+        defineBool(set, P_HAL_ON, "Neg halation on", split);
         defineGauge(set, P_HAL_GAUGE, "Neg halation gauge");
         defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
         defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
@@ -1104,7 +1105,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     // so the two blocks read as stages in a flat page.
     defineBool(set, P_TEX_SYNC,
                stage == FilmStage::Print ? "Use negative texture only" : "Sync neg / print", 1);
-    defineBool(set, P_HAL_ON, "Neg halation on", 0);
+    defineBool(set, P_HAL_ON, "Neg halation on", split);
     defineGauge(set, P_HAL_GAUGE, "Neg halation gauge");
     defineDouble(set, P_HAL_AMT, "Neg halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_HAL_RAD, "Neg radius (px)", 9.0, 0.0, 60.0, 0.5);
@@ -1127,7 +1128,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
 
     // --- Textures, block 2: the print. Same five shapes as the negative's,
     // which is what makes Sync a straight copy.
-    defineBool(set, P_PRH_ON, "Print halation on", 0);
+    defineBool(set, P_PRH_ON, "Print halation on", split);
     defineDouble(set, P_PRH_AMT, "Print halation amount", 0.3, 0.0, 1.5, 0.01);
     defineDouble(set, P_PRH_RAD, "Print radius (px)", 9.0, 0.0, 60.0, 0.5);
     defineDouble(set, P_PRH_THR, "Print threshold", 0.55, 0.0, 2.0, 0.01);

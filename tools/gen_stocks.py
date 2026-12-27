@@ -190,10 +190,9 @@ def main():
         lines.append(f'    "{key}",\n')
     lines.append('};\nstatic_assert(sizeof(kStockKeys)/sizeof(*kStockKeys) == kStockCount, "stock keys");\n')
     # Generate menus from stable keys, independent of display punctuation.
-    negatives = {k:v for k,v in stocks.NEGATIVE.items() if k not in stocks.APPENDED_NEGATIVES}
-    cinema_prefix = len(negatives)
-    negatives.update(stocks.STILLS)
-    negatives.update({k:stocks.NEGATIVE[k] for k in stocks.APPENDED_NEGATIVES})
+    cinema_prefix = len(stocks.NEGATIVE) - len(stocks.APPENDED_NEGATIVES)
+    negatives = {k: stocks.NEGATIVE[k] if k in stocks.NEGATIVE else stocks.STILLS[k]
+                 for k in stocks.film_menu()}
     labels = {"vision3_50d":"Kodak Vision3 5203 50D", "vision3_200t":"Kodak Vision3 5213 200T",
               "vision3_250d":"Kodak Vision3 5207 250D", "vision3_500t":"Kodak Vision3 5219 500T",
               "kodak_2383":"Kodak Vision Color 2383", "fuji_8518":"Fuji 8518 250T",

@@ -2,13 +2,17 @@
 
 Regenerate with `python3 tools/audit_stocks.py`. Source keys come from `filmlab/provenance.py`. An H&D fit is a reported fit to a plotted characteristic curve. It establishes neither spectral calibration nor independent physical measurements. A dash means no publication ID is attached. Modelled entries include family derivatives and creative variants. See `filmlab/stocks.py` for their construction and `reference/SOURCES.md` for the published residual claims.
 
-166 entries, 163 modelled, 3 reported fits, 149 without publication IDs.
+194 entries, 191 modelled, 3 reported fits, 149 without publication IDs.
 
 Stage | Key | Curve evidence | Publication
 ---|---|---|---
 still | `acros100ii` | modelled | —
 still | `aerocolor100` | modelled | —
+still | `agfa_scala_200x` | modelled | H03
+still | `agfa_vista_100` | modelled | D05
 still | `aristaultra400` | modelled | —
+still | `astia100f` | modelled | A11
+still | `bw400cn` | modelled | A03
 still | `centuria200` | modelled | —
 still | `cinestill400d` | modelled | —
 still | `cinestill50d` | modelled | —
@@ -22,12 +26,15 @@ still | `delta100` | modelled | —
 still | `delta3200` | modelled | —
 still | `delta400` | modelled | —
 still | `eastmanxx2302` | modelled | —
+still | `ektachrome64t_7280` | modelled | A01
 still | `ektachromec41` | modelled | —
 still | `ektachromee6` | modelled | —
 still | `ektar100` | H&D fit | E-4046
 still | `elitechrome100expired` | modelled | —
 still | `fomapan100` | modelled | —
+still | `fomapan200` | modelled | X01
 still | `fomapan400` | modelled | —
+still | `fp100c` | modelled | D05
 still | `fp4125` | modelled | —
 still | `fuji400` | modelled | —
 still | `fujichrome100f` | modelled | —
@@ -41,40 +48,61 @@ still | `hp5` | modelled | ILFORD-HP5
 still | `ilfocolor400` | modelled | —
 still | `instaxcolor` | modelled | —
 still | `instaxmonochrome` | modelled | —
+still | `kodachrome200` | modelled | A03
+still | `kodachrome25` | modelled | A03
+still | `kodak_5285` | modelled | M5285
+still | `kodak_t400cn` | modelled | X01
 still | `kodakchrome100` | modelled | —
 still | `kodakektachrome100` | modelled | —
 still | `kodakkrome64` | modelled | —
 still | `lomocolor100` | modelled | —
 still | `metropolisxr` | modelled | —
 still | `monolit64` | modelled | —
+still | `natura1600` | modelled | A04
+still | `neopan1600` | modelled | A04
+still | `neopan400` | modelled | A04
 still | `ortho80` | modelled | —
 still | `pan400` | modelled | —
 still | `panf50` | modelled | —
 still | `phoenix` | modelled | —
+still | `plusx7265` | modelled | A01
 still | `portra160` | H&D fit | E-4051
+still | `portra160nc` | modelled | A03
+still | `portra160vc` | modelled | A03
 still | `portra400` | H&D fit | E-4050
+still | `portra400nc` | modelled | A03
+still | `portra400vc` | modelled | A03
 still | `portra800` | modelled | —
 still | `portra800_push1` | modelled | —
 still | `portra800_push2` | modelled | —
 still | `prestige200` | modelled | —
+still | `pro160c` | modelled | A11
+still | `pro160s` | modelled | A11
 still | `pro400h` | modelled | FUJI-400H
+still | `pro800z` | modelled | A11
 still | `proimage100` | modelled | —
 still | `provia100f` | modelled | —
+still | `provia400x` | modelled | A04
 still | `purplexr` | modelled | —
+still | `reala100` | modelled | A11
 still | `redscalexr` | modelled | —
 still | `retro400s` | modelled | —
+still | `sensia100` | modelled | A04
 still | `sfx200` | modelled | —
 still | `streetpan400` | modelled | —
 still | `superia400` | modelled | —
 still | `tmax100` | modelled | —
 still | `tmax3200` | modelled | —
 still | `tmax400` | modelled | —
+still | `trix320` | modelled | A03
 still | `trix400` | modelled | —
 still | `ultramax400` | modelled | —
 still | `ultramax800` | modelled | —
 still | `velvia100` | modelled | —
+still | `velvia100f` | modelled | A11
 still | `velvia50` | modelled | —
 still | `venus800` | modelled | —
+still | `vericolor_iii` | modelled | D05
 still | `verita200d` | modelled | —
 still | `violetshift` | modelled | —
 still | `vista200` | modelled | —

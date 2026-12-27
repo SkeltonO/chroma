@@ -12,9 +12,7 @@ if __package__ in (None, ""):
 from filmlab import stocks
 
 # Match the stock selector ordering in tools/gen_stocks.py, including late additions.
-NEGATIVES = [k for k in stocks.NEGATIVE if k not in stocks.APPENDED_NEGATIVES]
-NEGATIVES.extend(stocks.STILLS)
-NEGATIVES.extend(stocks.APPENDED_NEGATIVES)
+NEGATIVES = stocks.film_menu()
 
 CALIBRATION = {
     "contrast": (.4, 2), "push": (-3, 3), "devFog": (-.2, .5),

@@ -66,7 +66,8 @@ def author(directory, frame=None):
                    grainAmount=grain, grainSize=size, grainColour=.22 if sat else 0,
                    halationOn=1, halationAmount=halo, halationRadius=13, halationThreshold=.8)
         prt = dict(shared, outputEncoding=4, printDensityTrim=aim, printSaturation=sat,
-                   printExposureCompensation=COMPENSATION[key], textureSync=1, prtGrainOn=0, diffusionAmount=diff, diffusionRadius=24,
+                   printExposureCompensation=COMPENSATION[key], textureSync=1, prtGrainOn=0, prtHalationOn=0, chromaExpansion=0,
+                   diffusionAmount=diff, diffusionRadius=24,
                    dyeSeparation={"PG03": .12, "F06": .40}.get(key, 0))
         if key == "PG04":
             neg.update(mtfAcutance=.08, mtfRadius=2)

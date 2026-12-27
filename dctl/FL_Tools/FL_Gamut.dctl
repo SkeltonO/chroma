@@ -89,18 +89,18 @@ __DEVICE__ float fl_chroma(float r, float g, float b)
     return _sqrtf(lab.y*lab.y + lab.z*lab.z);
 }
 
-__DEVICE__ float fl_gamut_hi(float x, float T)
+__DEVICE__ float fl_gamut_hi(float x, float T, float amount, float softness)
 {
     float span = _fmaxf(1.0f - T, 0.02f);
-    float den = _fmaxf(span * SOFTNESS, 1e-4f);
-    return T + span * (1.0f - _expf(-AMOUNT * _fmaxf(x - T, 0.0f) / den));
+    float den = _fmaxf(span * softness, 1e-4f);
+    return T + span * (1.0f - _expf(-amount * _fmaxf(x - T, 0.0f) / den));
 }
 
-__DEVICE__ float fl_gamut_lo(float x, float T)
+__DEVICE__ float fl_gamut_lo(float x, float T, float amount, float softness)
 {
     float e = -x;
-    float den = _fmaxf(T * SOFTNESS, 1e-4f);
-    return -e * _expf(-AMOUNT * e / den);
+    float den = _fmaxf(T * softness, 1e-4f);
+    return -e * _expf(-amount * e / den);
 }
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
@@ -116,7 +116,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     if (HUE_PRESERVE) {
         float scale = 1.0f;
         if (maxc > T && maxc > y) {
-            float m2 = fl_gamut_hi(maxc, T);
+            float m2 = fl_gamut_hi(maxc, T, AMOUNT, SOFTNESS);
             scale = (m2 - y) / _fmaxf(maxc - y, 1e-6f);
         }
         if (minc < 0.0f) {
@@ -128,9 +128,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         g = y + (p_G - y) * scale;
         b = y + (p_B - y) * scale;
     } else {
-        r = p_R > T ? fl_gamut_hi(p_R, T) : (p_R < 0.0f ? fl_gamut_lo(p_R, T) : p_R);
-        g = p_G > T ? fl_gamut_hi(p_G, T) : (p_G < 0.0f ? fl_gamut_lo(p_G, T) : p_G);
-        b = p_B > T ? fl_gamut_hi(p_B, T) : (p_B < 0.0f ? fl_gamut_lo(p_B, T) : p_B);
+        r = p_R > T ? fl_gamut_hi(p_R, T, AMOUNT, SOFTNESS) : (p_R < 0.0f ? fl_gamut_lo(p_R, T, AMOUNT, SOFTNESS) : p_R);
+        g = p_G > T ? fl_gamut_hi(p_G, T, AMOUNT, SOFTNESS) : (p_G < 0.0f ? fl_gamut_lo(p_G, T, AMOUNT, SOFTNESS) : p_G);
+        b = p_B > T ? fl_gamut_hi(p_B, T, AMOUNT, SOFTNESS) : (p_B < 0.0f ? fl_gamut_lo(p_B, T, AMOUNT, SOFTNESS) : p_B);
     }
     // Intentional final output boundary clamp (Rec.709 [0,1]); in-gamut pixels
     // returned above before any clamp.

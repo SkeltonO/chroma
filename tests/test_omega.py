@@ -164,7 +164,13 @@ class OracleTests(unittest.TestCase):
         data = reconcile()
         self.assertEqual(data["priorities"], {"P0":47, "P1":108, "P2":10})
         # The immutable discovery snapshot predates the separate 1983 negative.
-        self.assertEqual(data["added"], [("negative", "eastman_5294_400t")])
+        self.assertEqual(data["added"], [("negative", "eastman_5294_400t")] +
+                         [("still", k) for k in sorted({**stocks.APPENDED_STILLS, **stocks.QA4_APPENDED_STILLS})])
+        self.assertEqual(stocks.film_menu()[138], "eastman_5294_400t")
+        self.assertEqual(stocks.film_menu()[139:145], list(stocks.APPENDED_STILLS))
+        self.assertEqual(stocks.film_menu()[145:167], list(stocks.QA4_APPENDED_STILLS))
+        self.assertEqual(list(stocks.all_stocks())[1894:1900], list(stocks.APPENDED_STILLS))
+        self.assertEqual(list(stocks.all_stocks())[1900:1922], list(stocks.QA4_APPENDED_STILLS))
         self.assertFalse(data["retired"])
         self.assertEqual(stocks.get("eastman_5294_400t")["processing"], "negative")
         self.assertEqual(stocks.get("kodak_5294")["processing"], "reversal")

@@ -7,7 +7,7 @@
 //
 // Standalone single-pixel DCTL: no neighbour sampling, no hidden texture removal.
 
-DEFINE_UI_PARAMS(EXPOSURE, Exposure (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(EXPOSURE, Exposure in stops, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(REFERENCE_WHITE, Reference white gain, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLLOFF, Highlight roll-off, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 
@@ -87,10 +87,10 @@ __DEVICE__ float fl_chroma(float r, float g, float b)
     return _sqrtf(lab.y*lab.y + lab.z*lab.z);
 }
 
-__DEVICE__ float fl_display_one(float x)
+__DEVICE__ float fl_display_one(float x, float rolloff)
 {
-    if (ROLLOFF > 0.0f && x > 0.5f) {
-        x = 0.5f + 0.5f * (1.0f - _expf(-ROLLOFF * (x - 0.5f) / 0.5f));
+    if (rolloff > 0.0f && x > 0.5f) {
+        x = 0.5f + 0.5f * (1.0f - _expf(-rolloff * (x - 0.5f) / 0.5f));
     }
     x = fl_clamp(x, 0.0f, 1.0f);
     float o = x <= 0.0031308f ? 12.92f * x : 1.055f * _powf(x, 1.0f / 2.4f) - 0.055f;
@@ -100,5 +100,5 @@ __DEVICE__ float fl_display_one(float x)
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
     float k = _exp2f(EXPOSURE) / _fmaxf(REFERENCE_WHITE, 0.05f);
-    return make_float3(fl_display_one(p_R * k), fl_display_one(p_G * k), fl_display_one(p_B * k));
+    return make_float3(fl_display_one(p_R * k, ROLLOFF), fl_display_one(p_G * k, ROLLOFF), fl_display_one(p_B * k, ROLLOFF));
 }

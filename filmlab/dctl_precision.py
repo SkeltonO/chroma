@@ -248,15 +248,15 @@ DEFINE_UI_PARAMS(BLACK, Black level, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 0.5f, 0.00
 DEFINE_UI_PARAMS(WHITE, White scale, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(TOE, Toe, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SHOULDER, Shoulder, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(MODE, Mode (0 RGB, 1 Luma), DCTLUI_SLIDER_INT, 0, 0, 1, 1)
+DEFINE_UI_PARAMS(MODE, Mode 0 RGB 1 Luma, DCTLUI_SLIDER_INT, 0, 0, 1, 1)
 
-__DEVICE__ float fl_curve_one(float x)
+__DEVICE__ float fl_curve_one(float x, float black, float white, float toe, float shoulder)
 {
     x = _fmaxf(x, 0.0f);
-    x = BLACK + x * (1.0f - BLACK);
-    x = x / _fmaxf(WHITE, 0.05f);
-    x = x - TOE * 0.25f * x * _expf(-x / 0.18f);
-    x = x / (1.0f + SHOULDER * x / (0.18f + x));
+    x = black + x * (1.0f - black);
+    x = x / _fmaxf(white, 0.05f);
+    x = x - toe * 0.25f * x * _expf(-x / 0.18f);
+    x = x / (1.0f + shoulder * x / (0.18f + x));
     return _fmaxf(x, 0.0f);
 }
 
@@ -266,10 +266,13 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         return make_float3(p_R, p_G, p_B);
     }
     if (MODE == 0) {
-        return make_float3(fl_curve_one(p_R), fl_curve_one(p_G), fl_curve_one(p_B));
+        return make_float3(
+            fl_curve_one(p_R, BLACK, WHITE, TOE, SHOULDER),
+            fl_curve_one(p_G, BLACK, WHITE, TOE, SHOULDER),
+            fl_curve_one(p_B, BLACK, WHITE, TOE, SHOULDER));
     }
     float y = fl_luma(p_R, p_G, p_B);
-    float y2 = fl_curve_one(y);
+    float y2 = fl_curve_one(y, BLACK, WHITE, TOE, SHOULDER);
     if (fl_abs(y) < 1e-6f) return make_float3(y2, y2, y2);
     float k = y2 / y;
     return make_float3(p_R * k, p_G * k, p_B * k);
@@ -308,9 +311,9 @@ def _ref_curve(rgb, p):
 # 5. Zones
 # ---------------------------------------------------------------------------
 ZONES_BODY = """
-DEFINE_UI_PARAMS(SHADOWS, Shadows (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(MIDTONES, Midtones (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
-DEFINE_UI_PARAMS(HIGHLIGHTS, Highlights (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(SHADOWS, Shadows in stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(MIDTONES, Midtones in stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(HIGHLIGHTS, Highlights in stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(TRANSITION, Transition, DCTLUI_SLIDER_FLOAT, 0.5f, 0.1f, 1.5f, 0.01f)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
@@ -414,10 +417,10 @@ def _ref_highlight(rgb, p):
 # ---------------------------------------------------------------------------
 SATURATION_BODY = """
 DEFINE_UI_PARAMS(AMOUNT, Saturation amount, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(MODE, Mode (0 add, 1 sub, 2 perceptual), DCTLUI_SLIDER_INT, 2, 0, 2, 1)
+DEFINE_UI_PARAMS(MODE, Mode 0 add 1 sub 2 perceptual, DCTLUI_SLIDER_INT, 2, 0, 2, 1)
 DEFINE_UI_PARAMS(HUE_CENTER, Hue center, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 360.0f, 1.0f)
 DEFINE_UI_PARAMS(HUE_RANGE, Hue range, DCTLUI_SLIDER_FLOAT, 60.0f, 1.0f, 180.0f, 1.0f)
-DEFINE_UI_PARAMS(TONE, Tone bias (-shadow/+highlight), DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(TONE, Tone bias shadows to highlights, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(NEUTRAL_GUARD, Neutral guard, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 1.0f, 0.01f)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
@@ -614,7 +617,7 @@ def _ref_separation(rgb, p):
 HUE_BODY = """
 DEFINE_UI_PARAMS(HUE_CENTER, Hue centre, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 360.0f, 1.0f)
 DEFINE_UI_PARAMS(HUE_RANGE, Hue range, DCTLUI_SLIDER_FLOAT, 60.0f, 1.0f, 180.0f, 1.0f)
-DEFINE_UI_PARAMS(HUE_SHIFT, Hue shift (deg), DCTLUI_SLIDER_FLOAT, 0.0f, -180.0f, 180.0f, 1.0f)
+DEFINE_UI_PARAMS(HUE_SHIFT, Hue shift in degrees, DCTLUI_SLIDER_FLOAT, 0.0f, -180.0f, 180.0f, 1.0f)
 DEFINE_UI_PARAMS(SAT_SHIFT, Hue vs saturation, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(LUM_SHIFT, Hue vs luminance, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
 
@@ -840,7 +843,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         }
     }
     if (INVERT) o = make_float3(1.0f - o.x, 1.0f - o.y, 1.0f - o.z);
-    return o;
+    return make_float3(o.x, o.y, o.z);
 }
 """
 
@@ -877,12 +880,12 @@ DEFINE_UI_PARAMS(HIGH_G, G high slope, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0
 DEFINE_UI_PARAMS(HIGH_B, B high slope, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(PIVOT, Pivot, DCTLUI_SLIDER_FLOAT, 0.18f, 0.05f, 0.5f, 0.005f)
 
-__DEVICE__ float fl_split_one(float x, float low, float high)
+__DEVICE__ float fl_split_one(float x, float low, float high, float pivot)
 {
     float g = _fmaxf(x, 1e-6f);
-    float z = _log2f(g / PIVOT);
+    float z = _log2f(g / pivot);
     float z2 = z * (1.0f + high) + low * 0.5f * (1.0f - fl_smoothstep(-2.5f, 0.5f, z));
-    return _powf(2.0f, z2) * PIVOT;
+    return _powf(2.0f, z2) * pivot;
 }
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
@@ -892,9 +895,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         return make_float3(p_R, p_G, p_B);
     }
     return make_float3(
-        fl_split_one(p_R, LOW_R, HIGH_R),
-        fl_split_one(p_G, LOW_G, HIGH_G),
-        fl_split_one(p_B, LOW_B, HIGH_B));
+        fl_split_one(p_R, LOW_R, HIGH_R, PIVOT),
+        fl_split_one(p_G, LOW_G, HIGH_G, PIVOT),
+        fl_split_one(p_B, LOW_B, HIGH_B, PIVOT));
 }
 """
 
@@ -1232,18 +1235,18 @@ DEFINE_UI_PARAMS(SOFTNESS, Softness, DCTLUI_SLIDER_FLOAT, 0.25f, 0.05f, 0.5f, 0.
 DEFINE_UI_PARAMS(HUE_PRESERVE, Hue preserving, DCTLUI_SLIDER_INT, 1, 0, 1, 1)
 DEFINE_UI_PARAMS(EXPOSURE_AWARE, Exposure-aware boundary, DCTLUI_SLIDER_FLOAT, 0.5f, 0.0f, 1.0f, 0.01f)
 
-__DEVICE__ float fl_gamut_hi(float x, float T)
+__DEVICE__ float fl_gamut_hi(float x, float T, float amount, float softness)
 {
     float span = _fmaxf(1.0f - T, 0.02f);
-    float den = _fmaxf(span * SOFTNESS, 1e-4f);
-    return T + span * (1.0f - _expf(-AMOUNT * _fmaxf(x - T, 0.0f) / den));
+    float den = _fmaxf(span * softness, 1e-4f);
+    return T + span * (1.0f - _expf(-amount * _fmaxf(x - T, 0.0f) / den));
 }
 
-__DEVICE__ float fl_gamut_lo(float x, float T)
+__DEVICE__ float fl_gamut_lo(float x, float T, float amount, float softness)
 {
     float e = -x;
-    float den = _fmaxf(T * SOFTNESS, 1e-4f);
-    return -e * _expf(-AMOUNT * e / den);
+    float den = _fmaxf(T * softness, 1e-4f);
+    return -e * _expf(-amount * e / den);
 }
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
@@ -1259,7 +1262,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     if (HUE_PRESERVE) {
         float scale = 1.0f;
         if (maxc > T && maxc > y) {
-            float m2 = fl_gamut_hi(maxc, T);
+            float m2 = fl_gamut_hi(maxc, T, AMOUNT, SOFTNESS);
             scale = (m2 - y) / _fmaxf(maxc - y, 1e-6f);
         }
         if (minc < 0.0f) {
@@ -1271,9 +1274,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         g = y + (p_G - y) * scale;
         b = y + (p_B - y) * scale;
     } else {
-        r = p_R > T ? fl_gamut_hi(p_R, T) : (p_R < 0.0f ? fl_gamut_lo(p_R, T) : p_R);
-        g = p_G > T ? fl_gamut_hi(p_G, T) : (p_G < 0.0f ? fl_gamut_lo(p_G, T) : p_G);
-        b = p_B > T ? fl_gamut_hi(p_B, T) : (p_B < 0.0f ? fl_gamut_lo(p_B, T) : p_B);
+        r = p_R > T ? fl_gamut_hi(p_R, T, AMOUNT, SOFTNESS) : (p_R < 0.0f ? fl_gamut_lo(p_R, T, AMOUNT, SOFTNESS) : p_R);
+        g = p_G > T ? fl_gamut_hi(p_G, T, AMOUNT, SOFTNESS) : (p_G < 0.0f ? fl_gamut_lo(p_G, T, AMOUNT, SOFTNESS) : p_G);
+        b = p_B > T ? fl_gamut_hi(p_B, T, AMOUNT, SOFTNESS) : (p_B < 0.0f ? fl_gamut_lo(p_B, T, AMOUNT, SOFTNESS) : p_B);
     }
     // Intentional final output boundary clamp (Rec.709 [0,1]); in-gamut pixels
     // returned above before any clamp.
@@ -1332,14 +1335,14 @@ def _ref_gamut(rgb, p):
 # 22. Display
 # ---------------------------------------------------------------------------
 DISPLAY_BODY = """
-DEFINE_UI_PARAMS(EXPOSURE, Exposure (stops), DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(EXPOSURE, Exposure in stops, DCTLUI_SLIDER_FLOAT, 0.0f, -4.0f, 4.0f, 0.01f)
 DEFINE_UI_PARAMS(REFERENCE_WHITE, Reference white gain, DCTLUI_SLIDER_FLOAT, 1.0f, 0.5f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(ROLLOFF, Highlight roll-off, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.01f)
 
-__DEVICE__ float fl_display_one(float x)
+__DEVICE__ float fl_display_one(float x, float rolloff)
 {
-    if (ROLLOFF > 0.0f && x > 0.5f) {
-        x = 0.5f + 0.5f * (1.0f - _expf(-ROLLOFF * (x - 0.5f) / 0.5f));
+    if (rolloff > 0.0f && x > 0.5f) {
+        x = 0.5f + 0.5f * (1.0f - _expf(-rolloff * (x - 0.5f) / 0.5f));
     }
     x = fl_clamp(x, 0.0f, 1.0f);
     float o = x <= 0.0031308f ? 12.92f * x : 1.055f * _powf(x, 1.0f / 2.4f) - 0.055f;
@@ -1349,7 +1352,7 @@ __DEVICE__ float fl_display_one(float x)
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
     float k = _exp2f(EXPOSURE) / _fmaxf(REFERENCE_WHITE, 0.05f);
-    return make_float3(fl_display_one(p_R * k), fl_display_one(p_G * k), fl_display_one(p_B * k));
+    return make_float3(fl_display_one(p_R * k, ROLLOFF), fl_display_one(p_G * k, ROLLOFF), fl_display_one(p_B * k, ROLLOFF));
 }
 """
 
@@ -1374,7 +1377,7 @@ DEFINE_UI_PARAMS(CENTER_X, Centre X, DCTLUI_SLIDER_FLOAT, 0.5f, 0.0f, 1.0f, 0.00
 DEFINE_UI_PARAMS(CENTER_Y, Centre Y, DCTLUI_SLIDER_FLOAT, 0.5f, 0.0f, 1.0f, 0.005f)
 DEFINE_UI_PARAMS(RADIUS, Radius, DCTLUI_SLIDER_FLOAT, 0.75f, 0.1f, 1.5f, 0.005f)
 DEFINE_UI_PARAMS(FEATHER, Feather, DCTLUI_SLIDER_FLOAT, 0.5f, 0.02f, 1.0f, 0.01f)
-DEFINE_UI_PARAMS(ASPECT, Aspect (W/H), DCTLUI_SLIDER_FLOAT, 1.0f, 0.25f, 4.0f, 0.01f)
+DEFINE_UI_PARAMS(ASPECT, Aspect width over height, DCTLUI_SLIDER_FLOAT, 1.0f, 0.25f, 4.0f, 0.01f)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {

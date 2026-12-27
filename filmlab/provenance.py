@@ -18,6 +18,16 @@ Status vocabulary:
 """
 
 PUBLICATIONS = {
+    "A01": "Kodak motion picture archive lead (identity only; no measured curve in repo)",
+    "A03": "Kodak photographic archive lead (identity only; no measured curve in repo)",
+    "A04": "Fujifilm photographic archive lead (identity only; no measured curve in repo)",
+    "A11": "Fujifilm Professional Film Data Guide (identity and qualitative intent only)",
+    "D05": "Comparative stock discovery index (identity only; no measured curve in repo)",
+    "H01": "Historical film process index (identity only; no measured curve in repo)",
+    "H03": "Historical reversal film lead (identity only; no measured curve in repo)",
+    "K02": "Kodak historical motion picture catalog (identity only; no measured curve in repo)",
+    "M5285": "Kodak Ektachrome 100D 5285 lead (identity only; no measured curve in repo)",
+    "X01": "External photographic stock lead (identity only; no measured curve in repo)",
     "E-4050": "Kodak Professional Portra 400, Jan 2025",
     "E-4051": "Kodak Professional Portra 160",
     "E-4046": "Kodak Professional Ektar 100",
@@ -137,6 +147,31 @@ PRINT_SOURCE = {
 }
 
 STILL_SOURCE = {
+    **dict.fromkeys(("pro160s", "pro160c", "pro800z", "reala100", "astia100f", "velvia100f"),
+                    ("modelled", "A11")),
+    # QA4 interpretive fixed finishes (no measured curves; identity leads only).
+    "kodachrome25": ("modelled", "A03"),
+    "kodachrome200": ("modelled", "A03"),
+    "ektachrome64t_7280": ("modelled", "A01"),
+    "kodak_5285": ("modelled", "M5285"),
+    "plusx7265": ("modelled", "A01"),
+    "bw400cn": ("modelled", "A03"),
+    "kodak_t400cn": ("modelled", "X01"),
+    "portra160nc": ("modelled", "A03"),
+    "portra160vc": ("modelled", "A03"),
+    "portra400nc": ("modelled", "A03"),
+    "portra400vc": ("modelled", "A03"),
+    "vericolor_iii": ("modelled", "D05"),
+    "trix320": ("modelled", "A03"),
+    "natura1600": ("modelled", "A04"),
+    "provia400x": ("modelled", "A04"),
+    "sensia100": ("modelled", "A04"),
+    "neopan400": ("modelled", "A04"),
+    "neopan1600": ("modelled", "A04"),
+    "fp100c": ("modelled", "D05"),
+    "agfa_scala_200x": ("modelled", "H03"),
+    "agfa_vista_100": ("modelled", "D05"),
+    "fomapan200": ("modelled", "X01"),
     # Creative approximations from the expanded catalog.
     "kodakkrome64": ("modelled", None),
     "fuji400": ("modelled", None),

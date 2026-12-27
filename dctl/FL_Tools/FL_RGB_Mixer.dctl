@@ -115,5 +115,5 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         }
     }
     if (INVERT) o = make_float3(1.0f - o.x, 1.0f - o.y, 1.0f - o.z);
-    return o;
+    return make_float3(o.x, o.y, o.z);
 }

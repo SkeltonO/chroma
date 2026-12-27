@@ -1,4 +1,10 @@
-# CHROMA 1.0.3 development build · 26 December 2026
+# Split migration candidate · 27 December 2026
+
+The private macOS candidate restores ten 1.0.2 descriptor defaults across Negative and Print. See [split setup and migration](SPLIT_CALIBRATION.md) before loading a project saved with an earlier 1.0.3 candidate. Combined effects keep their current defaults. Precision DCTLs now pass slider values into helpers explicitly and use labels without nested parentheses or commas.
+
+The installation hashes and rollback scripts below refer to the earlier selector build only. Use the packaged installation instructions for this candidate.
+
+## CHROMA 1.0.3 development build · 26 December 2026
 
 The macOS universal OFX starts with SHA-256 0c4021e1ce550959. Resolve 21.1.0.14 mapped it after restart. No public release. The engine, generated stock coefficients, DCTL maths and default colour path are unchanged.
 

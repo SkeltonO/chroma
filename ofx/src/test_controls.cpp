@@ -400,12 +400,13 @@ int main() {
     props.propSetInt = [](OfxPropertySetHandle, const char *key, int, int value) {
         if (!strcmp(key,kOfxParamPropSecret) && value) hidden.insert(defining);
         if (!strcmp(key,kOfxParamPropDefault)) {
-            if (defining == P_NEG_STOCK) assert(value == 2);
-            if (defining == P_PRINT_STOCK || defining == P_HAL_ON || defining == P_PRH_ON)
-                assert(value == 0);
-            if (defining == P_LINEAR) assert(value == 5);
-            if (defining == P_OUTPUT) assert(value == 3);
-            if (defining == P_NATURAL) assert(value == 1);
+            const bool split = describeStage == FilmStage::Negative || describeStage == FilmStage::Print;
+            if (defining == P_NEG_STOCK) assert(value == (split ? 3 : 2));
+            if (defining == P_PRINT_STOCK) assert(value == 0);
+            if (defining == P_HAL_ON || defining == P_PRH_ON) assert(value == int(split));
+            if (defining == P_LINEAR) assert(value == (split ? 0 : 5));
+            if (defining == P_OUTPUT) assert(value == (split ? 0 : 3));
+            if (defining == P_NATURAL) assert(value == int(!split));
         }
         return kOfxStatOK;
     };
@@ -416,8 +417,8 @@ int main() {
         midDefault = chromaDefault = -1.0;
         auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
         assert(describeInContext(nullptr, stage) == kOfxStatOK);
-        if (names.count(P_MIDEXP)) assert(midDefault == 0.0);
-        if (names.count(P_CHREXP)) assert(chromaDefault == 0.0);
+        if (stage == FilmStage::Negative) assert(midDefault == 0.18);
+        if (stage == FilmStage::Print) assert(chromaDefault == 0.08);
         if (depth <= 2) {
             assert(names.count(P_MIDEXP) && names.count(P_CHREXP));
             assert(midDefault == 0.0 && chromaDefault == 0.0);
@@ -563,7 +564,7 @@ int main() {
     negChoice = kCinemaCount + 10; prtEnabled = -1;
     refreshControls(set, FilmStage::Print, P_PRINT_STOCK);
     assert(prtEnabled == 0);
-    negChoice = std::size(kNegativeMenu)-1;
+    negChoice = 138;  // Saved Eastman 5294 index precedes the Fuji fixed finishes.
     refreshControls(set, FilmStage::Combined, P_NEG_STOCK);
     assert(prtEnabled == 1);
     assert(!strcmp(kStockKeys[kStockPairs[negChoice][0]], "eastman_5294_400t@kodak_2383"));

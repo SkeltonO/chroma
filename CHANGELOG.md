@@ -1,5 +1,11 @@
 # CHROMA releases
 
+## 1.0.3 private QA update · 2026-12-27
+
+- Restored the 1.0.2 defaults for Negative and Print. Check [split migration](docs/SPLIT_CALIBRATION.md) for grades created with interim builds.
+- Preserved all fourteen authored split pairs. Extended descriptor coverage to all nine OFX effects and their preset controls.
+- Corrected Resolve DCTL parameter scope and labels without changing control IDs or slider values.
+
 ## [1.0.3] — Private candidate · 2026-12-26
 
 - Added Tetra to Look Development and the standalone DCTL catalogue. Adjusted Tetra presets require the new reader. Older Look Development presets reset Tetra to identity.

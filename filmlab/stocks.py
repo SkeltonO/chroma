@@ -502,6 +502,68 @@ def _eastman_high_speed():
 
 NEGATIVE["eastman_5294_400t"] = _eastman_high_speed()
 DEFAULT_PRINT["eastman_5294_400t"] = "kodak_2383"
+# Fujifilm Professional Film Data Guide (A11) identifies the materials and
+# tonal intent. These relative contrast and grain trims are creative estimates.
+# Keep new fixed finishes after the previously appended Eastman menu slot.
+APPENDED_STILLS = {
+    "pro160s": ("Fujicolor Pro 160S", "pro400h", .94, .66),
+    "pro160c": ("Fujicolor Pro 160C", "pro400h", 1.12, .69),
+    "pro800z": ("Fujicolor Pro 800Z", "pro400h", 1.04, 1.36),
+    "reala100": ("Fujicolor Superia Reala 100", "pro400h", 1.01, .59),
+    "astia100f": ("Fujichrome Astia 100F RAP100F", "provia100f", .88, .92),
+    "velvia100f": ("Fujichrome Velvia 100F RVP100F", "velvia100", .96, 1.0),
+}
+for key, (label, base, slope, grain_scale) in APPENDED_STILLS.items():
+    profile = copy.deepcopy(STILLS[base])
+    profile["label"] = label + " (interpretive)"
+    profile["prt"]["gamma"] *= slope
+    profile["grain"] *= grain_scale
+    STILLS[key] = profile
+
+# QA4 expansion candidates supported by existing fixed-finish modelling.
+# Strictly append-only after APPENDED_STILLS so prior OFX/menu indices stay fixed.
+# Every entry is an interpretive estimate (no new measured sensitometry).
+# tuple: (label, base, print_gamma_scale, grain_scale, overrides_dict)
+QA4_APPENDED_STILLS = {
+    "kodachrome25": ("Kodak Kodachrome 25", "kodakkrome64", 1.06, 0.72, {"processing": "reversal"}),
+    "kodachrome200": ("Kodak Kodachrome 200", "kodakkrome64", 0.94, 1.45, {"processing": "reversal"}),
+    "ektachrome64t_7280": ("Kodak Ektachrome 64T 7280", "ektachromee6", 1.02, 0.90, {"processing": "reversal"}),
+    "kodak_5285": ("Kodak Ektachrome 100D 5285", "ektachromee6", 1.04, 0.96, {"processing": "reversal"}),
+    "plusx7265": ("Kodak Plus-X Reversal 7265", "hp5", 1.08, 0.78, {"processing": "reversal", "monochrome": True}),
+    "bw400cn": ("Kodak BW400CN", "xp2400", 0.98, 0.92, {"monochrome": True}),
+    "kodak_t400cn": ("Kodak T400CN", "xp2400", 1.02, 0.95, {"monochrome": True}),
+    "portra160nc": ("Kodak Portra 160NC", "portra160", 0.92, 0.96, {}),
+    "portra160vc": ("Kodak Portra 160VC", "portra160", 1.08, 1.02, {}),
+    "portra400nc": ("Kodak Portra 400NC", "portra400", 0.93, 0.97, {}),
+    "portra400vc": ("Kodak Portra 400VC", "portra400", 1.08, 1.04, {}),
+    "vericolor_iii": ("Kodak Vericolor III VPS", "portra160", 0.95, 1.08, {}),
+    "trix320": ("Kodak Tri-X 320", "trix400", 0.93, 0.88, {"monochrome": True}),
+    "natura1600": ("Fujicolor Natura 1600", "pro800z", 0.94, 1.38, {}),
+    "provia400x": ("Fujichrome Provia 400X RXP", "provia100f", 0.97, 1.38, {"processing": "reversal"}),
+    "sensia100": ("Fujichrome Sensia 100", "provia100f", 0.94, 0.96, {"processing": "reversal"}),
+    "neopan400": ("Fujifilm Neopan 400 Presto", "hp5", 1.05, 0.94, {"monochrome": True}),
+    "neopan1600": ("Fujifilm Neopan 1600 Super Presto", "delta3200", 1.08, 0.96, {"monochrome": True}),
+    "fp100c": ("Fujifilm FP-100C", "instaxcolor", 0.95, 0.82, {}),
+    "agfa_scala_200x": ("Agfa Scala 200X", "hp5", 1.12, 0.80, {"processing": "reversal", "monochrome": True}),
+    "agfa_vista_100": ("Agfa Vista 100", "vista200", 1.03, 0.78, {}),
+    "fomapan200": ("Foma Fomapan Creative 200", "fomapan100", 0.96, 1.24, {"monochrome": True}),
+}
+for key, (label, base, slope, grain_scale, overrides) in QA4_APPENDED_STILLS.items():
+    profile = copy.deepcopy(STILLS[base])
+    profile["label"] = label + " (interpretive)"
+    profile["prt"]["gamma"] *= slope
+    profile["grain"] *= grain_scale
+    profile.update(overrides)
+    STILLS[key] = profile
+
+
+def film_menu():
+    """Append-only OFX selector shared by table generation and preset tools."""
+    return ([k for k in NEGATIVE if k not in APPENDED_NEGATIVES]
+            + [k for k in STILLS if k not in APPENDED_STILLS and k not in QA4_APPENDED_STILLS]
+            + list(APPENDED_NEGATIVES) + list(APPENDED_STILLS) + list(QA4_APPENDED_STILLS))
+
+
 STOCKS = {k: compose(k, DEFAULT_PRINT[k]) for k in NEGATIVE}
 STOCKS.update(STILLS)
 
@@ -521,7 +583,7 @@ def all_stocks():
     for neg in _ORIGINAL_NEGATIVES:
         for prt in _ORIGINAL_PRINTS:
             out[f"{neg}@{prt}"] = compose(neg, prt)
-    out.update({k: v for k,v in STOCKS.items() if k not in APPENDED_NEGATIVES})
+    out.update({k: v for k,v in STOCKS.items() if k not in APPENDED_NEGATIVES and k not in APPENDED_STILLS and k not in QA4_APPENDED_STILLS})
     for neg in NEGATIVE:
         if neg in APPENDED_NEGATIVES:
             continue
@@ -531,6 +593,8 @@ def all_stocks():
         out[neg] = STOCKS[neg]
         for prt in PRINT:
             out[f"{neg}@{prt}"] = compose(neg, prt)
+    out.update({k: STOCKS[k] for k in APPENDED_STILLS})
+    out.update({k: STOCKS[k] for k in QA4_APPENDED_STILLS})
     return out
 
 
