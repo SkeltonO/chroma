@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hide the legacy preset dropdown everywhere it was defined. Negative Space has no preset dropdown. Preserve stored choice indices, file load and save, and stock controls.
 - Light and Studio now skip LAB-only controls during rendering and panel refresh. Existing parameter IDs, defaults and the LAB and split controls are unchanged.
 
 - Duplicate a saved stock preset without overwriting the source or discarding unsaved edits.

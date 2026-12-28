@@ -231,7 +231,10 @@ struct RenderParams {
 };
 static thread_local RenderParams activeRender{nullptr, FilmStage::Combined, 0.0};
 
+static bool lightControl(const char *id);
+
 static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
+    if (gDepth == 0 && activeRender.set == set && set && !lightControl(name)) return nullptr;
     if (activeRender.stage != FilmStage::Combined && activeRender.set == set &&
         !stageParent(activeRender.stage, name)) return nullptr;
     OfxParamHandle h = nullptr;
@@ -319,8 +322,10 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
-    // Retain the counterpart for saved grades and preset calibration only.
-    if ((describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
+    // Keep the serialized menu indices while hiding legacy preset selectors.
+    if (!strcmp(name, P_PRESET) || !strcmp(name, "lensPreset") ||
+        !strcmp(name, "lookPreset") || !strcmp(name, "diffusionPreset") ||
+        (describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
         (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
         gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);
@@ -661,6 +666,34 @@ struct StagePage {
         std::vector<const char *> controls;
 };
 
+// Use the descriptor itself to decide which Light controls the host can supply.
+static const std::vector<StagePage> &lightPages() {
+    static const std::vector<StagePage> pages = {
+        {"pageResponse", "Digital Negative Space and Texture",
+                {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
+        {"pageFilm", "Film",
+                {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT}},
+        {"pageDevelopment", "Development",
+                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION}},
+        {"pageLights", "Printer Points",
+                {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER}},
+        {"pageHalation", "Halation",
+                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
+                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B}},
+        {"pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE}},
+        {"pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD}},
+        {"pageOutput", "Input / Output", {P_LINEAR, P_OUTPUT}},
+    };
+    return pages;
+}
+
+static bool lightControl(const char *id) {
+    for (const auto &page : lightPages())
+        for (auto control : page.controls)
+            if (control == id || !strcmp(control, id)) return true;
+    return false;
+}
+
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
         {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
@@ -979,20 +1012,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
         defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
-        addPage(set, "pageResponse", "Digital Negative Space and Texture",
-                {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
-        addPage(set, "pageFilm", "Film",
-                {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
-        addPage(set, "pageDevelopment", "Development",
-                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION});
-        addPage(set, "pageLights", "Printer Points",
-                {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER});
-        addPage(set, "pageHalation", "Halation",
-                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
-                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
-        addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
-        addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
-        addPage(set, "pageOutput", "Input / Output", {P_LINEAR, P_OUTPUT});
+        for (const auto &page : lightPages())
+            addPage(set, page.name, page.label, page.controls);
         applyHints(set);
         return kOfxStatOK;
     }
@@ -1944,10 +1965,12 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
     // Split effects expose different controls. Skip the other panel's switches.
     auto matches = [&](const char *id) {
         return (!changed || !std::strcmp(changed, id)) &&
+               (gDepth != 0 || lightControl(id)) &&
                (stage == FilmStage::Combined || stageParent(stage, id));
     };
     auto enable = [&](bool on, std::initializer_list<const char *> ids) {
         for (const char *id : ids) {
+            if (gDepth == 0 && !lightControl(id)) continue;
             if (stage != FilmStage::Combined && !stageParent(stage, id)) continue;
             // The enable lists below contain only the static IDs defined above.
             if (gDepth != 2 && (id == P_HAL_WR || id == P_HAL_WG || id == P_HAL_WB ||
