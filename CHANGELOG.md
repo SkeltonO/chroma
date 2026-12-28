@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Light and Studio now skip LAB-only controls during rendering and panel refresh. Existing parameter IDs, defaults and the LAB and split controls are unchanged.
+
 - Duplicate a saved stock preset without overwriting the source or discarding unsaved edits.
 - Keep local recovery copies of personal presets before updates, renames and deletion.
 - Document four-layer Resolve workflows for all 12 production recipes, including parallel selections and Post Group finishing.

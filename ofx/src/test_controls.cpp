@@ -440,6 +440,22 @@ int main() {
     assert(!strcmp(stageParent(FilmStage::Combined,P_LINEAR), "filmCamera"));
     assert(!strcmp(stageParent(FilmStage::Combined,P_OUTPUT), "filmPrint"));
     assert(!strcmp(stageParent(FilmStage::Combined,P_GR_AMT), "filmGrain"));
+    // Missing Lab controls must not trigger a host lookup on Light or Studio.
+    static int labLookups = 0, grainLookups = 0;
+    const int savedDepth = gDepth;
+    params.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *h, OfxPropertySetHandle *) {
+        if (!strcmp(id, P_GR_DENS)) ++grainLookups;
+        if (!strcmp(id, P_HAL_WG)) ++labLookups;
+        *h = nullptr;
+        return kOfxStatFailed;
+    };
+    for (gDepth = 0; gDepth <= 2; ++gDepth) {
+        assert(labValueOf((OfxParamSetHandle)&names, P_HAL_WG, 0.55f) == 0.55f);
+        assert(labLookups == (gDepth == 2 ? 1 : 0));
+        refreshControls((OfxParamSetHandle)&names, FilmStage::Combined, P_GR_ON);
+        assert(grainLookups == (gDepth == 2 ? 1 : 0));
+    }
+    gDepth = savedDepth;
     static int enabled = -1;
     params.paramGetHandle = [](OfxParamSetHandle, const char *name, OfxParamHandle *h, OfxPropertySetHandle *) {
         *h = nullptr;
