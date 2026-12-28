@@ -2,7 +2,7 @@
 #include <map>
 namespace preset_test {
 struct Param {
-    std::string type, text;
+    std::string type, text, parent;
     double value=0, lo=0, hi=1;
     int choices=0;
     bool secret=false;
@@ -47,6 +47,7 @@ static void roundTrip() {
     gParam->paramGetValue=read;
     gParam->paramSetValue=write;
     gProp->propSetString=[](OfxPropertySetHandle h,const char *key,int i,const char *label) {
+        if (!strcmp(key,kOfxParamPropParent)) reinterpret_cast<Param *>(h)->parent=label;
         if (!strcmp(key,kOfxParamPropChoiceOption)) {
             auto &param=*reinterpret_cast<Param *>(h);
             param.choices=i+1;
@@ -91,7 +92,12 @@ static void roundTrip() {
         fields.clear();
         auto entry=OfxGetPlugin(i)->mainEntry;
         assert(entry(kOfxImageEffectActionDescribeInContext,nullptr,nullptr,nullptr)==kOfxStatOK);
-        assert(fields.count("filmPresetFile") && fields.count("filmPresetSave") && fields.count("filmPresetLoad"));
+        const auto &group = fields.at("filmPresetGroup");
+        assert(group.type == kOfxParamTypeGroup && !group.secret);
+        for (auto id : {"filmPresetFile", "filmPresetSave", "filmPresetLoad"}) {
+            const auto &control = fields.at(id);
+            assert(control.parent == "filmPresetGroup" && !control.secret);
+        }
         assert(bool(fields.count("exportFilmCube"))==(i!=3 && i!=7));
         const bool film=i<3 || i==5 || i==6;
         const char *selector = film ? P_PRESET : i==3 ? "lensPreset" :
