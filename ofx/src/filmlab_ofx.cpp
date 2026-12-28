@@ -333,17 +333,35 @@ static constexpr TextureGauge gauges[] = {
     {"15-perf 65mm", .32, .045, 3.6, .10, .10, .24},
 };
 
+// Resolve needs descriptor properties during paramDefine. Instance handles
+// may be unavailable until after describeInContext has returned.
+static void setControlParent(OfxPropertySetHandle p, const char *name, const char *parent) {
+    const bool factory = !strncmp(name, "factory", 7);
+    if (factory || parent)
+        gProp->propSetString(p, kOfxParamPropParent, 0, factory ? "factoryGroup" : parent);
+    if (factory) {
+        gProp->propSetInt(p, kOfxParamPropAnimates, 0, 0);
+        if (!strcmp(name, "factoryModified"))
+            gProp->propSetInt(p, kOfxParamPropEnabled, 0, 0);
+    }
+}
+
+static void defineFactory(OfxParamSetHandle set, const char *legacy, int count,
+                          const char *const *options);
+
 static void defineChoice(OfxParamSetHandle set, const char *name, const char *label,
                          int count, const char *const *options, int initial = 0) {
     OfxPropertySetHandle p = nullptr;
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
+    const bool preset = !strcmp(name, P_PRESET) || !strcmp(name, "lensPreset") ||
+                        !strcmp(name, "lookPreset") || !strcmp(name, "diffusionPreset");
+    if (preset) defineFactory(set, name, count, options);
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
-    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    setControlParent(p, name, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     // Keep the serialized menu indices while hiding legacy preset selectors.
-    if (!strcmp(name, P_PRESET) || !strcmp(name, "lensPreset") ||
-        !strcmp(name, "lookPreset") || !strcmp(name, "diffusionPreset") ||
+    if (preset ||
         (describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
         (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
         gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
@@ -368,7 +386,7 @@ static void defineDouble(OfxParamSetHandle set, const char *name, const char *la
     const char *parent = group ? group : stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
     if (gParam->paramDefine(set, kOfxParamTypeDouble, name, &p) != kOfxStatOK || !p) return;
-    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    setControlParent(p, name, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetDouble(p, kOfxParamPropDefault, 0, def);
     gProp->propSetString(p, kOfxParamPropDoubleType, 0, kOfxParamDoubleTypePlain);
@@ -409,7 +427,7 @@ static void defineBool(OfxParamSetHandle set, const char *name, const char *labe
     const char *parent = stageParent(describeStage, name);
     if (describeStage != FilmStage::Combined && !parent) return;
     if (gParam->paramDefine(set, kOfxParamTypeBoolean, name, &p) != kOfxStatOK || !p) return;
-    if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
+    setControlParent(p, name, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, def);
 }
@@ -962,7 +980,6 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                 gProp->propSetString(browser,kOfxPropLabel,0,"Stock Browser");
                 gProp->propSetInt(browser,kOfxParamPropGroupOpen,0,0);
             }
-            if (stage==FilmStage::Combined && gDepth>0) defineFactory(set);
         }
         if (stage == FilmStage::Combined && gDepth == 0 && index >= 9) break;
         OfxPropertySetHandle props = nullptr;
@@ -1284,7 +1301,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     if (stage==FilmStage::Combined && gDepth>0) {
-        addPage(set, "pageFactory", "Factory Looks", {P_PRESET,"factoryLook","factoryMode","factoryIntensity",
+        addPage(set, "pageFactory", "Factory Looks & Presets", {"factoryLook","factoryMode","factoryIntensity",
             "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryReset","factoryModified"});
     }
     // Pages follow the grading order. Keep the primary controls together.
@@ -1404,44 +1421,72 @@ static int selectedStock(OfxParamSetHandle set, FilmStage stage = FilmStage::Com
     return kStockPairs[n][p];
 }
 
-static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage) {
+static void applyPreset(OfxParamSetHandle set, int index, FilmStage stage, bool respectLocks = false) {
     if (index <= 0 || index >= kPresetCount) return;
     const FilmPreset &pr = kPresets[index];
+    const bool stock = !respectLocks || !intOf(set, "factoryStockLock", 0);
+    const bool print = !respectLocks || !intOf(set, "factoryPrintLock", 0);
+    const bool trims = !respectLocks || !intOf(set, "factoryTrimLock", 0);
+    const bool texture = !respectLocks || !intOf(set, "factoryTextureLock", 0);
     if (pr.stockIndex >= 0 && pr.stockIndex < kStockCount) {
-        setIfExists(set, P_NEG_STOCK, kStockMenus[pr.stockIndex][0]);
-        if (stage==FilmStage::Combined) syncStockMode(set,kStockMenus[pr.stockIndex][0]);
-        setIfExists(set, P_PRINT_STOCK, kStockMenus[pr.stockIndex][1]);
+        if (stock) setIfExists(set, P_NEG_STOCK, kStockMenus[pr.stockIndex][0]);
+        if (stock && stage==FilmStage::Combined) syncStockMode(set,kStockMenus[pr.stockIndex][0]);
+        if (print) setIfExists(set, P_PRINT_STOCK, kStockMenus[pr.stockIndex][1]);
     }
     setIfExists(set, P_EXPOSURE, pr.exposure);
-    setIfExists(set, P_PUSH, pr.push);
-    setIfExists(set, P_CONTRAST, pr.contrast);
-    setIfExists(set, P_PR_R, pr.printerR);
-    setIfExists(set, P_PR_G, pr.printerG);
-    setIfExists(set, P_PR_B, pr.printerB);
-    setIfExists(set, P_HAL_ON, pr.halationOn);
-    setIfExists(set, P_HAL_AMT, pr.halationAmount);
-    setIfExists(set, P_HAL_RAD, pr.halationRadius);
-    setIfExists(set, P_HAL_THR, pr.halationThreshold);
-    setIfExists(set, P_GR_ON, pr.grainOn);
-    setIfExists(set, P_GR_AMT, pr.grainAmount);
-    setIfExists(set, P_GR_SIZE, pr.grainSize);
-    setIfExists(set, P_SEED, pr.seed);
-    setIfExists(set, P_TEX_SYNC, pr.textureSync);
-    setIfExists(set, P_PRH_ON, pr.prtHalationOn);
-    setIfExists(set, P_PRH_AMT, pr.prtHalationAmount);
-    setIfExists(set, P_PRH_RAD, pr.prtHalationRadius);
-    setIfExists(set, P_PRH_THR, pr.prtHalationThreshold);
-    setIfExists(set, P_PRG_ON, pr.prtGrainOn);
-    setIfExists(set, P_PRG_AMT, pr.prtGrainAmount);
-    setIfExists(set, P_PRG_SIZE, pr.prtGrainSize);
-    setIfExists(set, P_PRG_SEED, pr.prtSeed);
-    setIfExists(set, P_BLEACH, pr.bleach);
-    setIfExists(set, P_SATURATION, pr.saturation);
+    if (trims) {
+        setIfExists(set, P_PUSH, pr.push);
+        setIfExists(set, P_CONTRAST, pr.contrast);
+        setIfExists(set, P_PR_R, pr.printerR);
+        setIfExists(set, P_PR_G, pr.printerG);
+        setIfExists(set, P_PR_B, pr.printerB);
+    }
+    if (texture) {
+        setIfExists(set, P_HAL_ON, pr.halationOn);
+        setIfExists(set, P_HAL_AMT, pr.halationAmount);
+        setIfExists(set, P_HAL_RAD, pr.halationRadius);
+        setIfExists(set, P_HAL_THR, pr.halationThreshold);
+        setIfExists(set, P_GR_ON, pr.grainOn);
+        setIfExists(set, P_GR_AMT, pr.grainAmount);
+        setIfExists(set, P_GR_SIZE, pr.grainSize);
+        setIfExists(set, P_SEED, pr.seed);
+        setIfExists(set, P_TEX_SYNC, pr.textureSync);
+        setIfExists(set, P_PRH_ON, pr.prtHalationOn);
+        setIfExists(set, P_PRH_AMT, pr.prtHalationAmount);
+        setIfExists(set, P_PRH_RAD, pr.prtHalationRadius);
+        setIfExists(set, P_PRH_THR, pr.prtHalationThreshold);
+        setIfExists(set, P_PRG_ON, pr.prtGrainOn);
+        setIfExists(set, P_PRG_AMT, pr.prtGrainAmount);
+        setIfExists(set, P_PRG_SIZE, pr.prtGrainSize);
+        setIfExists(set, P_PRG_SEED, pr.prtSeed);
+    }
+    if (trims) {
+        setIfExists(set, P_BLEACH, pr.bleach);
+        setIfExists(set, P_SATURATION, pr.saturation);
+    }
     setIfExists(set, P_AMOUNT, pr.amount);
     setIfExists(set, P_LINEAR, pr.linearInput);
     setIfExists(set, P_PRESERVE_NEGATIVES, pr.preserveNegatives);
     // a preset describes one texture, and the two blocks are ganged by default
-    if (stage == FilmStage::Combined && intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
+    if (texture && stage == FilmStage::Combined && gDepth > 0 && intOf(set, P_TEX_SYNC, 1)) mirrorTextures(set);
+}
+
+// Old project choice IDs stay in the descriptor. New selections are commands,
+// never a reason to run a recipe again while restoring an instance.
+static void applyWorkflow(OfxParamSetHandle set, int index, FilmStage stage, bool deep) {
+    const bool grouped = gParam->paramEditBegin && gParam->paramEditEnd &&
+        gParam->paramEditBegin(set, "Apply workflow") == kOfxStatOK;
+    setIfExists(set, P_PRESET, index);
+    if (index < kPresetCount) applyPreset(set, index, stage, deep);
+    else {
+        personal::apply(set, index, stage, deep);
+        setIfExists(set, "factoryLook", 0);
+    }
+    if (deep) {
+        setIfExists(set, "factoryModified", 0);
+        factoryAvailability(set, false);
+    }
+    if (grouped) gParam->paramEditEnd(set);
 }
 
 // ---------------------------------------------------------------- render
@@ -2053,6 +2098,10 @@ static void setHost(OfxHost *host) {
 // Only switches update widget state. Slider drags never traverse the whole panel.
 static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
+    if (!changed && stage == FilmStage::Combined && gDepth > 0) {
+        const int choice = intOf(set, "factoryLook", 0);
+        factoryAvailability(set, choice > 0 && choice <= int(std::size(factoryLooks)));
+    }
     // Split effects expose different controls. Skip the other panel's switches.
     auto matches = [&](const char *id) {
         return (!changed || !std::strcmp(changed, id)) &&
@@ -2149,14 +2198,26 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
             return kOfxStatOK;
         }
         if (std::strcmp(action, kOfxActionInstanceChanged) == 0) {
-            char *name = nullptr;
-            if (gProp->propGetString(inArgs, kOfxPropName, 0, &name) == kOfxStatOK && name) {
+            char *changedName = nullptr;
+            if (gProp->propGetString(inArgs, kOfxPropName, 0, &changedName) == kOfxStatOK && changedName) {
+                const char *name = changedName;
                 OfxParamSetHandle set = nullptr;
                 if (gEffect->getParamSet(instance, &set) != kOfxStatOK || !set) return kOfxStatFailed;
                 if (filmlab_cube::requested(inArgs)) return render(instance,inArgs,stage,true);
                 if (stage == FilmStage::NegativeSpace) {
                     if (!strcmp(name,P_FNWS_CHAIN_POSITION)) updateContextStatus(set);
                     return kOfxStatOK;
+                }
+                if (!strcmp(name, "factoryLook")) {
+                    const bool deep = stage == FilmStage::Combined && gDepth > 0;
+                    if (!factoryUserEdit(inArgs)) return kOfxStatOK;
+                    const int recipe = workflowIndex(set, deep);
+                    if (recipe > 0) {
+                        applyWorkflow(set, recipe, stage, deep);
+                        refreshControls(set, stage);
+                        return kOfxStatOK;
+                    }
+                    if (!deep) return kOfxStatOK;
                 }
                 if (!strncmp(name,"stockView",9)) {
                     char *reason=nullptr;
@@ -2304,6 +2365,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                             setIfExists(set, P_NEG_STOCK, 2);
                     }
                 } else if (std::strcmp(name, P_PRESET) == 0) {
+                    if (!factoryUserEdit(inArgs)) return kOfxStatOK;
                     const int index=intOf(set,P_PRESET,0);
                     if(index<kPresetCount) applyPreset(set,index,stage);
                     else {
@@ -2392,7 +2454,16 @@ static int selectedStagePreset(OfxParamSetHandle set, OfxPropertySetHandle in, c
                                size_t count) {
     char *name = nullptr;
     if (!in || gProp->propGetString(in, kOfxPropName, 0, &name) != kOfxStatOK ||
-        !name || std::strcmp(name, id) != 0) return 0;
+        !name || !factoryUserEdit(in)) return 0;
+    if (!strcmp(name, "factoryLook")) {
+        const int index = workflowIndex(set, false);
+        if (index > 0 && size_t(index) <= count + 1) {
+            setIfExists(set, id, index);
+            return index;
+        }
+        return 0;
+    }
+    if (strcmp(name, id)) return 0;
     const int selected = intOf(set, id, 0);
     return selected > 0 && static_cast<size_t>(selected - 1) <= count ? selected : 0;
 }

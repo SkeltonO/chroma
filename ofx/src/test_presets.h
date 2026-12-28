@@ -2,7 +2,7 @@
 #include <map>
 namespace preset_test {
 struct Param {
-    std::string type, text;
+    std::string type, text, parent;
     double value=0, lo=0, hi=1;
     int choices=0;
     bool secret=false;
@@ -135,6 +135,7 @@ static void roundTrip() {
     gParam->paramGetValue=read;
     gParam->paramSetValue=write;
     gProp->propSetString=[](OfxPropertySetHandle h,const char *key,int i,const char *label) {
+        if (!strcmp(key,kOfxParamPropParent)) reinterpret_cast<Param *>(h)->parent=label;
         if (!strcmp(key,kOfxParamPropChoiceOption)) {
             auto &param=*reinterpret_cast<Param *>(h);
             param.choices=i+1;
@@ -191,7 +192,19 @@ static void roundTrip() {
             assert(bool(fields.count(id)) == present);
             if (present) assert(fields.at(id).secret && fields.at(id).choices > 1);
         }
-        if (fields.count("factoryLook")) assert(!fields.at("factoryLook").secret);
+        assert(!fields.count("filmApplyGroup") && !fields.count("filmApply1"));
+        assert(bool(fields.count("factoryGroup")) == bool(selector));
+        assert(bool(fields.count("factoryLook")) == bool(selector));
+        for (const auto &[name, field] : fields)
+            if (name.rfind("factory", 0) == 0 && name != "factoryGroup")
+                assert(field.parent == "factoryGroup");
+        const bool deep = i == 1 || i == 2;
+        const int offset = deep ? int(std::size(factoryLooks)) : 0;
+        if (selector) {
+            const auto &menu = fields.at("factoryLook");
+            assert(!menu.secret && menu.choices == fields.at(selector).choices + offset);
+            assert(menu.labels.at(0) == "Manual");
+        }
 
         assert(bool(fields.count(P_NATURAL))==film);
         fields["filmPresetFile"].text=file;
@@ -200,6 +213,7 @@ static void roundTrip() {
         for (auto &[id,p] : fields) {
             if (p.type==kOfxParamTypeDouble || p.type==kOfxParamTypeChoice ||
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
+                if (id=="factoryLook" && !deep) continue; // transient selector, legacy choice remains serialized
                 if (id.rfind("stockView",0)==0 || id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
@@ -211,6 +225,55 @@ static void roundTrip() {
             changed=name;
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
+        // Exercise every destination through the same callbacks as a host.
+        if (selector) {
+            const auto saved = fields;
+            if (deep) {
+                for (auto id : {"factoryStockLock","factoryPrintLock","factoryTextureLock","factoryTrimLock"})
+                    fields.at(id).value=0;
+            }
+            const auto initial = fields;
+            const auto labels = fields.at(selector).labels;
+            std::ofstream mapping;
+            if (const char *path = std::getenv("CHROMA_ROUTE_MAP"))
+                mapping.open(path, i == 0 ? std::ios::trunc : std::ios::app);
+            for (int n = 1; n < int(labels.size()); ++n) {
+                const int destination = offset + n;
+                assert(fields.at("factoryLook").labels.at(destination).find(labels[n]) != std::string::npos);
+                fields = initial;
+                fields.at(selector).value = n;
+                button(selector);
+                const auto legacy = fields;
+                fields = initial;
+                fields.at("factoryLook").value = destination;
+                button("factoryLook");
+                for (const auto &[key, expected] : legacy) {
+                    if (key == "factoryLook" || key == "factoryModified") continue;
+                    const auto &actual = fields.at(key);
+                    if (actual.value != expected.value || actual.text != expected.text) {
+                        std::fprintf(stderr, "route mismatch %d %s %s\n", i, labels[n].c_str(), key.c_str());
+                        assert(false);
+                    }
+                }
+                if (mapping) mapping << i << '\t' << selector << '\t' << n << '\t'
+                    << labels[n] << '\t' << destination << '\t'
+                    << (film ? (n >= kPresetCount ? "personal" : "workflow") : "effect") << '\n';
+            }
+            if (deep) {
+                fields = initial;
+                for (auto id : {"factoryStockLock","factoryPrintLock","factoryTextureLock","factoryTrimLock"})
+                    fields.at(id).value=1;
+                fields.at("factoryLook").value=offset+1;
+                assert(button("factoryLook")==kOfxStatOK);
+                for (auto id : {P_NEG_STOCK,P_PRINT_STOCK,P_GR_AMT,P_HAL_AMT,P_CONTRAST,P_BLEACH})
+                    assert(fields.at(id).value==initial.at(id).value);
+                fields.at("factoryLook").value=0;
+                const auto old=fields.at(P_CONTRAST).value;
+                assert(button("factoryLook")==kOfxStatOK && fields.at(P_CONTRAST).value==old);
+            }
+            fields = saved;
+            changed = nullptr;
+        } else assert(!fields.count("filmApply1"));
         assert(bool(fields.count(P_REFERENCE)) == (i < 3));
         if (i==4) tetraPresets(file,button);
         if (film) {
@@ -353,8 +416,16 @@ static void roundTrip() {
                 assert(fields.at(P_NEG_STOCK).value==kStockMenus[kPresets[look.preset].stockIndex][0]);
                 assert(fields.at(P_GR_AMT).value==look.grain*.5);
                 assert(fields.at(P_PDTRIM).value==look.density*.5);
+                const auto contrast = fields.at(P_CONTRAST).value;
+                fields.at(P_EXPOSURE).value = .8;
+                assert(button(P_EXPOSURE)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0);
+                fields.at(P_CONTRAST).value = contrast + .07;
                 assert(button(P_CONTRAST)==kOfxStatOK);
                 assert(fields.at("factoryModified").value==1);
+                fields.at(P_CONTRAST).value = contrast;
+                assert(button(P_CONTRAST)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0);
                 assert(button("factoryReset")==kOfxStatOK);
                 assert(fields.at("factoryModified").value==0 && fields.at(P_GR_AMT).value==look.grain);
                 assert(fields.at(P_PDTRIM).value==look.density);

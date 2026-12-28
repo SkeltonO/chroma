@@ -300,7 +300,8 @@ class TestPluginPages(unittest.TestCase):
         return names
 
     def test_every_control_reaches_a_page(self):
-        src = open(self.SRC).read()
+        with open(self.SRC) as stream:
+            src = stream.read()
         body = src[src.index("static OfxStatus describeInContext"):
                    src.index("// ---------------------------------------------------------------- texture sync")]
         define = r'define(?:Double|Bool|Int|Choice|Gauge)\(set, (P_\w+)'
@@ -358,7 +359,19 @@ class TestPluginPages(unittest.TestCase):
                 studio_pages += re.findall(r"P_\w+", arg)
             else:
                 studio_pages += self._vector(body, arg)
+        # The serialized workflow index is secret (checked by test_presets.h).
+        # Audit the actual visible replacement and every creative control.
+        self.assertNotIn("P_PRESET", studio_pages)
+        factory = re.findall(r'"(factory\w+)"', " ".join(page_calls))
+        self.assertCountEqual(factory, [
+            "factoryLook", "factoryMode", "factoryIntensity", "factoryStockLock",
+            "factoryPrintLock", "factoryTrimLock", "factoryTextureLock",
+            "factoryReset", "factoryModified",
+        ])
         for depth, defined in depths.items():
+            if depth != "Light":
+                self.assertIn("P_PRESET", defined)
+                defined = defined - {"P_PRESET"}
             pages = light_pages if depth == "Light" else studio_pages
             missing = sorted(defined - set(pages))
             self.assertEqual(missing, [], f"{depth}: defined but on no page: {missing}")

@@ -7,15 +7,55 @@ struct FactoryLook {
 static constexpr FactoryLook factoryLooks[] = {
 #include "factory_rows.inc"
 };
-static void defineFactory(OfxParamSetHandle set) {
+// Schema 1. Keep every previous factory index, then append the exact legacy
+// order. Personal entries are commands and are never saved as positional IDs.
+static bool factoryUserEdit(OfxPropertySetHandle in) {
+    char *reason = nullptr;
+    return in && gProp->propGetString(in, kOfxPropChangeReason, 0, &reason) == kOfxStatOK &&
+           reason && !strcmp(reason, kOfxChangeUserEdited);
+}
+
+static int workflowIndex(OfxParamSetHandle set, bool deep) {
+    return intOf(set, "factoryLook", 0) - (deep ? int(std::size(factoryLooks)) : 0);
+}
+
+static void factoryAvailability(OfxParamSetHandle set, bool creative) {
+    for (auto id : {"factoryMode", "factoryIntensity", "factoryReset"}) {
+        OfxPropertySetHandle props = nullptr;
+        auto h = getParam(set, id);
+        if (h && gParam->paramGetPropertySet(h, &props) == kOfxStatOK && props)
+            gProp->propSetInt(props, kOfxParamPropEnabled, 0, creative);
+    }
+}
+
+static void defineFactory(OfxParamSetHandle set, const char *legacy, int count,
+                          const char *const *options) {
+    const bool film = !strcmp(legacy, P_PRESET);
+    const bool deep = film && describeStage == FilmStage::Combined && gDepth > 0;
     OfxPropertySetHandle group=nullptr;
     if (gParam->paramDefine(set,kOfxParamTypeGroup,"factoryGroup",&group)==kOfxStatOK && group) {
         gProp->propSetString(group,kOfxPropLabel,0,"Factory Looks & Presets");
         gProp->propSetInt(group,kOfxParamPropGroupOpen,0,0);
     }
-    std::vector<const char*> labels{"Manual"};
-    for (auto &look : factoryLooks) labels.push_back(look.name);
-    defineChoice(set,"factoryLook","Factory look",int(labels.size()),labels.data());
+    OfxPropertySetHandle menu = nullptr;
+    if (gParam->paramDefine(set, kOfxParamTypeChoice, "factoryLook", &menu) != kOfxStatOK || !menu) return;
+    gProp->propSetString(menu, kOfxPropLabel, 0, "Factory look");
+    gProp->propSetString(menu, kOfxParamPropParent, 0, "factoryGroup");
+    gProp->propSetInt(menu, kOfxParamPropDefault, 0, 0);
+    gProp->propSetInt(menu, kOfxParamPropAnimates, 0, 0);
+    gProp->propSetString(menu, kOfxParamPropChoiceOption, 0, "Manual");
+    int slot = 1;
+    if (deep) for (const auto &look : factoryLooks)
+        gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, look.name);
+    for (int i = 1; i < count; ++i) {
+        std::string label = film && i >= kPresetCount ? options[i] :
+            std::string(film ? "Workflow / " : "Effect / ") + options[i];
+        gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, label.c_str());
+    }
+    if (!deep) {
+        addPage(set, "pageFactory", "Factory Looks & Presets", {"factoryLook"});
+        return;
+    }
     const char *modes[]={"Fixed","Creative Only"};
     defineChoice(set,"factoryMode","Apply mode",2,modes);
     defineDouble(set,"factoryIntensity","Creative intensity",1,0,1,.01);
@@ -29,61 +69,62 @@ static void defineFactory(OfxParamSetHandle set) {
         gProp->propSetString(props,kOfxPropLabel,0,"Reset to factory");
         gProp->propSetString(props,kOfxParamPropParent,0,"factoryGroup");
     }
-    for (auto id : {"factoryLook","factoryMode","factoryIntensity","factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified"}) {
-        auto h=getParam(set,id);
-        if (h && gParam->paramGetPropertySet(h,&props)==kOfxStatOK && props) {
-            gProp->propSetString(props,kOfxParamPropParent,0,"factoryGroup");
-            gProp->propSetInt(props,kOfxParamPropAnimates,0,0);
-            if (!strcmp(id,"factoryModified")) gProp->propSetInt(props,kOfxParamPropEnabled,0,0);
-        }
-    }
 }
 static bool factoryChange(OfxParamSetHandle set,const char *name) {
     int choice=intOf(set,"factoryLook",0);
     bool reset=!strcmp(name,"factoryReset");
     bool apply=reset || !strcmp(name,"factoryLook") || !strcmp(name,"factoryMode") || !strcmp(name,"factoryIntensity");
+    if (apply) factoryAvailability(set, choice>0 && choice<=int(std::size(factoryLooks)));
     if (choice<=0 || choice>int(std::size(factoryLooks))) {
         if (apply) setIfExists(set,"factoryModified",0);
         return apply;
-    }
-    if (!apply) {
-        if (strncmp(name,"factory",7) && getParam(set,name)) setIfExists(set,"factoryModified",1);
-        return false;
     }
     const auto &l=factoryLooks[choice-1];
     if (l.preset<=0 || l.preset>=kPresetCount) return true;
     int stock=kPresets[l.preset].stockIndex;
     if (stock<0 || stock>=kStockCount) return true;
-    bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
+    if (!apply && !strncmp(name, "factory", 7)) return false;
+    bool grouped=apply && gParam->paramEditBegin && gParam->paramEditEnd &&
                  gParam->paramEditBegin(set,"Apply factory look")==kOfxStatOK;
     if (reset) setIfExists(set,"factoryIntensity",1);
     double t=reset ? 1. : std::clamp(double(valueOf(set,"factoryIntensity",1)),0.,1.);
-    if (!intOf(set,"factoryMode",0) && !intOf(set,"factoryStockLock",0)) {
-        setIfExists(set,P_NEG_STOCK,kStockMenus[stock][0]);
-        syncStockMode(set,kStockMenus[stock][0]);
-        if (!intOf(set,"factoryPrintLock",0)) setIfExists(set,P_PRINT_STOCK,kStockMenus[stock][1]);
-        setIfExists(set,P_NATURAL,1);
+    bool modified = false;
+    auto check = [&](const char *id, double expected, bool discrete = false) {
+        if (apply) setIfExists(set, id, expected);
+        else {
+            const double actual = discrete ? intOf(set, id, 0) : valueOf(set, id, 0);
+            modified |= std::abs(actual - expected) > 1e-5;
+        }
+    };
+    if (!intOf(set,"factoryMode",0)) {
+        if (!intOf(set,"factoryStockLock",0)) {
+            check(P_NEG_STOCK,kStockMenus[stock][0],true);
+            if (apply) syncStockMode(set,kStockMenus[stock][0]);
+            check(P_NATURAL,1,true);
+        }
+        if (!intOf(set,"factoryPrintLock",0)) check(P_PRINT_STOCK,kStockMenus[stock][1],true);
     }
     if (!intOf(set,"factoryTrimLock",0)) {
-        setIfExists(set,P_CONTRAST,std::pow(l.contrast,t));
-        setIfExists(set,P_PRINT_SAT,1+t*(l.saturation-1));
-        setIfExists(set,P_BLEACH,t*l.bleach);
-        setIfExists(set,P_PR_R,t*l.warmth);
-        setIfExists(set,P_PR_G,0);
-        setIfExists(set,P_PR_B,-t*l.warmth);
-        setIfExists(set,P_NAT_SHOULDER,t*l.shoulder);
-        setIfExists(set,P_SHADOW_DETAIL,t*l.shadows);
-        setIfExists(set,P_PDTRIM,t*l.density);
+        check(P_CONTRAST,std::pow(l.contrast,t));
+        check(P_PRINT_SAT,1+t*(l.saturation-1));
+        check(P_BLEACH,t*l.bleach);
+        check(P_PR_R,t*l.warmth);
+        check(P_PR_G,0);
+        check(P_PR_B,-t*l.warmth);
+        check(P_NAT_SHOULDER,t*l.shoulder);
+        check(P_SHADOW_DETAIL,t*l.shadows);
+        check(P_PDTRIM,t*l.density);
     }
     if (!intOf(set,"factoryTextureLock",0)) {
-        setIfExists(set,P_GR_ON,t*l.grain>0);
-        setIfExists(set,P_GR_AMT,t*l.grain);
-        setIfExists(set,P_HAL_ON,t*l.halation>0);
-        setIfExists(set,P_HAL_AMT,t*l.halation);
-        setIfExists(set,P_DIFF_AMT,t*l.diffusion);
-        if (intOf(set,P_TEX_SYNC,1)) mirrorTextures(set);
+        check(P_GR_ON,t*l.grain>0,true);
+        if (apply || t*l.grain>0) check(P_GR_AMT,t*l.grain);
+        check(P_HAL_ON,t*l.halation>0,true);
+        if (apply || t*l.halation>0) check(P_HAL_AMT,t*l.halation);
+        check(P_DIFF_AMT,t*l.diffusion);
+        if (apply && intOf(set,P_TEX_SYNC,1)) mirrorTextures(set);
     }
-    setIfExists(set,"factoryModified",0);
+    if (apply || intOf(set,"factoryModified",0) != int(modified))
+        setIfExists(set,"factoryModified",modified);
     if (grouped) gParam->paramEditEnd(set);
-    return true;
+    return apply;
 }
