@@ -333,10 +333,10 @@ class TestPluginPages(unittest.TestCase):
             "Lab": base | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
         }
 
-        # Light builds its pages from literal children; Studio and Lab from vectors
-        light_pages = []
-        for m in re.finditer(r'addPage\(set, "page\w+", "[^"]+",\s*\{([^}]*)\}', light_blk):
-            light_pages += re.findall(r"P_\w+", m.group(1))
+        self.assertIn("for (const auto &page : lightPages())", light_blk)
+        light_table = src.split(" &lightPages() {", 1)[1].split("return pages;", 1)[0]
+        light_pages = re.findall(r"P_\w+", light_table)
+        self.assertEqual(len(light_pages), len(set(light_pages)))
         # every addPage() in the Studio/Lab half is reachable; its children are
         # either one of the page vectors or an inline brace list. Modelling the
         # call this way means a new page is audited without touching the test,
