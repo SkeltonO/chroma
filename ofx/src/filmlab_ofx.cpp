@@ -332,8 +332,9 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
-    // Retain the counterpart for saved grades and preset calibration only.
-    if ((describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
+    // Keep serialized workflow indices and split-stage counterparts for old grades.
+    if (!strcmp(name, P_PRESET) ||
+        (describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
         (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
         gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
     gProp->propSetInt(p, kOfxParamPropDefault, 0, initial);

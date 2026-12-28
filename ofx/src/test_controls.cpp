@@ -483,6 +483,7 @@ int main() {
             assert(names.count(P_MIDEXP) && names.count(P_CHREXP));
             assert(midDefault == 0.0 && chromaDefault == 0.0);
         }
+        assert(names.count(P_PRESET) && hidden.count(P_PRESET));
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
