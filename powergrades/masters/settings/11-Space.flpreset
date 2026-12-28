@@ -1,0 +1,17 @@
+CHROMAPreset1 8
+exposure d 0
+contrast d 1
+saturation d 1
+fnwsInput i 1
+fnwsOutput i 1
+fnwsBalanceR d 1
+fnwsBalanceG d 1
+fnwsBalanceB d 1
+fnwsDensity d 0
+fnwsHue d 0
+fnwsPrinterR d 0
+fnwsPrinterG d 0
+fnwsPrinterB d 0
+fnwsPrinterPower d 0
+fnwsChainPosition i 1
+fnwsAutoContext i 0
