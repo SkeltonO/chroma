@@ -776,6 +776,8 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
 }
 
 static const char *stageParent(FilmStage stage, const char *name) {
+    if (stage == FilmStage::Combined && gDepth > 0 && !strcmp(name, P_PRESET))
+        return "factoryGroup";
     for (const StagePage &page : stagePages(stage))
         if (std::find(page.controls.begin(), page.controls.end(), name) != page.controls.end())
             return page.name;
@@ -1006,7 +1008,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                   "Rec.2100 PQ (ST 2084)", "ARRI LogC4 / AWG4"}, split ? 0 : 3);
     const auto personalLooks=personal::read();
     for(const auto &look:personalLooks) presets.push_back(look.label.c_str());
-    defineChoice(set, P_PRESET, "Preset", (int)presets.size(), presets.data());
+    defineChoice(set, P_PRESET, "Workflow preset", (int)presets.size(), presets.data());
     // Old projects stored one choice index. Keep its original range hidden
     // and migrate once, before the host starts rendering the instance.
     OfxPropertySetHandle legacy = nullptr;
@@ -1255,12 +1257,12 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     if (stage==FilmStage::Combined && gDepth>0) {
-        addPage(set,"pageFactory","Factory Looks",{"factoryLook","factoryMode","factoryIntensity",
+        addPage(set, "pageFactory", "Factory Looks & Presets", {P_PRESET,"factoryLook","factoryMode","factoryIntensity",
             "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryReset","factoryModified"});
     }
     // Pages follow the grading order. Keep the primary controls together.
     std::vector<const char *> quick = {
-        P_REFERENCE, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
+        P_REFERENCE, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT, P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT,
         P_PUSH, P_BLEACH, P_SATURATION, P_DEVCOMP,
         P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_CAL_R, P_CAL_G, P_CAL_B,
         P_LAMP_CEIL, P_CEIL_SOFT, P_GANG,

@@ -10,14 +10,14 @@ static constexpr FactoryLook factoryLooks[] = {
 static void defineFactory(OfxParamSetHandle set) {
     OfxPropertySetHandle group=nullptr;
     if (gParam->paramDefine(set,kOfxParamTypeGroup,"factoryGroup",&group)==kOfxStatOK && group) {
-        gProp->propSetString(group,kOfxPropLabel,0,"Factory Looks");
+        gProp->propSetString(group,kOfxPropLabel,0,"Factory Looks & Presets");
         gProp->propSetInt(group,kOfxParamPropGroupOpen,0,0);
     }
     std::vector<const char*> labels{"Manual"};
     for (auto &look : factoryLooks) labels.push_back(look.name);
     defineChoice(set,"factoryLook","Factory look",int(labels.size()),labels.data());
     const char *modes[]={"Fixed","Creative Only"};
-    defineChoice(set,"factoryMode","Apply",2,modes);
+    defineChoice(set,"factoryMode","Apply mode",2,modes);
     defineDouble(set,"factoryIntensity","Creative intensity",1,0,1,.01);
     defineBool(set,"factoryStockLock","Lock stocks and profile",0);
     defineBool(set,"factoryPrintLock","Lock print",0);

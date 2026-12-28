@@ -65,6 +65,14 @@ static void testWorkingSpaces() {
 
 #include "test_presets.h"
 int main() {
+    for (int depth : {0, 1, 2}) {
+        gDepth = depth;
+        assert(!strcmp(stageParent(FilmStage::Combined, P_PRESET),
+                       depth ? "factoryGroup" : "filmCamera"));
+        assert(strcmp(stageParent(FilmStage::Negative, P_PRESET), "factoryGroup"));
+        assert(strcmp(stageParent(FilmStage::Print, P_PRESET), "factoryGroup"));
+    }
+    gDepth = 1;
     testWorkingSpaces();
     {
         // Frozen at 7c68622. Linear warm skin proxy through the default pair
