@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 
 import numpy as np
 
@@ -47,3 +48,17 @@ def sync(folder):
         index = Path(stage) / "menu"
         index.write_text("".join(row + "\n" for row in rows), encoding="utf8")
         os.replace(index, folder / ".ofx-menu")
+
+def backup(path):
+    """Keep the exact previous document, including unsupported legacy fields."""
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Only regular personal preset files can be backed up.")
+    folder = path.parent / ".history"
+    if folder.is_symlink():
+        raise ValueError("Preset history cannot be a symbolic link.")
+    folder.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder) as stage:
+        snapshot = Path(stage) / "snapshot"
+        snapshot.write_bytes(path.read_bytes())
+        os.link(snapshot, folder / f"{path.stem}-{time.time_ns()}.json")

@@ -1,5 +1,11 @@
 # CHROMA releases
 
+## Unreleased
+
+- Duplicate a saved stock preset without overwriting the source or discarding unsaved edits.
+- Keep local recovery copies of personal presets before updates, renames and deletion.
+- Document four-layer Resolve workflows for all 12 production recipes, including parallel selections and Post Group finishing.
+
 ## [1.0.1] — Release candidate
 
 - Aligned the LogC3 EI 800 decoder breakpoint in Python and native processing.
