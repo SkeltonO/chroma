@@ -60,7 +60,8 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
     with ZipFile(archive) as z:
         assert z.testzip() is None
         names = z.namelist()
-        assert sum(n.endswith('.dctl') for n in names) == 210
+        expected = sorted(str(root / f) for f in Path('dctl').glob('*.dctl'))
+        assert expected and sorted(n for n in names if n.endswith('.dctl')) == expected
         assert len([n for n in names if '/powergrades/production/' in n]) == 12
         assert f'{root}/docs/factory/looks.json' in names
         assert not any('/drx/' in n or '/research/' in n or '/private-photo/' in n for n in names)

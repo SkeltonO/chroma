@@ -88,7 +88,7 @@ def generate():
             dependencies=dict(preset=key,stock=stock,profile='Natural v1')))
         rows.append('    {'+json.dumps(label)+', '+str(presets.index(path)+1)+', '+', '.join(map(str,values))+'},')
     assert len({x['id'] for x in looks}) == len(looks)
-    data=dict(schema='chroma.factory/1',engine='1.0.3',compatibility='Studio and Lab combined',
+    data=dict(schema='chroma.factory/1',engine='1.1.0',compatibility='Studio and Lab combined',
         startingPoint='Fresh combined node, correct input and output encoding, upstream balance, exposure 0 stops. Fixed mode at full intensity with locks off. Exposure is preserved.',
         locks=['stock and profile','print','colour trims','texture'],intensity='Absolute from neutral, geometric contrast, discrete stock and profile in Fixed',
         validation='Host review pending', looks=looks)

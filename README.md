@@ -1,6 +1,6 @@
 # CHROMA
 
-**Local candidate 1.0.3 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Use the installer supplied with the candidate. Published download links below remain pinned to 1.0.1.
+**Local candidate 1.1.0 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Follow the [candidate installation and rollback instructions](packaging/QA7.md). Published download links below remain pinned to 1.0.1.
 
 
 CHROMA models negative development, print exposure, projection and texture.

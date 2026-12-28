@@ -1,4 +1,4 @@
-# CHROMA 1.0.3 · Factory Looks
+# CHROMA 1.1.0 · Factory Looks
 
 In DaVinci Resolve, start with a new Studio or Lab instance on a duplicate clip. Set the input and output for the actual signal. Pick **Clean Day** for a light starting point, **North Portrait** for restrained colour or **Retained Silver** for a denser low-chroma image. The menu contains 32 authored looks in eight families.
 

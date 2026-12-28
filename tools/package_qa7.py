@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = Path('FilmLab.ofx.bundle')
-NAME = 'CHROMA-v1.0.3-local-macOS-universal.zip'
+NAME = 'CHROMA-v1.1.0-local-macOS-universal.zip'
 
 
 def package(build, stage, installed):
@@ -31,7 +31,11 @@ def package(build, stage, installed):
             path = stage / key
             if sha256(path.read_bytes()).hexdigest() != row['sha256']:
                 raise ValueError(f'Changed tool: {name}')
-            files[key] = path
+            candidate = ROOT / 'dctl' / name
+            original = path.read_bytes().replace(b'// CHROMA 1.0.3 ', b'// CHROMA 1.1.0 ')
+            if candidate.read_bytes() != original:
+                raise ValueError(f'Unexpected processing change: {name}')
+            files[key] = candidate
     if len(files) != 61:
         raise ValueError('Expected 54 DCTLs, three bundle files and four documents')
     output = BytesIO()
@@ -57,7 +61,7 @@ if __name__ == '__main__':
     qa = ROOT / 'build/qa7'
     subprocess.run(['codesign', '--verify', '--strict', build / BUNDLE], check=True)
     data = package(build, qa / 'stage', Path('/Library/OFX/Plugins'))
-    path = qa / 'flagship/local' / NAME
+    path = qa / 'v110/local' / NAME
     path.parent.mkdir(exist_ok=True, parents=True)
     if path.exists() and path.read_bytes() != data:
         raise FileExistsError(f'Archive the previous candidate first: {path}')

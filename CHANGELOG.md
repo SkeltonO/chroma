@@ -1,5 +1,11 @@
 # CHROMA releases
 
+## 1.1.0 · Local release candidate · 2026-12-28
+
+- Consolidate the QA7 selector, saved preset compatibility, Natural starting settings and Resolve placement guidance. The version bump leaves the colour engine and OFX identifiers unchanged.
+- Validate the full DCTL catalogue by filename and retain the separate 54-tool macOS selection.
+- Preserve the shared photography recipes and identifiers. Host RAW review remains open.
+
 ## 1.0.3 QA7 macOS Resolve candidate · 2026-12-28
 
 - Combine creative looks, earlier workflows and personal entries in one Factory Looks & Presets section on applicable Resolve effects. Keep legacy choice indices for saved projects. Negative Space retains file presets.

@@ -1,4 +1,4 @@
-# CHROMA 1.0.3 local test build for DaVinci Resolve on macOS
+# CHROMA 1.1.0 local test build for DaVinci Resolve on macOS
 
 This binary candidate includes nine OpenFX effects for Apple Silicon and Intel and 54 optional CHROMA DCTL tools. The build is ad hoc signed. Developer ID signing and notarisation are outstanding. Only Apple Silicon has been exercised in Resolve for this candidate. Stock interpretations are creative models. Independent calibration remains open. Resolve workflow tests use the existing project transforms. Check input and output transforms on your own footage.
 
