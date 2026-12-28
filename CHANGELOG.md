@@ -2,7 +2,9 @@
 
 ## 1.0.3 QA7 macOS Resolve candidate · 2026-12-28
 
-- Hide the legacy preset dropdown everywhere it was defined. Negative Space has no preset dropdown. Preserve stored choice indices, file load and save, and stock controls.
+- Combine creative looks, earlier workflows and personal entries in one Factory Looks & Presets section on applicable Resolve effects. Keep legacy choice indices for saved projects. Negative Space retains file presets.
+- Respect stock, print, colour and texture locks when applying workflows. Derive Modified from creative values and ignore unrelated shot exposure.
+- Verify shared grain presets and the nested Lightroom and Capture One archives. Add a reproducible local macOS package check.
 - Light and Studio skip LAB-only parameter reads. Negative and Print refresh only their own panel controls and stock families. Existing IDs and rendering defaults are unchanged.
 - Added deterministic synthetic checks across the stock registry and host checks for YRGB, managed YRGB, ACEScc and ACEScct. See [the release checkpoint](release/checkpoints/QA7.md).
 
