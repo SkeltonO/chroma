@@ -433,7 +433,7 @@ class PanelModel:
 
     def preset(self, action, name, document=None, *, size=33, new_name=None):
         result = self._preset(action, name, document, size=size, new_name=new_name)
-        if action in ("save", "rename", "delete", "import"):
+        if action in ("save", "rename", "duplicate", "delete", "import"):
             from .personal import sync
             sync(self.presets_dir)
         return result
@@ -449,12 +449,22 @@ class PanelModel:
                 raise ValueError("Choose a new name to make a copy of a factory preset.")
         if action in ("rename", "delete") and not os.path.isfile(path):
             raise ValueError("Select a personal preset first.")
-        if action == "rename":
+        from .personal import backup
+        if action == "duplicate" and not os.path.isfile(path) and self.factory_dir:
+            path = os.path.join(self.factory_dir, safe + ".json")
+        if action in ("rename", "duplicate"):
+            if os.path.islink(path) or not os.path.isfile(path):
+                raise ValueError("Select a saved preset first.")
             if not isinstance(new_name, str) or not new_name.strip():
                 raise ValueError("Enter the new name first.")
             # Use import's validated, no-clobber writer on an isolated model.
             # Renaming a saved preset should never discard live, unsaved edits.
-            copy.copy(self).preset("import", new_name, look_mod.load(path))
+            doc = look_mod.load(path)
+            if action == "rename":
+                backup(path)
+            copy.copy(self)._preset("import", new_name, doc)
+            if action == "duplicate":
+                return f"Duplicated {safe} as {new_name.strip()}"
             os.remove(path)
             return f"Renamed {safe} to {new_name.strip()}"
         if action == "load" and not os.path.exists(path) and self.factory_dir:
@@ -470,6 +480,8 @@ class PanelModel:
                 temp = os.path.join(staging, "look.json")
                 look_mod.save(doc, temp)
                 if action == "save":
+                    if os.path.lexists(path):
+                        backup(path)
                     os.replace(temp, path)
                 else:
                     try:
@@ -519,6 +531,7 @@ class PanelModel:
             self._render = None
             return f"loaded {safe}"
         if action == "delete":
+            backup(path)
             os.remove(path)
             return f"deleted {safe}"
         raise ValueError(f"unknown preset action {action!r}")
@@ -719,7 +732,7 @@ PAGE = """<!doctype html>
    <button id="closeEditor" style="margin-left:auto">Overview</button></div>
   <div class="tools"><b>Presets</b><select id="catalog" aria-label="Load preset"></select>
    <button id="newLook" title="Save the current settings as a new preset">+ New</button>
-   <button id="renameLook" hidden>Rename</button><button id="deleteLook" hidden>Delete</button>
+   <button id="duplicateLook" hidden>Duplicate</button><button id="renameLook" hidden>Rename</button><button id="deleteLook" hidden>Delete</button>
    <span class="cap" id="responseNote">Local preview</span><button id="resetLayer">Reset layer</button></div>
   <h4 id="chartTitle"></h4>
   <canvas id="chart" width="780" height="368" aria-label="Editable layer response"></canvas>
@@ -1345,6 +1358,7 @@ byId('stockFile').onchange=async e=>{
 };
 function manageLooks(){
   const personal=byId('catalog').selectedOptions[0]?.dataset.custom==='1';
+  byId('duplicateLook').hidden=!byId('catalog').value;
   byId('renameLook').hidden=byId('deleteLook').hidden=!personal;
   byId('deleteLook').textContent='Delete';
   byId('stockSave').textContent=personal&&byId('catalog').value===byId('stockName').value.trim()?'Update preset':'Save preset';
@@ -1362,8 +1376,8 @@ byId('preset').onchange=()=>{
 };
 async function changeSaved(action){
   const name=byId('catalog').value,newName=byId('stockName').value.trim();
-  if(action==='rename'&&(!newName||newName===name)){
-    byId('stockName').select();say('Type a new name, then click Rename.');return;
+  if(action!=='delete'&&(!newName||newName===name)){
+    byId('stockName').select();say('Type a new preset name first.');return;
   }
   if(action==='delete'&&byId('deleteLook').textContent==='Delete'){
     byId('deleteLook').textContent='Confirm delete';
@@ -1373,9 +1387,10 @@ async function changeSaved(action){
   const [status,body]=await post('/api/preset',{action,name,newName});
   if(status!==200){say(body.message,true);return}
   refreshPresets(body.presets);
-  byId('preset').value=byId('catalog').value=action==='rename'?newName:'';
+  byId('preset').value=byId('catalog').value=action==='delete'?'':newName;
   byId('stockName').value=byId('pname').value=byId('catalog').value;manageLooks();say(body.message);
 }
+byId('duplicateLook').onclick=()=>changeSaved('duplicate');
 byId('renameLook').onclick=()=>changeSaved('rename');
 byId('deleteLook').onclick=()=>changeSaved('delete');
 function listLooks(){
@@ -1736,7 +1751,7 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 message = self.model.preset(body.get("action"), body.get("name") or "", body.get("document"),
                                             size=body.get("size", 33), new_name=body.get("newName"))
-                if self.live and body.get("action") in ("save", "rename", "delete", "import"):
+                if self.live and body.get("action") in ("save", "rename", "duplicate", "delete", "import"):
                     try:
                         (self.live.root / "menu-changed").touch()
                     except FileNotFoundError:
