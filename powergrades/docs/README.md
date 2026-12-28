@@ -39,4 +39,6 @@ Silver uses scene-linear Rec.709 through Negative Space into Negative. Connect N
 
 Grab a still in a PowerGrade album once the graph is built. On a duplicate clip, select **Apply Grade** to transfer the full stack. **Apply Active Layer** transfers only the selected layer. Check all four graphs and compare the same frame before using the grade on a sequence.
 
+**Timeline caution for Resolve 21.1** — Applying a clip-authored still directly to a timeline can clear its graph. Work on a duplicate timeline. For a serial look, copy each source node to a corresponding timeline node in order. Disable the source look before comparing the render. Check the labels and effects after reopening, and keep only one display transform. Parallel branches and mixers require separate checks.
+
 These are construction instructions. The repository's JSON recipes describe the intended looks and cannot be imported as native Resolve stills.

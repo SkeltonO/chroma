@@ -2,6 +2,10 @@
 
 **Existing grades stay on Legacy unless explicitly switched.** Natural v1 is an opt-in rendering contract for Light, Studio, Lab, Negative and Print. The switch defaults off. It is independent of Digital Negative Space. This describes the code path under validation. Existing project reopening and export still require the [Resolve checks](RESOLVE_VALIDATION_GUIDE.md).
 
+## Presets on the development branch
+
+Legacy preset choices keep their stored indices. Open the project on a copy and compare the saved controls before loading anything. All nine effects expose **Preset files**. Save to a new filename to avoid replacing an existing preset. Use the same effect for loading and check keyframes separately in Resolve.
+
 ## Preserve a rollback path
 
 1. Keep the original project, preset files, LUTs, DCTLs and plug-in bundle. Record their versions and hashes. Work in a duplicate project with an authorised development build. Never let two builds with identical OFX identifiers compete for loading.

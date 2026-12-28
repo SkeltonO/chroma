@@ -360,7 +360,9 @@ and timeline are active and the playhead appears stationary. If you change
 timelines, reopen the editor from the intended node. **Preview only** indicates
 a standalone session. Windows and Linux still require manual curve transfer.
 
-Use **+ New** to save the current editor settings under a new name. Saved looks appear first under **My presets**. Select a personal look to update, rename or delete it. To duplicate a saved factory or personal look, select it, type a different name and choose **Duplicate**. This copies the saved version and keeps your current edits open. Deletion requires a second click. Before an update, rename or deletion, the editor saves the prior JSON in `~/.filmlab/presets/.history/`. Import a snapshot under a new name to restore it. The Resolve **Preset** menu appends personal entries after the factory list. Selecting one applies stock, curves, exposure and printer power, then returns to Custom so projects retain the actual controls. The node keeps its colour-space and texture settings. Restart Resolve if it caches the old list. Native preset files remain separate.
+Use **+ New** to save the current editor settings under a new name. Saved looks appear first under **My presets**. Select a personal look to update, rename or delete it. To duplicate a saved factory or personal look, select it, type a different name and choose **Duplicate**. This copies the saved version and keeps your current edits open. Deletion requires a second click. Before an update, rename or deletion, the editor saves the prior JSON in `~/.filmlab/presets/.history/`. Import a snapshot under a new name to restore it. The editor’s JSON library is separate from Resolve’s native preset files.
+
+On this development branch, the older preset menus are hidden. To transfer node settings, open **Preset files**, save under a fresh name and load the `.flpreset` on the same effect. Keep your original project and presets until you have [checked the reopened grade](docs/MIGRATION_GUIDE.md).
 
 Choose the base stock first. Select Negative or Print and a colour layer.
 Choose Sensitivity, Dye or HD. The first two project nine response samples
