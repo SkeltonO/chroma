@@ -1941,9 +1941,14 @@ static void setHost(OfxHost *host) {
 // Only switches update widget state. Slider drags never traverse the whole panel.
 static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
-    auto matches = [&](const char *id) { return !changed || !std::strcmp(changed, id); };
+    // Split effects expose different controls. Skip the other panel's switches.
+    auto matches = [&](const char *id) {
+        return (!changed || !std::strcmp(changed, id)) &&
+               (stage == FilmStage::Combined || stageParent(stage, id));
+    };
     auto enable = [&](bool on, std::initializer_list<const char *> ids) {
         for (const char *id : ids) {
+            if (stage != FilmStage::Combined && !stageParent(stage, id)) continue;
             // The enable lists below contain only the static IDs defined above.
             if (gDepth != 2 && (id == P_HAL_WR || id == P_HAL_WG || id == P_HAL_WB ||
                                 id == P_PRH_WR || id == P_PRH_WG || id == P_PRH_WB ||
@@ -1960,7 +1965,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < kCinemaCount, {P_PRINT_STOCK});
     }
-    if (matches(P_NATURAL) || matches(P_OUTPUT)) {
+    if (stage != FilmStage::Negative && (matches(P_NATURAL) || matches(P_OUTPUT))) {
         const int output = intOf(set, P_OUTPUT, 0);
         const bool natural = intOf(set, P_NATURAL, 0);
         enable(!natural, {P_HIGHSOFT});
