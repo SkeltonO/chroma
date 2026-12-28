@@ -232,7 +232,10 @@ struct RenderParams {
 };
 static thread_local RenderParams activeRender{nullptr, FilmStage::Combined, 0.0};
 
+static bool lightControl(const char *id);
+
 static OfxParamHandle getParam(OfxParamSetHandle set, const char *name) {
+    if (gDepth == 0 && activeRender.set == set && set && !lightControl(name)) return nullptr;
     if (activeRender.stage != FilmStage::Combined && activeRender.set == set &&
         !stageParent(activeRender.stage, name)) return nullptr;
     OfxParamHandle h = nullptr;
@@ -253,6 +256,12 @@ static float valueOf(OfxParamSetHandle set, const char *name, float dflt) {
     if (v > 1.0e4) v = 1.0e4;
     if (v < -1.0e4) v = -1.0e4;
     return (float)v;
+}
+
+// These process controls are only defined at depth 2 (Lab and split stages).
+// Resolve logs a warning for every query of an undefined handle on every frame.
+static float labValueOf(OfxParamSetHandle set, const char *name, float fallback) {
+    return gDepth == 2 ? valueOf(set, name, fallback) : fallback;
 }
 
 static int intOf(OfxParamSetHandle set, const char *name, int dflt) {
@@ -332,8 +341,9 @@ static void defineChoice(OfxParamSetHandle set, const char *name, const char *la
     if (gParam->paramDefine(set, kOfxParamTypeChoice, name, &p) != kOfxStatOK || !p) return;
     if (parent) gProp->propSetString(p, kOfxParamPropParent, 0, parent);
     gProp->propSetString(p, kOfxPropLabel, 0, label);
-    // Keep serialized workflow indices and split-stage counterparts for old grades.
-    if (!strcmp(name, P_PRESET) ||
+    // Keep the serialized menu indices while hiding legacy preset selectors.
+    if (!strcmp(name, P_PRESET) || !strcmp(name, "lensPreset") ||
+        !strcmp(name, "lookPreset") || !strcmp(name, "diffusionPreset") ||
         (describeStage == FilmStage::Negative && !strcmp(name, P_PRINT_STOCK)) ||
         (describeStage == FilmStage::Print && !strcmp(name, P_NEG_STOCK)))
         gProp->propSetInt(p, kOfxParamPropSecret, 0, 1);
@@ -684,6 +694,34 @@ struct StagePage {
         const char *label;
         std::vector<const char *> controls;
 };
+
+// Use the descriptor itself to decide which Light controls the host can supply.
+static const std::vector<StagePage> &lightPages() {
+    static const std::vector<StagePage> pages = {
+        {"pageResponse", "Digital Negative Space and Texture",
+                {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH}},
+        {"pageFilm", "Film",
+                {P_REFERENCE, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT}},
+        {"pageDevelopment", "Development",
+                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION, P_MIDEXP, P_CHREXP, P_NAT_SHOULDER}},
+        {"pageLights", "Printer Points",
+                {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER}},
+        {"pageHalation", "Halation",
+                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
+                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B}},
+        {"pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE}},
+        {"pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD}},
+        {"pageOutput", "Input / Output", {P_LINEAR, P_OUTPUT}},
+    };
+    return pages;
+}
+
+static bool lightControl(const char *id) {
+    for (const auto &page : lightPages())
+        for (auto control : page.controls)
+            if (control == id || !strcmp(control, id)) return true;
+    return false;
+}
 
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
@@ -1066,20 +1104,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_GR_SIZE, "Neg grain size", 0.8, 0.0, 8.0, 0.1);
         defineDouble(set, P_DIFF_AMT, "Diffusion amount", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_DIFF_RAD, "Diffusion radius (px)", 40.0, 1.0, 200.0, 1.0);
-        addPage(set, "pageResponse", "Digital Negative Space and Texture",
-                {P_RESET_TRIMS, P_NATURAL, P_PRESERVE_NEGATIVES, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART, P_SEPARATION, P_PRINT_PUSH});
-        addPage(set, "pageFilm", "Film",
-                {P_REFERENCE, P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_AMOUNT});
-        addPage(set, "pageDevelopment", "Development",
-                {P_EXPOSURE, P_COMP, P_CONTRAST, P_PRINT_SAT, P_PUSH, P_BLEACH, P_SATURATION, P_MIDEXP, P_CHREXP, P_NAT_SHOULDER});
-        addPage(set, "pageLights", "Printer Points",
-                {P_GANG, P_PP_R, P_PP_G, P_PP_B, P_PRPOWER});
-        addPage(set, "pageHalation", "Halation",
-                {P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD,
-                 P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B});
-        addPage(set, "pageGrain", "Grain", {P_GR_ON, P_GAUGE, P_GR_AMT, P_GR_SIZE});
-        addPage(set, "pageDiffusion", "Diffusion", {P_DIFF_AMT, P_DIFF_RAD});
-        addPage(set, "pageOutput", "Input / Output", {P_LINEAR, P_OUTPUT});
+        for (const auto &page : lightPages())
+            addPage(set, page.name, page.label, page.controls);
         applyHints(set);
         return kOfxStatOK;
     }
@@ -1258,7 +1284,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     }
 
     if (stage==FilmStage::Combined && gDepth>0) {
-        addPage(set, "pageFactory", "Factory Looks & Presets", {P_PRESET,"factoryLook","factoryMode","factoryIntensity",
+        addPage(set, "pageFactory", "Factory Looks", {P_PRESET,"factoryLook","factoryMode","factoryIntensity",
             "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryReset","factoryModified"});
     }
     // Pages follow the grading order. Keep the primary controls together.
@@ -1643,10 +1669,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.exposure = valueOf(set, P_EXPOSURE, 0.0f);
     p.contrast = valueOf(set, P_CONTRAST, 1.0f);
     p.push = valueOf(set, P_PUSH, 0.0f);
-    p.devFog = valueOf(set, P_DEVFOG, 0.0f);
+    p.devFog = labValueOf(set, P_DEVFOG, 0.0f);
     p.printDensityTrim = valueOf(set, P_PDTRIM, 0.0f);
     p.bleach = valueOf(set, P_BLEACH, 0.0f);
-    p.silverTone = valueOf(set, P_SILVERTONE, 0.0f);
+    p.silverTone = labValueOf(set, P_SILVERTONE, 0.0f);
     p.amount = valueOf(set, P_AMOUNT, 1.0f);
     p.printerPower = valueOf(set, P_PRPOWER, 0.0f);
     p.printer[0] = valueOf(set, P_PR_R, 0.0f);
@@ -1656,23 +1682,23 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.preserveNegatives = intOf(set, P_PRESERVE_NEGATIVES, 0);
     p.grain = grainOn ? valueOf(set, P_GR_AMT, 0.2f) : 0.0f;
     p.grainSize = valueOf(set, P_GR_SIZE, 0.8f);
-    p.grainDensity = valueOf(set, P_GR_DENS, 1.0f);
+    p.grainDensity = labValueOf(set, P_GR_DENS, 1.0f);
     p.seed = intOf(set, P_SEED, 0);
     p.wb[0] = p.wb[1] = p.wb[2] = 1.0f;
     p.printBalance[0] = p.printBalance[1] = p.printBalance[2] = 0.0f;
 
-    p.layerSpeed[0] = valueOf(set, P_LS_R, 0.0f);
-    p.layerSpeed[1] = valueOf(set, P_LS_G, 0.0f);
-    p.layerSpeed[2] = valueOf(set, P_LS_B, 0.0f);
-    p.layerGamma[0] = valueOf(set, P_LG_R, 1.0f);
-    p.layerGamma[1] = valueOf(set, P_LG_G, 1.0f);
-    p.layerGamma[2] = valueOf(set, P_LG_B, 1.0f);
-    p.layerDmax[0] = valueOf(set, P_LD_R, 1.0f);
-    p.layerDmax[1] = valueOf(set, P_LD_G, 1.0f);
-    p.layerDmax[2] = valueOf(set, P_LD_B, 1.0f);
-    p.halationWeights[0] = valueOf(set, P_HAL_WR, 1.0f);
-    p.halationWeights[1] = valueOf(set, P_HAL_WG, 0.55f);
-    p.halationWeights[2] = valueOf(set, P_HAL_WB, 0.25f);
+    p.layerSpeed[0] = labValueOf(set, P_LS_R, 0.0f);
+    p.layerSpeed[1] = labValueOf(set, P_LS_G, 0.0f);
+    p.layerSpeed[2] = labValueOf(set, P_LS_B, 0.0f);
+    p.layerGamma[0] = labValueOf(set, P_LG_R, 1.0f);
+    p.layerGamma[1] = labValueOf(set, P_LG_G, 1.0f);
+    p.layerGamma[2] = labValueOf(set, P_LG_B, 1.0f);
+    p.layerDmax[0] = labValueOf(set, P_LD_R, 1.0f);
+    p.layerDmax[1] = labValueOf(set, P_LD_G, 1.0f);
+    p.layerDmax[2] = labValueOf(set, P_LD_B, 1.0f);
+    p.halationWeights[0] = labValueOf(set, P_HAL_WR, 1.0f);
+    p.halationWeights[1] = labValueOf(set, P_HAL_WG, 0.55f);
+    p.halationWeights[2] = labValueOf(set, P_HAL_WB, 0.25f);
     p.printerPoints[0] = valueOf(set, P_PP_R, 25.0f);
     p.printerPoints[1] = valueOf(set, P_PP_G, 25.0f);
     p.printerPoints[2] = valueOf(set, P_PP_B, 25.0f);
@@ -1752,13 +1778,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
         : 0.0f;
     p.prtHalationRadius = valueOf(set, P_PRH_RAD, 9.0f);
     p.prtHalationThreshold = valueOf(set, P_PRH_THR, 0.55f);
-    p.prtHalationWeights[0] = valueOf(set, P_PRH_WR, 1.0f);
-    p.prtHalationWeights[1] = valueOf(set, P_PRH_WG, 0.55f);
-    p.prtHalationWeights[2] = valueOf(set, P_PRH_WB, 0.25f);
+    p.prtHalationWeights[0] = labValueOf(set, P_PRH_WR, 1.0f);
+    p.prtHalationWeights[1] = labValueOf(set, P_PRH_WG, 0.55f);
+    p.prtHalationWeights[2] = labValueOf(set, P_PRH_WB, 0.25f);
     p.prtBleach = valueOf(set, P_PRT_BLEACH, 0.0f);
     p.prtGrain = prtGrainOn ? valueOf(set, P_PRG_AMT, 0.2f) : 0.0f;
     p.prtGrainSize = valueOf(set, P_PRG_SIZE, 0.8f);
-    p.prtGrainDensity = valueOf(set, P_PRG_DENS, 1.0f);
+    p.prtGrainDensity = labValueOf(set, P_PRG_DENS, 1.0f);
     p.prtGrainColour = valueOf(set, P_PRG_COL, 0.35f);
     p.prtSeed = intOf(set, P_PRG_SEED, 1);
     p.prtMtfAcutance = valueOf(set, P_PMTF_A, 0.0f);
@@ -2027,9 +2053,20 @@ static void setHost(OfxHost *host) {
 // Only switches update widget state. Slider drags never traverse the whole panel.
 static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
-    auto matches = [&](const char *id) { return !changed || !std::strcmp(changed, id); };
+    // Split effects expose different controls. Skip the other panel's switches.
+    auto matches = [&](const char *id) {
+        return (!changed || !std::strcmp(changed, id)) &&
+               (gDepth != 0 || lightControl(id)) &&
+               (stage == FilmStage::Combined || stageParent(stage, id));
+    };
     auto enable = [&](bool on, std::initializer_list<const char *> ids) {
         for (const char *id : ids) {
+            if (gDepth == 0 && !lightControl(id)) continue;
+            if (stage != FilmStage::Combined && !stageParent(stage, id)) continue;
+            // The enable lists below contain only the static IDs defined above.
+            if (gDepth != 2 && (id == P_HAL_WR || id == P_HAL_WG || id == P_HAL_WB ||
+                                id == P_PRH_WR || id == P_PRH_WG || id == P_PRH_WB ||
+                                id == P_GR_DENS || id == P_PRG_DENS)) continue;
             auto h = getParam(set, id);
             OfxPropertySetHandle props = nullptr;
             if (h && gParam->paramGetPropertySet(h, &props) == kOfxStatOK && props)
@@ -2037,14 +2074,14 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         }
     };
     if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK) || matches(P_MODE))) {
-        if (stage!=FilmStage::Print) syncFamilyView(set);
+        if (stage!=FilmStage::Print) syncFamilyView(set, stage);
         showStockPair(set);
         const int n = intOf(set, P_NEG_STOCK, 3);
         enable(n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
     }
     if (stage==FilmStage::Print && matches(P_TEX_SYNC))
         enable(!intOf(set,P_TEX_SYNC,1),{P_TEX_FORMAT,P_REACH,P_GRAIN_GAIN,P_HALO_GAIN});
-    if (matches(P_NATURAL) || matches(P_OUTPUT)) {
+    if (stage != FilmStage::Negative && (matches(P_NATURAL) || matches(P_OUTPUT))) {
         const int output = intOf(set, P_OUTPUT, 0);
         const bool natural = intOf(set, P_NATURAL, 0);
         enable(!natural, {P_HIGHSOFT});
@@ -2154,7 +2191,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         if (auto h=getParam(set,"stockQuery")) gParam->paramSetValue(h,"");
                     }
                     if (filter || !strcmp(name,"stockClear")) {
-                        if (stage!=FilmStage::Print) syncFamilyView(set);
+                        if (stage!=FilmStage::Print) syncFamilyView(set, stage);
                         if (getParam(set,"stockCandidate")) {
                             const bool print=stage==FilmStage::Print || stockText(set,"stockCandidate").rfind("P · ",0)==0;
                             stockMessage(set,"");

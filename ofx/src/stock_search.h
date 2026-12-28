@@ -72,10 +72,11 @@ static std::vector<int> familyIndices(int family) {
     return indices;
 }
 
-static void syncFamilyView(OfxParamSetHandle set) {
+static void syncFamilyView(OfxParamSetHandle set, FilmStage stage) {
     if (!getParam(set,familyViews[1])) return;
     const int family=intOf(set,"stockFamily",0), active=intOf(set,P_NEG_STOCK,2);
-    for (int f=0;f<int(std::size(familyViews));++f) {
+    const int families = int(std::size(familyViews)) - (stage != FilmStage::Combined);
+    for (int f=0; f<families; ++f) {
         const auto id=f ? familyViews[f] : P_NEG_STOCK;
         auto h=getParam(set,id);
         OfxPropertySetHandle props=nullptr;

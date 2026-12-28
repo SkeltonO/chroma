@@ -5,6 +5,7 @@ struct Param {
     std::string type, text;
     double value=0, lo=0, hi=1;
     int choices=0;
+    bool secret=false;
     std::vector<std::string> labels;
 };
 static std::map<std::string,Param> fields;
@@ -148,6 +149,7 @@ static void roundTrip() {
         return kOfxStatOK;
     };
     gProp->propSetInt=[](OfxPropertySetHandle h,const char *key,int i,int v) {
+        if (!strcmp(key,kOfxParamPropSecret)) reinterpret_cast<Param *>(h)->secret = v != 0;
         return gProp->propSetDouble(h,key,i,v);
     };
     gProp->propGetString=[](OfxPropertySetHandle h,const char *key,int i,char **out) {
@@ -182,6 +184,15 @@ static void roundTrip() {
         assert(fields.count("filmPresetFile") && fields.count("filmPresetSave") && fields.count("filmPresetLoad"));
         assert(bool(fields.count("exportFilmCube"))==(i!=3 && i!=7));
         const bool film=i<3 || i==5 || i==6;
+        const char *selector = film ? P_PRESET : i==3 ? "lensPreset" :
+                               i==4 ? "lookPreset" : i==7 ? "diffusionPreset" : nullptr;
+        for (auto id : {P_PRESET, "lensPreset", "lookPreset", "diffusionPreset"}) {
+            const bool present = selector && !strcmp(id, selector);
+            assert(bool(fields.count(id)) == present);
+            if (present) assert(fields.at(id).secret && fields.at(id).choices > 1);
+        }
+        if (fields.count("factoryLook")) assert(!fields.at("factoryLook").secret);
+
         assert(bool(fields.count(P_NATURAL))==film);
         fields["filmPresetFile"].text=file;
         std::set<std::string> ids;

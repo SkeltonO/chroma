@@ -1,5 +1,11 @@
 # CHROMA releases
 
+## 1.0.3 QA7 macOS Resolve candidate · 2026-12-28
+
+- Hide the legacy preset dropdown everywhere it was defined. Negative Space has no preset dropdown. Preserve stored choice indices, file load and save, and stock controls.
+- Light and Studio skip LAB-only parameter reads. Negative and Print refresh only their own panel controls and stock families. Existing IDs and rendering defaults are unchanged.
+- Added deterministic synthetic checks across the stock registry and host checks for YRGB, managed YRGB, ACEScc and ACEScct. See [the release checkpoint](release/checkpoints/QA7.md).
+
 ## 1.0.3 private QA update · 2026-12-27
 
 - Restored the 1.0.2 defaults for Negative and Print. Check [split migration](docs/SPLIT_CALIBRATION.md) for grades created with interim builds.

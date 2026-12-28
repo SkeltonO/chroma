@@ -191,7 +191,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     for (const auto &control : kControls)
         defineDouble(set, control.name, control.label, control.initial,
                      control.minimum, control.maximum, control.increment);
-    addPage(set, "diffusionPresetPage", "Preset and blend", {"diffusionPreset",
+    addPage(set, "diffusionPresetPage", "Blend", {"diffusionPreset",
             "diffusionEncoding", "diffusionMix", "diffusionAmount", "diffusionRadius"});
     addPage(set, "diffusionCharacterPage", "Character", {"diffusionEmphasis",
             "diffusionThreshold", "diffusionVeil", "diffusionFine", "diffusionTint",
