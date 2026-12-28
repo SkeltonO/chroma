@@ -1,6 +1,10 @@
 # Moving a grade to Natural v1
 
-**Existing grades stay on Legacy unless explicitly switched.** Natural v1 is an opt-in rendering contract for Light, Studio, Lab, Negative and Print. The switch defaults off. It is independent of Digital Negative Space. This describes the code path under validation. Existing project reopening and export still require the [Resolve checks](RESOLVE_VALIDATION_GUIDE.md).
+**Existing grades stay on Legacy unless explicitly switched.** Natural v1 is an opt-in rendering contract for Light, Studio, Lab, Negative and Print. New combined Light, Studio and Lab nodes default to Natural. New split Negative and Print nodes default to legacy processing. It is independent of Digital Negative Space. This describes the code path under validation. Existing project reopening and export still require the [Resolve checks](RESOLVE_VALIDATION_GUIDE.md).
+
+## Existing preset choices
+
+The original menu values remain serializable. On a new node, use [Factory Looks & Presets](Factory-Looks.md) to apply the corresponding workflow. Keep any personal presets installed in their original order. Do not reapply a preset when simply reopening a graded project. Reapplying a full workflow can overwrite shot settings.
 
 ## Preserve a rollback path
 

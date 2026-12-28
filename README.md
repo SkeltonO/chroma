@@ -1,6 +1,6 @@
 # CHROMA
 
-**Local candidate 1.0.2 for DaVinci Resolve** adds [16 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Use the installer supplied with the candidate. Published download links below remain pinned to 1.0.1.
+**Local candidate 1.0.3 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Use the installer supplied with the candidate. Published download links below remain pinned to 1.0.1.
 
 
 CHROMA models negative development, print exposure, projection and texture.
@@ -43,6 +43,7 @@ CHROMA 1.0.1 retains the existing stock catalogue and adds Natural v1 highlight 
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
+- **Factory Looks & Presets** lists workflows and effect presets in one menu. Studio and Lab also include creative looks. [Preset scope and migration](docs/Factory-Looks.md) explain which settings change. Negative Space uses file presets only.
 - **Preset files** saves and restores settings on all nine OFX effects. Choose a file name and Save preset. Load on the same effect. Keyframe tracks stay in Resolve.
 - **Export 33³ LUT** saves colour from a film or Look Development node. For a portable spectral look, use a combined node. Lens, Diffusion, grain and other spatial effects require presets. The companion also offers 17³, 33³ and 65³ .cube downloads.
 - **Digital Negative Space** uses 32-bit float links between Negative and Print. CPU spectral sums use double precision. Keep the two nodes adjacent with DNS enabled on both.

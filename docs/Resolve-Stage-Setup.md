@@ -2,6 +2,18 @@
 
 Start in a duplicate timeline. For a single integrated grade, use Light, Studio or Lab once. Match the effect input to the pixels Resolve supplies at that node. Check whether project colour management already applies the output transform.
 
+## Place a look once
+
+- **Timeline** keeps input and balance on the clips. Put the shared look on the timeline before any output transform.
+- **Full clip** puts the look in the clip’s look layer between shot preparation and finishing.
+- **Group** puts common input preparation in Pre-Clip, shot balance on the clip, and the look in Post-Clip. Reserve the timeline for delivery.
+
+For a clip or Post-Clip group, select the target graph first. Use **Apply Active Layer** with the matching recipe still. Verify the node labels in the target graph. A successful scripting return can leave layer one changed instead.
+
+**Timeline caution for Resolve 21.1** — Applying a clip-authored recipe still directly to a timeline can clear the timeline graph. Work in a duplicate project. Apply the still to a temporary clip layer. In an empty timeline graph create one serial node for each source node in the same order. Copy each source node to its corresponding target individually. Disable the temporary source nodes before comparing. Check labels, effects and scopes after reopening. These steps cover the serial recipe chain. They do not transfer the surrounding layer structure or parallel mixers.
+
+Check the [preset scope](Factory-Looks.md) and match each recipe’s actual output to the downstream path. A look that already delivers Rec.709 needs no second display transform.
+
 ## Negative Space
 
 Set **Chain position** explicitly. Auto uses Scene input. Resolve does not tell this effect what its neighbours do.

@@ -2,13 +2,21 @@
 
 In DaVinci Resolve, start with a new Studio or Lab instance on a duplicate clip. Set the input and output for the actual signal. Pick **Clean Day** for a light starting point, **North Portrait** for restrained colour or **Retained Silver** for a denser low-chroma image. The menu contains 32 authored looks in eight families.
 
-**Fixed** selects the negative, print or integral paper, and Natural v1. **Creative Only** keeps those choices. Lock stocks and profile to protect them in either mode. Lock texture to preserve grain, halation and diffusion. Print aim trim is Lab-only. Shoulder and shadow controls require Natural v1 and a compatible output. Camera encoding, exposure, white balance and output are left alone.
+**Fixed** selects the negative, print or integral paper, and Natural v1. **Creative Only** keeps those choices. Before the first selection, enable **Lock stocks and profile** and **Lock print** to keep your stock pair. The mode and intensity controls become available when a creative look is selected. Switching to Creative Only keeps the current pair and does not undo a previous Fixed selection. Lock texture to preserve grain, halation and diffusion. Print aim trim is Lab-only. Shoulder and shadow controls require Natural v1 and a compatible output. Camera encoding, exposure, white balance and output are left alone.
 
-**Creative intensity** reapplies the recipe from neutral, interpolating contrast geometrically and linear controls in their native units. At zero, Fixed still selects the stock and profile. Use the main amount to blend the whole effect. The selector and intensity are editing actions. Animate the underlying controls for transitions. Modified indicates subsequent edits. Reset reapplies full intensity within the current mode and locks. Manual stops recipe application and leaves current values in place. Use Preset files to save an editable .flpreset before changing looks.
+**Creative intensity** reapplies the recipe from neutral, interpolating contrast geometrically and linear controls in their native units. At zero, Fixed still selects the stock and profile. Use the main amount to blend the whole effect. The selector and intensity are editing actions. Animate the underlying controls for transitions. **Modified** tracks edits to unlocked recipe controls. Changing shot exposure alone leaves it off. Reset reapplies full intensity within the current mode and locks. Manual stops recipe application and leaves current values in place. Use Preset files to save an editable .flpreset before changing looks.
 
 Fresh Studio and Lab nodes use Skin balance 0.72, Shadow detail 0.65 and Highlight roll-off 0.35. For the earlier starting point, set those three controls to zero. Factory colour trims can change the shoulder and shadow values. The 250D reference button applies its own settings.
 
 **Pocket Camera** adds warm grain and a soft shoulder. **Cold Silver** combines bleach bypass and low saturation with a cool print bias. Use Creative intensity to reduce either treatment while keeping exposure independent.
+
+## Applying earlier presets
+
+Open **Factory Looks & Presets** on a fresh instance. Choose a Workflow or Effect entry in **Factory look**. The effect applies the original configuration immediately. In Lens, Look Development and Diffusion, **Reset** restores that effect’s preset defaults. Light, Studio, Lab, Negative and Print offer the 29 original workflows and any personal entries discovered when the host scanned the effect. Negative Space retains **Preset files**.
+
+For example, on a duplicate Light clip, choose **Workflow / bleach-bypass-80**. Check the input encoding, stock and print before comparing the grade. This is a full workflow. To protect shot setup while applying a creative look in Studio or Lab, choose a creative entry in the same menu with **Creative Only**. Set locks before applying. Full workflows can change exposure, input and amount even when creative locks are on. The 32 creative recipes are unchanged.
+
+The old choice IDs and order remain in the project. The visible menu routes selections to those settings. Manual keeps the current grade. Personal entries depend on your local preset folder. Back it up before changing computers. Avoid replacing existing graded nodes just to refresh an inspector. Test a fresh node on a copy first.
 
 ## Historical treatments
 
