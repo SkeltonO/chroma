@@ -5,11 +5,15 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
 import uuid
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from filmlab import stocks
+
 OUT = ROOT / 'build/private-photo'
 NS = {'x': 'adobe:ns:meta/', 'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
       'crs': 'http://ns.adobe.com/camera-raw-settings/1.0/'}
@@ -138,7 +142,7 @@ Lightroom Classic or Lightroom desktop
 Extract the outer ZIP. In Develop > Presets > + > Import Presets (desktop Lightroom > File > Import Profiles & Presets), choose the Lightroom Presets ZIP. Import the separate Profiles ZIP the same way if desired. Find the profiles in the Profile Browser. Use one or the other to avoid doubling contrast. Profiles use custom tone and channel curves without a camera-specific table. Presets use editable sliders including grain and highlight tint.
 
 Capture One desktop
-Extract the Styles ZIP and import the .costyle files through Styles and Presets > Import Styles. For optional grain alone, extract the Grain Presets ZIP and import the .copreset files through the Film Grain tool's preset menu. Keep category folders for browsing. Grain is already included in the styles.
+Extract the Styles ZIP and import the .costyle files through Styles and Presets > Import Styles. For optional grain alone, extract the Grain Presets ZIP and import the .copreset files through the Film Grain tool's preset menu. Keep category folders for browsing. Grain is already included in the styles. Identical grain presets share one file. See manifest.json for each look’s grain preset. Stock names describe recipe provenance, not camera profiles.
 
 These are creative translations of CHROMA, with contrast and saturation shaped by silver retention. Clarity approximates softness in the presets and styles. Capture One omits print tint. Film spectra, optical effects and grain do not match Resolve. Exposure and white balance remain untouched. Check skin, highlights and neutrality on a duplicate RAW variant before batch use. Disable automatic corrections while comparing and confirm the grain-only preset changes only Film Grain.
 """
@@ -153,7 +157,20 @@ def main():
     if not looks or len({l['id'] for l in looks}) != len(looks):
         raise ValueError('Missing or duplicate looks')
     OUT.mkdir(parents=True,exist_ok=True)
+    catalogue = {}
+    for look in looks:
+        stock = look['dependencies']['stock']
+        if 'still' in stock:
+            valid = stock['still'] in stocks.STILLS
+        else:
+            valid = stock['negative'] in stocks.NEGATIVE and stock['print'] in stocks.PRINT
+        if not valid:
+            raise ValueError(f'Unknown factory stock {stock}')
+        catalogue[look['id']] = dict(name=look['name'], group=group(look), stock=stock,
+                                     adjustments=translate(look['parameters']), assets={})
     files = {'README.txt':README.encode()}
+    grain_ids = {}
+    total = 0
     for kind,ext,writer,flag in [('Lightroom Presets','xmp',adobe,False),
                                  ('Lightroom Profiles','xmp',adobe,True),
                                  ('Capture One Styles','costyle',capture,False),
@@ -161,16 +178,27 @@ def main():
         assets = {}
         for look in looks:
             uid = uuid.uuid5(uuid.NAMESPACE_URL,'chroma/photo/'+kind+'/'+look['id'])
-            data = writer(look,translate(look['parameters']),uid,flag)
+            entry = catalogue[look['id']]
+            adjustments = entry['adjustments']
+            if kind == 'Capture One Grain Presets':
+                # Only amount varies in the grain-only tool. Keep first-issued UUIDs.
+                owner = grain_ids.setdefault(adjustments['grain'], look['id'])
+                if owner != look['id']:
+                    entry['assets'][kind] = catalogue[owner]['assets'][kind]
+                    continue
+            data = writer(look,adjustments,uid,flag)
             verify(data,uid,kind)
             name = re.sub(r'[^A-Za-z0-9 _-]','_',look['name'])
-            assets[f"{group(look)}/CHROMA {name}.{ext}"] = data
-        if len(assets)!=len(looks):
-            raise ValueError('Filename collision')
+            path = f"{group(look)}/CHROMA {name}.{ext}"
+            if path in assets:
+                raise ValueError('Filename collision')
+            assets[path] = data
+            entry['assets'][kind] = dict(path=path, uuid=str(uid), sha256=sha256(data).hexdigest())
+        total += len(assets)
         files[kind+'.zip'] = archive(assets)
     manifest = dict(engine=factory['engine'], factory_schema=factory['schema'],
                     factory_sha256=sha256(src).hexdigest(), looks=len(looks),
-                    groups=sorted(set(map(group,looks))), xml_verified=4*len(looks),
+                    groups=sorted(set(map(group,looks))), xml_verified=total, catalogue=catalogue,
                     host_import='pending', raw_validation='pending')
     files['manifest.json'] = (json.dumps(manifest,indent=2)+'\n').encode()
     for name,body in files.items():
@@ -178,7 +206,7 @@ def main():
     files['CHROMA-Private-Photography.zip'] = archive(files)
     (OUT/'CHROMA-Private-Photography.zip').write_bytes(files['CHROMA-Private-Photography.zip'])
     (OUT/'SHA256SUMS.txt').write_text(''.join(f'{sha256(v).hexdigest()}  {k}\n' for k,v in sorted(files.items())))
-    print(manifest)
+    print({k: v for k, v in manifest.items() if k != "catalogue"})
 
 
 if __name__ == '__main__':
