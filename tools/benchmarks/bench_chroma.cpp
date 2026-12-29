@@ -70,6 +70,7 @@ static void neutral_setup(Params &p) {
 
 static void full_setup(Params &p) {
     p.grain = 0.f;
+    p.textureSync = 0;
     p.diffusionAmount = 0.15f;
     p.diffusionRadius = 16.f;
     p.prtHalationAmount = 0.2f;
@@ -169,33 +170,7 @@ static bool run_fully_fused_metal_pass(std::vector<float> &frame, int w, int h,
 static bool run_full_gpu_metal_pass(std::vector<float> &frame, int w, int h,
                                     const FilmStock &stock, const Calibration &cal,
                                     const Params &p) {
-    // Full GPU pipeline: renderPixel on Metal, then spatial passes and
-    // finishFrame tail all on GPU. Each step does its own CPU<->GPU transfer,
-    // but measures the total GPU pipeline time.
-    // 1. renderPixel on Metal (fuse=false)
-    if (!metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
-                     false, false))
-        return false;
-    // 2. GPU diffusion
-    if (!gpuDiffusion(frame.data(), h, w, p.diffusionAmount,
-                      p.diffusionRadius, p.processingMode == 1))
-        return false;
-    // 3. GPU print halation
-    if (!gpuHalation(frame.data(), h, w,
-                     p.prtHalationAmount, p.prtHalationThreshold,
-                     p.prtHalationRadius, p.processingMode == 1,
-                     p.prtHalationWeights, p.printSpread))
-        return false;
-    // 4. GPU print MTF
-    if (!gpuMtf(frame.data(), h, w,
-                p.prtMtfAcutance * p.mtfPressure,
-                p.prtMtfSoftness * p.mtfPressure,
-                p.prtMtfRadius))
-        return false;
-    // 5. GPU finishFrame tail (projectPixel + blend + encode)
-    if (!metalFinishFrame(frame.data(), w, h, p, nullptr, true))
-        return false;
-    return true;
+    return metalFrame(frame.data(),w,h,0,0,stock,cal,p,true);
 }
 
 int main(int argc, char **argv) {
@@ -210,6 +185,7 @@ int main(int argc, char **argv) {
             frames = std::atoi(argv[++i]);
     }
 
+    if(frames<1) return 1;
     const FilmStock &stock = kStocks[0];
     printf("CHROMA hybrid GPU benchmark — M1 Pro, macOS 26.4, clang 21\n");
     printf("stock=%s frames=%d metal_requested=%d\n\n",
@@ -228,6 +204,8 @@ int main(int argc, char **argv) {
 
         for (int mi = 0; mi < num_modes; ++mi) {
             Mode &m = modes[mi];
+            if (std::getenv("CHROMA_COMPARE") && strcmp(m.name,"full_chain_cpu") &&
+                strcmp(m.name,"full_chain_gpu") && strcmp(m.name,"full_chain_hybrid")) continue;
             if (m.path != Mode::CPU_ONLY && !want_metal) continue;
 
             Params p = defaultParams();
@@ -251,7 +229,7 @@ int main(int argc, char **argv) {
 
             std::vector<double> times;
             times.reserve(frames);
-            double before = peak_rss_mib();
+            double cold=0;
 
             for (int i = -1; i < frames; ++i) {
                 std::vector<float> frame = source;
@@ -262,33 +240,24 @@ int main(int argc, char **argv) {
                     finishFrame(frame, h, w, p, stock, nullptr, true);
                 } else if (m.path == Mode::HYBRID_METAL) {
                     if (!run_hybrid_metal_pass(frame, w, h, stock, cal, p)) {
-                        metal_usable = false;
-                        m.metal_available = false;
-                        i = -1;
-                        times.clear();
-                        continue;
+                        fprintf(stderr,"Metal dispatch failed for %s\n",m.name);
+                        return 2;
                     }
                 } else if (m.path == Mode::FULLY_FUSED_METAL) {
                     if (!run_fully_fused_metal_pass(frame, w, h, stock, cal, p)) {
-                        metal_usable = false;
-                        m.metal_available = false;
-                        i = -1;
-                        times.clear();
-                        continue;
+                        fprintf(stderr,"Metal dispatch failed for %s\n",m.name);
+                        return 2;
                     }
                 } else if (m.path == Mode::FULL_GPU_METAL) {
                     // Full GPU pipeline: renderPixel + spatial + finishFrame tail on Metal
                     if (!run_full_gpu_metal_pass(frame, w, h, stock, cal, p)) {
-                        metal_usable = false;
-                        m.metal_available = false;
-                        i = -1;
-                        times.clear();
-                        continue;
+                        fprintf(stderr,"Metal dispatch failed for %s\n",m.name);
+                        return 2;
                     }
                 }
 
                 double ms = now_ms() - t0;
-                if (i >= 0) times.push_back(ms);
+                if (i >= 0) times.push_back(ms); else cold=ms;
 
                 for (float v : frame)
                     if (!std::isfinite(v)) return 3;
@@ -296,19 +265,19 @@ int main(int argc, char **argv) {
 
             std::sort(times.begin(), times.end());
             double median = times.empty() ? 0.0
-                : (times.size() >= 2 ? (times[times.size()/2 - 1] + times[times.size()/2]) / 2.0
-                                     : times[0]);
+                : (times.size() % 2 == 0 ? (times[times.size()/2 - 1] + times[times.size()/2]) / 2.0
+                                     : times[times.size()/2]);
             double p95 = times.empty() ? 0.0 : times[(int)(times.size() * 0.95)];
             double after = peak_rss_mib();
             double fps = median > 0 ? 1000.0 / median : 0.0;
             const char *path = metal_usable ? "Metal" : "CPU ";
-            double cold = times.empty() ? 0.0 : times[0];
+
 
             printf("%dx%-5d %-16s %-14s %-9.2f %-9.2f %-8.2f %-7.1f %-9.1f%s\n",
                    w, h, m.name, path,
-                   metal_usable ? cold : 0.0, median, p95, fps,
-                   after > before ? after - before : 0.0,
-                   metal_usable ? "" : "  (Metal unavailable)");
+                   cold, median, p95, fps,
+                   after,
+                   "");
             fflush(stdout);
         }
     }

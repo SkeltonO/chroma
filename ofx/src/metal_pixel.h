@@ -4,12 +4,13 @@ namespace filmlab {
 bool metalPixels(float *, int width, int height, int x, int y, const FilmStock &,
                  const Calibration &, const Params &, bool finish = false, bool display = false);
 
-// FinishFrame on GPU: projectPixel + blend + linearToSrgb per pixel.
-// Runs after metalPixels(fuse=false) to keep the tail of the pipeline on GPU.
-// Falls back to CPU finishFrame() if Metal is unavailable or parameters
-// are unsupported (chromaExpansion, naturalV1).
-bool metalFinishFrame(float *, int width, int height, const Params &,
-                      const float *source = nullptr, bool display = false);
+struct CapturePass {
+    float amount=0, threshold=0, radius=0;
+    bool active=false;
+};
+// Receives decoded frame pixels. Failure leaves host memory unchanged.
+bool metalFrame(float *, int width, int height, int x, int y, const FilmStock &,
+                const Calibration &, const Params &, bool display, CapturePass capture = {});
 
 // Fuse projection and encoding only when there is no intervening spatial pass.
 inline bool canProjectOnMetal(const Params &p) {

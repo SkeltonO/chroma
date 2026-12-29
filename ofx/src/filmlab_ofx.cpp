@@ -1963,49 +1963,6 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // the per-pixel pass has, so it is carried to the second pass when needed
     const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
     std::vector<float> blendSource;
-    // Genuine neutral bypass: amount == 0 means untouched source. Skip the
-    // entire pipeline (no frame-buffer allocation, no per-pixel decode, no
-    // spatial passes, no finishFrame) and go straight to input decode,
-    // encode and output write. A bypassed CHROMA effect then costs roughly
-    // one memory pass instead of a full colour render.
-    if (stage == FilmStage::Combined && !cube && !readsDensity && p.amount == 0.0f) {
-        auto writeBypass = [&](int y0, int y1) {
-            for (int y = y0; y < y1; ++y) {
-                char *outRow = (char *)dstData + (std::ptrdiff_t)(y + rw.y1 - dstBounds.y1) * dstRowBytes;
-                const char *sourceRow = (const char *)srcData +
-                    (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
-                for (int x = 0; x < width; ++x) {
-                    const int i = (x + rw.x1 - dstBounds.x1) * dstBpp;
-                    const int srcIndex = (x + rw.x1 - srcBounds.x1) * srcBpp;
-                    float rgb[3] = {readChan(sourceRow, srcIndex, srcDepth),
-                                    readChan(sourceRow, srcIndex + 1, srcDepth),
-                                    readChan(sourceRow, srcIndex + 2, srcDepth)};
-                    if (premultiplied) {
-                        const float alpha = readChan(sourceRow, srcIndex + 3, srcDepth);
-                        for (float &v : rgb) v = alpha > 0.0f ? v / alpha : 0.0f;
-                    }
-                    filmlab_cube::decode(rgb, transfer, p.spectral || p.naturalV1 || p.preserveNegatives);
-                    filmlab::foldMono(stock, rgb);
-                    float encoded[3];
-                    if (transform) {
-                        if (outputEncoding == 6) {
-                            std::copy_n(rgb, 3, encoded);
-                            filmlab::encodeWorking(encoded, 7);
-                        } else filmlab::encodeTimeline(rgb, encoded, outputEncoding);
-                    } else {
-                        std::copy_n(rgb, 3, encoded);
-                    }
-                    const float alpha = hasAlpha && dstBpp == 4
-                        ? readChan(sourceRow, srcIndex + 3, srcDepth) : 1.f;
-                    for (int c = 0; c < 3; ++c)
-                        writeChan(outRow, i + c, dstDepth, encoded[c] * (multiplyOutput ? alpha : 1.f));
-                    if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, alpha);
-                }
-            }
-        };
-        filmlab::runRows(width, height, writeBypass);
-        return kOfxStatOK;
-    }
     for (int y = 0; y < height; ++y) {
         const char *row = (const char *)srcData + (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
         for (int x = 0; x < width; ++x) {
@@ -2043,7 +2000,15 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     }
 
     if (gEffect->abort(instance)) return kOfxStatOK;
-    if (!readsDensity) {
+    bool processed = false, projected = false;
+#ifdef FILMLAB_METAL
+    if (pixels >= 65536) {
+        projected = processed = filmlab::metalFrame(buf.data(), width, height, rw.x1, rw.y1,
+            stock, cal, p, !linearOutput,
+            {halationAmount, halationThreshold, halationRadius * scale * reach, !readsDensity});
+    }
+#endif
+    if (!processed && !readsDensity) {
         filmlab::halation(buf, height, width, halationAmount, halationThreshold, halationRadius * scale * reach,
                           stock.monochrome != 0, p.halationWeights, p.negSpread);
         // the wrap is the same bloom with a wider radius and a tint instead of
@@ -2068,34 +2033,12 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
 
     if (gEffect->abort(instance)) return kOfxStatOK;
     // A partial mix also needs a second output containing the blend source.
-    bool processed = false, projected = false;
 #ifdef FILMLAB_METAL
-    // Metal renderPixel is ~3x faster than CPU per-pixel render. Use it
-    // whenever the frame is large enough and Metal is available, even when
-    // canProjectOnMetal() blocks the fused project+encode path: in that case
-    // we run renderPixel on Metal with fuse=false and let metalFinishFrame()
-    // apply projectPixel, blend and encode on the GPU. This keeps the entire
-    // per-pixel pipeline GPU-resident without changing canProjectOnMetal
-    // semantics or dropping compatibility.
-    if (size_t(width) * height >= 65536 && p.processingMode != 3) {
+    if (!processed && (!blended || filmlab::canProjectOnMetal(p)) && size_t(width) * height >= 65536 && p.processingMode != 3) {
         const bool fuse = filmlab::canProjectOnMetal(p);
-        // Only Metal if we can actually run renderPixel on GPU: fuse=false is
-        // fine (metalFinishFrame handles projectPixel/encode on GPU), but blend
-        // requires fuse so the source is carried.
-        if (!blended || fuse) {
-            processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1,
-                                             stock, cal, p, fuse, !linearOutput);
-            projected = processed && fuse;
-        }
-    }
-    // If Metal rendered the pixels but didn't fuse project+encode, run the
-    // finishFrame tail on the GPU. This avoids a CPU round trip for the
-    // per-pixel projection, blending and encoding.
-    if (processed && !projected) {
-        filmlab::metalFinishFrame(buf.data(), width, height, p,
-                                  blended ? blendSource.data() : nullptr,
-                                  !linearOutput);
-        projected = true;
+        processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1, stock, cal, p,
+                                         fuse, !linearOutput);
+        projected = processed && fuse;
     }
 #endif
     if (!processed) {
@@ -2106,7 +2049,6 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // second pass: the print's own halation needs neighbours, so it runs on the
     // whole frame, and the display tail lives with it
     if (gEffect->abort(instance)) return kOfxStatOK;
-    // Only run CPU finishFrame if Metal didn't already handle it.
     if (!projected)
         filmlab::finishFrame(buf, height, width, p, stock,
                              blended ? &blendSource : nullptr, !linearOutput);

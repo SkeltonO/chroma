@@ -23,6 +23,7 @@ Baseline discipline:
 """
 
 import json
+import os
 import re
 import subprocess
 import unittest
@@ -31,25 +32,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BENCHMARK = ROOT / "build" / "benchmarks" / "bench_chroma"
 
-# Measured baselines from PERFORMANCE-BASELINE.md §B (M1 Pro, macOS 26.4).
-# Key: (resolution, mode, path) -> baseline_median_ms.
-# Metal entries are included where Metal path was actually used
-# (canProjectOnMetal=true, verified by the corrected benchmark).
-BASELINES = {
-    ("1920x1080", "bypass", "CPU"): 154.26,
-    ("1920x1080", "full_chain", "CPU"): 185.58,
-    ("1920x1080", "full_chain_metal", "Metal"): 59.60,
-    ("3840x2160", "bypass", "CPU"): 621.96,
-    ("3840x2160", "full_chain", "CPU"): 689.90,
-    ("3840x2160", "full_chain_metal", "Metal"): 211.97,
-    ("6144x3456", "bypass", "CPU"): 1584.48,
-    ("6144x3456", "full_chain", "CPU"): 1752.47,
-    ("6144x3456", "full_chain_metal", "Metal"): 550.03,
-    ("7680x4320", "bypass", "CPU"): 2498.48,
-    ("7680x4320", "full_chain", "CPU"): 2753.78,
-    ("7680x4320", "full_chain_metal", "Metal"): 880.72,
-}
-
+# Same workload, full print texture enabled. Compare within the same
+# run to avoid interpreting thermals or an omitted print stage as a win.
+RESOLUTIONS = ["1920x1080","3840x2160","6144x3456","7680x4320"]
 TOLERANCE = 0.10  # 10% regression threshold
 FRAMES = 6
 
@@ -66,13 +51,13 @@ class PerformanceRegression(unittest.TestCase):
         cls.bench = BENCHMARK
         cls.measured = {}
         if not cls.bench.exists():
-            cls.skipTest(cls, f"benchmark binary not found: {cls.bench}")
+            raise unittest.SkipTest(f"benchmark binary not found: {cls.bench}")
         out = subprocess.run(
             [str(cls.bench), "--metal", "--frames", str(FRAMES)],
-            capture_output=True, text=True, cwd=ROOT,
+            capture_output=True, text=True, cwd=ROOT, env=dict(os.environ,CHROMA_COMPARE="1"),
         )
         if out.returncode != 0:
-            cls.skipTest(cls, f"benchmark failed: {out.stderr}")
+            raise AssertionError(out.stderr)
         for line in out.stdout.splitlines():
             m = _LINE_RE.match(line)
             if not m:
@@ -87,13 +72,16 @@ class PerformanceRegression(unittest.TestCase):
     def test_no_regression(self):
         failures = []
         missing = []
-        for (res, mode, path), baseline in BASELINES.items():
+        for res in RESOLUTIONS:
+            mode,path="full_chain_gpu","Metal"
+            baseline=min(self.measured[(res,"full_chain_hybrid","Metal")],
+                         self.measured[(res,"full_chain_cpu","CPU")])
             median = self.measured.get((res, mode, path))
             if median is None:
                 missing.append(f"{res} {mode} {path}: not in benchmark output")
                 continue
             threshold = baseline * (1 + TOLERANCE)
-            if median > threshold:
+            if median <= 0 or median > threshold:
                 failures.append(
                     f"{res} {mode} {path}: median {median:.1f}ms > threshold {threshold:.1f}ms "
                     f"(baseline {baseline:.1f}ms)"

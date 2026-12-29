@@ -980,6 +980,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             sourceOut[i] = (p.extendedOutput || p.naturalV1) ? source[i] : source[i] < 0.0f ? 0.0f : (source[i] > 1.0f ? 1.0f : source[i]);
     }
 
+    // The approved zero mix still includes the capture optics, filter, WB
+    // and exposure. Only bypass development after computing that source.
+    if (sourceOut && p.amount == 0.f && p.processingMode == 0) {
+        for (int i=0;i<3;++i) out[i]=sourceOut[i];
+        return;
+    }
     if (p.processingMode == kModeTwoStrip) {
         // Estimated Technicolor No. II / III two-colour dye transfer.
         // Two separation records (red-orange and blue-green), rows preserve grey.
@@ -1347,53 +1353,28 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
     // optical diffusion: a wide neutral blur, mixed back in. Optics, not
     // emulsion, so it runs last of the spatial stages and on the digital path too.
     if (p.diffusionAmount > 0.0f && p.diffusionRadius > 0.0f) {
-#ifdef FILMLAB_METAL
-        // GPU diffusion (Priority C): runs the optical diffusion blur on Metal.
-        // Falls back to CPU blurPlane() if Metal is unavailable or fails.
-        if (!gpuDiffusion(rgb.data(), h, w, p.diffusionAmount,
-                          p.diffusionRadius, s.monochrome != 0))
-#endif
-        {
-            std::vector<float> low = rgb;
-            const float sigma = fmaxf(p.diffusionRadius / 2.0f, 1e-3f);
-            for (int c = 0; c < 3; ++c) {
-                std::vector<float> plane((size_t)h * w);
-                for (size_t i = 0; i < plane.size(); ++i) plane[i] = rgb[i * 3 + c];
-                blurPlane(plane, h, w, sigma);
-                for (size_t i = 0; i < plane.size(); ++i) low[i * 3 + c] = plane[i];
-            }
-            const float a = p.diffusionAmount < 0.0f ? 0.0f : (p.diffusionAmount > 1.0f ? 1.0f : p.diffusionAmount);
-            for (size_t i = 0; i < rgb.size(); ++i)
-                rgb[i] = rgb[i] * (1.0f - a) + low[i] * a;
+        std::vector<float> low = rgb;
+        const float sigma = fmaxf(p.diffusionRadius / 2.0f, 1e-3f);
+        for (int c = 0; c < 3; ++c) {
+            std::vector<float> plane((size_t)h * w);
+            for (size_t i = 0; i < plane.size(); ++i) plane[i] = rgb[i * 3 + c];
+            blurPlane(plane, h, w, sigma);
+            for (size_t i = 0; i < plane.size(); ++i) low[i * 3 + c] = plane[i];
         }
+        const float a = p.diffusionAmount < 0.0f ? 0.0f : (p.diffusionAmount > 1.0f ? 1.0f : p.diffusionAmount);
+        for (size_t i = 0; i < rgb.size(); ++i)
+            rgb[i] = rgb[i] * (1.0f - a) + low[i] * a;
     }
 
-    if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f) {
-#ifdef FILMLAB_METAL
-        // GPU halation (Priority C): runs the print halation bloom on Metal.
-        // Falls back to CPU halation() if Metal is unavailable or fails.
-        if (!gpuHalation(rgb.data(), h, w, p.prtHalationAmount,
-                         p.prtHalationThreshold, p.prtHalationRadius,
-                         s.monochrome != 0, p.prtHalationWeights, p.printSpread))
-#endif
-            halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
-                     p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights, p.printSpread);
-    }
+    if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f)
+        halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
+                 p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights, p.printSpread);
 
     // the print's own modulation response, in the same order the negative uses:
     // bleed first, then the adjacency overshoot and roll-off
-    if (p.processingMode != 3 && !p.textureSync) {
-#ifdef FILMLAB_METAL
-        // GPU MTF (Priority C): runs the print MTF on Metal.
-        // Falls back to CPU applyMtf() if Metal is unavailable or fails.
-        if (!gpuMtf(rgb.data(), h, w,
-                    p.prtMtfAcutance * p.mtfPressure,
-                    p.prtMtfSoftness * p.mtfPressure,
-                    p.prtMtfRadius))
-#endif
-            applyMtf(rgb, h, w, p.prtMtfAcutance * p.mtfPressure,
-                     p.prtMtfSoftness * p.mtfPressure, p.prtMtfRadius);
-    }
+    if (p.processingMode != 3 && !p.textureSync)
+        applyMtf(rgb, h, w, p.prtMtfAcutance * p.mtfPressure,
+                 p.prtMtfSoftness * p.mtfPressure, p.prtMtfRadius);
 
     const bool blend = p.processingMode != kModePrintDevelopedDensity &&
                        p.amount < 1.0f && source && source->size() == rgb.size();
