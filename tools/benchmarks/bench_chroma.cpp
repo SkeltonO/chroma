@@ -55,7 +55,7 @@ struct Mode {
     void (*setup)(Params &p);
     void (*spatial)(std::vector<float> &rgb, int h, int w, const Params &p,
                     const FilmStock &s);
-    enum Path { CPU_ONLY, HYBRID_METAL, FULLY_FUSED_METAL } path;
+    enum Path { CPU_ONLY, HYBRID_METAL, FULLY_FUSED_METAL, FULL_GPU_METAL } path;
     bool metal_available; // set to true if Metal path actually used
 };
 
@@ -123,6 +123,7 @@ static Mode modes[] = {
     {"bypass",          neutral_setup, nullptr, Mode::CPU_ONLY, false},
     {"full_chain_cpu",  full_setup,    nullptr, Mode::CPU_ONLY, false},
     {"full_chain_hybrid",full_setup,   nullptr, Mode::HYBRID_METAL, false},
+    {"full_chain_gpu",  full_setup,    nullptr, Mode::FULL_GPU_METAL, false},
     {"full_chain_metal", full_setup_metal, nullptr, Mode::FULLY_FUSED_METAL, false},
     {"halation",        neutral_setup, halation_only, Mode::CPU_ONLY, false},
     {"mtf",             neutral_setup, mtf_only, Mode::CPU_ONLY, false},
@@ -163,6 +164,38 @@ static bool run_fully_fused_metal_pass(std::vector<float> &frame, int w, int h,
     // because projected=true (this matches render() behavior).
     return metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
                        true, true);
+}
+
+static bool run_full_gpu_metal_pass(std::vector<float> &frame, int w, int h,
+                                    const FilmStock &stock, const Calibration &cal,
+                                    const Params &p) {
+    // Full GPU pipeline: renderPixel on Metal, then spatial passes and
+    // finishFrame tail all on GPU. Each step does its own CPU<->GPU transfer,
+    // but measures the total GPU pipeline time.
+    // 1. renderPixel on Metal (fuse=false)
+    if (!metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
+                     false, false))
+        return false;
+    // 2. GPU diffusion
+    if (!gpuDiffusion(frame.data(), h, w, p.diffusionAmount,
+                      p.diffusionRadius, p.processingMode == 1))
+        return false;
+    // 3. GPU print halation
+    if (!gpuHalation(frame.data(), h, w,
+                     p.prtHalationAmount, p.prtHalationThreshold,
+                     p.prtHalationRadius, p.processingMode == 1,
+                     p.prtHalationWeights, p.printSpread))
+        return false;
+    // 4. GPU print MTF
+    if (!gpuMtf(frame.data(), h, w,
+                p.prtMtfAcutance * p.mtfPressure,
+                p.prtMtfSoftness * p.mtfPressure,
+                p.prtMtfRadius))
+        return false;
+    // 5. GPU finishFrame tail (projectPixel + blend + encode)
+    if (!metalFinishFrame(frame.data(), w, h, p, nullptr, true))
+        return false;
+    return true;
 }
 
 int main(int argc, char **argv) {
@@ -210,6 +243,9 @@ int main(int argc, char **argv) {
             } else if (m.path == Mode::FULLY_FUSED_METAL) {
                 // Fully fused: requires canProjectOnMetal.
                 metal_usable = canProjectOnMetal(p);
+            } else if (m.path == Mode::FULL_GPU_METAL) {
+                // Full GPU pipeline: requires Metal renderPixel.
+                metal_usable = size_t(w) * h >= 65536 && p.processingMode != 3;
             }
             m.metal_available = metal_usable;
 
@@ -234,6 +270,15 @@ int main(int argc, char **argv) {
                     }
                 } else if (m.path == Mode::FULLY_FUSED_METAL) {
                     if (!run_fully_fused_metal_pass(frame, w, h, stock, cal, p)) {
+                        metal_usable = false;
+                        m.metal_available = false;
+                        i = -1;
+                        times.clear();
+                        continue;
+                    }
+                } else if (m.path == Mode::FULL_GPU_METAL) {
+                    // Full GPU pipeline: renderPixel + spatial + finishFrame tail on Metal
+                    if (!run_full_gpu_metal_pass(frame, w, h, stock, cal, p)) {
                         metal_usable = false;
                         m.metal_available = false;
                         i = -1;
