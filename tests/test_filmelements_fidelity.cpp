@@ -367,6 +367,46 @@ int main() {
         check(nonzero, "DENSITY_RESPONSE=0 gives uniform envelope (non-zero at 0)");
     }
 
+    // 11. Temporal grain: same frame reproducible, different frames vary, freeze holds.
+    {
+        int w = 64, h = 64;
+        auto src = makeImage(w, h);
+        filmlab_filmelements::FilmElementsSettings s{};
+        s.grain.enabled = true;
+        s.grain.amount = 1.f;
+        s.grain.size = .8f;
+        s.grain.density = 1.f;
+        s.grain.correlation = .65f;
+        s.grain.seed = 5;
+
+        // Same frame twice -> identical grain.
+        filmlab_filmelements::FEFrame fa{w, h}, fb{w, h};
+        fa.pixels = src; fb.pixels = src;
+        filmlab_filmelements::applyFilmElements(fa, s, 10);
+        filmlab_filmelements::applyFilmElements(fb, s, 10);
+        check(fa.pixels == fb.pixels, "same frame grain reproducible");
+
+        // Different frames -> different grain.
+        filmlab_filmelements::FEFrame fc{w, h};
+        fc.pixels = src;
+        applyFilmElements(fc, s, 11);
+        bool different = false;
+        for (size_t i = 0; i < fa.pixels.size(); ++i)
+            if (std::fabs(fa.pixels[i] - fc.pixels[i]) > 1e-6f) { different = true; break; }
+        check(different, "different frames produce different grain");
+
+        // Freeze grain -> same grainSeed regardless of frame time.
+        filmlab::ElementFrame e1 = filmlab::prepareElements(s, 10.0, 24.0, true);
+        filmlab::ElementFrame e2 = filmlab::prepareElements(s, 11.0, 24.0, true);
+        check(e1.grainSeed == e2.grainSeed && e1.grainSeed == s.grain.seed,
+              "freezeGrain holds seed constant");
+
+        // Unfrozen -> different grainSeed per frame.
+        filmlab::ElementFrame u1 = filmlab::prepareElements(s, 10.0, 24.0, false);
+        filmlab::ElementFrame u2 = filmlab::prepareElements(s, 11.0, 24.0, false);
+        check(u1.grainSeed != u2.grainSeed, "unfrozen seed varies by frame");
+    }
+
     printf("Fidelity: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }
