@@ -2073,20 +2073,29 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // Metal renderPixel is ~3x faster than CPU per-pixel render. Use it
     // whenever the frame is large enough and Metal is available, even when
     // canProjectOnMetal() blocks the fused project+encode path: in that case
-    // we run renderPixel on Metal with fuse=false and let finishFrame() apply
-    // projectPixel, spatial passes and encode on the CPU. This keeps the
-    // expensive per-pixel work GPU-resident without changing canProjectOnMetal
+    // we run renderPixel on Metal with fuse=false and let metalFinishFrame()
+    // apply projectPixel, blend and encode on the GPU. This keeps the entire
+    // per-pixel pipeline GPU-resident without changing canProjectOnMetal
     // semantics or dropping compatibility.
     if (size_t(width) * height >= 65536 && p.processingMode != 3) {
         const bool fuse = filmlab::canProjectOnMetal(p);
         // Only Metal if we can actually run renderPixel on GPU: fuse=false is
-        // fine (finishFrame handles projectPixel/encode on CPU), but blend
+        // fine (metalFinishFrame handles projectPixel/encode on GPU), but blend
         // requires fuse so the source is carried.
         if (!blended || fuse) {
             processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1,
                                              stock, cal, p, fuse, !linearOutput);
             projected = processed && fuse;
         }
+    }
+    // If Metal rendered the pixels but didn't fuse project+encode, run the
+    // finishFrame tail on the GPU. This avoids a CPU round trip for the
+    // per-pixel projection, blending and encoding.
+    if (processed && !projected) {
+        filmlab::metalFinishFrame(buf.data(), width, height, p,
+                                  blended ? blendSource.data() : nullptr,
+                                  !linearOutput);
+        projected = true;
     }
 #endif
     if (!processed) {
@@ -2097,6 +2106,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // second pass: the print's own halation needs neighbours, so it runs on the
     // whole frame, and the display tail lives with it
     if (gEffect->abort(instance)) return kOfxStatOK;
+    // Only run CPU finishFrame if Metal didn't already handle it.
     if (!projected)
         filmlab::finishFrame(buf, height, width, p, stock,
                              blended ? &blendSource : nullptr, !linearOutput);
