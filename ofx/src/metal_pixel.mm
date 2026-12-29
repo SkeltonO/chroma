@@ -2,36 +2,79 @@
 #include <cstdlib>
 #include <mutex>
 #include <cstddef>
+#include <map>
 #include "metal_pixel.h"
 
 namespace filmlab {
 #if defined(__arm64__)
+// Metal buffer pool: retains released buffers per size class so that
+// consecutive frames reuse GPU memory instead of reallocating. Thread-safe;
+// used by metalPixels() and metalBlur() for persistent, reusable buffers.
+struct MetalBufferPool {
+    std::mutex lock;
+    // Map from allocation size to a small stack of idle buffers.
+    std::map<size_t, std::vector<id<MTLBuffer>>> pools;
+    size_t total_bytes = 0;
+    static constexpr size_t kMaxTotalBytes = 512ULL * 1024 * 1024; // 512 MiB cap
+    static constexpr int kMaxPerSize = 4;
+
+    id<MTLBuffer> acquire(id<MTLDevice> device, size_t bytes) {
+        std::lock_guard<std::mutex> guard(lock);
+        auto it = pools.lower_bound(bytes);
+        if (it != pools.end() && !it->second.empty()) {
+            id<MTLBuffer> buf = it->second.back();
+            it->second.pop_back();
+            total_bytes -= buf.length;
+            return buf;
+        }
+        return [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    }
+
+    void recycle(id<MTLDevice> device, id<MTLBuffer> buffer) {
+        if (!buffer) return;
+        size_t bytes = buffer.length;
+        std::lock_guard<std::mutex> guard(lock);
+        auto &vec = pools[bytes];
+        if (vec.size() >= kMaxPerSize) {
+            // Release oldest buffer to make room.
+            total_bytes -= vec.front().length;
+            vec.erase(vec.begin());
+        }
+        // Enforce global cap.
+        while (total_bytes + bytes > kMaxTotalBytes && !pools.empty()) {
+            auto oldest = pools.begin();
+            total_bytes -= oldest->second.front().length;
+            oldest->second.erase(oldest->second.begin());
+            if (oldest->second.empty()) pools.erase(oldest);
+        }
+        vec.push_back(buffer);
+        total_bytes += bytes;
+    }
+
+    void clear() {
+        std::lock_guard<std::mutex> guard(lock);
+        pools.clear();
+        total_bytes = 0;
+    }
+};
+
 struct FilmPipeline {
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
     id<MTLComputePipelineState> pipeline;
 
+    MetalBufferPool buffer_pool;
+
     // A render takes exclusive ownership until the command completes.
-    // Concurrent frames never share storage. Retain at most one UHD frame.
-    std::mutex bufferLock;
-    id<MTLBuffer> idle = nil;
+    // Concurrent frames never share storage.
+    std::mutex pipelineLock;
 
     id<MTLBuffer> acquire(size_t bytes) {
-        {
-            std::lock_guard<std::mutex> guard(bufferLock);
-            if (idle && idle.length >= bytes) {
-                id<MTLBuffer> result = idle;
-                idle = nil;
-                return result;
-            }
-        }
-        return [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+        return buffer_pool.acquire(device, bytes);
     }
 
     void recycle(id<MTLBuffer> buffer) {
-        if (buffer.length > 3840ULL * 2160 * 3 * sizeof(float)) return;
-        std::lock_guard<std::mutex> guard(bufferLock);
-        if (!idle || idle.length < buffer.length) idle = buffer;
+        buffer_pool.recycle(device, buffer);
     }
 
     FilmPipeline() {
