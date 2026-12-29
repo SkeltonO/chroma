@@ -21,6 +21,9 @@ class PowerGradeWorkflows(unittest.TestCase):
         self.assertEqual(len(grouped), 11)
         self.assertNotIn("chroma-calibration-001", grouped)
         self.assertNotIn("chroma-calibration-001", result["collections"]["Foundation"]["grades"])
+        self.assertEqual(len(result["collections"]["Film Stock"]["groups"]), 7)
+        self.assertIn("chroma-natural-001",
+                      result["collections"]["Film Stock"]["groups"]["Vision3 500T / Kodak 2383"])
 
     def test_unknown_control(self):
         workflow = next(w for w in self.data["workflows"] if w["id"] == "default-resolve")

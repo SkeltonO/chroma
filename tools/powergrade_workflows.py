@@ -44,7 +44,9 @@ def film_stocks(base):
     groups = {}
     for path in sorted((base / "production").glob("*.json")):
         grade = read(path)
-        groups.setdefault(grade["film_stock"], []).append(grade["grade_id"])
+        # "(default pair)" is a recipe note, not a separate film stock.
+        stock = re.sub(r"\s*\([^)]*\)$", "", grade["film_stock"]).strip()
+        groups.setdefault(stock, []).append(grade["grade_id"])
     return {stock: sorted(ids) for stock, ids in sorted(groups.items())}
 
 
