@@ -4,8 +4,7 @@
 
 Keep existing grades on Legacy. Evaluate Natural v1 as an opt-in candidate.
 Keep the current stock catalogue fixed. The first 5219/2383 refit made the
-synthetic shadows darker and increased neutral drift. No comparative evidence
-yet establishes that viewers prefer Natural, or that any version beats Genesis.
+synthetic shadows darker and increased neutral drift. No comparative evidence yet establishes that viewers prefer Natural over any other rendering variant.
 
 The baseline was the clean `main` checkout of [filmlab-dev](https://github.com/SkeltonO/chroma-dev)
 at `d7c8e2e974b6a44689e373fd4642be1306dcbe1d`, matching origin HEAD.
@@ -96,34 +95,12 @@ for epsilon in (-1e-8, 1e-8):
 
 ## Research boundaries and licences
 
-The [existing inventory](reference-controls.md) links Genesis, Contour,
-PhotoChemist and SpektraFilm. Its 1,107 candidates include actions and state.
-Only documented behaviour and authorised renders can support comparisons.
-[Historical workflow notes](colour-science.md) also cover Film Negative Space CST.
-Treat [Compass](https://cullenkellycolor.com/compass),
-[Referent](https://cullenkellycolor.com/toolkit/referent),
-[OpenDRT](https://tools.dec18studios.com/color-grading-tools/opendrt/),
-[FilmBox](https://videovillage.com/filmbox/), [Scatter](https://videovillage.com/scatter/),
-[MONONODES](https://mononodes.com/dctls/) and
-[utility DCTLs](https://github.com/thatcherfreeman/utility-dctls)
-as comparison targets wherever historical attribution is missing.
+The [existing inventory](reference-controls.md) records 1,107 candidate controls, actions and stored state observed in the installed bundles. Only documented behaviour and authorised renders can support comparisons.
 
 - Preserve [Apache-2.0](../LICENSE) and [third-party notices](../NOTICE).
-  [SpektraFilm](https://github.com/andreavolpato/spektrafilm) identifies GPLv3
-  code and separate terms for other assets. The [Apache Software Foundation's
-  compatibility explanation](https://www.apache.org/licenses/GPL-compatibility.html)
-  describes the direction of compatibility. No GPL implementation may be
-  assumed redistributable under Apache alone. Keep comparison independent.
-- Preserve [CIE data attribution and adaptation terms](digital-negative-space.md#data-attribution)
-  for observer and illuminant tables. [Jakob and Hanika](https://rgl.epfl.ch/publications/Jakob2019Spectral)
-  provide a bounded reconstruction research benchmark. CHROMA's signed
-  preintegration differs. Do not infer measured reflectance or LED spectra.
-- [Manufacturer references](../reference/SOURCES.md) document Kodak, Fujifilm
-  and Ilford sources. Keep PDFs and extracted curves local. Review permissions
-  for each data derivative before distributing any calibrated tables. The
-  [5219 sheet](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-brochure.pdf)
-  distinguishes sensitometry, sensitivity and dye response. Low fitting error
-  on a single graph cannot certify the other two.
+- SpektraFilm identifies GPLv3 code and separate terms for other assets. The [Apache Software Foundation's compatibility explanation](https://www.apache.org/licenses/GPL-compatibility.html) describes the direction of compatibility. No GPL implementation may be assumed redistributable under Apache alone. Keep comparison independent.
+- Preserve [CIE data attribution and adaptation terms](digital-negative-space.md#data-attribution) for observer and illuminant tables. The signed preintegration in CHROMA differs from published spectral upsampling research. Do not infer measured reflectance or LED spectra.
+- [Manufacturer references](../reference/SOURCES.md) document Kodak, Fujifilm and Ilford sources. Keep PDFs and extracted curves local. Review permissions for each data derivative before distributing any calibrated tables. The [5219 sheet](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-brochure.pdf) distinguishes sensitometry, sensitivity and dye response. Low fitting error on a single graph cannot certify the other two.
 
 ## Remaining approval gates
 

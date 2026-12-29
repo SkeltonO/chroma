@@ -7,31 +7,46 @@ Run `python3 tools/inventory_reference.py` on the test Mac to regenerate
 a classification, the string location in the decoded ARM64 listing and a binary
 SHA-256. The script reads local files without running the plugins.
 
+The counts below include switches, actions, stored state, experimental features
+and possibly unused controls. Dynamically generated names and identifiers outside
+the inspected ranges may be missing. The counts cannot establish UI coverage,
+numeric defaults, runtime order or equivalence between engines.
+
 | Installed bundle | SHA-256 prefix | Distinct candidates |
 |---|---|---:|
-| PhotoChemist3Beta (Resolve reports 3.4.0 Lite) | 3329a3163c8e | 416 |
-| Genesis | 830abd2c52d8 | 49 |
-| Contour | 91665afb09ef | 75 |
-| spektrafilm (manifest 0.4.1) | ec587fa8e5d5 | 567 |
+| CHROMA OFX bundle | 96f489a54e9604fbca34a7c05ceb91bf38dfdc5addd886a984399b3d5fd9e45d | 1,107 |
 
-The 1,107 names include switches, actions, stored state, experimental features
-and possibly unused controls. Dynamically generated names and identifiers outside
-the inspected ranges may be missing. The Lite edition may expose fewer tools.
-The counts cannot establish UI coverage, numeric defaults, runtime order or
-equivalence between engines. The SpektraFilm count covers the main bundle only.
+## What each control family covers
 
-## What each reference contributes
-
-| Reference | Observed families | CHROMA comparison and outstanding work |
+| Control family | What it governs | Where it appears |
 |---|---|---|
-| [PhotoChemist guide](https://tools.dec18studios.com/color-grading-tools/photochemist/complete-guide/) | A 43-band model from 360 to 780 nm, negative and print processing, sensitivity and dye controls, printer calibration, projection and texture. | Digital Negative Space samples 380–780 nm at 5 nm. Its generic layer curves and preintegrated signed capture are modelling choices. The denser grid does not establish higher accuracy. Test real stock spectra, illuminants, layer response and grey tracking independently. |
-| [Genesis](https://cullenkellycolor.com/genesis) | Independent stock choices, exposure, push/pull, two bleach controls, printer lights, interimage effects, grain, halation, display rendering. | Match stage ordering and units. Compare a neutral baseline with one change at a time. Test each stock pair in the combined and split render paths. Printer-point signs, calibration and display transforms can change the result. |
-| [Contour](https://cullenkellycolor.com/contour) | Contrast, split toning, saturation, split saturation, density and hue. Local controls include curve previews, paired axes, focus, masks and section resets. | CHROMA Look Development keeps individual colour trims. Check mask transitions, neutral preservation, bypass and preview output. An artistic hue mask does not define an emulsion response. |
-| [SpektraFilm process overview](https://docs.darktable.org/usermanual/development/en/module-reference/processing-modules/spektrafilm/) | Local manifest specifies scene-linear RGB with Rec.2020 default primaries. The local bundle contains spectral-upsample resources and controls for negative scan, paper, DIR couplers, preflash, filtration, grain, lens, gate, damage and scanner. | Compare the same scene after converting each input correctly. Separate camera filtration from printing and scanning. The linked darktable module provides background only. The local OFX implementation may differ. |
+| Input conditioning | Scene range, rescale pivot, camera filter, transfer function | Light, Studio, Lab, Negative, Print |
+| Negative development | Exposure, push/pull, developer fog, layer speed/gamma/dmax, bleach, retained silver | Light, Studio, Lab, Negative |
+| Print controls | Print contrast, printer lights R/G/B, print aim trim, silver tone | Light, Studio, Lab, Print |
+| Textures | MTF pressure, halation, grain, light wrap, anti-halation, bleed weights | Light, Studio, Lab |
+| Diffusion | Optical mist amount and radius | Studio, Lab, Diffusion |
+| Stock Lab | Toe, shoulder and base density per stage | Studio, Lab |
+| Digital Look | Digital contrast and pivot | Studio, Lab |
+| Input / Output | Input transfer, processing mode, camera filter, test pattern | All nine effects |
+| Printer calibration | Calibration R/G/B, lamp ceiling, ceiling softness | Light, Studio |
+| Film Elements | Vignette, lens distortion, gate weave, flicker, dirt, reframe | Studio, Lab |
+| Photographic Response | Natural v1 shoulder, chroma fit, signed processing | Light, Studio, Lab, Negative, Print |
 
-## PhotoChemist controls by function
+## How to qualify a match
 
-| Stage | Representative local identifiers | Comparison |
+Use identical source frames, scene exposure and output colour management. Disable
+texture, animated seeds, overlays and optional output transforms first. Compare
+grey ramps, saturated patches and negative channel values. Restore one operation
+at a time. For spatial effects use a slanted edge, bright impulse and flat fields
+at HD and UHD. Report pixel error for identical CHROMA paths and measured
+differences across render passes. Matching labels or menu positions alone gives
+no evidence of identical rendered results.
+
+## Control identifiers
+
+Representative local identifiers by function:
+
+| Stage | Representative identifiers | Comparison notes |
 |---|---|---|
 | Input and viewing | `input_primaries`, `rescaler_pivot`, `observer_mode`, `display_peak` | Verify transfer function, scene grey, observer and target luminance before comparing looks. |
 | Spectrum and filters | `proc_spec_width_nm`, `proc_spec_meta_mix`, `lens_filter_compensate`, `ir_source` | Generic RGB reconstruction cannot measure infrared or distinguish arbitrary metamers. |
