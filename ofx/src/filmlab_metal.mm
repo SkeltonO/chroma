@@ -354,3 +354,173 @@ bool filmlab::gpuHalation(float *rgb, int h, int w, float amount, float threshol
 }
 
 #endif // __arm64__
+
+#if defined(__arm64__)
+// ===========================================================================
+// GPU diffusion (Priority C - GPU spatial processing)
+//
+// Mathematically equivalent to the diffusion block in filmlab::finishFrame()
+// in ofx/src/filmlab_core.h:
+//   For each channel: plane = rgb[channel], plane = gaussianBlur(plane, sigma),
+//   rgb = rgb * (1 - amount) + plane * amount.
+//
+// On failure the caller falls back to the CPU diffusion implementation.
+// ===========================================================================
+
+namespace {
+
+// GPU diffusion pass: copy one channel to plane, blur in place, mix back.
+constexpr char gpuDiffusionPassSource[] = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+kernel void diffusionCopyPlane(device const float *rgb [[buffer(0)]],
+                               device float *plane [[buffer(1)]],
+                               constant int4 &params [[buffer(2)]],
+                               uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    int c = int(params[2]);
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = (int(pos.y) * w + int(pos.x)) * 3 + c;
+    plane[int(pos.y) * w + int(pos.x)] = rgb[idx];
+}
+
+kernel void diffusionMixBack(device const float *plane [[buffer(0)]],
+                             device float *rgb [[buffer(1)]],
+                             constant float4 &params [[buffer(2)]],
+                             uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    int c = int(params[2]);
+    float amount = params[3];
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = (int(pos.y) * w + int(pos.x)) * 3 + c;
+    rgb[idx] = rgb[idx] * (1.0f - amount) + plane[int(pos.y) * w + int(pos.x)] * amount;
+}
+)MSL";
+
+// Diffusion runtime: persistent pipelines for copy/mix-back passes.
+// The Gaussian blur step reuses metalBlur() which already has buffer pooling.
+struct DiffusionRuntime {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    id<MTLComputePipelineState> copyPipeline = nil;
+    id<MTLComputePipelineState> mixPipeline = nil;
+    BlurBufferPool pool;
+
+    DiffusionRuntime() {
+        if (!queue) return;
+        auto makePipeline = [&](const char *src, const char *name) {
+            id<MTLLibrary> lib = [device newLibraryWithSource:
+                [NSString stringWithUTF8String:src] options:nil error:nil];
+            id<MTLFunction> fn = [lib newFunctionWithName:
+                [NSString stringWithUTF8String:name]];
+            if (!fn) return id<MTLComputePipelineState>(nil);
+            NSError *err = nil;
+            return [device newComputePipelineStateWithFunction:fn error:&err];
+        };
+        copyPipeline = makePipeline(gpuDiffusionPassSource, "diffusionCopyPlane");
+        mixPipeline = makePipeline(gpuDiffusionPassSource, "diffusionMixBack");
+    }
+};
+
+static DiffusionRuntime *gDiffusionRuntime() {
+    static DiffusionRuntime runtime;
+    return &runtime;
+}
+} // namespace
+
+bool filmlab::gpuDiffusion(float *rgb, int h, int w, float amount, float radius,
+                           bool mono) {
+#if defined(__arm64__)
+    if (!rgb || h <= 0 || w <= 0 || amount <= 0.0f || radius <= 0.0f) return false;
+    auto *rt = gDiffusionRuntime();
+    if (!rt->device || !rt->queue || !rt->copyPipeline || !rt->mixPipeline)
+        return false;
+    @autoreleasepool {
+        @try {
+            const size_t pixels = size_t(w) * h;
+            const size_t bytes = pixels * sizeof(float);
+            const float sigma = fmaxf(radius / 2.0f, 1e-3f);
+            const int r = (int)std::ceil(3.0f * sigma);
+
+            // Build 1D Gaussian kernel (radius r) for metalBlur()
+            std::vector<float> kernel(2 * r + 1);
+            float ksum = 0;
+            for (int i = -r; i <= r; ++i) {
+                kernel[i + r] = expf(-0.5f * (float)(i * i) / (sigma * sigma));
+                ksum += kernel[i + r];
+            }
+            for (float &v : kernel) v /= ksum;
+
+            id<MTLBuffer> kernelBuf = rt->pool.acquire(rt->device,
+                (2 * r + 1) * sizeof(float), MTLResourceStorageModeShared);
+            std::memcpy(kernelBuf.contents, kernel.data(),
+                        kernel.size() * sizeof(float));
+
+            const int channels = mono ? 1 : 3;
+            for (int c = 0; c < channels; ++c) {
+                // Allocate plane buffer
+                id<MTLBuffer> plane = rt->pool.acquire(rt->device, bytes,
+                                                       MTLResourceStorageModePrivate);
+                id<MTLBuffer> rgbBuf = rt->pool.acquire(rt->device,
+                    pixels * 3 * sizeof(float), MTLResourceStorageModeShared);
+                std::memcpy(rgbBuf.contents, rgb, pixels * 3 * sizeof(float));
+
+                id<MTLCommandBuffer> cmd = [rt->queue commandBuffer];
+                const NSUInteger lanes = rt->copyPipeline.threadExecutionWidth;
+
+                // Pass 1: copy channel to plane
+                {
+                    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                    [enc setComputePipelineState:rt->copyPipeline];
+                    [enc setBuffer:rgbBuf offset:0 atIndex:0];
+                    [enc setBuffer:plane offset:0 atIndex:1];
+                    const int params[4] = {w, h, c, 0};
+                    [enc setBytes:params length:sizeof(params) atIndex:2];
+                    [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                       threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                    [enc endEncoding];
+                }
+
+                // Gaussian blur on plane using metalBlur() (single channel)
+                if (!metalBlur((float *)plane.contents, h, w, kernel.data(), r)) {
+                    rt->pool.recycle(rt->device, plane);
+                    rt->pool.recycle(rt->device, rgbBuf);
+                    return false;
+                }
+
+                // Pass 2: mix blurred plane back into rgb
+                {
+                    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                    [enc setComputePipelineState:rt->mixPipeline];
+                    [enc setBuffer:plane offset:0 atIndex:0];
+                    [enc setBuffer:rgbBuf offset:0 atIndex:1];
+                    const float params[4] = {float(w), float(h), float(c), amount};
+                    [enc setBytes:params length:sizeof(params) atIndex:2];
+                    [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                       threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                    [enc endEncoding];
+                }
+
+                [cmd commit];
+                [cmd waitUntilCompleted];
+                if (cmd.status != MTLCommandBufferStatusCompleted) {
+                    rt->pool.recycle(rt->device, plane);
+                    rt->pool.recycle(rt->device, rgbBuf);
+                    return false;
+                }
+                std::memcpy(rgb, rgbBuf.contents, pixels * 3 * sizeof(float));
+                rt->pool.recycle(rt->device, plane);
+                rt->pool.recycle(rt->device, rgbBuf);
+            }
+            rt->pool.recycle(rt->device, kernelBuf);
+            return true;
+        } @catch (NSException *) {
+            return false;
+        }
+    }
+#else
+    return false;
+#endif
+}
+
+#endif // __arm64__

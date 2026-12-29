@@ -12,4 +12,10 @@ bool metalBlur(float *data, int h, int w, const float *kernel, int radius);
 bool gpuHalation(float *rgb, int h, int w, float amount, float threshold,
                  float radius, bool mono, const float *weights,
                  const float *spread);
+
+// GPU diffusion: optical diffusion blur mixed back into image.
+// Mathematically equivalent to the diffusion block in filmlab::finishFrame().
+// On failure the caller falls back to the CPU implementation.
+bool gpuDiffusion(float *rgb, int h, int w, float amount, float radius,
+                  bool mono);
 }
