@@ -27,6 +27,8 @@ static void check(int n,int w,int h) {
     s.vignetteEdge.enabled=active(12);s.vignetteEdge.amount=2;
     s.vignette.enabled=active(13);s.vignette.amount=1;
     if(n==15)p.lightResponse=1;
+    s.grain.enabled=active(16);s.grain.amount=.8f;s.grain.size=1.6f;
+    s.grain.density=.8f;s.grain.correlation=.65f;s.grain.seed=3;
     if(all){p.textureSync=0;p.diffusionAmount=.12f;p.diffusionRadius=8;p.prtHalationAmount=.23f;p.prtMtfSoftness=.15f;}
     auto e=prepareElements(s,15,24);
     if(!s.identity()) pass.elements=&e;
@@ -65,6 +67,6 @@ static void check(int n,int w,int h) {
     }
 }
 int main(){
-    for(int i=0;i<=15;++i)check(i,257,149);
+    for(int i=0;i<=16;++i)check(i,257,149);
     check(14,1,1);check(14,641,359);
 }

@@ -27,6 +27,9 @@ inline ElementFrame prepareElements(const filmlab_filmelements::FilmElementsSett
     e.edge=s.edgeBlur.enabled?s.edgeBlur.amount:0;
     e.radius=s.edgeBlur.radius;
     e.vignette=s.vignette.enabled?s.vignette.amount:0;
+    e.vigCentreX=s.vignette.radialCentreX;e.vigCentreY=s.vignette.radialCentreY;
+    e.vigRadius=s.vignette.radius;e.vigFeather=s.vignette.radialFeather;
+    e.vigAspect=s.vignette.aspect;
     e.border=s.vignetteEdge.enabled?s.vignetteEdge.amount:0;
     phase=seconds*6.283185307179586*f.frequency+s.seed;
     e.light=f.enabled?std::exp2(f.amount*(.75*std::sin(phase)+.25*std::sin(phase*1.79))):1;
@@ -35,6 +38,13 @@ inline ElementFrame prepareElements(const filmlab_filmelements::FilmElementsSett
     e.size=s.dirtSpots.size;
     e.opacity=s.dirtSpots.contrast;
     e.seed=s.seed+31*int(std::fmod(std::floor(time/s.persistence),1000000.));
+    if(s.grain.enabled) {
+        e.grainAmount=s.grain.amount;
+        e.grainSize=s.grain.size;
+        e.grainDensity=s.grain.density;
+        e.grainCorr=s.grain.correlation;
+        e.grainSeed=s.grain.seed;
+    }
     return e;
 }
 inline void applyElements(std::vector<float> &rgb,int w,int h,const ElementFrame &e) {

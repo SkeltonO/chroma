@@ -227,11 +227,16 @@ struct DirtAndHairSettings {
 // D. Optical shading
 
 struct VignetteSettings {
-    float amount = 0.0f;     // vignette strength (stops)
-    float centreX = 0.0f;    // centre offset (-1 to 1)
+    float amount = 0.0f;     // FL_Vignette AMOUNT (0..1 linear gain at edge)
+    float centreX = 0.0f;    // legacy offset fields, retained for source/save layout
     float centreY = 0.0f;
-    float roundness = 1.0f;  // 0=square, 1=circle
-    float feather = 0.5f;    // edge softness
+    float roundness = 1.0f;
+    float feather = 0.5f;
+    float radialCentreX = 0.5f; // FL_Vignette CENTER_X
+    float radialCentreY = 0.5f; // FL_Vignette CENTER_Y
+    float radius = 0.75f;       // FL_Vignette RADIUS
+    float radialFeather = 0.5f; // FL_Vignette FEATHER
+    float aspect = 1.0f;        // FL_Vignette ASPECT (width/height)
     float mix = 1.0f;
     bool enabled = false;
 
@@ -254,10 +259,26 @@ struct VignetteEdgeSettings {
     }
 };
 
+// FL_Grain companion settings, mapped from the existing grain controls when
+// Film Elements grain is enabled. Shared CPU/Metal element math evaluates it.
+struct GrainSettings {
+    float amount = 0.0f;     // FL_Grain AMOUNT
+    float size = 0.8f;       // CHROMA grain size; cell px = round(size/0.8)
+    float density = 1.0f;    // FL_Grain DENSITY_RESPONSE (0..1)
+    float correlation = 0.65f; // FL_Grain CORRELATION (1 = shared, 0 = independent)
+    int seed = 0;            // FL_Grain SEED
+    bool enabled = false;
+
+    bool identity() const {
+        return !enabled || amount == 0.0f;
+    }
+};
+
 // ---------------------------------------------------------------------------
 struct FilmElementsSettings {
     int seed=1;
     int persistence=3;
+    GrainSettings grain;
     ChromaticAberrationSettings chromaticAberration;
     LensDistortionSettings lensDistortion;
     GateWeaveSettings gateWeave;
@@ -279,7 +300,8 @@ struct FilmElementsSettings {
                dirtSpots.identity() &&
                dirtAndHair.identity() &&
                vignette.identity() &&
-               vignetteEdge.identity();
+               vignetteEdge.identity() &&
+               grain.identity();
     }
 };
 

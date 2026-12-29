@@ -1930,12 +1930,16 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
             elementData=filmlab::prepareElements(settings,time,std::isfinite(fps) && fps>0?fps:24);
             elementPass=&elementData;
         }
-        if(!intOf(set,"feGrain",1)) p.grain=p.prtGrain=0;
+        // Film Elements grain is the single FL_Grain companion layer evaluated
+        // in the shared element kernel; the density grain stage stays off to
+        // avoid duplicating grain.
+        p.grain=p.prtGrain=0;
         if(!intOf(set,"feHalo",1)) halationAmount=p.prtHalationAmount=0;
         if(!intOf(set,"feMTF",1)) p.mtfPressure=0;
         if(intOf(set,"feScale",0)) {
             p.grainSize*=width/3840.f;
             p.prtGrainSize*=width/3840.f;
+            if(elementPass) elementData.grainSize*=width/3840.f;
         }
     }
     const float scale = intOf(set, P_UHD, 0) ? width / 3840.f : 1.f;

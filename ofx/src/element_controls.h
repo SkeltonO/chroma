@@ -15,7 +15,12 @@ constexpr Control controls[]={
     {0,"feBlurOn","Edge blur",0,0,0},{0,"feBlur","Peripheral softness",.5,0,1},
     {0,"feRadius","Softness radius (UHD px)",2,0,8},
     {0,"feLensOn","Lens distortion",0,0,0},{0,"feLens","Barrel / pincushion",-.04,-.28,.28},
-    {0,"feVignetteOn","Vignette",0,0,0},{0,"feVignette","Corner falloff (stops)",.6,0,4},
+    {0,"feVignetteOn","Vignette",0,0,0},{0,"feVignette","Vignette amount",.6,0,1},
+    {0,"feVigCentreX","Vignette centre X",.5,0,1},
+    {0,"feVigCentreY","Vignette centre Y",.5,0,1},
+    {0,"feVigRadius","Vignette radius",.75,.1,1.5},
+    {0,"feVigFeather","Vignette feather",.5,.02,1},
+    {0,"feVigAspect","Vignette aspect (width/height)",1,.25,4},
     {0,"feBorderOn","Vignette edge",0,0,0},{0,"feBorder","Edge density (stops)",.35,-2,4},
     {1,"feGrain","Use current grain",1,0,0},{1,"feHalo","Use current halation",1,0,0},
     {1,"feMTF","Use current MTF",1,0,0},{1,"feScale","Scale grain from UHD",0,0,0},
@@ -68,7 +73,12 @@ inline filmlab_filmelements::FilmElementsSettings read(OfxParamSetHandle set) {
     auto &l=s.lensDistortion;
     if((l.enabled=on("feLensOn"))) l.amount=get("feLens");
     auto &v=s.vignette;
-    if((v.enabled=on("feVignetteOn"))) v.amount=get("feVignette");
+    if((v.enabled=on("feVignetteOn"))) {
+        v.amount=get("feVignette");
+        v.radialCentreX=get("feVigCentreX");v.radialCentreY=get("feVigCentreY");
+        v.radius=get("feVigRadius");v.radialFeather=get("feVigFeather");
+        v.aspect=get("feVigAspect");
+    }
     auto &e=s.vignetteEdge;
     if((e.enabled=on("feBorderOn"))) e.amount=get("feBorder");
     auto &g=s.gateWeave;
@@ -85,6 +95,15 @@ inline filmlab_filmelements::FilmElementsSettings read(OfxParamSetHandle set) {
     if((s.dirtAndHair.enabled=on("feHairOn"))) s.dirtAndHair.density=get("feHair");
     if(d.enabled || s.dirtAndHair.enabled) {
         d.size=get("feSize");d.contrast=get("feOpacity");s.persistence=int(get("feHold"));
+    }
+    auto &grain=s.grain;
+    if(on("feGrain") && intOf(set,P_GR_ON,1)!=0) {
+        grain.enabled=true;
+        grain.amount=std::clamp(valueOf(set,P_GR_AMT,.2f),0.f,1.f);
+        grain.size=std::clamp(valueOf(set,P_GR_SIZE,.8f),0.f,8.f);
+        grain.density=std::clamp(valueOf(set,P_GR_DENS,1.f),0.f,1.f);
+        grain.correlation=1.f-std::clamp(valueOf(set,P_GRAINCOL,.35f),0.f,1.f);
+        grain.seed=intOf(set,P_SEED,0);
     }
     return s;
 }
