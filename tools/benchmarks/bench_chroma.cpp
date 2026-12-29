@@ -1,8 +1,11 @@
-// CHROMA baseline performance benchmark (corrected).
+// CHROMA hybrid GPU execution benchmark.
 //
-// Measures the core per-pixel colour path: decode -> renderPixel -> spatial
-// passes -> finishFrame -> encode. This is the engine math, not the full OFX
-// render() (no OFX buffer allocation, no host transfers, no display I/O).
+// Measures three execution paths for the core per-pixel colour path:
+//
+//   CPU-only       : renderPixel + spatial passes + finishFrame on CPU
+//   Hybrid Metal   : renderPixel on Metal (fuse=false), finishFrame on CPU
+//   Fully fused    : renderPixel + projectPixel + encode on Metal (when
+//                    canProjectOnMetal permits)
 //
 // Build:
 //   clang++ -std=c++17 -O2 -fobjc-arc -DFILMLAB_METAL \
@@ -16,13 +19,7 @@
 //   build/benchmarks/bench_chroma --frames 10 --metal
 //
 // Output columns:
-//   res   mode            path     cold_ms  median_ms  p95_ms  fps   peak_MiB
-//
-// cold_ms : time of the FIRST frame (includes Metal pipeline creation for the
-//           Metal path). median_ms/p95_ms : steady-state over remaining frames.
-//   path : "CPU" or "Metal" — the path ACTUALLY used, not the one requested.
-//           When Metal is requested but canProjectOnMetal() returns false, the
-//           run reports "CPU" and records the reason.
+//   res   mode               path     cold_ms  median_ms  p95_ms  fps   peak_MiB
 //
 // All numbers are real measurements — none fabricated.
 
@@ -58,7 +55,7 @@ struct Mode {
     void (*setup)(Params &p);
     void (*spatial)(std::vector<float> &rgb, int h, int w, const Params &p,
                     const FilmStock &s);
-    bool want_metal;      // try Metal path
+    enum Path { CPU_ONLY, HYBRID_METAL, FULLY_FUSED_METAL } path;
     bool metal_available; // set to true if Metal path actually used
 };
 
@@ -82,8 +79,7 @@ static void full_setup(Params &p) {
 }
 
 // Metal-compatible full chain: diffusion and print halation/MTF disabled so
-// that canProjectOnMetal() returns true. Halation/MTF on the negative still
-// run via metalPixels when textureSync allows.
+// that canProjectOnMetal() returns true for fully fused Metal execution.
 static void full_setup_metal(Params &p) {
     p.grain = 0.f;
     p.diffusionAmount = 0.f;
@@ -124,15 +120,50 @@ static void diffusion_only(std::vector<float> &rgb, int h, int w,
 }
 
 static Mode modes[] = {
-    {"bypass", neutral_setup, nullptr, false, false},
-    {"full_chain", full_setup, nullptr, false, false},
-    {"full_chain_metal", full_setup_metal, nullptr, true, false},
-    {"halation", neutral_setup, halation_only, false, false},
-    {"mtf", neutral_setup, mtf_only, false, false},
-    {"diffusion", neutral_setup, diffusion_only, false, false},
+    {"bypass",          neutral_setup, nullptr, Mode::CPU_ONLY, false},
+    {"full_chain_cpu",  full_setup,    nullptr, Mode::CPU_ONLY, false},
+    {"full_chain_hybrid",full_setup,   nullptr, Mode::HYBRID_METAL, false},
+    {"full_chain_metal", full_setup_metal, nullptr, Mode::FULLY_FUSED_METAL, false},
+    {"halation",        neutral_setup, halation_only, Mode::CPU_ONLY, false},
+    {"mtf",             neutral_setup, mtf_only, Mode::CPU_ONLY, false},
+    {"diffusion",       neutral_setup, diffusion_only, Mode::CPU_ONLY, false},
 };
 
 static int num_modes = sizeof(modes) / sizeof(modes[0]);
+
+static void run_cpu_pass(std::vector<float> &frame, int w, int h,
+                         const FilmStock &stock, const Calibration &cal,
+                         const Params &p, void (*spatial)(std::vector<float>&,int,int,const Params&,const FilmStock&)) {
+    auto pass = [&](int first, int last) {
+        for (int y = first; y < last; ++y)
+            for (int x = 0; x < w; ++x) {
+                float *q = &frame[(y * w + x) * 3];
+                renderPixel(stock, cal, p, q[0], q[1], q[2], x, y, q);
+            }
+    };
+    runRows(w, h, pass);
+    if (spatial) spatial(frame, h, w, p, stock);
+}
+
+static bool run_hybrid_metal_pass(std::vector<float> &frame, int w, int h,
+                                  const FilmStock &stock, const Calibration &cal,
+                                  const Params &p) {
+    // renderPixel on Metal (fuse=false), then finishFrame on CPU.
+    if (!metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
+                     false, false))
+        return false;
+    finishFrame(frame, h, w, p, stock, nullptr, true);
+    return true;
+}
+
+static bool run_fully_fused_metal_pass(std::vector<float> &frame, int w, int h,
+                                       const FilmStock &stock, const Calibration &cal,
+                                       const Params &p) {
+    // renderPixel + projectPixel + encode on Metal. finishFrame is skipped
+    // because projected=true (this matches render() behavior).
+    return metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
+                       true, true);
+}
 
 int main(int argc, char **argv) {
     int widths[] = {1920, 3840, 6144, 7680};
@@ -147,10 +178,10 @@ int main(int argc, char **argv) {
     }
 
     const FilmStock &stock = kStocks[0];
-    printf("CHROMA baseline benchmark — M1 Pro, macOS 26.4, clang 21\n");
+    printf("CHROMA hybrid GPU benchmark — M1 Pro, macOS 26.4, clang 21\n");
     printf("stock=%s frames=%d metal_requested=%d\n\n",
            stock.label ? stock.label : "kStocks[0]", frames, want_metal);
-    printf("%-8s %-14s %-7s %-9s %-9s %-8s %-7s %s\n",
+    printf("%-8s %-16s %-14s %-9s %-9s %-8s %-7s %s\n",
            "res", "mode", "path", "cold_ms", "median_ms", "p95_ms", "fps", "peak_MiB");
     fflush(stdout);
 
@@ -164,14 +195,22 @@ int main(int argc, char **argv) {
 
         for (int mi = 0; mi < num_modes; ++mi) {
             Mode &m = modes[mi];
-            if (m.want_metal && !want_metal) continue;
+            if (m.path != Mode::CPU_ONLY && !want_metal) continue;
 
             Params p = defaultParams();
             m.setup(p);
             auto cal = calibrate(stock, p.contrast, p.push);
 
-            // Determine whether Metal is actually usable for this mode.
-            bool metal_usable = m.want_metal && canProjectOnMetal(p);
+            // Determine whether Metal path is actually usable.
+            bool metal_usable = false;
+            if (m.path == Mode::HYBRID_METAL) {
+                // Hybrid: Metal renderPixel + CPU finishFrame.
+                // Works when Metal is available and frame >= 256x256.
+                metal_usable = size_t(w) * h >= 65536 && p.processingMode != 3;
+            } else if (m.path == Mode::FULLY_FUSED_METAL) {
+                // Fully fused: requires canProjectOnMetal.
+                metal_usable = canProjectOnMetal(p);
+            }
             m.metal_available = metal_usable;
 
             std::vector<double> times;
@@ -182,29 +221,27 @@ int main(int argc, char **argv) {
                 std::vector<float> frame = source;
                 double t0 = now_ms();
 
-                if (metal_usable) {
-                    if (!metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
-                                     true, true)) {
-                        // Metal fell back mid-run; treat remaining as CPU.
+                if (m.path == Mode::CPU_ONLY) {
+                    run_cpu_pass(frame, w, h, stock, cal, p, m.spatial);
+                    finishFrame(frame, h, w, p, stock, nullptr, true);
+                } else if (m.path == Mode::HYBRID_METAL) {
+                    if (!run_hybrid_metal_pass(frame, w, h, stock, cal, p)) {
                         metal_usable = false;
                         m.metal_available = false;
-                        i = -1; // re-run this iteration on CPU
+                        i = -1;
                         times.clear();
                         continue;
                     }
-                } else {
-                    auto pass = [&](int first, int last) {
-                        for (int y = first; y < last; ++y)
-                            for (int x = 0; x < w; ++x) {
-                                float *q = &frame[(y * w + x) * 3];
-                                renderPixel(stock, cal, p, q[0], q[1], q[2], x, y, q);
-                            }
-                    };
-                    runRows(w, h, pass);
-                    if (m.spatial) m.spatial(frame, h, w, p, stock);
+                } else if (m.path == Mode::FULLY_FUSED_METAL) {
+                    if (!run_fully_fused_metal_pass(frame, w, h, stock, cal, p)) {
+                        metal_usable = false;
+                        m.metal_available = false;
+                        i = -1;
+                        times.clear();
+                        continue;
+                    }
                 }
 
-                finishFrame(frame, h, w, p, stock, nullptr, true);
                 double ms = now_ms() - t0;
                 if (i >= 0) times.push_back(ms);
 
@@ -222,11 +259,11 @@ int main(int argc, char **argv) {
             const char *path = metal_usable ? "Metal" : "CPU ";
             double cold = times.empty() ? 0.0 : times[0];
 
-            printf("%dx%-5d %-14s %-7s %-9.2f %-9.2f %-8.2f %-7.1f %-9.1f%s\n",
+            printf("%dx%-5d %-16s %-14s %-9.2f %-9.2f %-8.2f %-7.1f %-9.1f%s\n",
                    w, h, m.name, path,
                    metal_usable ? cold : 0.0, median, p95, fps,
                    after > before ? after - before : 0.0,
-                   metal_usable ? "" : "  (Metal requested but canProjectOnMetal=false)");
+                   metal_usable ? "" : "  (Metal unavailable)");
             fflush(stdout);
         }
     }
