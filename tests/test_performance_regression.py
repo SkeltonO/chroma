@@ -33,17 +33,21 @@ BENCHMARK = ROOT / "build" / "benchmarks" / "bench_chroma"
 
 # Measured baselines from PERFORMANCE-BASELINE.md §B (M1 Pro, macOS 26.4).
 # Key: (resolution, mode, path) -> baseline_median_ms.
-# Metal entries for full_chain_metal at 1080p/4K/6K/8K are pending the
-# corrected benchmark run; add them once measured.
+# Metal entries are included where Metal path was actually used
+# (canProjectOnMetal=true, verified by the corrected benchmark).
 BASELINES = {
-    ("1920x1080", "bypass", "CPU"): 173.94,
-    ("1920x1080", "full_chain", "CPU"): 227.38,
-    ("3840x2160", "bypass", "CPU"): 763.56,
-    ("3840x2160", "full_chain", "CPU"): 856.78,
-    ("6144x3456", "bypass", "CPU"): 1935.04,
-    ("6144x3456", "full_chain", "CPU"): 2085.13,
-    ("7680x4320", "bypass", "CPU"): 2490.55,
-    ("7680x4320", "full_chain", "CPU"): 2769.05,
+    ("1920x1080", "bypass", "CPU"): 154.26,
+    ("1920x1080", "full_chain", "CPU"): 185.58,
+    ("1920x1080", "full_chain_metal", "Metal"): 59.60,
+    ("3840x2160", "bypass", "CPU"): 621.96,
+    ("3840x2160", "full_chain", "CPU"): 689.90,
+    ("3840x2160", "full_chain_metal", "Metal"): 211.97,
+    ("6144x3456", "bypass", "CPU"): 1584.48,
+    ("6144x3456", "full_chain", "CPU"): 1752.47,
+    ("6144x3456", "full_chain_metal", "Metal"): 550.03,
+    ("7680x4320", "bypass", "CPU"): 2498.48,
+    ("7680x4320", "full_chain", "CPU"): 2753.78,
+    ("7680x4320", "full_chain_metal", "Metal"): 880.72,
 }
 
 TOLERANCE = 0.10  # 10% regression threshold
@@ -64,7 +68,7 @@ class PerformanceRegression(unittest.TestCase):
         if not cls.bench.exists():
             cls.skipTest(cls, f"benchmark binary not found: {cls.bench}")
         out = subprocess.run(
-            [str(cls.bench), "--frames", str(FRAMES)],
+            [str(cls.bench), "--metal", "--frames", str(FRAMES)],
             capture_output=True, text=True, cwd=ROOT,
         )
         if out.returncode != 0:
