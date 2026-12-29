@@ -6,6 +6,8 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <vector>
+#include <cmath>
 
 namespace {
 // Metal buffer pool shared by metalBlur() calls. Retains image and temp
@@ -76,12 +78,13 @@ kernel void filmBlur(device const float *src [[buffer(0)]],
                      constant int4 &params [[buffer(3)]],
                      uint2 pos [[thread_position_in_grid]]) {
     int w = params.x, h = params.y, radius = params.z;
+    int axis = params.w;
     if (pos.x >= uint(w) || pos.y >= uint(h)) return;
     int x = int(pos.x), y = int(pos.y);
     float value = 0;
     for (int i = -radius; i <= radius; ++i) {
-        int sx = params.w ? x : clamp(x + i, 0, w - 1);
-        int sy = params.w ? clamp(y + i, 0, h - 1) : y;
+        int sx = axis ? x : clamp(x + i, 0, w - 1);
+        int sy = axis ? clamp(y + i, 0, h - 1) : y;
         value = fma(src[sy * w + sx], weights[i + radius], value);
     }
     dst[y * w + x] = value;
@@ -106,7 +109,6 @@ struct BlurRuntime {
     }
 };
 } // namespace
-#endif
 
 bool filmlab::metalBlur(float *data, int h, int w, const float *kernel, int radius) {
 #if defined(__arm64__)
@@ -134,7 +136,6 @@ bool filmlab::metalBlur(float *data, int h, int w, const float *kernel, int radi
             id<MTLCommandBuffer> command = [runtime.queue commandBuffer];
             const NSUInteger lanes = runtime.pipeline.threadExecutionWidth;
             for (int axis = 0; axis < 2; ++axis) {
-                // Separate encoders enforce the horizontal-to-vertical dependency.
                 id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
                 if (!encoder) return false;
                 [encoder setComputePipelineState:runtime.pipeline];
@@ -165,3 +166,5 @@ bool filmlab::metalBlur(float *data, int h, int w, const float *kernel, int radi
     return false;
 #endif
 }
+
+#endif // __arm64__
