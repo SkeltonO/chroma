@@ -168,3 +168,189 @@ bool filmlab::metalBlur(float *data, int h, int w, const float *kernel, int radi
 }
 
 #endif // __arm64__
+
+// ===========================================================================
+// GPU halation (Priority C - GPU spatial processing)
+//
+// Mathematically equivalent to filmlab::halation() in ofx/src/filmlab_core.h.
+// Per channel:
+//   plane = max(rgb - threshold, 0)
+//   plane = gaussianBlur(plane, sigma)
+//   rgb += amount * weight[c] * plane
+//
+// On failure the caller falls back to the CPU halation() implementation.
+// ===========================================================================
+
+#if defined(__arm64__)
+
+namespace {
+
+// Halation pass 1: threshold -> plane (per channel)
+constexpr char gpuHalationPass1Source[] = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+kernel void halationPass1(device const float *rgb [[buffer(0)]],
+                          device float *plane [[buffer(1)]],
+                          constant float4 &params [[buffer(2)]],
+                          uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    int c = int(params[2]);
+    float threshold = params[3];
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = (int(pos.y) * w + int(pos.x)) * 3 + c;
+    float v = rgb[idx] - threshold;
+    plane[int(pos.y) * w + int(pos.x)] = v > 0.0f ? v : 0.0f;
+}
+)MSL";
+
+// Halation pass 2: add blurred plane back to rgb (per channel)
+constexpr char gpuHalationPass2Source[] = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+kernel void halationPass2(device const float *plane [[buffer(0)]],
+                          device float *rgb [[buffer(1)]],
+                          device const float *weights [[buffer(2)]],
+                          constant float4 &params [[buffer(3)]],
+                          uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    int c = int(params[2]);
+    float amount = params[3];
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = (int(pos.y) * w + int(pos.x)) * 3 + c;
+    rgb[idx] += amount * weights[c] * plane[int(pos.y) * w + int(pos.x)];
+}
+)MSL";
+
+// Halation runtime: persistent pipelines for threshold/add-back passes.
+// The Gaussian blur step reuses metalBlur() which already has buffer pooling.
+struct HalationRuntime {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    id<MTLComputePipelineState> pass1Pipeline = nil;
+    id<MTLComputePipelineState> pass2Pipeline = nil;
+    BlurBufferPool pool;
+
+    HalationRuntime() {
+        if (!queue) return;
+        auto makePipeline = [&](const char *src, const char *name) {
+            id<MTLLibrary> lib = [device newLibraryWithSource:
+                [NSString stringWithUTF8String:src] options:nil error:nil];
+            id<MTLFunction> fn = [lib newFunctionWithName:
+                [NSString stringWithUTF8String:name]];
+            if (!fn) return id<MTLComputePipelineState>(nil);
+            NSError *err = nil;
+            return [device newComputePipelineStateWithFunction:fn error:&err];
+        };
+        pass1Pipeline = makePipeline(gpuHalationPass1Source, "halationPass1");
+        pass2Pipeline = makePipeline(gpuHalationPass2Source, "halationPass2");
+    }
+};
+
+static HalationRuntime *gHalationRuntime() {
+    static HalationRuntime runtime;
+    return &runtime;
+}
+
+} // namespace
+
+bool filmlab::gpuHalation(float *rgb, int h, int w, float amount, float threshold,
+                          float radius, bool mono, const float *weights,
+                          const float *spread) {
+#if defined(__arm64__)
+    if (!rgb || h <= 0 || w <= 0 || amount <= 0.0f || radius <= 0.0f) return false;
+    auto *rt = gHalationRuntime();
+    if (!rt->device || !rt->queue || !rt->pass1Pipeline || !rt->pass2Pipeline)
+        return false;
+    @autoreleasepool {
+        @try {
+            const size_t pixels = size_t(w) * h;
+            const size_t bytes = pixels * sizeof(float);
+            const float sigma = fmaxf(radius / 2.0f, 1e-3f);
+            const int r = (int)std::ceil(3.0f * sigma);
+
+            // Build 1D Gaussian kernel (radius r) for metalBlur()
+            std::vector<float> kernel(2 * r + 1);
+            float ksum = 0;
+            for (int i = -r; i <= r; ++i) {
+                kernel[i + r] = expf(-0.5f * (float)(i * i) / (sigma * sigma));
+                ksum += kernel[i + r];
+            }
+            for (float &v : kernel) v /= ksum;
+
+            const float defaultW[3] = {1.0f, mono ? 1.0f : 0.55f,
+                                       mono ? 1.0f : 0.25f};
+            const float *wgt = weights ? weights : defaultW;
+
+            for (int c = 0; c < 3; ++c) {
+                float scale = 1.0f;
+                if (spread && !mono) scale = exp2f(spread[c]);
+                int scaledRadius = (int)std::ceil(3.0f * sigma * scale);
+                if (scaledRadius < 1) scaledRadius = 1;
+                if (scaledRadius > r) scaledRadius = r;
+
+                // Allocate plane and rgb buffers
+                id<MTLBuffer> plane = rt->pool.acquire(rt->device, bytes,
+                                                       MTLResourceStorageModePrivate);
+                id<MTLBuffer> rgbBuf = rt->pool.acquire(rt->device,
+                    pixels * 3 * sizeof(float), MTLResourceStorageModeShared);
+                std::memcpy(rgbBuf.contents, rgb, pixels * 3 * sizeof(float));
+
+                id<MTLCommandBuffer> cmd = [rt->queue commandBuffer];
+                const NSUInteger lanes = rt->pass1Pipeline.threadExecutionWidth;
+
+                // Pass 1: threshold -> plane (per channel)
+                {
+                    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                    [enc setComputePipelineState:rt->pass1Pipeline];
+                    [enc setBuffer:rgbBuf offset:0 atIndex:0];
+                    [enc setBuffer:plane offset:0 atIndex:1];
+                    const float params[4] = {float(w), float(h), float(c), threshold};
+                    [enc setBytes:params length:sizeof(params) atIndex:2];
+                    [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                       threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                    [enc endEncoding];
+                }
+
+                // Gaussian blur on plane using metalBlur() (single channel)
+                if (!metalBlur((float *)plane.contents, h, w, kernel.data(), scaledRadius)) {
+                    rt->pool.recycle(rt->device, plane);
+                    rt->pool.recycle(rt->device, rgbBuf);
+                    return false;
+                }
+
+                // Pass 2: add blurred plane back to rgb (per channel)
+                {
+                    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                    [enc setComputePipelineState:rt->pass2Pipeline];
+                    [enc setBuffer:plane offset:0 atIndex:0];
+                    [enc setBuffer:rgbBuf offset:0 atIndex:1];
+                    [enc setBytes:wgt length:3 * sizeof(float) atIndex:2];
+                    const float params[4] = {float(w), float(h), float(c), amount};
+                    [enc setBytes:params length:sizeof(params) atIndex:3];
+                    [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                       threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                    [enc endEncoding];
+                }
+
+                [cmd commit];
+                [cmd waitUntilCompleted];
+                if (cmd.status != MTLCommandBufferStatusCompleted) {
+                    rt->pool.recycle(rt->device, plane);
+                    rt->pool.recycle(rt->device, rgbBuf);
+                    return false;
+                }
+                std::memcpy(rgb, rgbBuf.contents, pixels * 3 * sizeof(float));
+                rt->pool.recycle(rt->device, plane);
+                rt->pool.recycle(rt->device, rgbBuf);
+            }
+            return true;
+        } @catch (NSException *) {
+            return false;
+        }
+    }
+#else
+    return false;
+#endif
+}
+
+#endif // __arm64__

@@ -1360,9 +1360,17 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
             rgb[i] = rgb[i] * (1.0f - a) + low[i] * a;
     }
 
-    if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f)
-        halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
-                 p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights, p.printSpread);
+    if (p.processingMode != 3 && !p.textureSync && p.prtHalationAmount > 0.0f) {
+#ifdef FILMLAB_METAL
+        // GPU halation (Priority C): runs the print halation bloom on Metal.
+        // Falls back to CPU halation() if Metal is unavailable or fails.
+        if (!gpuHalation(rgb.data(), h, w, p.prtHalationAmount,
+                         p.prtHalationThreshold, p.prtHalationRadius,
+                         s.monochrome != 0, p.prtHalationWeights, p.printSpread))
+#endif
+            halation(rgb, h, w, p.prtHalationAmount, p.prtHalationThreshold,
+                     p.prtHalationRadius, s.monochrome != 0, p.prtHalationWeights, p.printSpread);
+    }
 
     // the print's own modulation response, in the same order the negative uses:
     // bleed first, then the adjacency overshoot and roll-off
