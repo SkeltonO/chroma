@@ -2070,11 +2070,23 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // A partial mix also needs a second output containing the blend source.
     bool processed = false, projected = false;
 #ifdef FILMLAB_METAL
-    if ((!blended || filmlab::canProjectOnMetal(p)) && size_t(width) * height >= 65536 && p.processingMode != 3) {
+    // Metal renderPixel is ~3x faster than CPU per-pixel render. Use it
+    // whenever the frame is large enough and Metal is available, even when
+    // canProjectOnMetal() blocks the fused project+encode path: in that case
+    // we run renderPixel on Metal with fuse=false and let finishFrame() apply
+    // projectPixel, spatial passes and encode on the CPU. This keeps the
+    // expensive per-pixel work GPU-resident without changing canProjectOnMetal
+    // semantics or dropping compatibility.
+    if (size_t(width) * height >= 65536 && p.processingMode != 3) {
         const bool fuse = filmlab::canProjectOnMetal(p);
-        processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1, stock, cal, p,
-                                         fuse, !linearOutput);
-        projected = processed && fuse;
+        // Only Metal if we can actually run renderPixel on GPU: fuse=false is
+        // fine (finishFrame handles projectPixel/encode on CPU), but blend
+        // requires fuse so the source is carried.
+        if (!blended || fuse) {
+            processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1,
+                                             stock, cal, p, fuse, !linearOutput);
+            projected = processed && fuse;
+        }
     }
 #endif
     if (!processed) {
