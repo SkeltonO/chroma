@@ -54,5 +54,9 @@ kernel void film(device float *rgb [[buffer(0)]], constant FilmStock &stock [[bu
     for (int c = 0; c < 3; ++c) rgb[i+c] = out[c];
 }
 '''
+elements = (src / 'element_math.h').read_text().split('// BEGIN ELEMENT MATH')[1]
+elements = elements.replace('const float *src','device const float *src').replace('float *out','device float *out')
+elements = elements.replace('const ElementFrame &','constant ElementFrame &')
+shader += re.sub(r'\b(exp2|sin|cos|sqrt)f\(', r'precise::\1(', elements).replace('fabsf(', 'abs(').replace('fmaxf(', 'max(')
 shader += (src / 'resident.metal').read_text()
 Path('build/ofx/film_shader.inc').write_text('R"FILM(' + shader + ')FILM"')

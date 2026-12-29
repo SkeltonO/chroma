@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <map>
 #include "metal_pixel.h"
+#include "element_frame.h"
 
 namespace filmlab {
 #if defined(__arm64__)
@@ -15,13 +16,15 @@ struct MetalBufferPool {
     // Map from allocation size to a small stack of idle buffers.
     std::map<size_t, std::vector<id<MTLBuffer>>> pools;
     size_t total_bytes = 0;
-    static constexpr size_t kMaxTotalBytes = 512ULL * 1024 * 1024; // 512 MiB cap
+    // Two 8K RGB32 frames fit on a 16 GiB machine. Cap idle storage
+    // across all instances, and never cache oversized frames.
+    const size_t kMaxTotalBytes = std::min<size_t>(1ULL<<30, NSProcessInfo.processInfo.physicalMemory/20);
     static constexpr int kMaxPerSize = 4;
 
     id<MTLBuffer> acquire(id<MTLDevice> device, size_t bytes) {
         std::lock_guard<std::mutex> guard(lock);
         auto it = pools.lower_bound(bytes);
-        if (it != pools.end() && !it->second.empty()) {
+        if (it != pools.end() && it->first <= bytes + bytes/4 && !it->second.empty()) {
             id<MTLBuffer> buf = it->second.back();
             it->second.pop_back();
             if (it->second.empty()) pools.erase(it);
@@ -64,7 +67,7 @@ struct FilmPipeline {
 
     // A render takes exclusive ownership until the command completes.
     // Concurrent frames never share storage.
-    id<MTLComputePipelineState> spatial, project;
+    id<MTLComputePipelineState> spatial, project, elements;
 
     id<MTLBuffer> acquire(size_t bytes) {
         return buffer_pool.acquire(device, bytes);
@@ -89,6 +92,7 @@ struct FilmPipeline {
         id<MTLFunction> fn = [lib newFunctionWithName:@"film"];
         if (fn) pipeline = [device newComputePipelineStateWithFunction:fn error:&error];
         if (lib) {
+            elements = [device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"elements"] error:&error];
             spatial = [device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"spatial"] error:&error];
             project = [device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"projectFrame"] error:&error];
         }
@@ -100,7 +104,7 @@ struct FilmPipeline {
 static bool submit(float *data, int width, int height, int x, int y, const FilmStock &s,
                  const Calibration &cal, const Params &p, bool finish, bool display, bool resident, CapturePass capture) {
 #if defined(__arm64__)
-    if (!data || width <= 0 || height <= 0 ||
+    if ((!data && !(capture.decode && capture.output)) || width <= 0 || height <= 0 ||
         (size_t)width > std::numeric_limits<size_t>::max() / (3 * sizeof(float) * (size_t)height))
         return false;
     @autoreleasepool {
@@ -111,7 +115,9 @@ static bool submit(float *data, int width, int height, int x, int y, const FilmS
             if (bytes > gpu.device.maxBufferLength) return false;
             id<MTLBuffer> buf = gpu.acquire(bytes);
             if (!buf) return false;
-            std::memcpy(buf.contents, data, bytes);
+            if(capture.decode) {
+                if(!capture.decode(static_cast<float*>(buf.contents))) return false;
+            } else std::memcpy(buf.contents, data, bytes);
             id<MTLCommandBuffer> cmd = [gpu.queue commandBuffer];
             id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
             if (!enc) return false;
@@ -155,6 +161,19 @@ static bool submit(float *data, int width, int height, int x, int y, const FilmS
                 a*=p.mtfPressure; b*=p.mtfPressure;
                 return (a<=0 && b<=0) || radius<=0 || blur(2,fmaxf(radius*.5f,.001f),a,b,0,0);
             };
+            if(capture.elements) {
+                if (!gpu.elements) return false;
+                scratch=gpu.acquire(bytes);
+                if (!scratch) return false;
+                [enc setComputePipelineState:gpu.elements];
+                [enc setBuffer:buf offset:0 atIndex:0];
+                [enc setBuffer:scratch offset:0 atIndex:1];
+                [enc setBytes:capture.elements length:sizeof(ElementFrame) atIndex:2];
+                [enc dispatchThreads:MTLSizeMake(width,height,1) threadsPerThreadgroup:MTLSizeMake(32,4,1)];
+                id<MTLBuffer> input=buf;
+                buf=scratch;
+                scratch=input;
+            }
             if(capture.active &&
                (!halo(capture.amount,capture.radius,capture.threshold,p.halationWeights,p.negSpread) ||
                 !halo(p.lightWrapAmount,p.lightWrapRadius,p.lightWrapThreshold,p.lightWrapColour,nullptr) ||
@@ -194,7 +213,8 @@ static bool submit(float *data, int width, int height, int x, int y, const FilmS
             [cmd commit];
             [cmd waitUntilCompleted];
             if (cmd.status != MTLCommandBufferStatusCompleted) return false;
-            std::memcpy(data, buf.contents, bytes);
+            if(capture.output) capture.output(static_cast<const float*>(buf.contents));
+            else std::memcpy(data, buf.contents, bytes);
             gpu.recycle(buf);
             gpu.recycle(scratch);
             gpu.recycle(saved);

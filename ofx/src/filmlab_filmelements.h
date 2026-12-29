@@ -22,24 +22,6 @@
 // Existing CHROMA capabilities (Grain, Halation, MTF) are NOT reimplemented
 // here — they already exist in ofx/src/filmlab_core.h and ofx/src/filmlab_metal.mm.
 //
-// Each effect provides:
-//   * A Settings struct with an identity() method (neutral when true)
-//   * A CPU implementation operating on interleaved float RGB
-//   * Optional Metal GPU kernel
-//   * OFX parameter control definitions
-//
-// Processing order (recommended, matches optical pipeline):
-//
-//   1. Vignette          (optical shading — lens falloff)
-//   2. Lens Distortion   (optical geometry — radial distortion)
-//   3. Chromatic Aberration (optical geometry — per-channel shift)
-//   4. Gate Weave        (temporal/spatial — frame jitter)
-//   5. Reframe           (spatial — resize/reposition)
-//   6. Flicker           (temporal — exposure modulation)
-//   7. Dirt Spots        (overlay — static dust/scratches)
-//   8. Dirt & Hair       (overlay — animated debris)
-//   9. Edge Blur         (spatial post-process — edge softening)
-
 namespace filmlab_filmelements {
 
 // ---------------------------------------------------------------------------
@@ -141,6 +123,7 @@ struct FEParams {
 // A. Optical geometry
 
 struct ChromaticAberrationSettings {
+    float direction = 0;
     float amount = 0.0f;     // shift amount in pixels at frame edge
     float radius = 1.0f;     // radial falloff (0=edge, 1=center)
     float mix = 1.0f;        // blend of effect over source
@@ -176,6 +159,7 @@ struct GateWeaveSettings {
 };
 
 struct ReframeSettings {
+    float rotation = 0;
     float scale = 1.0f;      // resize factor
     float centreX = 0.0f;    // anchor offset (-1 to 1)
     float centreY = 0.0f;
@@ -183,7 +167,7 @@ struct ReframeSettings {
     bool enabled = false;
 
     bool identity() const {
-        return !enabled || (scale == 1.0f && centreX == 0.0f && centreY == 0.0f);
+        return !enabled || (rotation == 0 && scale == 1.0f && centreX == 0.0f && centreY == 0.0f);
     }
 };
 
@@ -271,14 +255,35 @@ struct VignetteEdgeSettings {
 };
 
 // ---------------------------------------------------------------------------
-// Effect implementations (CPU reference implementations)
-//
-// Each operates on an FEFrame in-place. Metal GPU implementations are
-// provided separately in filmlab_filmelements.mm.
-// ---------------------------------------------------------------------------
+struct FilmElementsSettings {
+    int seed=1;
+    int persistence=3;
+    ChromaticAberrationSettings chromaticAberration;
+    LensDistortionSettings lensDistortion;
+    GateWeaveSettings gateWeave;
+    ReframeSettings reframe;
+    EdgeBlurSettings edgeBlur;
+    FlickerSettings flicker;
+    DirtSpotsSettings dirtSpots;
+    DirtAndHairSettings dirtAndHair;
+    VignetteSettings vignette;
+    VignetteEdgeSettings vignetteEdge;
 
-// A. Optical geometry
+    bool identity() const {
+        return chromaticAberration.identity() &&
+               lensDistortion.identity() &&
+               gateWeave.identity() &&
+               reframe.identity() &&
+               edgeBlur.identity() &&
+               flicker.identity() &&
+               dirtSpots.identity() &&
+               dirtAndHair.identity() &&
+               vignette.identity() &&
+               vignetteEdge.identity();
+    }
+};
 
+#ifdef CHROMA_REFERENCE_ELEMENTS
 void applyChromaticAberration(FEFrame& frame, const ChromaticAberrationSettings& s,
                               const FERng& rng);
 
@@ -311,63 +316,7 @@ void applyVignette(FEFrame& frame, const VignetteSettings& s);
 
 void applyVignetteEdge(FEFrame& frame, const VignetteEdgeSettings& s);
 
-// ---------------------------------------------------------------------------
-// Metal GPU implementations (declared here, implemented in .mm)
-// These operate on raw float buffers and are called from OFX render path.
-// ---------------------------------------------------------------------------
-
-#if defined(__arm64__)
-
-// GPU vignette: radial falloff on Metal
-bool metalVignette(float* rgb, int w, int h, const VignetteSettings& s);
-
-// GPU vignette edge: edge exposure adjustment on Metal
-bool metalVignetteEdge(float* rgb, int w, int h, const VignetteEdgeSettings& s);
-
-// GPU lens distortion: radial remap on Metal
-bool metalLensDistortion(float* rgb, int w, int h, const LensDistortionSettings& s);
-
-// GPU chromatic aberration: per-channel shift on Metal
-bool metalChromaticAberration(float* rgb, int w, int h,
-                              const ChromaticAberrationSettings& s);
-
-// GPU edge blur: edge-aware blur on Metal
-bool metalEdgeBlur(float* rgb, int w, int h, const EdgeBlurSettings& s);
-
-#endif // __arm64__
-
-// ---------------------------------------------------------------------------
-// Combined processing
-//
-// Applies all enabled effects in the recommended processing order.
-// ---------------------------------------------------------------------------
-
-struct FilmElementsSettings {
-    ChromaticAberrationSettings chromaticAberration;
-    LensDistortionSettings lensDistortion;
-    GateWeaveSettings gateWeave;
-    ReframeSettings reframe;
-    EdgeBlurSettings edgeBlur;
-    FlickerSettings flicker;
-    DirtSpotsSettings dirtSpots;
-    DirtAndHairSettings dirtAndHair;
-    VignetteSettings vignette;
-    VignetteEdgeSettings vignetteEdge;
-
-    bool identity() const {
-        return chromaticAberration.identity() &&
-               lensDistortion.identity() &&
-               gateWeave.identity() &&
-               reframe.identity() &&
-               edgeBlur.identity() &&
-               flicker.identity() &&
-               dirtSpots.identity() &&
-               dirtAndHair.identity() &&
-               vignette.identity() &&
-               vignetteEdge.identity();
-    }
-};
-
+#endif
 void applyFilmElements(FEFrame& frame, const FilmElementsSettings& s,
                        int frameIndex);
 

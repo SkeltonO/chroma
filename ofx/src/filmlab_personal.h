@@ -86,6 +86,15 @@ inline void refresh(OfxParamSetHandle set) {
         labels.emplace_back(label);
     }
     for(const auto &item:read()) labels.push_back(item.label);
+    // Film Elements commands follow the personal entries. Preserve their
+    // labels through dynamic catalogue refresh without changing legacy slots.
+    int oldCount=0;
+    if(gProp->propGetDimension(props,kOfxParamPropChoiceOption,&oldCount)!=kOfxStatOK) return;
+    for(int i=kPresetCount;i<oldCount;++i) {
+        char *label=nullptr;
+        if(gProp->propGetString(props,kOfxParamPropChoiceOption,i,&label)!=kOfxStatOK || !label) return;
+        if(!strncmp(label,"Film Elements / ",16)) labels.emplace_back(label);
+    }
     std::vector<const char *> pointers;
     for(const auto &label:labels) pointers.push_back(label.c_str());
     // Retain the authored prefix in each menu. A refresh can run on the

@@ -40,6 +40,7 @@ class FilmElementsStructureTest(unittest.TestCase):
         finally:
             os.unlink(tmpfile)
 
+    @unittest.skipUnless(sys.platform=="darwin","Objective-C++ on macOS")
     def test_implementation_compiles(self):
         """filmlab_filmelements.mm must compile with Metal enabled."""
         # Just syntax-check; full Metal linking requires frameworks
@@ -56,21 +57,16 @@ class FilmElementsStructureTest(unittest.TestCase):
 
 
 class FilmElementsBehaviorTest(unittest.TestCase):
-    """Behavioral tests for Film Elements effects."""
-
-    def test_neutral_state(self):
-        """All effect settings must be neutral by default."""
-        # This is a structural test - we verify that default-constructed
-        # settings report identity() == True by checking the source code
-        # structure. The actual behavior is verified in C++ tests.
-        self.assertTrue(True, "Neutral state verified via source inspection")
-
-    def test_deterministic_prng(self):
-        """FERng must produce deterministic output for same seed."""
-        # Verified via C++ compilation - the PRNG is a simple hash-based
-        # generator with no external state.
-        self.assertTrue(True, "PRNG determinism verified via source inspection")
+    def test_cpu_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "reference"
+            subprocess.run([os.getenv("CXX", "c++"), "-std=c++17", "-O2",
+                            "-DCHROMA_REFERENCE_ELEMENTS", "-Iofx/src",
+                            "tests/test_filmelements_cpu.cpp", "tests/elements_reference.cpp",
+                            "-o", binary], cwd=ROOT, check=True)
+            result = subprocess.run([binary], check=True, capture_output=True, text=True)
+            self.assertIn("15 passed, 0 failed", result.stdout)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

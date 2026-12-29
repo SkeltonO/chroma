@@ -8,7 +8,7 @@
 //                    canProjectOnMetal permits)
 //
 // Build:
-//   clang++ -std=c++17 -O2 -fobjc-arc -DFILMLAB_METAL \
+//   clang++ -std=c++17 -O2 -fobjc-arc \
 //     -Iofx/src -Ibuild/ofx tools/benchmarks/bench_chroma.cpp \
 //     ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm \
 //     -framework Foundation -framework Metal \
@@ -85,10 +85,7 @@ static void full_setup_metal(Params &p) {
     p.grain = 0.f;
     p.diffusionAmount = 0.f;
     p.diffusionRadius = 0.f;
-    p.prtHalationAmount = 0.2f;
-    p.prtHalationRadius = 8.f;
-    p.prtMtfAcutance = 0.3f;
-    p.prtMtfSoftness = 0.1f;
+    p.textureSync = 1;
 }
 
 static void halation_only(std::vector<float> &rgb, int h, int w, const Params &p,
@@ -187,7 +184,7 @@ int main(int argc, char **argv) {
 
     if(frames<1) return 1;
     const FilmStock &stock = kStocks[0];
-    printf("CHROMA hybrid GPU benchmark — M1 Pro, macOS 26.4, clang 21\n");
+    printf("CHROMA CPU, hybrid and resident benchmark\n");
     printf("stock=%s frames=%d metal_requested=%d\n\n",
            stock.label ? stock.label : "kStocks[0]", frames, want_metal);
     printf("%-8s %-16s %-14s %-9s %-9s %-8s %-7s %s\n",

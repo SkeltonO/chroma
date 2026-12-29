@@ -46,3 +46,8 @@ kernel void projectFrame(device float *rgb [[buffer(0)]],constant Params &p [[bu
     if(display) linearToSrgb(q,q,3);
     for(int c=0;c<3;++c) rgb[3*i+c]=q[c];
 }
+kernel void elements(device const float *src [[buffer(0)]], device float *out [[buffer(1)]],
+                     constant ElementFrame &e [[buffer(2)]],uint2 pos [[thread_position_in_grid]],
+                     uint2 size [[threads_per_grid]]) {
+    elementPixel(src,out,size.x,size.y,pos.x,pos.y,e);
+}

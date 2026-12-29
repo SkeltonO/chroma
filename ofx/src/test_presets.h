@@ -452,6 +452,21 @@ static void roundTrip() {
         }
         assert(button("filmPresetSave")==kOfxStatOK);
         if (i<3) {
+            std::string extendedHeader;
+            std::ifstream(file)>>extendedHeader;
+            assert(extendedHeader=="CHROMAPreset5");
+            const auto extended=fields;
+            fields.at(i?"feEnabled":"lightResponseV2").value=0;
+            assert(button("filmPresetLoad")==kOfxStatOK);
+            for(auto &[id,field]:fields) {
+                double initial;
+                if(filmlab_presets::elementDefault(id.c_str(),initial)) {
+                    assert(field.value==extended.at(id).value);
+                    field.value=initial;
+                }
+            }
+            assert(button("filmPresetSave")==kOfxStatOK);
+            fields.at(i?"feEnabled":"lightResponseV2").value=1;
             // Reproduce the previous schema without the new controls, in reverse order.
             std::ifstream prior(file);
             std::string header,line;
@@ -469,6 +484,7 @@ static void roundTrip() {
             for (auto row=rows.rbegin();row!=rows.rend();++row) legacy<<*row<<'\n';
             legacy.close();
             assert(button("filmPresetLoad")==kOfxStatOK);
+            assert(fields.at(i?"feEnabled":"lightResponseV2").value==0);
             if (i==1) assert(fields.at(P_PDTRIM).value==0);
             if (i==0) assert(fields.at(P_MIDEXP).value==.18 && fields.at(P_CHREXP).value==.08);
             else assert(fields.at("factoryPrintLock").value==0 && fields.at("factoryTrimLock").value==0);

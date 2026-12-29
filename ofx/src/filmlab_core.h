@@ -319,6 +319,7 @@ struct Params {
     float prtMtfAcutance;         // the print's own modulation response
     float prtMtfSoftness;
     float prtMtfRadius;
+    float lightResponse;         // optional scene response, zero preserves v1
     int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
@@ -985,6 +986,18 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     if (sourceOut && p.amount == 0.f && p.processingMode == 0) {
         for (int i=0;i<3;++i) out[i]=sourceOut[i];
         return;
+    }
+    // Grade the exposed scene, leaving the zero-mix source untouched.
+    // A single luminance gain retains RGB ratios including signed components.
+    // Anchor at 18% grey, open the toe and ease hot highlights before film.
+    if (p.lightResponse>0.f) {
+        const float y=.2126f*lin[0]+.7152f*lin[1]+.0722f*lin[2];
+        if(y>0.f) {
+            const float toe=.09f*(.18f-y)/(.18f+y);
+            const float hot=fmaxf(y-.18f,0.f);
+            const float gain=(1.f+toe)/(1.f+.13f*hot*hot/(hot+.9f));
+            for(int i=0;i<3;++i) lin[i]*=1.f+p.lightResponse*(gain-1.f);
+        }
     }
     if (p.processingMode == kModeTwoStrip) {
         // Estimated Technicolor No. II / III two-colour dye transfer.

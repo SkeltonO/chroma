@@ -6,7 +6,7 @@ median frame time exceeds the recorded baseline × (1 + tolerance).
 Non-invasive: writes only to build/ (gitignored). Requires a C++ compiler and
 the benchmark binary to be built first:
 
-    clang++ -std=c++17 -O2 -fobjc-arc -DFILMLAB_METAL \
+    clang++ -std=c++17 -O2 -fobjc-arc \
       -Iofx/src -Ibuild/ofx tools/benchmarks/bench_chroma.cpp \
       ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm \
       -framework Foundation -framework Metal \
@@ -15,11 +15,8 @@ the benchmark binary to be built first:
 Run:
     python3 -m unittest tests.test_performance_regression
 
-Baseline discipline:
-  - CPU baselines are verified measured values from PERFORMANCE-BASELINE.md.
-  - Metal baselines are included only where Metal path was actually used
-    (canProjectOnMetal=true). Lines where Metal was requested but unavailable
-    report path="CPU" and are recorded as CPU baselines.
+Run with FILMLAB_METAL undefined for the CPU reference. The explicit
+Metal entry points are still linked into this test executable.
 """
 
 import json
