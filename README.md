@@ -7,7 +7,7 @@ CHROMA models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**CHROMA 1.0.1** includes Metal acceleration on Apple Silicon for film color,
+**CHROMA v1.1.0** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
@@ -30,7 +30,7 @@ your grade. Verified in Resolve on macOS.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
-[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
+[Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
 ## Camera & Output Transforms and PowerGrades
 
@@ -39,7 +39,7 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 ## Save a grade or export a LUT
 
-CHROMA 1.0.1 retains the existing stock catalogue and adds Natural v1 highlight controls.
+CHROMA v1.1.0 retains the existing stock catalogue and adds Natural v1 highlight controls.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -94,9 +94,8 @@ linear light
 
 The negative and the print each carry their own texture — grain in density,
 halation on the light that reaches the emulsion — and `Sync Neg/Print` gangs
-them so one set does the work, as PhotoChemist's module structure does. The
-print's halation is spatial, so it runs as a second whole-frame pass rather than
-inside the per-pixel function.
+them so one set does the work. The print's halation is spatial, so it runs as a
+second whole-frame pass rather than inside the per-pixel function.
 
 The H&D curve is a straight line soft-clipped at both ends:
 
@@ -163,7 +162,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.0.1
+cd CHROMA-v1.1.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -174,7 +173,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.0.1
+cd CHROMA-v1.1.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -252,10 +251,9 @@ the negative on Negative and the print on Print. CHROMA offers 64 camera
 profiles including filtered variants, 27 prints and papers, and 74 fixed
 photo finishes. A fixed finish disables the print menu.
 
-The expanded catalog uses independent CHROMA approximations. Stock names
-come from local Genesis and PhotoChemist menus and the published
-[FilmBox catalog](https://videovillage.com/filmbox/). These profiles do not
-reproduce vendor transforms. Photo, slide and instant finishes use simplified
+The expanded catalog uses independent CHROMA approximations. Stock names come
+from CHROMA's own stock menus. These profiles do not reproduce vendor
+transforms. Photo, slide and instant finishes use simplified
 variations of CHROMA's Portra and HP5 models. Run `python3 -m filmlab list`
 for the full list. The original choices are
 
@@ -313,7 +311,7 @@ you want to think about the chemistry.
 
 | Plugin | Controls | For |
 | --- | --- | --- |
-| **CHROMA Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with Genesis's light wrap, grain. Genesis's four modules plus PhotoChemist's printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
+| **CHROMA Light** | 32 | Pick a stock and adjust: exposure, development, printer points, halation with CHROMA light wrap, grain. CHROMA's four processing modules plus printer lights: printer points, push/pull, bleach, interlayer, grain, halation. |
 | **CHROMA Studio** | 94 | Two paths in one node: the photochemical chain (negative, print, two texture blocks) and a fully digital look-dev path. |
 | **CHROMA Lab** | 114 | The process itself: per-layer trims, developer fog, print aim, silver tone, bleed weights, grain density. |
 
