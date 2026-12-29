@@ -1,0 +1,18 @@
+{
+  "codec_name": "prores",
+  "profile": "Standard",
+  "width": 3840,
+  "height": 2160,
+  "r_frame_rate": "24/1",
+  "nb_frames": "48",
+  "seconds": 23.172405583012733,
+  "fps": 2.0714293053453168,
+  "source": "1920x1080 H.264 High L4.0 synthetic at 24 fps",
+  "timeline": "FilmLab serial nodes",
+  "resolve": "21.1.0.14",
+  "job": {
+    "JobStatus": "Complete",
+    "CompletionPercentage": 100,
+    "TimeTakenToRenderInMs": 23013
+  }
+}

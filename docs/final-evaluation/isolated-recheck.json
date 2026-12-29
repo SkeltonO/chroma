@@ -1,0 +1,23 @@
+{
+  "archive": "ce228d6ca24ac4dc201f01412193f61701b3e477ee625e1d4eec6b6f7e1a5820",
+  "fresh": {
+    "sha256": "ec806e92c07cc573f5d2a4b179f176e0556c9689b3385a0108f76bb5bce8d4d9",
+    "codesign": 0,
+    "loader": "plugins: 9\n  [0] com.filmlab.ofx.light        OfxImageEffectPluginAPI v1\n  [1] com.filmlab.ofx              OfxImageEffectPluginAPI v1\n  [2] com.filmlab.ofx.lab          OfxImageEffectPluginAPI v1\n  [3] com.filmlab.ofx.lens         OfxImageEffectPluginAPI v1\n  [4] com.filmlab.ofx.lookdev      OfxImageEffectPluginAPI v1\n  [5] com.filmlab.ofx.negative     OfxImageEffectPluginAPI v1\n  [6] com.filmlab.ofx.print        OfxImageEffectPluginAPI v1\n  [7] com.filmlab.ofx.diffusion    OfxImageEffectPluginAPI v1\n  [8] com.filmlab.ofx.negative_space OfxImageEffectPluginAPI v1\nstocks:     (not exported; fine)\nOK\n"
+  },
+  "previous": {
+    "sha256": "c0e03a5d1ad76f8b301c927e424cf57e405d8a69996ba54334926c931b2b1f74",
+    "codesign": 0,
+    "loader": "plugins: 9\n  [0] com.filmlab.ofx.light        OfxImageEffectPluginAPI v1\n  [1] com.filmlab.ofx              OfxImageEffectPluginAPI v1\n  [2] com.filmlab.ofx.lab          OfxImageEffectPluginAPI v1\n  [3] com.filmlab.ofx.lens         OfxImageEffectPluginAPI v1\n  [4] com.filmlab.ofx.lookdev      OfxImageEffectPluginAPI v1\n  [5] com.filmlab.ofx.negative     OfxImageEffectPluginAPI v1\n  [6] com.filmlab.ofx.print        OfxImageEffectPluginAPI v1\n  [7] com.filmlab.ofx.diffusion    OfxImageEffectPluginAPI v1\n  [8] com.filmlab.ofx.negative_space OfxImageEffectPluginAPI v1\nstocks:     (not exported; fine)\nOK\n"
+  },
+  "upgrade": {
+    "sha256": "ec806e92c07cc573f5d2a4b179f176e0556c9689b3385a0108f76bb5bce8d4d9",
+    "codesign": 0,
+    "loader": "plugins: 9\n  [0] com.filmlab.ofx.light        OfxImageEffectPluginAPI v1\n  [1] com.filmlab.ofx              OfxImageEffectPluginAPI v1\n  [2] com.filmlab.ofx.lab          OfxImageEffectPluginAPI v1\n  [3] com.filmlab.ofx.lens         OfxImageEffectPluginAPI v1\n  [4] com.filmlab.ofx.lookdev      OfxImageEffectPluginAPI v1\n  [5] com.filmlab.ofx.negative     OfxImageEffectPluginAPI v1\n  [6] com.filmlab.ofx.print        OfxImageEffectPluginAPI v1\n  [7] com.filmlab.ofx.diffusion    OfxImageEffectPluginAPI v1\n  [8] com.filmlab.ofx.negative_space OfxImageEffectPluginAPI v1\nstocks:     (not exported; fine)\nOK\n"
+  },
+  "rollback": {
+    "sha256": "c0e03a5d1ad76f8b301c927e424cf57e405d8a69996ba54334926c931b2b1f74",
+    "codesign": 0,
+    "loader": "plugins: 9\n  [0] com.filmlab.ofx.light        OfxImageEffectPluginAPI v1\n  [1] com.filmlab.ofx              OfxImageEffectPluginAPI v1\n  [2] com.filmlab.ofx.lab          OfxImageEffectPluginAPI v1\n  [3] com.filmlab.ofx.lens         OfxImageEffectPluginAPI v1\n  [4] com.filmlab.ofx.lookdev      OfxImageEffectPluginAPI v1\n  [5] com.filmlab.ofx.negative     OfxImageEffectPluginAPI v1\n  [6] com.filmlab.ofx.print        OfxImageEffectPluginAPI v1\n  [7] com.filmlab.ofx.diffusion    OfxImageEffectPluginAPI v1\n  [8] com.filmlab.ofx.negative_space OfxImageEffectPluginAPI v1\nstocks:     (not exported; fine)\nOK\n"
+  }
+}

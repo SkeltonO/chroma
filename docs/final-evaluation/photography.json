@@ -1,0 +1,1194 @@
+{
+  "engine": "1.1.0",
+  "factory_schema": "chroma.factory/1",
+  "factory_sha256": "ee5736e0b52e68e23782cbe6385bef904744ca3ae6d60900bcbfae2d100b25f6",
+  "looks": 32,
+  "groups": [
+    "Cinematic",
+    "Editorial",
+    "Film Inspired",
+    "Monochrome",
+    "Neutral"
+  ],
+  "xml_verified": 118,
+  "catalogue": {
+    "studio.arc-light": {
+      "name": "Arc Light",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 6,
+        "saturation": -2,
+        "soft": 3,
+        "tint": 2,
+        "grain": 16
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Arc Light.xmp",
+          "uuid": "417fffec-9c19-5b23-9544-5bb281707931",
+          "sha256": "2ea0757bc15088466d5b883cd2aed2785ce4eb25a142f04039143a0d350c29f5"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Arc Light.xmp",
+          "uuid": "f9c98f86-2f95-517d-ac7a-f335934d8b27",
+          "sha256": "9a58f9d2fcbbc60fcc29a866fb985259743377e258b8785bd003179f5a8f6d08"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Arc Light.costyle",
+          "uuid": "d1809bbb-4eac-5f44-9481-ebe7d9fa4344",
+          "sha256": "0d2eeb93e91866bb44c20fc5837669561e92e5a17fae655b7db27ea27a20b3ad"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Arc Light.copreset",
+          "uuid": "3403d129-2871-59b0-ad59-c4d960f113d4",
+          "sha256": "0b1452b8acfbb4b2e2e4ccb6d586c841d3616846b9421ad13e7111a5a91618d5"
+        }
+      }
+    },
+    "studio.summer-reel": {
+      "name": "Summer Reel",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 9,
+        "saturation": 4,
+        "soft": 2,
+        "tint": 4,
+        "grain": 11
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Summer Reel.xmp",
+          "uuid": "bc1f3445-1f1f-5ce9-b74c-7012b68fb3bc",
+          "sha256": "fc1b10a772f17906e9c02c1ec7a0f6d296e17463fd0a6368381ce258ab30122a"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Summer Reel.xmp",
+          "uuid": "c0c2c9ab-f96c-569c-93ad-22eafb9f8c23",
+          "sha256": "bcbd0f025c960a9968b9d39a25e80260e3bb5c8bd80889a08d9f0a6504be549f"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Summer Reel.costyle",
+          "uuid": "a56f0cab-9415-54f0-ae6e-d8ec86b550a3",
+          "sha256": "71478ce894c69cacd22326dc133e71c954dd84503126f8dc4103e81f34a67dfe"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Summer Reel.copreset",
+          "uuid": "979df0ec-9fdf-52f3-97e6-f1459924a6b6",
+          "sha256": "553fdf30a59cbd012227c184862a57a802c6788a8c132b473f5d1f1e987a56dc"
+        }
+      }
+    },
+    "studio.glass-station": {
+      "name": "Glass Station",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "eterna_500t",
+        "print": "fuji_3513di"
+      },
+      "adjustments": {
+        "contrast": 10,
+        "saturation": -17,
+        "soft": 1,
+        "tint": -4,
+        "grain": 7
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Glass Station.xmp",
+          "uuid": "b1b4d192-3665-50d2-bfd4-44428e4c52af",
+          "sha256": "08fb4468819d56f4348dd7131855b00a5e6896273e6e91469214651c9aae145d"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Glass Station.xmp",
+          "uuid": "da83ddd5-e430-578f-9aa0-f782b52d0505",
+          "sha256": "73a3d6d47aef81375129f983b2df0ec6dd04ce1f4c91f504e3e229f085bb70c6"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Glass Station.costyle",
+          "uuid": "cbbbfd3c-a04d-57a5-b2a6-27d89c4a623d",
+          "sha256": "0d0f94d3aa72dd93b18cdd6319692ce39a45490d351a05eb478401632cf32c5a"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Glass Station.copreset",
+          "uuid": "68a2561a-209d-506c-9373-0bf3bf3a06d3",
+          "sha256": "839c73ed93bbecaa0573b64e0dc1f0e54f4913ebe38b9dfa98f501ffb24e90bd"
+        }
+      }
+    },
+    "studio.open-window": {
+      "name": "Open Window",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "vision3_50d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": -3,
+        "saturation": -4,
+        "soft": 3,
+        "tint": 1,
+        "grain": 6
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Open Window.xmp",
+          "uuid": "c4e5edd8-9dfc-52e7-887c-4ed18e530e2d",
+          "sha256": "eb78d697faf9874425b65f2d52467d9ee463b76fa976b21a425264772925af79"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Open Window.xmp",
+          "uuid": "50013437-1d24-5994-a770-2cb127c8e82f",
+          "sha256": "8007e069c29e7a2936dd265cd94cb55bba3b0ed3d010f4c5bafba7c74e0ff3d1"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Open Window.costyle",
+          "uuid": "d90de454-f2b6-58f8-9180-e7781edcca6e",
+          "sha256": "b22ca492ac4103299fb8297a5bb2f78bce6e5f1e0fc42f0bbbd96c44e1255e2e"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Open Window.copreset",
+          "uuid": "d7241884-4822-57c8-a496-f21962ed0a04",
+          "sha256": "13a5d0d7a040e6e40fc4eff66daf15d7168d1c5dc5dd0509614bd11661f1c257"
+        }
+      }
+    },
+    "studio.dye-theatre": {
+      "name": "Dye Theatre",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "eterna_vivid_250d",
+        "print": "fuji_3513di"
+      },
+      "adjustments": {
+        "contrast": 14,
+        "saturation": 13,
+        "soft": 2,
+        "tint": 2,
+        "grain": 10
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.xmp",
+          "uuid": "13992afc-e280-5e45-932f-ce908922671f",
+          "sha256": "8729f2c18811f330f2e3547b7076382dfdfa731c84d73c1764fa82aaa24a14c3"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Dye Theatre.xmp",
+          "uuid": "3dc205d9-8354-5b2e-beaa-bb7e8730143c",
+          "sha256": "9c6d7846a20c9ee8a4c26bfb4923fb2e183413a890e0dbed7a001c1b64c5e127"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Dye Theatre.costyle",
+          "uuid": "27a21be6-1e9d-5b46-8d1e-5362f49cc6de",
+          "sha256": "3b53b6a0987678c2e8e76e8c48caa257f2687897c58f2f4fdbc05f66a54a1e2d"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.copreset",
+          "uuid": "c1ed4717-75dd-5018-9352-c91ef293f4c9",
+          "sha256": "b85c0e2db68731cf6d50441ea7b60a9f4f3f7bd9448249abf82eca35b8d16421"
+        }
+      }
+    },
+    "studio.retained-silver": {
+      "name": "Retained Silver",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "fuji_3510"
+      },
+      "adjustments": {
+        "contrast": 12,
+        "saturation": -23,
+        "soft": 1,
+        "tint": -2,
+        "grain": 20
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Retained Silver.xmp",
+          "uuid": "60a09a17-dfd5-575a-8fd3-5aef1c16fd5d",
+          "sha256": "e5cc31a690bbd11e1e06fa851ddb9bbf5259158c7f1cea710166afe1e8bd72ce"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Retained Silver.xmp",
+          "uuid": "ad41b8ca-2f78-55a8-b5ea-b78db2a8deef",
+          "sha256": "0137609231f862fe386fff7708edfa72866fae128b91e269eedcc28e5d6fe22d"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Retained Silver.costyle",
+          "uuid": "56f5c6f7-b4a4-5ddd-a34d-4cdadad97616",
+          "sha256": "728b95d07f2c2e386e46cf8ddceb6fa86a58fcc37db94f73e782ac855fb10d31"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Retained Silver.copreset",
+          "uuid": "cd4f3c32-e65f-552d-8e71-98e59e226754",
+          "sha256": "1e47cae8f6ebe76fc94fed156325b1fccc713665592abd6b07d328d8dc56be2e"
+        }
+      }
+    },
+    "studio.silk-paper": {
+      "name": "Silk Paper",
+      "group": "Editorial",
+      "stock": {
+        "still": "portra160"
+      },
+      "adjustments": {
+        "contrast": -6,
+        "saturation": -11,
+        "soft": 5,
+        "tint": 3,
+        "grain": 8
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Editorial/CHROMA Silk Paper.xmp",
+          "uuid": "f275f123-b2d6-5b96-85e9-4e0a27cca9a8",
+          "sha256": "6ba4a142248ef86e5a7893afe5c8050cfd180c77166a42ba49dbc59579d822d1"
+        },
+        "Lightroom Profiles": {
+          "path": "Editorial/CHROMA Silk Paper.xmp",
+          "uuid": "98645847-86ab-5120-a8f3-3729b95cbb18",
+          "sha256": "895faf696bd3d0d0c2f6c931a5e606779c50dfe2d998d79961ee0722a50ff115"
+        },
+        "Capture One Styles": {
+          "path": "Editorial/CHROMA Silk Paper.costyle",
+          "uuid": "6ece4197-ae39-5fcf-85be-b86c74913843",
+          "sha256": "72a07e30a8766d889fd67919eef5d871bb755cbc7515939e1fbc92c3ee45fe78"
+        },
+        "Capture One Grain Presets": {
+          "path": "Editorial/CHROMA Silk Paper.copreset",
+          "uuid": "8d29bcfd-572a-5738-a8d8-951949d2105d",
+          "sha256": "5084c02936b405e4a326a312006913951f9a6b4c67dee0cde3afb0bee631adef"
+        }
+      }
+    },
+    "studio.flash-red": {
+      "name": "Flash Red",
+      "group": "Editorial",
+      "stock": {
+        "still": "ektar100"
+      },
+      "adjustments": {
+        "contrast": 15,
+        "saturation": 8,
+        "soft": 1,
+        "tint": 2,
+        "grain": 10
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Editorial/CHROMA Flash Red.xmp",
+          "uuid": "c8eb3909-0324-5d52-961f-4d0ace230eb6",
+          "sha256": "289db277eae2f732bfe4e4280c647c26c6d7d57fb8bd233b2214fdcb90309a33"
+        },
+        "Lightroom Profiles": {
+          "path": "Editorial/CHROMA Flash Red.xmp",
+          "uuid": "675df175-da89-5f90-a045-ecc5283b5fac",
+          "sha256": "ef6e4aa03458032905dff7adb890ce9e8cfcd29b301b715141aac55db287667c"
+        },
+        "Capture One Styles": {
+          "path": "Editorial/CHROMA Flash Red.costyle",
+          "uuid": "6ee0f2da-a628-59bd-9faa-72f7bdcfd756",
+          "sha256": "aba1cf7f7a09962792580427fdbf41819c5664e6743d55a3370fb874248f7614"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.copreset",
+          "uuid": "c1ed4717-75dd-5018-9352-c91ef293f4c9",
+          "sha256": "b85c0e2db68731cf6d50441ea7b60a9f4f3f7bd9448249abf82eca35b8d16421"
+        }
+      }
+    },
+    "studio.sunday-album": {
+      "name": "Sunday Album",
+      "group": "Film Inspired",
+      "stock": {
+        "still": "gold200"
+      },
+      "adjustments": {
+        "contrast": 2,
+        "saturation": -3,
+        "soft": 3,
+        "tint": 6,
+        "grain": 23
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Sunday Album.xmp",
+          "uuid": "be6d6d9d-5d3e-52a8-b430-707cd1aaeb80",
+          "sha256": "9cef960739c489d6371772b39171b46b58015afa346035fce2bd7cf445b3ae40"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Sunday Album.xmp",
+          "uuid": "0170f572-eacb-5ab9-a3a7-683ca393f0cc",
+          "sha256": "f29d67508a0c733eec7131a65b31e754ab3aa1b734d04a369bb081d357498938"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Sunday Album.costyle",
+          "uuid": "d3acf690-260d-5f82-a3b0-654267d4efb9",
+          "sha256": "9a3813781f4e7e5cb630e77ca190a764c76dd14621c1f35fb5b869a1c2241880"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Sunday Album.copreset",
+          "uuid": "d0a14f82-fc78-5dca-b0a0-4e651c704a93",
+          "sha256": "244e0df2363286dd02d1c4363e685681ad7094461b495d90e741245fb750d7ba"
+        }
+      }
+    },
+    "studio.north-portrait": {
+      "name": "North Portrait",
+      "group": "Film Inspired",
+      "stock": {
+        "still": "portra400"
+      },
+      "adjustments": {
+        "contrast": -1,
+        "saturation": -5,
+        "soft": 2,
+        "tint": -2,
+        "grain": 12
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA North Portrait.xmp",
+          "uuid": "ad1cdd20-c0b0-5cd4-ab0b-94919bc0e494",
+          "sha256": "f997d349d07400366d2d071583ffd961f61e4ff8dfcd99163bb25685cf2a1d32"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA North Portrait.xmp",
+          "uuid": "e1ae5de6-b5b9-5d33-8fc4-0cb42abf3162",
+          "sha256": "3b567efe2f89961217700eb28dc58650397b9fa856295905eb334268a92e6c16"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA North Portrait.costyle",
+          "uuid": "8dfb5e64-4f55-540f-a268-62ed1f5fed31",
+          "sha256": "5e296d1dec61cb3a7d39330657f8b89af950a2a10b78a88ec1cbf51a9173ecbf"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA North Portrait.copreset",
+          "uuid": "76667809-a239-5422-b08c-7c84b47a9756",
+          "sha256": "968c7c37abe1cc1726a34d2f7b1c8b872ce9a30884e97e03c0af46cc86f4f8f1"
+        }
+      }
+    },
+    "studio.wire-service": {
+      "name": "Wire Service",
+      "group": "Monochrome",
+      "stock": {
+        "still": "hp5"
+      },
+      "adjustments": {
+        "contrast": 17,
+        "saturation": -90,
+        "soft": 1,
+        "tint": 0,
+        "grain": 32
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Monochrome/CHROMA Wire Service.xmp",
+          "uuid": "db67ab03-7ed4-5be9-bafc-73a7241fd52b",
+          "sha256": "71bef39a0d6142b8a859b0c5fcaa416a2ca509b4490ed7d647d833ec4ebfab86"
+        },
+        "Lightroom Profiles": {
+          "path": "Monochrome/CHROMA Wire Service.xmp",
+          "uuid": "a0311b6f-adfc-5eaf-aeca-370bd45a5ba8",
+          "sha256": "5e8ea54c1568ee03bbca0202146a97d836aaa6e4f9b60ab606112dcbf87ce82d"
+        },
+        "Capture One Styles": {
+          "path": "Monochrome/CHROMA Wire Service.costyle",
+          "uuid": "ad6dd48c-b639-5226-b55a-73ac4a69d749",
+          "sha256": "4a51f7f59f4570acbf87c50f8710ee89faed3c44bdb5951301e76de20fd5eb14"
+        },
+        "Capture One Grain Presets": {
+          "path": "Monochrome/CHROMA Wire Service.copreset",
+          "uuid": "8cfa0dff-4a33-591b-9881-c634922436ba",
+          "sha256": "7fe7fd1d0c93b2d92643a0b46f23ed6abfa81212e7300c718f0fcc801a7dab94"
+        }
+      }
+    },
+    "studio.pearl-grey": {
+      "name": "Pearl Grey",
+      "group": "Monochrome",
+      "stock": {
+        "still": "hp5"
+      },
+      "adjustments": {
+        "contrast": -7,
+        "saturation": -90,
+        "soft": 4,
+        "tint": 0,
+        "grain": 14
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Monochrome/CHROMA Pearl Grey.xmp",
+          "uuid": "34c2a492-ee80-50eb-a3f1-85f45888342c",
+          "sha256": "fee88a6aa976c41dd841f08cb022bd2ea86d5ab402d76192c9ba2f79eaf0ed9e"
+        },
+        "Lightroom Profiles": {
+          "path": "Monochrome/CHROMA Pearl Grey.xmp",
+          "uuid": "39cf450e-93ca-53e6-991a-eff39d45111d",
+          "sha256": "44dad2af7768510a08cd5deccb1e7a029b8914bee086a637d41234682914f738"
+        },
+        "Capture One Styles": {
+          "path": "Monochrome/CHROMA Pearl Grey.costyle",
+          "uuid": "4e6d0d9d-c308-5015-8998-a30e564baebd",
+          "sha256": "5fcf9ecf4451645643dc001ee03ef5c8d480468294b0a2697b8f3da40e382c42"
+        },
+        "Capture One Grain Presets": {
+          "path": "Monochrome/CHROMA Pearl Grey.copreset",
+          "uuid": "1b5d94f5-25ed-5c54-afc9-c2d8309f6650",
+          "sha256": "610efa5b57e989f76d907853fc9b1d11f69f5d41808521b528d02b4badac57a9"
+        }
+      }
+    },
+    "studio.oxide": {
+      "name": "Oxide",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 30,
+        "saturation": -42,
+        "soft": 6,
+        "tint": 8,
+        "grain": 30
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Oxide.xmp",
+          "uuid": "801cda98-5aeb-5a11-bfbc-022c4f05fb05",
+          "sha256": "9facf7288c7efd391654f1d50e79f0418676bc822f386afe1cd96b4f7a62fa56"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Oxide.xmp",
+          "uuid": "e1bdb6cb-84cc-5105-8f78-67578673e8a6",
+          "sha256": "13e83644dd806b30e956977b43f089cfa24902be931335dc339ce0e5ca3485f2"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Oxide.costyle",
+          "uuid": "2ff48c67-06dc-5aef-b0ea-f6ea8e819b37",
+          "sha256": "5ca3826227afef7707fec5c9896c5d020dcc7d7436890e6c1434faf9eca25ffe"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Oxide.copreset",
+          "uuid": "8c117875-bf61-5c9e-a334-2a08b4f4761f",
+          "sha256": "897e079a167457a51a15917fb4053fedba9e0aa4cd5ad9ef887824c6d280e4f8"
+        }
+      }
+    },
+    "studio.blue-hour": {
+      "name": "Blue Hour",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "eterna_500t",
+        "print": "fuji_3513di"
+      },
+      "adjustments": {
+        "contrast": -2,
+        "saturation": 7,
+        "soft": 7,
+        "tint": -11,
+        "grain": 17
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Blue Hour.xmp",
+          "uuid": "6619a866-2401-571b-a11d-d91e0ca32a8d",
+          "sha256": "3d0b3f98d79bb0ba86d1a102fc9125085a9c3c409d63a68934f51b4ebe60ebb9"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Blue Hour.xmp",
+          "uuid": "e587e7f9-660c-562e-abf0-44403994c935",
+          "sha256": "877f9c3b6778754357a66718eb0c36a12e6f6d0f9a2992d77d4737634ebf165e"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Blue Hour.costyle",
+          "uuid": "6eafcb3b-a35b-51da-8879-a11b0b87b2b8",
+          "sha256": "bd6ec14bdf9a0a7d42d19056552d4c838db5e4018e91082b9712eebb44f597d2"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Blue Hour.copreset",
+          "uuid": "f043f08e-8225-5173-acdb-10937e55a9ff",
+          "sha256": "a35f767d9575df722d7b4b761a24496216793254a8435e094fa82c27872ec85d"
+        }
+      }
+    },
+    "studio.clean-day": {
+      "name": "Clean Day",
+      "group": "Neutral",
+      "stock": {
+        "negative": "vision3_50d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 0,
+        "saturation": 0,
+        "soft": 0,
+        "tint": 0,
+        "grain": 4
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Neutral/CHROMA Clean Day.xmp",
+          "uuid": "694440d7-8e2e-5406-9a5e-3447fac171dd",
+          "sha256": "e0fd915c8a48db1ce14e428acef9511e3b976b4ca8103f6bdd4a28a254afcb85"
+        },
+        "Lightroom Profiles": {
+          "path": "Neutral/CHROMA Clean Day.xmp",
+          "uuid": "94e514c7-270e-5695-aae9-daa42c73fd15",
+          "sha256": "2d80a9c8185a58708c65b2e8b1a40b341b9d114a1d9c09903d17759e62c4317a"
+        },
+        "Capture One Styles": {
+          "path": "Neutral/CHROMA Clean Day.costyle",
+          "uuid": "01c4e82b-d2b6-557a-ac96-6bb6661d00fd",
+          "sha256": "4fcbcfc4c518c4c01c985c36d1426f74e63ebf89ef0322d560967a6da58f4e14"
+        },
+        "Capture One Grain Presets": {
+          "path": "Neutral/CHROMA Clean Day.copreset",
+          "uuid": "56b4b328-5432-530e-a48e-2b4351b1ccc2",
+          "sha256": "8d3ce64f87966145616378a52544cfcb78b17f3cf9971c191b74fc4a55f712ea"
+        }
+      }
+    },
+    "studio.quiet-night": {
+      "name": "Quiet Night",
+      "group": "Neutral",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 0,
+        "saturation": -1,
+        "soft": 1,
+        "tint": 0,
+        "grain": 9
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Neutral/CHROMA Quiet Night.xmp",
+          "uuid": "dc8835e4-f02a-57ff-b5f4-4ea0eac68127",
+          "sha256": "01ca2bd283f0444a2dcf3d4422c25315563530962aea9b8715214d5e84d39977"
+        },
+        "Lightroom Profiles": {
+          "path": "Neutral/CHROMA Quiet Night.xmp",
+          "uuid": "ba156955-0d08-5e3e-baec-7070a45d4661",
+          "sha256": "7379e77dcf3fc6b4bda5527cc4bd7cb900faaf6229dbbb01a607d7c160aa8123"
+        },
+        "Capture One Styles": {
+          "path": "Neutral/CHROMA Quiet Night.costyle",
+          "uuid": "1c9921c4-254a-5569-9b77-6c699af6ffa1",
+          "sha256": "d6637538ff899b2a120b2cf7b6f6696881eb438cc7f6b10ea6cc50d643b2cd1c"
+        },
+        "Capture One Grain Presets": {
+          "path": "Neutral/CHROMA Quiet Night.copreset",
+          "uuid": "c31a2f2a-f2c4-5e74-beed-bc33d8681f83",
+          "sha256": "0e92242963289ecdb9434ad7204c0af971372a2c76ae93724e241ab745104cbf"
+        }
+      }
+    },
+    "studio.neutral-cinema": {
+      "name": "Neutral Cinema",
+      "group": "Neutral",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 2,
+        "saturation": -1,
+        "soft": 1,
+        "tint": 0,
+        "grain": 7
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Neutral/CHROMA Neutral Cinema.xmp",
+          "uuid": "a62ba248-9b83-55a8-bc99-38beb21fa404",
+          "sha256": "676e82cd5eca4b800b315a072f7346245d2755c66cc08a8284b7fe36dd074f55"
+        },
+        "Lightroom Profiles": {
+          "path": "Neutral/CHROMA Neutral Cinema.xmp",
+          "uuid": "b4ad3be4-1e83-530a-8bc5-7108d8b1ab5d",
+          "sha256": "6bdc28f768764af6ff64118aa3db65fd8a80d4d88022fd143cc150905509dbc3"
+        },
+        "Capture One Styles": {
+          "path": "Neutral/CHROMA Neutral Cinema.costyle",
+          "uuid": "9fdc44ba-3b4d-5eba-8a76-2ca093966b6d",
+          "sha256": "ace4de6d5cafdd489a24d4a287a7b5d273da6010cf9b7728dc832de5789f282f"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Glass Station.copreset",
+          "uuid": "68a2561a-209d-506c-9373-0bf3bf3a06d3",
+          "sha256": "839c73ed93bbecaa0573b64e0dc1f0e54f4913ebe38b9dfa98f501ffb24e90bd"
+        }
+      }
+    },
+    "studio.white-sweep": {
+      "name": "White Sweep",
+      "group": "Neutral",
+      "stock": {
+        "negative": "vision3_50d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 6,
+        "saturation": -2,
+        "soft": 0,
+        "tint": 0,
+        "grain": 2
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Neutral/CHROMA White Sweep.xmp",
+          "uuid": "70447575-a098-5380-9941-1e56a0cfb663",
+          "sha256": "2446b477d5d2372e9f95556f0d85d084b253148b558ca683cd9195e69b9aa9c9"
+        },
+        "Lightroom Profiles": {
+          "path": "Neutral/CHROMA White Sweep.xmp",
+          "uuid": "36ba2ab7-1676-572b-9ee6-9d7aef34627a",
+          "sha256": "c4a7844120634d97ffa5ad7c99b71c4af28ce50a3019e9224ff57a28eb37a838"
+        },
+        "Capture One Styles": {
+          "path": "Neutral/CHROMA White Sweep.costyle",
+          "uuid": "39f5c71d-bbcb-548d-9263-e52a413dc551",
+          "sha256": "6cf5bf1037c620ddbc1b7222e23a95019e4c23b008aa4dcf273db7353842880e"
+        },
+        "Capture One Grain Presets": {
+          "path": "Neutral/CHROMA White Sweep.copreset",
+          "uuid": "6129556c-6504-58b9-b914-b14bdc16b0bd",
+          "sha256": "cb95a72ddcc586fe2b7433f868c04f527e57e59b885fb110bf9af71b6733a3ab"
+        }
+      }
+    },
+    "studio.field-notes": {
+      "name": "Field Notes",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "eterna_250d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 3,
+        "saturation": -7,
+        "soft": 1,
+        "tint": 0,
+        "grain": 15
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Field Notes.xmp",
+          "uuid": "185a16dc-d5a1-5d71-ae06-7405566f4d05",
+          "sha256": "217161ec28ce0a002289962db26570786290ef8086d4a4a7e22af670b7ee82b6"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Field Notes.xmp",
+          "uuid": "598600f1-49bf-5a54-bb3a-1475d5367313",
+          "sha256": "42f44abb17d01a0d9af0a5146e7fe018e9ed63ea8f28cffc30a1b72472b5ebf7"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Field Notes.costyle",
+          "uuid": "1970adda-0261-5da3-a5fd-c5e42fb37649",
+          "sha256": "7c5a99a055e9bedc13011f82d3039b7ba626a3f41246bbd50da834e44e9c725d"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Field Notes.copreset",
+          "uuid": "155dfe47-0275-5ef4-9887-9dbbe1557cf1",
+          "sha256": "db951ab1693ae2bc4270215712a9e2ecfc8cd62900ebf7e2349256a0bac92030"
+        }
+      }
+    },
+    "studio.concrete-and-glass": {
+      "name": "Concrete and Glass",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 13,
+        "saturation": -11,
+        "soft": 0,
+        "tint": -2,
+        "grain": 4
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Concrete and Glass.xmp",
+          "uuid": "34c56a84-fb15-5866-8c46-ad41376b9216",
+          "sha256": "0b8cae95c7c63e04234b93c99bd9d3c8a86e9175264644962a3c8a3ac051dcab"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Concrete and Glass.xmp",
+          "uuid": "e4dd8da7-094b-5ff5-8417-babd04804a01",
+          "sha256": "32875c35ea6aac6ec4ad84e5c4994c70db2eff900675967a6c3d9e7117454316"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Concrete and Glass.costyle",
+          "uuid": "3e90376e-3344-517e-ac0b-49ba9a2a0855",
+          "sha256": "988b9e820877a1972c8c4ace0e140b973c6f7dbc7dbb37035f037efe6e6a04ab"
+        },
+        "Capture One Grain Presets": {
+          "path": "Neutral/CHROMA Clean Day.copreset",
+          "uuid": "56b4b328-5432-530e-a48e-2b4351b1ccc2",
+          "sha256": "8d3ce64f87966145616378a52544cfcb78b17f3cf9971c191b74fc4a55f712ea"
+        }
+      }
+    },
+    "studio.side-light": {
+      "name": "Side Light",
+      "group": "Editorial",
+      "stock": {
+        "still": "portra400"
+      },
+      "adjustments": {
+        "contrast": 9,
+        "saturation": -6,
+        "soft": 2,
+        "tint": 2,
+        "grain": 10
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Editorial/CHROMA Side Light.xmp",
+          "uuid": "92770566-1d43-5c88-a958-bcf1813a4110",
+          "sha256": "ad5395b352ef7686b33fda112dbda3205fd71e6b396726148caa87d2a4e0818b"
+        },
+        "Lightroom Profiles": {
+          "path": "Editorial/CHROMA Side Light.xmp",
+          "uuid": "d3b0d00f-0dcd-5485-a1f9-bfc8e1d61769",
+          "sha256": "8598049aa73be8c7ba0125b284cb40ca12cc23c77d4a92de6204b7b7ff22ddce"
+        },
+        "Capture One Styles": {
+          "path": "Editorial/CHROMA Side Light.costyle",
+          "uuid": "7a2b9eba-d694-530f-b2d7-d21b7e89617a",
+          "sha256": "52943cd5fdd206d369d419b876fbe5ec2313a63c679d1fdf9c33582754eda55a"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.copreset",
+          "uuid": "c1ed4717-75dd-5018-9352-c91ef293f4c9",
+          "sha256": "b85c0e2db68731cf6d50441ea7b60a9f4f3f7bd9448249abf82eca35b8d16421"
+        }
+      }
+    },
+    "studio.linen": {
+      "name": "Linen",
+      "group": "Editorial",
+      "stock": {
+        "still": "portra160"
+      },
+      "adjustments": {
+        "contrast": 3,
+        "saturation": -9,
+        "soft": 1,
+        "tint": 1,
+        "grain": 6
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Editorial/CHROMA Linen.xmp",
+          "uuid": "926cad0c-e0e8-5f09-ab51-2000f3c5b491",
+          "sha256": "ea5812a73ef77b2c3dd0673f2b531c0c448b5ed31c41ae21c4b3cee6370f40e2"
+        },
+        "Lightroom Profiles": {
+          "path": "Editorial/CHROMA Linen.xmp",
+          "uuid": "bab70b02-267c-5ed4-9494-1592cb02afbd",
+          "sha256": "206aaeff4e8133526c1970f809be21bf1ace1cb7e678b8690c44612b4a89ee28"
+        },
+        "Capture One Styles": {
+          "path": "Editorial/CHROMA Linen.costyle",
+          "uuid": "f3602f93-2db7-50e2-b781-c8df5094a49c",
+          "sha256": "dba4b3bea0c9dfdd941e1282089042ce6815244157f2e2e63fa9afd533298b61"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Open Window.copreset",
+          "uuid": "d7241884-4822-57c8-a496-f21962ed0a04",
+          "sha256": "13a5d0d7a040e6e40fc4eff66daf15d7168d1c5dc5dd0509614bd11661f1c257"
+        }
+      }
+    },
+    "studio.noon-exterior": {
+      "name": "Noon Exterior",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_50d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 8,
+        "saturation": 2,
+        "soft": 1,
+        "tint": 2,
+        "grain": 5
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Noon Exterior.xmp",
+          "uuid": "718bbc8e-4371-56bc-b79a-877120b9fd05",
+          "sha256": "c6edeb32f7e50e841bc39df4736bb6da4bc9aa96ef079f76f0570b8e5746dea6"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Noon Exterior.xmp",
+          "uuid": "dbb32599-ebf6-5412-9800-56f5be6fe25b",
+          "sha256": "1934a1dfac126884a2cb8b45301bd1b505326ae55dbc5b31b4d4ccc4b08fd6f4"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Noon Exterior.costyle",
+          "uuid": "cc33aa0d-ac3c-5380-a80c-8cd0583a7acc",
+          "sha256": "3d6a04ed563358da1d841136836773d2c617bf9647f87755f983e1c2956e1bac"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Noon Exterior.copreset",
+          "uuid": "40360584-32ab-57e1-9bbc-7f2e27ce8eee",
+          "sha256": "fcf5ade5030fe5be99e3ea978c632c9d013e44e33d6a390b761afaa3970c8c20"
+        }
+      }
+    },
+    "studio.amber-interior": {
+      "name": "Amber Interior",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_200t",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 8,
+        "saturation": -7,
+        "soft": 3,
+        "tint": 6,
+        "grain": 13
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Amber Interior.xmp",
+          "uuid": "6b48ffa6-b327-50fc-8f2d-19e398fee5ce",
+          "sha256": "70e0b23b0031fdb2f6f58aa97712a5935758ad091673cfdbf12a3c2b3df45a62"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Amber Interior.xmp",
+          "uuid": "ddeba380-c8fb-5ffd-a9ef-40874ef32a7f",
+          "sha256": "e8e090d91e547a9a5eecd5f62191ef5a0542610fcd7ff54c6c2a4256b5f82696"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Amber Interior.costyle",
+          "uuid": "c35a7842-734b-563a-9f5d-923ecc3a3d2b",
+          "sha256": "d81917f11262ef43199e72e510c95961642a950dea82d00a02f02d1818e324fa"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Amber Interior.copreset",
+          "uuid": "305d6587-e761-5a38-a1d5-6b423efe79f4",
+          "sha256": "2eacc07ded9711a8e7967b3791b49a79db22588e460b0fcc2f815e25cbba4deb"
+        }
+      }
+    },
+    "studio.last-train": {
+      "name": "Last Train",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "fuji_3510"
+      },
+      "adjustments": {
+        "contrast": 5,
+        "saturation": -5,
+        "soft": 3,
+        "tint": -4,
+        "grain": 19
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Last Train.xmp",
+          "uuid": "34b40061-9955-51b5-b34d-b99f7103c121",
+          "sha256": "2d0b67941cb67a28694736e8a351b73a6231987f8a466bcfbf90bd4bef8339e6"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Last Train.xmp",
+          "uuid": "f3e26d70-1e8f-5c63-9302-b439a8ac3eb8",
+          "sha256": "a4a9e9edc54adda6945956e9f7344616609735efa6f117cb17265f9e6bd41344"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Last Train.costyle",
+          "uuid": "7510904c-ef06-59eb-9c44-07c9d1c373af",
+          "sha256": "1e4c89ccad1be0331b7aad67893e6be95007f8096171f75a43a7043387f47871"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Last Train.copreset",
+          "uuid": "7c0262e5-52aa-5ff8-987a-8a264693afe9",
+          "sha256": "0bc0be233d395a4fc72551dd068444c27372c246b0edb78a29cdd7ce81f51cb9"
+        }
+      }
+    },
+    "studio.pastel-print": {
+      "name": "Pastel Print",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "eterna_250d",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": -4,
+        "saturation": -8,
+        "soft": 3,
+        "tint": 2,
+        "grain": 10
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Pastel Print.xmp",
+          "uuid": "a1539647-b727-52f4-962c-f48086613489",
+          "sha256": "d638cc697f7fb27b46fbcf516dd2bea6efa83b8f10eddc55c3c99b85e2616d9b"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Pastel Print.xmp",
+          "uuid": "d3a14efb-5e7d-541d-a53e-fcf872f5b4a6",
+          "sha256": "dd8e61d7f94ec443e7052ea66ff60b96f5b32a46ac2f8027e7545dba8cf801ea"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Pastel Print.costyle",
+          "uuid": "8435f6b7-9462-5b0a-beb4-00798376b5ed",
+          "sha256": "b31648a98d0cf34c68abec8825983b61f88cfa3522b85aa77a85a02e52c81a51"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.copreset",
+          "uuid": "c1ed4717-75dd-5018-9352-c91ef293f4c9",
+          "sha256": "b85c0e2db68731cf6d50441ea7b60a9f4f3f7bd9448249abf82eca35b8d16421"
+        }
+      }
+    },
+    "studio.slide-projector": {
+      "name": "Slide Projector",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "eterna_vivid_250d",
+        "print": "fuji_3513di"
+      },
+      "adjustments": {
+        "contrast": 17,
+        "saturation": 6,
+        "soft": 1,
+        "tint": -1,
+        "grain": 7
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Slide Projector.xmp",
+          "uuid": "7f7cbfc4-1e58-5378-8c90-24af3fe554ab",
+          "sha256": "7ba1fcd38a6415029067b9045e6eb0b0a7319d25d69ba28ca36fd80116c0a02f"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Slide Projector.xmp",
+          "uuid": "94483222-c5a5-52f5-9204-1d76eeb96623",
+          "sha256": "baaac3c1b3c0530b78829c8eee19bca5264429db7d526b802312dd95c360fa95"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Slide Projector.costyle",
+          "uuid": "0b5b7c33-28a5-59f2-9d0c-1df7e0a055c3",
+          "sha256": "f7aadcf021948c6d436023b36f3d171041ddbd4bd64e41567c1b71ea7656c3a0"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Glass Station.copreset",
+          "uuid": "68a2561a-209d-506c-9373-0bf3bf3a06d3",
+          "sha256": "839c73ed93bbecaa0573b64e0dc1f0e54f4913ebe38b9dfa98f501ffb24e90bd"
+        }
+      }
+    },
+    "studio.archive-print": {
+      "name": "Archive Print",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 13,
+        "saturation": -19,
+        "soft": 3,
+        "tint": 5,
+        "grain": 21
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Archive Print.xmp",
+          "uuid": "effdf41e-32c1-5904-9b2a-eff7ae1e89e2",
+          "sha256": "b26f9d3f679142797e655a563cdfe0ef9633f7d90092b96cb8cfc9e4efd6df3c"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Archive Print.xmp",
+          "uuid": "cc919abf-1646-514b-aa02-f4c81f42bff0",
+          "sha256": "799cacac97cf853d52433447013e9c0b1074951fd76e4ce785bbf1dac6618afe"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Archive Print.costyle",
+          "uuid": "ecf7d728-82f7-527d-bc33-65f53cac1433",
+          "sha256": "ebee87bd7174140830b06f4ca048c2c147f45bd1ef76591f8f1e5ee028abe975"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Archive Print.copreset",
+          "uuid": "c9cd53ee-5269-5cc9-aa71-514700128456",
+          "sha256": "f75826414abc00696f1ae5da8eb45443cf7f3472215b2f4b438778af8c80e58d"
+        }
+      }
+    },
+    "studio.dense-red": {
+      "name": "Dense Red",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "vision3_200t",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 17,
+        "saturation": -6,
+        "soft": 2,
+        "tint": 4,
+        "grain": 16
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Dense Red.xmp",
+          "uuid": "2d1b1e4d-5fa2-5e1a-b29e-28c8f0ed5c2d",
+          "sha256": "c4aaf9fe204fbdd3517ca4e7ed5e779adc6cd815640b1594b0c34ac701a63af3"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Dense Red.xmp",
+          "uuid": "db5d6ed2-86f8-5b98-971e-13c02fd098ef",
+          "sha256": "81f8df970d712ae4fcf608072b682e7f4a23cc59fa3ac0303ac3a7483c28beb2"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Dense Red.costyle",
+          "uuid": "ab582b08-7903-5d54-9c96-8ee4aba3abbe",
+          "sha256": "749b7689d2095ba8e7e8f0e790666d74144755b18d3de8f1aaf21ee6ab3afe2f"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Arc Light.copreset",
+          "uuid": "3403d129-2871-59b0-ad59-c4d960f113d4",
+          "sha256": "0b1452b8acfbb4b2e2e4ccb6d586c841d3616846b9421ad13e7111a5a91618d5"
+        }
+      }
+    },
+    "studio.silver-screen": {
+      "name": "Silver Screen",
+      "group": "Monochrome",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2302"
+      },
+      "adjustments": {
+        "contrast": 9,
+        "saturation": -90,
+        "soft": 2,
+        "tint": 0,
+        "grain": 19
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Monochrome/CHROMA Silver Screen.xmp",
+          "uuid": "3ed32958-7a15-584d-9931-c9191ce7b3ec",
+          "sha256": "53d58026d4b285676a802c224c23202be8fd6dda29cf9acd9c27ca54896fbe06"
+        },
+        "Lightroom Profiles": {
+          "path": "Monochrome/CHROMA Silver Screen.xmp",
+          "uuid": "3c6d535e-eebc-5a05-9a69-4ef690740def",
+          "sha256": "0daf3aeee39ff6e8b42af7e384ab3abebe0557db6eac8d6674b1565759b524b0"
+        },
+        "Capture One Styles": {
+          "path": "Monochrome/CHROMA Silver Screen.costyle",
+          "uuid": "5cbc3c8f-d390-5f46-8ef1-72772c534c2a",
+          "sha256": "193560a3c3eb8eadc7d1da81fffaaf90e61cb9a46782ed321b705a80c9d2f931"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Last Train.copreset",
+          "uuid": "7c0262e5-52aa-5ff8-987a-8a264693afe9",
+          "sha256": "0bc0be233d395a4fc72551dd068444c27372c246b0edb78a29cdd7ce81f51cb9"
+        }
+      }
+    },
+    "studio.pocket-camera": {
+      "name": "Pocket Camera",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": -12,
+        "saturation": 13,
+        "soft": 7,
+        "tint": 8,
+        "grain": 37
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Pocket Camera.xmp",
+          "uuid": "3c109bf7-3d0b-5b5b-80c9-b53a4a0d0a29",
+          "sha256": "067f1f68a8b9996515dcfda0a35dadb30eba8ac3e4472ede95095fb409da4749"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Pocket Camera.xmp",
+          "uuid": "b61d1ff2-28c7-5ec8-ac0b-ebd702d77309",
+          "sha256": "c9b1bd9c99b60fa05a68dd0201ac58092be2533497d5aaefc5319a405c36cbd7"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Pocket Camera.costyle",
+          "uuid": "1464cde8-f00c-5b7f-8203-269eff34e8b9",
+          "sha256": "368dd9de5c45e3395f7f1d87cdf47ceaf97a3f16cafac090ddf4d344f2422cc7"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Pocket Camera.copreset",
+          "uuid": "89055b73-c45d-5e75-bbf2-5b0a0460cf1d",
+          "sha256": "7286ad3b1a4f1288c24889684ad8b8c72ab984a1a4b92572841c7a58ad476235"
+        }
+      }
+    },
+    "studio.cold-silver": {
+      "name": "Cold Silver",
+      "group": "Cinematic",
+      "stock": {
+        "negative": "vision3_500t",
+        "print": "kodak_2383"
+      },
+      "adjustments": {
+        "contrast": 35,
+        "saturation": -68,
+        "soft": 0,
+        "tint": -8,
+        "grain": 11
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Cinematic/CHROMA Cold Silver.xmp",
+          "uuid": "50a7ec20-06a1-5e60-bc2a-2a74169c250d",
+          "sha256": "1965aeaf1fa702c470805a7d909c0dc0a758b2c8f6e4671c157e1321dd99dcfe"
+        },
+        "Lightroom Profiles": {
+          "path": "Cinematic/CHROMA Cold Silver.xmp",
+          "uuid": "9b8db3a3-82e5-538c-8b36-b121e30da81d",
+          "sha256": "ae9359f095bf9851c661bbb8f6a2a05d31259cefc604af0f77f33f8ba81bb8b8"
+        },
+        "Capture One Styles": {
+          "path": "Cinematic/CHROMA Cold Silver.costyle",
+          "uuid": "f47e4a23-c81b-5564-bf40-7bd83f653a53",
+          "sha256": "ba9392719566c1092124b7480555384011a80da3f6a476c53a3b8ce5827c4d4c"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Summer Reel.copreset",
+          "uuid": "979df0ec-9fdf-52f3-97e6-f1459924a6b6",
+          "sha256": "553fdf30a59cbd012227c184862a57a802c6788a8c132b473f5d1f1e987a56dc"
+        }
+      }
+    }
+  },
+  "host_import": "pending",
+  "raw_validation": "pending"
+}

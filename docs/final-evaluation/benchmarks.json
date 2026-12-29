@@ -1,0 +1,232 @@
+{
+  "device": "Apple M1 Pro 16GB",
+  "os": "26.4",
+  "baseline": "SkeltonO/chroma 6a50976 metal_pixel.mm only",
+  "candidate": "35a72f1",
+  "shader_sha256": "d19a2c670a955553f2d4b45a474889f397aae7e06227d49f8405b1e4d0dbee80",
+  "inputs": "float RGB modular ramp, Natural, no grain, no spatial stages",
+  "metal_samples": 20,
+  "cpu_samples": 2,
+  "paths": {
+    "old": {
+      "1920x1080": {
+        "CPU": {
+          "first_ms": 172.726,
+          "median_ms": 173.423,
+          "p95_ms": 174.663,
+          "max_ms": 174.663,
+          "max_error": 0.0,
+          "process_peak_mib": 76.8
+        },
+        "Metal": {
+          "first_ms": 1028.788,
+          "median_ms": 13.171,
+          "p95_ms": 20.845,
+          "max_ms": 21.269,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 133.1
+        }
+      },
+      "3840x2160": {
+        "CPU": {
+          "first_ms": 809.699,
+          "median_ms": 761.776,
+          "p95_ms": 823.979,
+          "max_ms": 823.979,
+          "max_error": 0.0,
+          "process_peak_mib": 370.5
+        },
+        "Metal": {
+          "first_ms": 59.91,
+          "median_ms": 39.953,
+          "p95_ms": 58.823,
+          "max_ms": 62.823,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 559.0
+        }
+      },
+      "4096x2160": {
+        "CPU": {
+          "first_ms": 755.549,
+          "median_ms": 762.74,
+          "p95_ms": 780.23,
+          "max_ms": 780.23,
+          "max_error": 0.0,
+          "process_peak_mib": 619.9
+        },
+        "Metal": {
+          "first_ms": 56.861,
+          "median_ms": 40.416,
+          "p95_ms": 48.241,
+          "max_ms": 63.495,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 816.4
+        }
+      },
+      "6144x3456": {
+        "CPU": {
+          "first_ms": 1767.765,
+          "median_ms": 1765.51,
+          "p95_ms": 1771.651,
+          "max_ms": 1771.651,
+          "max_error": 0.0,
+          "process_peak_mib": 1342.9
+        },
+        "Metal": {
+          "first_ms": 147.569,
+          "median_ms": 104.617,
+          "p95_ms": 170.707,
+          "max_ms": 186.438,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 1826.9
+        }
+      },
+      "7680x4320": {
+        "CPU": {
+          "first_ms": 2847.042,
+          "median_ms": 2948.961,
+          "p95_ms": 3052.644,
+          "max_ms": 3052.644,
+          "max_error": 0.0,
+          "process_peak_mib": 2480.0
+        },
+        "Metal": {
+          "first_ms": 318.133,
+          "median_ms": 155.97,
+          "p95_ms": 188.642,
+          "max_ms": 194.449,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 2480.0
+        }
+      },
+      "8192x4320": {
+        "CPU": {
+          "first_ms": 3585.607,
+          "median_ms": 3392.129,
+          "p95_ms": 3529.59,
+          "max_ms": 3529.59,
+          "max_error": 0.0,
+          "process_peak_mib": 2480.0
+        },
+        "Metal": {
+          "first_ms": 517.339,
+          "median_ms": 173.207,
+          "p95_ms": 197.913,
+          "max_ms": 257.646,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 2591.0
+        }
+      }
+    },
+    "current": {
+      "1920x1080": {
+        "CPU": {
+          "first_ms": 184.813,
+          "median_ms": 200.934,
+          "p95_ms": 213.661,
+          "max_ms": 213.661,
+          "max_error": 0.0,
+          "process_peak_mib": 76.9
+        },
+        "Metal": {
+          "first_ms": 61.886,
+          "median_ms": 6.927,
+          "p95_ms": 8.785,
+          "max_ms": 10.341,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 108.7
+        }
+      },
+      "3840x2160": {
+        "CPU": {
+          "first_ms": 730.096,
+          "median_ms": 730.799,
+          "p95_ms": 737.272,
+          "max_ms": 737.272,
+          "max_error": 0.0,
+          "process_peak_mib": 393.5
+        },
+        "Metal": {
+          "first_ms": 46.376,
+          "median_ms": 26.7,
+          "p95_ms": 28.316,
+          "max_ms": 30.921,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 488.5
+        }
+      },
+      "4096x2160": {
+        "CPU": {
+          "first_ms": 754.757,
+          "median_ms": 783.474,
+          "p95_ms": 819.41,
+          "max_ms": 819.41,
+          "max_error": 0.0,
+          "process_peak_mib": 768.5
+        },
+        "Metal": {
+          "first_ms": 46.274,
+          "median_ms": 37.742,
+          "p95_ms": 41.574,
+          "max_ms": 41.733,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 971.0
+        }
+      },
+      "6144x3456": {
+        "CPU": {
+          "first_ms": 1795.853,
+          "median_ms": 1795.354,
+          "p95_ms": 1796.912,
+          "max_ms": 1796.912,
+          "max_error": 0.0,
+          "process_peak_mib": 1497.6
+        },
+        "Metal": {
+          "first_ms": 94.532,
+          "median_ms": 96.968,
+          "p95_ms": 98.749,
+          "max_ms": 99.828,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 1983.6
+        }
+      },
+      "7680x4320": {
+        "CPU": {
+          "first_ms": 2776.212,
+          "median_ms": 2826.059,
+          "p95_ms": 2841.64,
+          "max_ms": 2841.64,
+          "max_error": 0.0,
+          "process_peak_mib": 2636.7
+        },
+        "Metal": {
+          "first_ms": 832.091,
+          "median_ms": 161.149,
+          "p95_ms": 209.864,
+          "max_ms": 239.157,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 2636.7
+        }
+      },
+      "8192x4320": {
+        "CPU": {
+          "first_ms": 3082.17,
+          "median_ms": 2989.955,
+          "p95_ms": 2995.866,
+          "max_ms": 2995.866,
+          "max_error": 0.0,
+          "process_peak_mib": 2698.8
+        },
+        "Metal": {
+          "first_ms": 372.762,
+          "median_ms": 161.804,
+          "p95_ms": 203.808,
+          "max_ms": 254.506,
+          "max_error": 5.9604645e-07,
+          "process_peak_mib": 2957.7
+        }
+      }
+    }
+  }
+}

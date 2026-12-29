@@ -1,0 +1,30 @@
+{
+  "davinciYRGBColorManaged": {
+    "active": "364bc8cf6a33be8e389712001e34e51cdfe8ecbd7374a84b50a181c9c585a224",
+    "bypass": "f7b90164a97db0b3e619bcd1b4336e9ca4d74470aa178d9405e439ef1db4965e",
+    "restored": "364bc8cf6a33be8e389712001e34e51cdfe8ecbd7374a84b50a181c9c585a224",
+    "reopened": "364bc8cf6a33be8e389712001e34e51cdfe8ecbd7374a84b50a181c9c585a224",
+    "passed": true
+  },
+  "acescct": {
+    "active": "6e7873dac935299f5a9e4d0692f691e413fa9b63a783a3ead509578777eb5e55",
+    "bypass": "56dbe8de7e2c08f9a6332283a31222fa201909449782cc329897e6bf380ee4fb",
+    "restored": "6e7873dac935299f5a9e4d0692f691e413fa9b63a783a3ead509578777eb5e55",
+    "reopened": "6e7873dac935299f5a9e4d0692f691e413fa9b63a783a3ead509578777eb5e55",
+    "passed": true
+  },
+  "acescc": {
+    "active": "d3e17ee0da2d6db81beea62cec4eb08669ff37d90e231164e018ea1d6bfa6bd6",
+    "bypass": "56dbe8de7e2c08f9a6332283a31222fa201909449782cc329897e6bf380ee4fb",
+    "restored": "d3e17ee0da2d6db81beea62cec4eb08669ff37d90e231164e018ea1d6bfa6bd6",
+    "reopened": "d3e17ee0da2d6db81beea62cec4eb08669ff37d90e231164e018ea1d6bfa6bd6",
+    "passed": true
+  },
+  "davinciYRGB": {
+    "active": "4fa9477e405d880d91bc0e1292539104c8d8c46adfeccae1aa2bf15a72d96b0a",
+    "bypass": "d48a5b4af05c0aa93fdc7ad92c91022aef18a6be003b6f26e126e758b7452c19",
+    "restored": "4fa9477e405d880d91bc0e1292539104c8d8c46adfeccae1aa2bf15a72d96b0a",
+    "reopened": "4fa9477e405d880d91bc0e1292539104c8d8c46adfeccae1aa2bf15a72d96b0a",
+    "passed": true
+  }
+}

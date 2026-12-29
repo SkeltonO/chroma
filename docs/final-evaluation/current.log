@@ -1,0 +1,24 @@
+1920x1080 CPU first 184.813 ms
+1920x1080 CPU median 200.934 ms p95 213.661 ms max 213.661 ms peak_error 0 process_peak 76.9 MiB
+1920x1080 Metal first 61.886 ms
+1920x1080 Metal median 6.927 ms p95 8.785 ms max 10.341 ms peak_error 5.9604645e-07 process_peak 108.7 MiB
+3840x2160 CPU first 730.096 ms
+3840x2160 CPU median 730.799 ms p95 737.272 ms max 737.272 ms peak_error 0 process_peak 393.5 MiB
+3840x2160 Metal first 46.376 ms
+3840x2160 Metal median 26.700 ms p95 28.316 ms max 30.921 ms peak_error 5.9604645e-07 process_peak 488.5 MiB
+4096x2160 CPU first 754.757 ms
+4096x2160 CPU median 783.474 ms p95 819.410 ms max 819.410 ms peak_error 0 process_peak 768.5 MiB
+4096x2160 Metal first 46.274 ms
+4096x2160 Metal median 37.742 ms p95 41.574 ms max 41.733 ms peak_error 5.9604645e-07 process_peak 971.0 MiB
+6144x3456 CPU first 1795.853 ms
+6144x3456 CPU median 1795.354 ms p95 1796.912 ms max 1796.912 ms peak_error 0 process_peak 1497.6 MiB
+6144x3456 Metal first 94.532 ms
+6144x3456 Metal median 96.968 ms p95 98.749 ms max 99.828 ms peak_error 5.9604645e-07 process_peak 1983.6 MiB
+7680x4320 CPU first 2776.212 ms
+7680x4320 CPU median 2826.059 ms p95 2841.640 ms max 2841.640 ms peak_error 0 process_peak 2636.7 MiB
+7680x4320 Metal first 832.091 ms
+7680x4320 Metal median 161.149 ms p95 209.864 ms max 239.157 ms peak_error 5.9604645e-07 process_peak 2636.7 MiB
+8192x4320 CPU first 3082.170 ms
+8192x4320 CPU median 2989.955 ms p95 2995.866 ms max 2995.866 ms peak_error 0 process_peak 2698.8 MiB
+8192x4320 Metal first 372.762 ms
+8192x4320 Metal median 161.804 ms p95 203.808 ms max 254.506 ms peak_error 5.9604645e-07 process_peak 2957.7 MiB

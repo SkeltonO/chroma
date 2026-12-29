@@ -1,0 +1,10 @@
+qa7 ec806e92c07cc573f5d2a4b179f176e0556c9689b3385a0108f76bb5bce8d4d9
+engine      1.1.0
+plugin      1.1.0  ec806e92c07cc573…
+DCTLs       251/251 exact matches, 0 additional files
+system LUT  251/251 prefixed copies match
+host log    CHROMA loaded at 2026-12-28 16:04:34,306
+            a node created before that still shows the old panel;
+            add a fresh CHROMA node to see the current controls
+host        Resolve has the installed CHROMA binary mapped
+verdict     consistent

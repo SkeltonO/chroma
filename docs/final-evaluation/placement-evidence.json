@@ -1,0 +1,62 @@
+{
+  "Natural": {
+    "Master": "80bea248183e77dd93d88eff9f9b8f9232d6d6567c77b3545b7bcc776da745df",
+    "Group": "80bea248183e77dd93d88eff9f9b8f9232d6d6567c77b3545b7bcc776da745df",
+    "Timeline": "80bea248183e77dd93d88eff9f9b8f9232d6d6567c77b3545b7bcc776da745df"
+  },
+  "Documentary": {
+    "Master": "e4a1bf5e4d2efe6b3438253ab2a47f43aab961a4266d48f274e41ca817252bb7",
+    "Group": "e4a1bf5e4d2efe6b3438253ab2a47f43aab961a4266d48f274e41ca817252bb7",
+    "Timeline": "e4a1bf5e4d2efe6b3438253ab2a47f43aab961a4266d48f274e41ca817252bb7"
+  },
+  "Cinema": {
+    "Master": "58a0bc9c0dfe3811f4b78ba8f8f949f16fdc60d32264a155fff413546c8da44c",
+    "Group": "58a0bc9c0dfe3811f4b78ba8f8f949f16fdc60d32264a155fff413546c8da44c",
+    "Timeline": "58a0bc9c0dfe3811f4b78ba8f8f949f16fdc60d32264a155fff413546c8da44c"
+  },
+  "Editorial": {
+    "Master": "3c9b8594f8ec05df49ccd5223e157a6b14f91201d6319596cf18fbac24202d92",
+    "Group": "3c9b8594f8ec05df49ccd5223e157a6b14f91201d6319596cf18fbac24202d92",
+    "Timeline": "3c9b8594f8ec05df49ccd5223e157a6b14f91201d6319596cf18fbac24202d92"
+  },
+  "Flash": {
+    "Master": "a064ef8b7ed530400bd7e9468b3552636b08e78a98b501f2977d3e1f70fb93c1",
+    "Group": "a064ef8b7ed530400bd7e9468b3552636b08e78a98b501f2977d3e1f70fb93c1",
+    "Timeline": "a064ef8b7ed530400bd7e9468b3552636b08e78a98b501f2977d3e1f70fb93c1"
+  },
+  "Live": {
+    "Master": "08ef2f61925b3255a89719ac1a48fd697fe589225258bf50d9cb69f3927f7c67",
+    "Group": "08ef2f61925b3255a89719ac1a48fd697fe589225258bf50d9cb69f3927f7c67",
+    "Timeline": "08ef2f61925b3255a89719ac1a48fd697fe589225258bf50d9cb69f3927f7c67"
+  },
+  "Experimental": {
+    "Master": "102450c43f0e1c4d731bd4eaa0e9972565f048d3025c1c9b54d092ab73b9e9e0",
+    "Group": "102450c43f0e1c4d731bd4eaa0e9972565f048d3025c1c9b54d092ab73b9e9e0",
+    "Timeline": "102450c43f0e1c4d731bd4eaa0e9972565f048d3025c1c9b54d092ab73b9e9e0"
+  },
+  "Silver": {
+    "Master": "ef77e7db94028d9ceadef75d79f3f83f49326bd50f5a64f0e7e9695d037ab0ae",
+    "Group": "ef77e7db94028d9ceadef75d79f3f83f49326bd50f5a64f0e7e9695d037ab0ae",
+    "Timeline": "ef77e7db94028d9ceadef75d79f3f83f49326bd50f5a64f0e7e9695d037ab0ae"
+  },
+  "Nocturne": {
+    "Master": "90dc022ad770712acea34ae16fc9efe83c240610a7240f8654e18497bbe77fa4",
+    "Group": "90dc022ad770712acea34ae16fc9efe83c240610a7240f8654e18497bbe77fa4",
+    "Timeline": "90dc022ad770712acea34ae16fc9efe83c240610a7240f8654e18497bbe77fa4"
+  },
+  "Fidelity": {
+    "Master": "621c57a988377d02dceeeb5f82a6926d6b8552c9f42eedfcac036dbc35ab6f3b",
+    "Group": "621c57a988377d02dceeeb5f82a6926d6b8552c9f42eedfcac036dbc35ab6f3b",
+    "Timeline": "621c57a988377d02dceeeb5f82a6926d6b8552c9f42eedfcac036dbc35ab6f3b"
+  },
+  "Master Lab": {
+    "Master": "56746c88e1bfe9d116a7efc51da6a35bcb1c43f0f4d379eb2dce2a807fd62d30",
+    "Group": "56746c88e1bfe9d116a7efc51da6a35bcb1c43f0f4d379eb2dce2a807fd62d30",
+    "Timeline": "56746c88e1bfe9d116a7efc51da6a35bcb1c43f0f4d379eb2dce2a807fd62d30"
+  },
+  "Calibration": {
+    "Master": "ff2e3d67aa138c9acf5daaf0c30ea9576121cb68da1daaa30fe01e8a46cb8c99",
+    "Group": "ff2e3d67aa138c9acf5daaf0c30ea9576121cb68da1daaa30fe01e8a46cb8c99",
+    "Timeline": "ff2e3d67aa138c9acf5daaf0c30ea9576121cb68da1daaa30fe01e8a46cb8c99"
+  }
+}
