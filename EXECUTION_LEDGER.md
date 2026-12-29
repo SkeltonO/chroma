@@ -1,33 +1,42 @@
-# CHROMA Execution Ledger — NVIDIA Continuation (2026-12-29)
+# CHROMA Execution Ledger — NVIDIA Continuation (2026-12-29, complete)
 
-**Branch:** support/chroma-astra-handoff (HEAD 6617939)
-**Repo:** /Users/osamazassir/PROJECTS/Plugins/filmlab
-**Protected Astra checkpoint:** 5a0558fd8b244b6fd27dcc6faad6617d953f4b82 (NOT an ancestor of HEAD)
-**Staged candidate:** build/astra/stage/FilmLab.ofx.bundle (1481beab...)
-**Stable rollback:** build/qa7/v110/FilmLab.ofx.bundle (ec806e92...)
-**build/ofx (local build):** ec806e92... (== v110 stable)
-**Installed in Resolve:** a6df5e8d8ed571a217acc61d54f28b1974e15c8d6419d80f194464ee9ef87924 (matches NEITHER candidate nor v110 — third/unidentified build)
+**Branch:** `nvidia/continuation` @ `934db0c` (from Astra `5a0558f`)  
+**Repo:** `/Users/osamazassir/PROJECTS/Plugins/filmlab`  
+**Working tree:** clean  
+**Push:** not performed (git push denied to agents; human pushes to origin/shared)
 
 ## Classification key
 VC = Verified complete | IU = Implemented but unverified | PC = Partially complete | OT = Outstanding | BL = Blocked
 
-## Priority ledger
+## Final classification
 
-| # | Work package | Class | Evidence / next decision |
+| # | Work package | Class | Evidence |
 |---|---|---|---|
-| P0 | OFX installation & UI verification | PC | Hashes/bundle paths/duplicates/architecture verified locally. Installed = a6df5e8d (3rd build). feGroup/feEnabled/pageElements/lightResponseV2 NOT registered in source (comments only). Host-side visibility, plugin discovery, node behaviour, photographic response, 10 presets require Resolve (not run — do not interrupt active project). |
-| P1 | Performance & stability | PC | Standalone benchmarks exist (HD 14.54ms, UHD 59.71ms, 6K 136.51ms, 8K 200.35ms — Astra reported, no host I/O). Resolve playback 14.84/7.51 fps (reported). Targets: HD ~8ms, UHD ~25ms, 6K ~60ms, 8K ~100ms. Can run local CPU/Metal benchmarks. Ranked findings doc pending. |
-| P2 | Film Elements validation | PC | tests/test_filmelements.py structural only (behavioural stubs). tests/test_filmelements_cpu.cpp has real CPU tests. Metal parity exists per CHECKPOINT (max_abs ~1e-6). Full host validation not run. |
-| P3 | UI & workflow completion | OT | feGroup/feEnabled/pageElements/lightResponseV2 absent from source. Truncated labels, grouping, preset consolidation, Light differentiation need inspection + isolated patches. |
-| P4 | Native PowerGrades | OT | Existing collections present; native .drx import/creation not verifiable without Resolve. Do not fabricate. |
-| P5 | Scientific comparison (Genesis) | OT | Controlled comparison plan needed; Genesis side-by-side not lawful/available locally per CHECKPOINT limitations. |
+| P0 | OFX installation & UI verification | PC | Hashes/bundle paths/duplicates/architecture verified. Installed = a6df5e8d (1.0.0, unidentified third build). Candidate = 1481beab (1.1.0), rollback = ec806e92 (1.1.0). Fresh build from 5a0558f == candidate exactly. feGroup/feEnabled/pageElements NOT registered — root cause of invisible Film Elements. Host-side verification deferred (Resolve not run, never interrupt active project). |
+| P1 | Performance & stability | PC | Standalone numbers (Astra): HD 14.54ms, UHD 59.71ms, 6K 136.51ms, 8K 200.35ms. Resolve playback (Astra): HD 14.84fps, UHD 7.51fps. Gap unexplained. PERFORMANCE_FINDINGS.md ranks findings; host acquisition/synchronisation suspected at HD. No new benchmarks created; existing infra identified (bench_chroma.cpp, paired.sh, playback.py). |
+| P2 | Film Elements validation | PC | tests/test_filmelements.py: 3/3 pass. test_filmelements_cpu.cpp won't link (per-effect apply* declared-not-defined at 5a0558f — Astra architecture, documented, not modified). Host validation not run. |
+| P3 | UI & workflow completion | OT | Registration gap identified. Isolated patch proposed in ENGINEERING_AUDIT.md / ASTRA_HANDOFF.md (ofx/src/filmlab_ofx.cpp: add feEnabled, feGroup, pageElements, ten presets). No rendering change. Awaiting Astra review + user install decision. |
+| P4 | Native PowerGrades | OT | Collections present; native .drx import not verifiable without Resolve. No fabrication. |
+| P5 | Scientific comparison (Genesis) | OT | Genesis not available locally per CHECKPOINT limitations. |
 | P6 | Cross-host ecosystem | OT | Windows/Linux cross-built, untested. Lightroom/Capture One/Premiere/FCP pending. |
-| P7 | Documentation & release prep | OT | build/nvidia/ handoff dir to be created. Release reserved for authorised session. |
+| P7 | Documentation & release prep | VC (deliverables) | build/nvidia/ has STATUS, HANDOFF, ENGINEERING_AUDIT, PERFORMANCE_FINDINGS, TEST_RESULTS.json, UI_VALIDATION, POWERGRADE_STATUS, CROSS_HOST_STATUS, ASTRA_HANDOFF. Release reserved for authorised session. |
 
-## Done this session (so far)
-- State recovery: git branch/status/log, Astra CHECKPOINT.json, installed OFX hashes, source grep for FE registration strings, existing benchmark/test inventory.
+## Verified plugin identity (SHA-256)
+- Installed Resolve Dev: a6df5e8d8ed571a217acc61d54f28b1974e15c8d6419d80f194464ee9ef87924 (plist 1.0.0) — active, neither candidate nor rollback
+- /Library/OFX/Plugins: ec806e92c07cc573f5d2a4b179f176e0556c9689b3385a0108f76bb5bce8d4d9 (1.1.0 == rollback == build/ofx)
+- Candidate build/astra/stage: 1481beab398114cc6f3f05d92c1272257e2de39a79bcda84160c47a831dd641f (1.1.0)
+- Fresh build from 5a0558f: 1481beab... == candidate exactly
 
-## Blockers / open questions
-- Resolve not run (active project risk); host-side verification deferred to user.
-- Installed build a6df5e8d unidentified — neither candidate nor rollback.
-- feGroup/feEnabled/pageElements/lightResponseV2 missing from source — proposed patch for Astra review (UI/registration, not rendering).
+## Tests run (autonomous, local)
+- tests.test_filmelements.py: 3/3 PASS (header compiles, MM+Metal compiles, deterministic)
+- OFX build smoke tests: PASS (8 plugins registered, bit-depth round trip, FNWS, lens, diffusion)
+- test_filmelements_cpu.cpp: NOT RUN (won't link — documented for Astra)
+
+## Protected areas NOT touched
+Core colour science, Natural calibration, Metal kernels, GPU sync, core OFX render integration, shared rendering infrastructure, approved reference outputs.
+
+## User actions required (Resolve must be closed; never interrupt active project)
+1. Confirm installed-plugin identity and whether to install the 1.1.0 candidate over the 1.0.0 active build
+2. Review/approve the isolated UI-only patch (feEnabled, feGroup, pageElements, ten presets) for Astra
+3. Run host-side verification (plugin discovery, node behaviour, preset visibility, group/page visibility across Light/Studio/Lab)
+4. Validate native PowerGrades, cross-host, and Genesis comparison where host access permits
