@@ -108,6 +108,7 @@ inline filmlab_filmelements::FilmElementsSettings read(OfxParamSetHandle set) {
     return s;
 }
 
+// falloff is the FL_Vignette linear AMOUNT (0..1), not exposure stops.
 struct Recipe { const char *name; double ca,soft,falloff,gate,flicker,dust,hair,grain,halo,mtf; };
 constexpr Recipe recipes[]={
     {"Film Elements / Clean 35mm",.3,.05,.16,0,0,0,0,.12,.06,.04},

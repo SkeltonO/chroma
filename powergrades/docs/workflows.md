@@ -47,9 +47,13 @@ about the source. A fresh 1.1.0 candidate must be installed with Resolve closed 
 user confirmation; this repository does not install it.
 
 Controls default to off except `feGrain`, `feHalo` and `feMTF`, which reuse the
-node's current grain, halation and MTF. Selecting a recipe sets the relevant
-`fe*` controls and shared texture values unless `factoryTextureLock` is on. The ten
-starts, in menu order, are Clean 35mm, 35mm Cinema, 65mm Large Format, 16mm
+node's current grain, halation and MTF. `feVignette` is the FL_Vignette linear
+AMOUNT (0–1) with its centre, radius, feather and aspect controls; the ten recipe
+values are linear amounts. Selecting a recipe sets the relevant `fe*` controls
+and shared texture values unless `factoryTextureLock` is on. Film Elements master
+enable does not disable existing grain; `feGrain` with `grainOn` uses FL_Grain in
+place of the negative density grain stage, while print grain remains independent.
+The ten starts, in menu order, are Clean 35mm, 35mm Cinema, 65mm Large Format, 16mm
 Documentary, Super 8, Vintage Technicolor, Archival Film, Anamorphic Cinema,
 Contemporary Film Scan and Optical Only. The workflow manifest mirrors these names
 and the opt-in defaults; the OFX descriptor remains NVIDIA-owned and

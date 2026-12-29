@@ -1636,6 +1636,14 @@ static OfxStatus renderNegativeSpace(OfxImageEffectHandle instance, OfxParamSetH
     return kOfxStatOK;
 }
 
+// Film Elements grain is the FL_Grain companion of negative density grain.
+// Suppress only that duplicated stage while it is active; print grain is an
+// independent creative control. Shared by CPU and Metal rendering.
+static void routeElementGrain(filmlab::Params &p,
+                              const filmlab_filmelements::FilmElementsSettings &s) {
+    if (s.grain.enabled) p.grain = 0;
+}
+
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inArgs, FilmStage stage, bool cube=false) {
     if (!inArgs) return kOfxStatErrBadHandle;
     double time = 0.0;
@@ -1930,10 +1938,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
             elementData=filmlab::prepareElements(settings,time,std::isfinite(fps) && fps>0?fps:24);
             elementPass=&elementData;
         }
-        // Film Elements grain is the single FL_Grain companion layer evaluated
-        // in the shared element kernel; the density grain stage stays off to
-        // avoid duplicating grain.
-        p.grain=p.prtGrain=0;
+        // Optical-only Film Elements and feGrain=0 leave both density grain
+        // stages alone. FL_Grain mirrors the negative grain controls, so when
+        // active it replaces p.grain only; print grain remains independent.
+        routeElementGrain(p,settings);
         if(!intOf(set,"feHalo",1)) halationAmount=p.prtHalationAmount=0;
         if(!intOf(set,"feMTF",1)) p.mtfPressure=0;
         if(intOf(set,"feScale",0)) {

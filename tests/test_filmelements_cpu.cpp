@@ -92,14 +92,9 @@ static void testVignette() {
     ASSERT(framesClose(f, original, 1e-6f), "vignette amount=0 changed frame");
 
     f = original;
-    s.vignette.amount = 1.0f; // positive darkens edges (gain = exp2(-r2) < 1)
+    s.vignette.amount = 1.0f; // linear gain 1 - AMOUNT * edge
     applyOne(f, s, 0);
     ASSERT(f.at(0, 0, 0) < f.at(32, 32, 0), "vignette corners not darker than center");
-
-    f = original;
-    s.vignette.amount = -1.0f; // negative brightens edges (gain = exp2(+r2) > 1)
-    applyOne(f, s, 0);
-    ASSERT(f.at(0, 0, 0) > f.at(32, 32, 0), "vignette edge brightening failed");
     PASS();
 }
 

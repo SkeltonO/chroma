@@ -176,6 +176,7 @@
           "feBlurOn": 0,
           "feLensOn": 0,
           "feVignetteOn": 0,
+          "feVignette": 0.6,
           "feBorderOn": 0,
           "feGrain": 1,
           "feHalo": 1,
@@ -192,7 +193,8 @@
         "Use a fresh Studio or Lab combined node. The installed 1.0.0 bundle predates Film Elements; a 1.1.0 candidate with element_controls.h registered is required and installation needs user confirmation with Resolve closed.",
         "The ten recipes are listed in the Workflow preset (preset) menu of a combined Studio or Lab node and populate Film Elements plus shared grain, halation, MTF and light response controls when selected.",
         "Enable Film Elements with feEnabled (default off) and open the Film Elements page. Sections are Optical, Photochemical, Mechanical, Physical and Geometry characteristics with the fe* controls.",
-        "Apply a starting recipe, then adjust only the controls the shot needs. Changing a recipe while you have locked texture (factoryTextureLock) leaves existing texture untouched.",
+        "Apply a starting recipe, then adjust only the controls the shot needs. feVignette is linear AMOUNT 0-1 (FL_Vignette semantics) and recipe values are linear amounts. Changing a recipe while you have locked texture (factoryTextureLock) leaves existing texture untouched.",
+        "Film Elements master enable leaves existing negative and print grain alone unless feGrain is on with grainOn; FL_Grain then replaces only the negative density grain stage while print grain remains independent.",
         "Verify on a fresh node and a duplicate clip; existing nodes and saved grades are unaffected by a new descriptor until the project creates them."
       ],
       "checks": [
