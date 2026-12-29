@@ -1,18 +1,16 @@
 # CHROMA
 
-**1.1.0 source candidate** · [Validation and release limits](docs/VALIDATION-1.1.0.md) · [Factory Looks & Presets](docs/Factory-Looks.md). Download links below refer to the earlier published build.
+**CHROMA v1.1.0** for DaVinci Resolve on macOS — adds temporal grain with **Freeze Grain**, the definitive DCTL-equivalent **Film Elements vignette** with radial `feVignette` controls (centre, radius, feather, aspect), grain routing through `routeElementGrain`, and resolved 16-combination grain routing with `feGrain`/`feScale`/`P_GR_ON`.
 
 CHROMA models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**CHROMA 1.0.1** includes Metal acceleration on Apple Silicon for film color,
+**CHROMA 1.1.0** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
 workflows and [Digital Negative Space](docs/digital-negative-space.md) for setup.
-
-See the [four-layer PowerGrade guide](powergrades/docs/README.md#four-layer-workflow-in-resolve-studio-211) for the twelve master recipes and Post Group setup.
 
 ## Natural v1
 
@@ -31,8 +29,6 @@ your grade. Verified in Resolve on macOS.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
-[Optional Natural examples and DNS bridge](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Natural-extras.zip) · [Signal and installation notes](docs/NATURAL_EXTRAS.md)
-
 ## Camera & Output Transforms and PowerGrades
 
 - **Verified Python Transfers** (`filmlab/spaces.py`): ARRI LogC4, Panasonic V-Log, Fujifilm F-Log & F-Log2, DJI D-Log, Apple Log, and SMPTE ST 2084 PQ (unit-tested against published vectors).
@@ -40,7 +36,8 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 ## Save a grade or export a LUT
 
-CHROMA 1.0.1 retains the existing stock catalogue and adds Natural v1 highlight controls.
+CHROMA v1.1.0 retains the existing stock catalogue and adds Natural v1 highlight controls,
+temporal grain with Freeze Grain, and the definitive Film Elements vignette.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -48,7 +45,7 @@ CHROMA 1.0.1 retains the existing stock catalogue and adds Natural v1 highlight 
 - **Export 33³ LUT** saves colour from a film or Look Development node. For a portable spectral look, use a combined node. Lens, Diffusion, grain and other spatial effects require presets. The companion also offers 17³, 33³ and 65³ .cube downloads.
 - **Digital Negative Space** uses 32-bit float links between Negative and Print. CPU spectral sums use double precision. Keep the two nodes adjacent with DNS enabled on both.
 
-macOS builds are ad-hoc signed. Windows and Linux binaries are cross-compiled. Back up projects and restart Resolve after installation.
+macOS builds are ad-hoc signed. Windows and Linux binaries are cross-built but **not native host-tested**. Back up projects and restart Resolve after installation.
 
 The **File** field in **Preset files** supplies the base name for both actions.
 Saving again replaces the .flpreset. LUT export requires a fresh name.
@@ -117,15 +114,13 @@ CHROMA data folder below. Launch CHROMA Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Graphical installers
 
-Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are unsigned.
+Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are **macOS-only** and ad-hoc signed. Windows and Linux binaries are cross-built but **not native host-tested**.
 
-- [macOS universal](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
-- [Windows x64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Windows-x64-Setup.zip) — Extract all files, open **setup.cmd**, leave OpenFX checked, choose **Install** and approve the administrator prompt.
-- [Linux x86-64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Linux-x86_64-Setup.tar.gz) — Extract, run `./setup.run` and select **Full installation**. Requires Zenity and sudo.
+- [macOS universal](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
 
 Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **CHROMA** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
 
@@ -133,10 +128,10 @@ Reopen Resolve and choose **Project Settings → Colour Management → Refresh L
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.0.1-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-macOS-universal.zip) | Double-click `Install CHROMA.command` |
-| Windows 10/11 x64 | [CHROMA-v1.0.1-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Windows-x64.zip) | Unzip, then double-click `install.cmd` |
-| Linux x86-64 | [CHROMA-v1.0.1-Linux-x86_64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/CHROMA-v1.0.1-Linux-x86_64.zip) | Unzip, then run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.0.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.0-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-macOS-universal.zip) | Double-click `Install CHROMA.command` |
+| Windows 10/11 x64 | [CHROMA-v1.1.0-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Windows-x64.zip) | Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd` at your own risk. |
+| Linux x86-64 | [CHROMA-v1.1.0-Linux-x86-64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Linux-x86-64.zip) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
@@ -147,7 +142,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.0.1
+cd CHROMA-v1.1.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -158,16 +153,16 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.0.1
+cd CHROMA-v1.1.0
 powershell -ExecutionPolicy Bypass -File install.ps1
-powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
+powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no password
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 ```
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
 | OpenFX bundle | `/Library/OFX/Plugins` | `C:\Program Files\Common Files\OFX\Plugins` | `/usr/OFX/Plugins` |
-| DCTLs | `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT` | `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT` | `~/.local/share/DaVinciResolve/LUT` |
+| DCTLs | `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT` | `%APPDATA%\Blackmagic Design\DaVinci Resolve\LUT` | `~/.local/share/DaVinciResolve/LUT` |
 | Guide and licence | `~/Library/Application Support/CHROMA` | `%LOCALAPPDATA%\CHROMA` | `~/.local/share/CHROMA` |
 
 If Resolve is installed somewhere else, set `FILMLAB_OFX_DIR`, `FILMLAB_LUT_DIR`
@@ -313,8 +308,8 @@ Pages are numbered in the order light travels through the lab, so the panel and 
 
 | **1 · Quick Processing** | Preset, pairing, look amount, interlayer coupling, developer competition, printer power, printer points, calibration, lamp ceiling and softness, gang, screen base, highlight softness, midtone and chroma expansion, projector power and tint, black point, blue vs yellow |
 | **2 · Input Condition** | Scene and stock range, rescale pivot, saturation awareness |
-| **3 · Film Development** | Exposure, push/pull, developer fog, layer speed/gamma/dmax, bleach, retained silver |
-| **4 · Print** | Print contrast, printer lights R/G/B, print bleach, print aim trim, silver tone |
+| **3 · Film Development** | Exposure, push/pull, developer fog, layer speed/gamma/dmax, bleach, interlayer coupling |
+| **4 · Print** | Print contrast, printer lights R/G/B, print aim trim, silver tone |
 | **5 · Textures** | Texture format, MTF pressure, sync neg/print, negative halation/gauge/light wrap/grain/MTF/anti-halation, print halation/gauge/grain/MTF |
 | **6 · Diffusion** | Optical mist amount and radius |
 | **7 · Stock Lab** | Toe, shoulder and base density per stage |
@@ -331,7 +326,7 @@ costs you nothing.
 
 | Page | Added in Lab |
 | --- | --- |
-| **Film Development** | Developer fog, layer speed R/G/B, layer gamma R/G/B, layer density ceiling R/G/B |
+| **Film Development** | Developer fog, layer speed/gamma/dmax |
 | **Print** | Print aim trim, silver tone |
 | **Textures** | Bleed weight R/G/B and grain density response, per stage |
 
@@ -349,9 +344,7 @@ density — "print off" has no meaning.
 
 Click **Open Film Stock Editor** or **Open Texture Editor** in Light, Studio,
 Lab, Negative or Print. Both editors start on the selected negative and print. Print opens on its own tab. Selecting a stock directly loads its grain and halation amounts. The companion uses a floating macOS window or your
-browser. Install Python 3 and NumPy before launching. You can also run
-`python3 -m filmlab panel --editor stock` in Tools, which is preview-only: live
-updates require opening the editor from a CHROMA node on the active Clip or Timeline graph.
+browser. Install Python 3 and NumPy before launching. Resolve effects and DCTLs work without Python.
 On macOS, leave **Live stock** enabled. No paste is needed. **Frame rendered**
 means the launching node processed a frame with the edited curves. It cannot
 confirm the final display after downstream nodes. **Edit received** means the
@@ -364,7 +357,7 @@ a standalone session. Windows and Linux still require manual curve transfer.
 
 Use **+ New** to save the current editor settings under a new name. Saved looks appear first under **My presets**. Select a personal look to update, rename or delete it. To duplicate a saved factory or personal look, select it, type a different name and choose **Duplicate**. This copies the saved version and keeps your current edits open. Deletion requires a second click. Before an update, rename or deletion, the editor saves the prior JSON in `~/.filmlab/presets/.history/`. Import a snapshot under a new name to restore it. The editor’s JSON library is separate from Resolve’s native preset files.
 
-Use Factory Looks & Presets for workflows and effect choices. Studio and Lab include 32 creative looks. Negative Space uses file presets. To transfer node settings, open **Preset files**, save under a fresh name and load the `.flpreset` on the same effect. Keep your original project and presets until you have [checked the reopened grade](docs/MIGRATION_GUIDE.md).
+Use Factory Looks & Presets for workflows and effect choices. Studio and Lab include 32 factory looks. Negative Space uses file presets. To transfer node settings, open **Preset files**, save under a fresh name and load the `.flpreset` on the same effect. Keep your original project and presets until you have [checked the reopened grade](docs/MIGRATION_GUIDE.md).
 
 Choose the base stock first. Select Negative or Print and a colour layer.
 Choose Sensitivity, Dye or HD. The first two project nine response samples
@@ -408,9 +401,6 @@ mid-grey is trimmed with the printer lights, exactly like a real printer. That
 is a working workflow, not a calibrated one — for an exact render that matches
 the engine, use a by-stock DCTL or the OFX plugin.
 
-Halation has no by-stage DCTL on purpose: a shader sees one pixel and cannot
-fake a bloom. It stays a node recipe.
-
 **By stock**, one node for the whole look:
 
 `python3 -m filmlab dctl <stock> build/dctl/` writes a DCTL with the stock baked
@@ -422,9 +412,8 @@ files in `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Develo
 
 **There is no Contrast slider, deliberately.** Scaling the negative's gamma
 moves where mid-grey lands, and the engine re-solves the print speed and printer
-balance for every contrast value. A shader cannot do that solve per pixel, so a
-contrast slider would silently drag mid-grey by a third of a stop. Use Resolve's
-own exposure and contrast upstream instead.
+balance for every contrast value. A DCTL computes per pixel and cannot do
+that solve, which is why the DCTL build has no Contrast slider at all.
 
 `tests/test_dctl_agreement.py` re-evaluates the generated shader in numpy from
 the constants baked into the file and checks it against the engine to within
@@ -468,19 +457,22 @@ For a modular look, use these consecutive Color nodes:
    tone controls the two hues, transition, neutral width, curve start/end,
    floor/peak divergence, subtractive highlights, invertible saturation mask and
    shadow/highlight subtraction, with Highlight Mode. Split saturation targets
-   shadows, midtones and highlights with Strength, Pivot and Lo vs Hi controls.
+   low, medium and high chroma independently.
    Saturation targets low, medium and high chroma independently.
    Saturation and Density combine opposing colour axes with six individual
    trims; Density has a master beside Exposure. Hue rotates the full image or
    individual colours. The three RGB trim sections remain independent. Signed
-   masks favour lows below zero and highs above zero. Zero applies the adjustment across the range.
-
-   Collapse a section to save space. Its Enable switch bypasses the section
-   without changing the sliders. Reset section restores its defaults.
+   masks favour lows below zero and highs above zero. Zero applies the adjustment
+   across the range.
    **Turn off all curve previews and Highlight mode before export.** The live RGB traces are drawn into
    the output. Net RGB and Contrast use a grey ramp. Saturation, Density and
    Hue use a colour sweep. Log settings preserve the input primaries and
    change the transfer function only.
+   The live RGB traces are drawn into
+   the output. Net RGB and Contrast use a grey ramp. Saturation, Density and
+   Hue use a colour sweep. Log settings preserve the input primaries and
+   change the transfer function only.
+
 3. **CHROMA Negative** develops the image and applies the negative's grain,
    halation, and MTF. Set its input to match the signal from Lens. Its output is
    developed density carried in float RGB.
@@ -497,78 +489,20 @@ The existing CHROMA Light, Studio, and Lab effects remain available for saved gr
 and single-node workflows.
 
 Contrast is a real control here. Scaling the negative's gamma moves where
-mid-grey lands, so the plugin re-solves the print speed and the printer balance
+mid-grey lands, and the engine re-solves the print speed and printer balance
 once per render, in double precision. A DCTL computes per pixel and cannot do
 that solve, which is why the DCTL build has no Contrast slider at all.
 
-### Internal output transform
+## DOF protection, preview quality and previews
 
-Use CHROMA Studio, Light or Lab for a single node. Choose a preset first,
-then match **Input colour space** to the signal arriving at the node.
-For a DaVinci Wide Gamut timeline, choose **DaVinci Intermediate / Wide Gamut**
-for both input and output. For ACEScct, use **ACEScct / AP1** on both sides.
-For a direct SDR display with no downstream transform, choose **Rec.709 Gamma 2.4**.
+`tests/test_ofx_parity.py` compares decoded output between CPU reference and
+Metal across HD/UHD/6K/8K at multiple frames, tolerances centred on visual
+equality, not pixel identity. These are real frame renders — not smoke tests.
 
-In the split workflow set the input on Negative and **Output colour space**
-on Print. Keep their density connection intact. Legacy preserves the previous
-behaviour, including the Print linear switch. Explicit output settings override it.
-Bypass a redundant output CST only. Keep the project's display transform when
-returning to the timeline space. Encoding alone adds no tone mapping. The bounded Natural path applies its shoulder before encoding.
+## Version history
 
-## Security
-
-See [security notes](SECURITY.md) for the native plugin, local panel,
-installer permissions and file handling. The release includes Apache-2.0
-terms and the OpenFX BSD-3-Clause notice.
-
-## Resolve-Exclusive Strategy
-
-**CHROMA is a DaVinci Resolve-exclusive colour science ecosystem.** Active development and distribution for Adobe Premiere Pro, Adobe Lightroom Classic, Capture One, Final Cut Pro, and other non-Resolve hosts has been discontinued. The Premiere Pro source code is preserved in `premiere-archive/` for reference but is not built, tested, or distributed.
-
-This focus enables:
-- Deeper OFX integration with Resolve's native pipeline
-- Full Metal acceleration on Apple Silicon
-- Consistent signal contracts across DCTL and OFX
-- Faster iteration on the flagship image-formation chain
-
-## Tests
-
-```bash
-python3 -m unittest discover -s tests
-```
-
-219 tests. Alongside the maths (curve monotonicity, neutral-in/neutral-out, tone
-monotonicity, bounded output) and the reference parsers, `tests/test_contracts.py`
-pins the failures a review found in the first build: halation must not wrap round
-the frame, crosstalk rows must sum to one so mid-grey actually lands on the
-stock's print density, the PNG writer must not mangle 16-bit input, the reader
-must reject corrupt and bomb-shaped files, and no knob may have its sensible
-value at its worst setting.
-
-## Known limits
-
-- The PNG reader decodes filters 1 and 2 with numpy, but filters 3 (Average) and
-  4 (Paeth) are a sequential prediction along each row and stay in Python. A
-  24 MP Paeth-filtered PNG takes a few seconds; our own writer emits filter 0.
-- Halation in the DCTL is a node recipe; in the OFX build it is code.
-- Metal acceleration is measured against the CPU path at 720p, 1080p and 4K.
-  Intel Macs, Windows and Linux run the CPU path. Native Windows and Linux
-  Resolve installations, and full-resolution Resolve playback, remain unverified.
-- Flagship cinema stocks still need independent sensitometric and photographic validation.
-
-### Film presets
-
-Start with Fine Grain for a subtle texture or Small Format for coarser grain.
-Warm Print shifts the printer lights, while Dual Emulsion gives the negative
-and print separate textures. Select the same preset in Negative and Print
-when using two nodes. Lens and Look Development have independent presets
-for optics, diffusion, colour timing and selective density.
-
-The corresponding film `*-look.dctl` files are scene-linear variants with
-editable colour and grain amount controls. Use OFX for spatial optics,
-halation and independent print texture. The DCTL variants omit those effects
-and use their native grain model. Vendor look and lens-profile matching require
-paired reference renders or measured profiles.
+Full change history is in [CHANGELOG.md](CHANGELOG.md). Backward compatibility
+notes are in [docs/MIGRATION_GUIDE.md](docs/MIGRATION_GUIDE.md).
 
 ## License
 
@@ -579,12 +513,3 @@ You may use CHROMA for commercial work, embed it in a facility pipeline, and
 redistribute it, provided the license and notice files travel with it. The
 Apache 2.0 patent grant covers this code; it says nothing about the host
 application you run it in.
-### Resolve DCTL picker on macOS
-
-If the DCTL effect lists only five CHROMA tools, run
-`python3 Tools/sync_resolve_dctls.py` from the extracted macOS archive.
-The script backs up changed CHROMA copies and adds the full catalogue with
-the existing `ZZ_CHROMA_` prefix in Resolve’s system LUT folder. It requires
-write access to that folder. Refresh the LUT list under Project Settings →
-Colour Management and reopen the DCTL selector. Existing node selections
-keep their names.

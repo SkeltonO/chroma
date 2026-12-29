@@ -29,3 +29,13 @@ When adding Lens, Diffusion or Look Development before film, match their input a
 ## Release gate
 
 Attach hashes, settings, frame numbers, errors, crops, waveform captures, reviewer and pass or fail to each case. Missing renders remain pending. Unexpected legacy drift, nonfinite values, lost signed transport, stale cache, broken reopen or diagnostic contamination block acceptance. Apply the documented numerical budget for each domain and render precision. Establish any missing budget from baseline repeatability before inspecting candidate scores. Require human approval before changing defaults. SDR review provides no HDR certification.
+
+## Film Elements review
+
+Open **CHROMA FE Creative Review 1229** in Resolve. Use the Edit timeline at 100% viewer zoom with proxy scaling off. Step between markers.
+
+- **01–04** show the clean ramp, grain and amplified residual, three patch residuals, then a camera reference and grain version. Judge the normal images for texture. The 8× residual exaggerates differences deliberately.
+- **05–14** show Studio recipes. **15–24** show Lab in the same order. Compare clips ten positions apart. Optical Only follows Contemporary Film Scan and retains the current grain controls.
+- These are baked previews. For the live check, use an ungraded copy of the source on a separate QA timeline. Add Studio or Lab, leave the texture lock off and choose Film Elements entries under Factory Looks & Presets. Step through each recipe. Change a control, reselect the recipe to restore its mapping, then toggle Enable Film Elements. Compare optical-only results with grain already enabled. Save, close and reopen to check the controls and image. Repeat with the other descriptor. Avoid stacking effects on the baked previews.
+
+Record separate decisions for grain distribution and Studio/Lab appearance. See the [candidate evidence](releases/creative-closure.md).

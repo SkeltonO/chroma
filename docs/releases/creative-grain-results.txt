@@ -1,0 +1,32 @@
+1920 0.1 sigma expected coverage(>0.005) lag1 0.008648 0.00864 0.58693 0.005498
+1920 0.5 sigma expected coverage(>0.005) lag1 0.023937 0.024 0.842562 -0.007371
+1920 0.9 sigma expected coverage(>0.005) lag1 0.008629 0.00864 0.585324 -0.002253
+3840 0.1 sigma expected coverage(>0.005) lag1 0.008647 0.00864 0.586654 0.501158
+3840 0.5 sigma expected coverage(>0.005) lag1 0.024023 0.024 0.842687 0.504601
+3840 0.9 sigma expected coverage(>0.005) lag1 0.008603 0.00864 0.584755 0.49541
+7680 0.1 sigma expected coverage(>0.005) lag1 0.008635 0.00864 0.587153 0.75069
+7680 0.5 sigma expected coverage(>0.005) lag1 0.024054 0.024 0.84158 0.75054
+7680 0.9 sigma expected coverage(>0.005) lag1 0.008624 0.00864 0.585048 0.752633
+camera channel samples 0.1 197817 0.008442346 0.5397918278004418 0.008458946
+camera channel samples 0.5 129990 0.023935648 0.83872605585045 0.023917347
+camera channel samples 0.9 93600 0.009131969 0.5736858974358975 0.00914485
+0 Clean 35mm RMS vs reference 0.0041986792 pair max 0.0
+1 35mm Cinema RMS vs reference 0.010787492 pair max 0.0
+2 65mm Large Format RMS vs reference 0.0038763175 pair max 0.0
+3 16mm Documentary RMS vs reference 0.016714018 pair max 0.0
+4 Super 8 RMS vs reference 0.029121868 pair max 0.0
+5 Vintage Technicolor RMS vs reference 0.009815303 pair max 0.0
+6 Archival Film RMS vs reference 0.022299785 pair max 0.0
+7 Anamorphic Cinema RMS vs reference 0.016158046 pair max 0.0
+8 Contemporary Film Scan RMS vs reference 0.005992933 pair max 0.0
+9 Optical Only RMS vs reference 0.0049965177 pair max 0.0
+10 Clean 35mm RMS vs reference 0.0041986792 pair max 0.0
+11 35mm Cinema RMS vs reference 0.010787492 pair max 0.0
+12 65mm Large Format RMS vs reference 0.0038763175 pair max 0.0
+13 16mm Documentary RMS vs reference 0.016714018 pair max 0.0
+14 Super 8 RMS vs reference 0.029121868 pair max 0.0
+15 Vintage Technicolor RMS vs reference 0.009815303 pair max 0.0
+16 Archival Film RMS vs reference 0.022299785 pair max 0.0
+17 Anamorphic Cinema RMS vs reference 0.016158046 pair max 0.0
+18 Contemporary Film Scan RMS vs reference 0.005992933 pair max 0.0
+19 Optical Only RMS vs reference 0.0049965177 pair max 0.0
