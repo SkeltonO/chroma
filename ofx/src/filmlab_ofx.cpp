@@ -1963,6 +1963,49 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     // the per-pixel pass has, so it is carried to the second pass when needed
     const bool blended = stage == FilmStage::Combined && p.amount < 1.0f && p.processingMode != 1;
     std::vector<float> blendSource;
+    // Genuine neutral bypass: amount == 0 means untouched source. Skip the
+    // entire pipeline (no frame-buffer allocation, no per-pixel decode, no
+    // spatial passes, no finishFrame) and go straight to input decode,
+    // encode and output write. A bypassed CHROMA effect then costs roughly
+    // one memory pass instead of a full colour render.
+    if (stage == FilmStage::Combined && !cube && !readsDensity && p.amount == 0.0f) {
+        auto writeBypass = [&](int y0, int y1) {
+            for (int y = y0; y < y1; ++y) {
+                char *outRow = (char *)dstData + (std::ptrdiff_t)(y + rw.y1 - dstBounds.y1) * dstRowBytes;
+                const char *sourceRow = (const char *)srcData +
+                    (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
+                for (int x = 0; x < width; ++x) {
+                    const int i = (x + rw.x1 - dstBounds.x1) * dstBpp;
+                    const int srcIndex = (x + rw.x1 - srcBounds.x1) * srcBpp;
+                    float rgb[3] = {readChan(sourceRow, srcIndex, srcDepth),
+                                    readChan(sourceRow, srcIndex + 1, srcDepth),
+                                    readChan(sourceRow, srcIndex + 2, srcDepth)};
+                    if (premultiplied) {
+                        const float alpha = readChan(sourceRow, srcIndex + 3, srcDepth);
+                        for (float &v : rgb) v = alpha > 0.0f ? v / alpha : 0.0f;
+                    }
+                    filmlab_cube::decode(rgb, transfer, p.spectral || p.naturalV1 || p.preserveNegatives);
+                    filmlab::foldMono(stock, rgb);
+                    float encoded[3];
+                    if (transform) {
+                        if (outputEncoding == 6) {
+                            std::copy_n(rgb, 3, encoded);
+                            filmlab::encodeWorking(encoded, 7);
+                        } else filmlab::encodeTimeline(rgb, encoded, outputEncoding);
+                    } else {
+                        std::copy_n(rgb, 3, encoded);
+                    }
+                    const float alpha = hasAlpha && dstBpp == 4
+                        ? readChan(sourceRow, srcIndex + 3, srcDepth) : 1.f;
+                    for (int c = 0; c < 3; ++c)
+                        writeChan(outRow, i + c, dstDepth, encoded[c] * (multiplyOutput ? alpha : 1.f));
+                    if (dstBpp == 4) writeChan(outRow, i + 3, dstDepth, alpha);
+                }
+            }
+        };
+        filmlab::runRows(width, height, writeBypass);
+        return kOfxStatOK;
+    }
     for (int y = 0; y < height; ++y) {
         const char *row = (const char *)srcData + (std::ptrdiff_t)(y + rw.y1 - srcBounds.y1) * srcRowBytes;
         for (int x = 0; x < width; ++x) {

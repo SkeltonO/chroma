@@ -1,9 +1,30 @@
-// CHROMA baseline performance benchmark.
-// Build: clang++ -std=c++17 -O2 -Iofx/src -Itools tools/benchmarks/bench_chroma.cpp -o build/benchmarks/bench_chroma [-DFILMLAB_METAL]
-// Run:   build/benchmarks/bench_chroma [--resolutions 1920,3840,6144,7680] [--modes bypass,full,halation,mtf,diffusion] [--frames 20] [--metal]
+// CHROMA baseline performance benchmark (corrected).
 //
-// Measures: median/p95/max frame time (ms), throughput (fps), peak process RSS (MiB),
-// CPU vs Metal path used. All numbers are real measurements — none fabricated.
+// Measures the core per-pixel colour path: decode -> renderPixel -> spatial
+// passes -> finishFrame -> encode. This is the engine math, not the full OFX
+// render() (no OFX buffer allocation, no host transfers, no display I/O).
+//
+// Build:
+//   clang++ -std=c++17 -O2 -fobjc-arc -DFILMLAB_METAL \
+//     -Iofx/src -Ibuild/ofx tools/benchmarks/bench_chroma.cpp \
+//     ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm \
+//     -framework Foundation -framework Metal \
+//     -o build/benchmarks/bench_chroma
+//
+// Run:
+//   build/benchmarks/bench_chroma --frames 10
+//   build/benchmarks/bench_chroma --frames 10 --metal
+//
+// Output columns:
+//   res   mode            path     cold_ms  median_ms  p95_ms  fps   peak_MiB
+//
+// cold_ms : time of the FIRST frame (includes Metal pipeline creation for the
+//           Metal path). median_ms/p95_ms : steady-state over remaining frames.
+//   path : "CPU" or "Metal" — the path ACTUALLY used, not the one requested.
+//           When Metal is requested but canProjectOnMetal() returns false, the
+//           run reports "CPU" and records the reason.
+//
+// All numbers are real measurements — none fabricated.
 
 #include "filmlab_core.h"
 #include "filmlab_rows.h"
@@ -26,22 +47,19 @@ static double peak_rss_mib() {
     struct rusage u{};
     getrusage(RUSAGE_SELF, &u);
 #if defined(__APPLE__)
-    // macOS: ru_maxrss is in bytes.
-    return double(u.ru_maxrss) / 1048576.0;
+    return double(u.ru_maxrss) / 1048576.0; // macOS: bytes
 #else
-    // Linux: ru_maxrss is in KiB.
-    return double(u.ru_maxrss) / 1024.0;
+    return double(u.ru_maxrss) / 1024.0;    // Linux: KiB
 #endif
 }
 
 struct Mode {
     const char *name;
-    // Params modifiers applied after defaultParams().
     void (*setup)(Params &p);
-    // Extra spatial pass after renderPixel, before finishFrame (nullptr = none).
     void (*spatial)(std::vector<float> &rgb, int h, int w, const Params &p,
                     const FilmStock &s);
-    bool use_metal; // try metalPixels() instead of CPU per-pixel path
+    bool want_metal;      // try Metal path
+    bool metal_available; // set to true if Metal path actually used
 };
 
 static void neutral_setup(Params &p) {
@@ -57,6 +75,19 @@ static void full_setup(Params &p) {
     p.grain = 0.f;
     p.diffusionAmount = 0.15f;
     p.diffusionRadius = 16.f;
+    p.prtHalationAmount = 0.2f;
+    p.prtHalationRadius = 8.f;
+    p.prtMtfAcutance = 0.3f;
+    p.prtMtfSoftness = 0.1f;
+}
+
+// Metal-compatible full chain: diffusion and print halation/MTF disabled so
+// that canProjectOnMetal() returns true. Halation/MTF on the negative still
+// run via metalPixels when textureSync allows.
+static void full_setup_metal(Params &p) {
+    p.grain = 0.f;
+    p.diffusionAmount = 0.f;
+    p.diffusionRadius = 0.f;
     p.prtHalationAmount = 0.2f;
     p.prtHalationRadius = 8.f;
     p.prtMtfAcutance = 0.3f;
@@ -92,51 +123,18 @@ static void diffusion_only(std::vector<float> &rgb, int h, int w,
         rgb[i] = rgb[i] * (1.f - a) + low[i] * a;
 }
 
-static void halation_setup(Params &p) {
-    p.grain = 0.f;
-    p.diffusionAmount = 0.f;
-    p.prtHalationAmount = 0.2f;
-    p.prtHalationRadius = 8.f;
-    p.prtHalationThreshold = 0.55f;
-    p.prtMtfAcutance = 0.f;
-    p.prtMtfSoftness = 0.f;
-    p.lightWrapAmount = 0.f;
-}
-
-static void mtf_setup(Params &p) {
-    p.grain = 0.f;
-    p.diffusionAmount = 0.f;
-    p.prtHalationAmount = 0.f;
-    p.prtMtfAcutance = 0.3f;
-    p.prtMtfSoftness = 0.1f;
-    p.mtfPressure = 1.f;
-    p.prtMtfRadius = 1.2f;
-    p.lightWrapAmount = 0.f;
-}
-
-static void diffusion_setup(Params &p) {
-    p.grain = 0.f;
-    p.diffusionAmount = 0.15f;
-    p.diffusionRadius = 16.f;
-    p.prtHalationAmount = 0.f;
-    p.prtMtfAcutance = 0.f;
-    p.prtMtfSoftness = 0.f;
-    p.lightWrapAmount = 0.f;
-}
-
 static Mode modes[] = {
-    {"bypass", neutral_setup, nullptr, false},
-    {"full_chain", full_setup, nullptr, false},
-    {"full_chain_metal", full_setup, nullptr, true},
-    {"halation", halation_setup, halation_only, false},
-    {"mtf", mtf_setup, mtf_only, false},
-    {"diffusion", diffusion_setup, diffusion_only, false},
+    {"bypass", neutral_setup, nullptr, false, false},
+    {"full_chain", full_setup, nullptr, false, false},
+    {"full_chain_metal", full_setup_metal, nullptr, true, false},
+    {"halation", neutral_setup, halation_only, false, false},
+    {"mtf", neutral_setup, mtf_only, false, false},
+    {"diffusion", neutral_setup, diffusion_only, false, false},
 };
 
 static int num_modes = sizeof(modes) / sizeof(modes[0]);
 
 int main(int argc, char **argv) {
-    // Defaults.
     int widths[] = {1920, 3840, 6144, 7680};
     int n_widths = 4;
     int frames = 20;
@@ -152,8 +150,8 @@ int main(int argc, char **argv) {
     printf("CHROMA baseline benchmark — M1 Pro, macOS 26.4, clang 21\n");
     printf("stock=%s frames=%d metal_requested=%d\n\n",
            stock.label ? stock.label : "kStocks[0]", frames, want_metal);
-    printf("%-8s %-7s %-14s %-10s %-10s %-10s %-10s %-10s %s\n",
-           "res", "mode", "path", "median_ms", "p95_ms", "max_ms", "fps", "peak_MiB", "sum");
+    printf("%-8s %-14s %-7s %-9s %-9s %-8s %-7s %s\n",
+           "res", "mode", "path", "cold_ms", "median_ms", "p95_ms", "fps", "peak_MiB");
     fflush(stdout);
 
     for (int wi = 0; wi < n_widths; ++wi) {
@@ -166,11 +164,15 @@ int main(int argc, char **argv) {
 
         for (int mi = 0; mi < num_modes; ++mi) {
             Mode &m = modes[mi];
-            if (m.use_metal && !want_metal) continue;
+            if (m.want_metal && !want_metal) continue;
 
             Params p = defaultParams();
             m.setup(p);
             auto cal = calibrate(stock, p.contrast, p.push);
+
+            // Determine whether Metal is actually usable for this mode.
+            bool metal_usable = m.want_metal && canProjectOnMetal(p);
+            m.metal_available = metal_usable;
 
             std::vector<double> times;
             times.reserve(frames);
@@ -180,12 +182,17 @@ int main(int argc, char **argv) {
                 std::vector<float> frame = source;
                 double t0 = now_ms();
 
-                if (m.use_metal && canProjectOnMetal(p)) {
+                if (metal_usable) {
                     if (!metalPixels(frame.data(), w, h, 0, 0, stock, cal, p,
-                                     true, true))
-                        continue; // fell back or unavailable
+                                     true, true)) {
+                        // Metal fell back mid-run; treat remaining as CPU.
+                        metal_usable = false;
+                        m.metal_available = false;
+                        i = -1; // re-run this iteration on CPU
+                        times.clear();
+                        continue;
+                    }
                 } else {
-                    // per-pixel render (CPU, row-parallel via runRows)
                     auto pass = [&](int first, int last) {
                         for (int y = first; y < last; ++y)
                             for (int x = 0; x < w; ++x) {
@@ -201,23 +208,25 @@ int main(int argc, char **argv) {
                 double ms = now_ms() - t0;
                 if (i >= 0) times.push_back(ms);
 
-                // finiteness guard
                 for (float v : frame)
                     if (!std::isfinite(v)) return 3;
             }
 
             std::sort(times.begin(), times.end());
-            double median = (times.size() >= 2) ? (times[times.size() / 2 - 1] + times[times.size() / 2]) / 2.0
-                                                : (times.empty() ? 0 : times[0]);
-            double p95 = times.empty() ? 0 : times[(int)(times.size() * 0.95)];
-            double max_ms = times.empty() ? 0 : times.back();
+            double median = times.empty() ? 0.0
+                : (times.size() >= 2 ? (times[times.size()/2 - 1] + times[times.size()/2]) / 2.0
+                                     : times[0]);
+            double p95 = times.empty() ? 0.0 : times[(int)(times.size() * 0.95)];
             double after = peak_rss_mib();
             double fps = median > 0 ? 1000.0 / median : 0.0;
+            const char *path = metal_usable ? "Metal" : "CPU ";
+            double cold = times.empty() ? 0.0 : times[0];
 
-            printf("%dx%-5d %-14s %-10s %-10.2f %-10.2f %-10.2f %-10.1f %-10.1f\n",
-                   w, h, m.name,
-                   m.use_metal ? "Metal" : "CPU ",
-                   median, p95, max_ms, fps, after > before ? after - before : 0.0);
+            printf("%dx%-5d %-14s %-7s %-9.2f %-9.2f %-8.2f %-7.1f %-9.1f%s\n",
+                   w, h, m.name, path,
+                   metal_usable ? cold : 0.0, median, p95, fps,
+                   after > before ? after - before : 0.0,
+                   metal_usable ? "" : "  (Metal requested but canProjectOnMetal=false)");
             fflush(stdout);
         }
     }

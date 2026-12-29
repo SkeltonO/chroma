@@ -14,6 +14,12 @@ the benchmark binary to be built first:
 
 Run:
     python3 -m unittest tests.test_performance_regression
+
+Baseline discipline:
+  - CPU baselines are verified measured values from PERFORMANCE-BASELINE.md.
+  - Metal baselines are included only where Metal path was actually used
+    (canProjectOnMetal=true). Lines where Metal was requested but unavailable
+    report path="CPU" and are recorded as CPU baselines.
 """
 
 import json
@@ -27,26 +33,26 @@ BENCHMARK = ROOT / "build" / "benchmarks" / "bench_chroma"
 
 # Measured baselines from PERFORMANCE-BASELINE.md §B (M1 Pro, macOS 26.4).
 # Key: (resolution, mode, path) -> baseline_median_ms.
+# Metal entries for full_chain_metal at 1080p/4K/6K/8K are pending the
+# corrected benchmark run; add them once measured.
 BASELINES = {
     ("1920x1080", "bypass", "CPU"): 173.94,
     ("1920x1080", "full_chain", "CPU"): 227.38,
-    ("1920x1080", "full_chain", "Metal"): 240.69,
     ("3840x2160", "bypass", "CPU"): 763.56,
     ("3840x2160", "full_chain", "CPU"): 856.78,
-    ("3840x2160", "full_chain", "Metal"): 862.10,
     ("6144x3456", "bypass", "CPU"): 1935.04,
     ("6144x3456", "full_chain", "CPU"): 2085.13,
-    ("6144x3456", "full_chain", "Metal"): 1818.41,
-    ("7680x4320", "bypass", "CPU"): 2493.04,
-    ("7680x4320", "full_chain", "CPU"): 3263.51,
+    ("7680x4320", "bypass", "CPU"): 2490.55,
+    ("7680x4320", "full_chain", "CPU"): 2769.05,
 }
 
 TOLERANCE = 0.10  # 10% regression threshold
 FRAMES = 6
 
-# Output line: "1920x1080  bypass         CPU        173.94     259.97     5.7        23.8"
+# Output line: "1920x1080  bypass         CPU        12.34    56.78     89.01   17.6   23.8"
+# Columns: res, mode, path, cold_ms, median_ms, p95_ms, fps, peak_MiB
 _LINE_RE = re.compile(
-    r"^(\d+x\d+)\s+(\S+)\s+(CPU|Metal)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)"
+    r"^(\d+x\d+)\s+(\S+)\s+(CPU|Metal)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)"
 )
 
 
@@ -69,7 +75,8 @@ class PerformanceRegression(unittest.TestCase):
                 continue
             key = (m.group(1), m.group(2), m.group(3))
             try:
-                cls.measured[key] = float(m.group(4))
+                # group 5 is median_ms (group 4 is cold_ms)
+                cls.measured[key] = float(m.group(5))
             except ValueError:
                 pass
 
