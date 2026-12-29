@@ -17,6 +17,7 @@ as a colourist would on a real printer. For an exact render that matches the
 engine, use the per-stock DCTL or the OFX plugin.
 """
 
+from . import dctl_math
 from . import __version__, pipeline, stocks
 
 HEADER = """\
@@ -176,10 +177,11 @@ DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {{
-    float n0 = (hash2(p_X, p_Y, SEED) - 0.5f) * NOISE_SCALE;
-    float n1 = (hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f) * NOISE_SCALE;
-    float n2 = (hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f) * NOISE_SCALE;
-    float nc = (hash2(p_X + 49979687, p_Y + 67867967, SEED) - 0.5f) * NOISE_SCALE;
+    """+ dctl_math.FRAME_SEED + """
+    float n0 = (hash2(p_X, p_Y, flSeed) - 0.5f) * NOISE_SCALE;
+    float n1 = (hash2(p_X + 7919, p_Y + 104729, flSeed) - 0.5f) * NOISE_SCALE;
+    float n2 = (hash2(p_X + 15485863, p_Y + 32452843, flSeed) - 0.5f) * NOISE_SCALE;
+    float nc = (hash2(p_X + 49979687, p_Y + 67867967, flSeed) - 0.5f) * NOISE_SCALE;
 
     // grain follows density: strongest in the mid-tones, clean at both ends
     float y0 = p_R < 0.0f ? 0.0f : (p_R > 1.0f ? 1.0f : p_R);

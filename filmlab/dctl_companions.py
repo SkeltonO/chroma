@@ -1190,18 +1190,18 @@ def _build_grain():
         "mid-tone density envelope 4*t*(1-t) blended by DENSITY_RESPONSE, amplitude "
         "0.06*AMOUNT. Defaults amount 0 are the identity.",
         "none. Envelope is zero outside 0..1 so channels <=0 or >=1 are unchanged.",
-        "No time input and no neighbour sampling: static pattern for stills, not a "
-        "temporal film-grain simulator; SIZE is a hash cell size, not a blur.",
+        "ResolveFX DCTL varies by timeline frame. LUT use is static. SIZE controls cell size.",
     )
     body = """
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
 {
     int cx = p_X / SIZE;
     int cy = p_Y / SIZE;
-    float n0 = (fl_hash2(cx, cy, SEED) - 0.5f) * FL_NOISE_SCALE;
-    float n1 = (fl_hash2(cx + 7919, cy + 104729, SEED) - 0.5f) * FL_NOISE_SCALE;
-    float n2 = (fl_hash2(cx + 15485863, cy + 32452843, SEED) - 0.5f) * FL_NOISE_SCALE;
-    float nc = (fl_hash2(cx + 49979687, cy + 67867967, SEED) - 0.5f) * FL_NOISE_SCALE;
+    """+ dctl_math.FRAME_SEED + """
+    float n0 = (fl_hash2(cx, cy, flSeed) - 0.5f) * FL_NOISE_SCALE;
+    float n1 = (fl_hash2(cx + 7919, cy + 104729, flSeed) - 0.5f) * FL_NOISE_SCALE;
+    float n2 = (fl_hash2(cx + 15485863, cy + 32452843, flSeed) - 0.5f) * FL_NOISE_SCALE;
+    float nc = (fl_hash2(cx + 49979687, cy + 67867967, flSeed) - 0.5f) * FL_NOISE_SCALE;
     float w = _sqrtf(_fmaxf(1.0f - CORRELATION * CORRELATION, 0.0f));
     float m0 = CORRELATION * nc + w * n0;
     float m1 = CORRELATION * nc + w * n1;

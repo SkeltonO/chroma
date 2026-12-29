@@ -21,6 +21,7 @@ from filmlab import dctl_companions as dc
 SHIM_PREFIX = r"""
 #include <cmath>
 #include <cstdio>
+#define TIMELINE_FRAME_INDEX 0
 #define __DEVICE__
 #define DCTLUI_SLIDER_FLOAT float
 #define DCTLUI_SLIDER_INT int

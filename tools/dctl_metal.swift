@@ -11,6 +11,7 @@ let files = try FileManager.default.contentsOfDirectory(at: root, includingPrope
 let prefix = """
 #include <metal_stdlib>
 using namespace metal;
+#define TIMELINE_FRAME_INDEX 0
 #define __DEVICE__ inline
 #define make_float3 float3
 #define DCTLUI_SLIDER_FLOAT float

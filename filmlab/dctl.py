@@ -14,6 +14,7 @@ Resolve exposure/contrast controls upstream instead, where they belong.
 
 from string import Template
 
+from . import dctl_math
 from . import __version__
 from . import curve as C
 from . import stocks as S
@@ -203,10 +204,11 @@ ${balance_trim}
     }
 
     if (GRAIN > 0.0f) {
-        float n0 = (hash2(p_X, p_Y, SEED) - 0.5f) * NOISE_SCALE;
-        float n1 = (hash2(p_X + 7919, p_Y + 104729, SEED) - 0.5f) * NOISE_SCALE;
-        float n2 = (hash2(p_X + 15485863, p_Y + 32452843, SEED) - 0.5f) * NOISE_SCALE;
-        float nc = (hash2(p_X + 49979687, p_Y + 67867967, SEED) - 0.5f) * NOISE_SCALE;
+        ${frame_seed}
+        float n0 = (hash2(p_X, p_Y, flSeed) - 0.5f) * NOISE_SCALE;
+        float n1 = (hash2(p_X + 7919, p_Y + 104729, flSeed) - 0.5f) * NOISE_SCALE;
+        float n2 = (hash2(p_X + 15485863, p_Y + 32452843, flSeed) - 0.5f) * NOISE_SCALE;
+        float nc = (hash2(p_X + 49979687, p_Y + 67867967, flSeed) - 0.5f) * NOISE_SCALE;
         float t0 = _fminf(_fmaxf((d0 - NEG_DMIN_R) / (NEG_DMAX_R - NEG_DMIN_R), 0.0f), 1.0f);
         float t1 = _fminf(_fmaxf((d1 - NEG_DMIN_G) / (NEG_DMAX_G - NEG_DMIN_G), 0.0f), 1.0f);
         float t2 = _fminf(_fmaxf((d2 - NEG_DMIN_B) / (NEG_DMAX_B - NEG_DMIN_B), 0.0f), 1.0f);
@@ -288,6 +290,7 @@ DEFINE_UI_PARAMS(TINT, Magenta tint stops, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0
         m00=f"{m[0][0]:.7f}", m01=f"{m[0][1]:.7f}", m02=f"{m[0][2]:.7f}",
         m10=f"{m[1][0]:.7f}", m11=f"{m[1][1]:.7f}", m12=f"{m[1][2]:.7f}",
         m20=f"{m[2][0]:.7f}", m21=f"{m[2][1]:.7f}", m22=f"{m[2][2]:.7f}",
+        frame_seed=dctl_math.FRAME_SEED.replace("\n", "\n    "),
         grain=f"{stock['grain']:.3f}",
         pb0=f"{pb[0]:.7f}",
         pb1=f"{pb[1]:.7f}",
