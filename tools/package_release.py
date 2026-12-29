@@ -34,6 +34,7 @@ for platform, folder in [('macOS-universal', 'ofx'), ('Windows-x64', 'cross/Win6
         z.write('docs/SPLIT_CALIBRATION.md', root / 'docs/SPLIT_CALIBRATION.md')
         z.write('tools/sync_split_calibration.py', root / 'tools/sync_split_calibration.py')
         z.write('powergrades/docs/collections.md', root / 'docs/powergrades/docs/collections.md')
+        z.write('powergrades/docs/workflows.md', root / 'docs/powergrades/docs/workflows.md')
         z.write('factory/looks.json', root / 'docs/factory/looks.json')
         for group in ('architectures', 'production', 'manifests', 'pipeline-profiles'):
             for recipe in sorted((Path('powergrades') / group).glob('*.json')):

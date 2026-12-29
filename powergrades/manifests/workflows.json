@@ -59,7 +59,7 @@
       "plugins": ["com.filmlab.ofx.light", "com.filmlab.ofx", "com.filmlab.ofx.lab", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
       "signal": "Follow the selected production recipe colour_space_requirements and output_management. Never stack a second CHROMA stage on developed density unless the architecture calls for it.",
       "nodes": ["Use the node_order returned for the selected grade by tools/powergrade_collections.py"],
-      "controls": ["exposure", "contrast", "printSaturation", "push", "bleach", "printerPower", "printerPointsR", "printerPointsG", "printerPointsB"],
+      "controls": ["exposure", "printExposureCompensation", "contrast", "printSaturation", "push", "bleach", "printerPower", "printerPointsR", "printerPointsG", "printerPointsB", "projectorPower", "projectorR", "projectorG", "projectorB", "naturalV1", "lightResponseV2", "halationOn", "halationAmount", "halationRadius", "halationThreshold", "lightWrapOn", "lightWrapAmount", "lightWrapRadius", "grainOn", "grainAmount", "grainSize", "diffusionAmount", "diffusionRadius", "fnwsInput", "fnwsOutput", "fnwsChainPosition", "feEnabled"],
       "steps": [
         "Run python3 tools/powergrade_collections.py > build/resume/powergrades.json for the local resolved node index. Keep it private.",
         "On a duplicate clip, select the target clip layer before using Apply Active Layer with the matching still.",

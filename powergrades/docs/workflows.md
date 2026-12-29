@@ -51,7 +51,15 @@ node's current grain, halation and MTF. Selecting a recipe sets the relevant
 `fe*` controls and shared texture values unless `factoryTextureLock` is on. The ten
 starts, in menu order, are Clean 35mm, 35mm Cinema, 65mm Large Format, 16mm
 Documentary, Super 8, Vintage Technicolor, Archival Film, Anamorphic Cinema,
-Contemporary Film Scan and Optical Only.
+Contemporary Film Scan and Optical Only. The workflow manifest mirrors these names
+and the opt-in defaults; the OFX descriptor remains NVIDIA-owned and
+`tools.factory_consistency` checks the shared list against
+`ofx/src/element_controls.h`.
+
+The 32 creative factory looks remain unchanged and keep their Natural v1 profile.
+Their workflow snapshots are the 29 entries in `presets/`. The association is
+checked offline by `python3 -m tools.factory_consistency`; it never rewrites an
+approved look.
 
 ## Generation and verification in Resolve
 

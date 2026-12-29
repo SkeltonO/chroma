@@ -31,7 +31,9 @@ The pipeline profiles describe intended signals. For ARRI LogC4 or PQ sources, u
 
 ## Native PowerGrades
 
-The six architectures and twelve production recipes are JSON build instructions. Their metadata does not establish Resolve import or render compatibility.
+The six architectures and twelve production recipes are JSON build instructions. Their metadata does not establish Resolve import or render compatibility. [PowerGrade workflows](../powergrades/docs/workflows.md) maps the Foundation, Film Stock and Utility collections, the default Resolve workflow, clip-level grading, timeline looks, group Pre-Clip input transforms, group Post-Clip looks and the ten Film Elements starting configurations to those existing recipes. Run `python3 -m tools.powergrade_workflows` for a local resolved index and `python3 -m tools.factory_consistency` for preset agreement.
+
+Placement follows the stages: one input conversion (clip or group Pre-Clip), shot balance on the clip, the CHROMA film look on the clip or group Post-Clip or serial timeline, optional texture and Film Elements on the finished look node, and one downstream output transform. Film Elements controls are opt-in (`feEnabled` defaults off) and belong on a combined Studio or Lab node; confirm the Film Elements group and page on a fresh node with a confirmed 1.1.0 candidate.
 
 1. In a clean test project, recreate a recipe on a reference clip. Check effect versions, stock choices, node order and colour management. Save a still in a PowerGrade album.
 2. Export that still from the Gallery. Keep the resulting DRX and companion image together with matching base names. Use cleared reference footage for distribution.

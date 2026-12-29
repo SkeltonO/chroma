@@ -22,6 +22,18 @@ The old choice IDs and order remain in the project. The visible menu routes sele
 
 Dye Theatre uses the Eterna Vivid and Fuji print models with increased chroma and contrast. It is a creative interpretation (E), without measured three-strip separation or dye-transfer spectra. Retained Silver and Oxide use the existing bleach-bypass control, with different cooling, grain and diffusion. Treat these as artistic recipes (E). No measured stock classifications changed.
 
+## Preset, PowerGrade and Film Elements association
+
+The 32 recipes in [looks.json](../factory/looks.json) map to the 29 workflow
+snapshots in `presets/` and keep the Natural v1 profile. `python3 -m
+tools.factory_consistency` verifies names, families, parameter ranges, duplicate
+absence and agreement with `ofx/src/factory_rows.inc` and the preset stock
+metadata without rewriting any approved look. The `Film Elements / …` starting
+recipes are appended to the Workflow preset menu by the OFX descriptor, which
+NVIDIA owns; their source names and defaults are mirrored in the workflow manifest
+described in [PowerGrade workflows](../powergrades/docs/workflows.md). Offline
+checks do not establish host menu behaviour.
+
 ## Candidate checks
 
-Before a production session, check a grey ramp, highlights and several complexions at timeline resolution. Toggle CPU and Metal if available. Save, reopen and compare a still. Check Creative Only retains the input stocks, then reset with texture locked. The PowerGrade JSON files are build instructions. Follow Resolve-Stage-Setup.md for native export.
+Before a production session, check a grey ramp, highlights and several complexions at timeline resolution. Toggle CPU and Metal if available. Save, reopen and compare a still. Check Creative Only retains the input stocks, then reset with texture locked. Check the Workflow preset menu lists the workflow, creative and Film Elements entries on a fresh node. The PowerGrade JSON files are build instructions. Follow Resolve-Stage-Setup.md for native export.

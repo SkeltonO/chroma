@@ -73,10 +73,13 @@ def validate(data, root=ROOT):
         raise ValueError("invalid Utility membership")
     if not set(utility["families"]) <= set(collections["collections"]):
         raise ValueError("unknown Utility family")
-    stocks = film_stocks(base)
+    # Film Stock holds creative recipes only; calibration is a Utility diagnostic.
+    stocks = {stock: sorted(set(ids) - set(collections["diagnostics"]))
+              for stock, ids in film_stocks(base).items()}
+    stocks = {stock: ids for stock, ids in stocks.items() if ids}
     mapped = {gid for ids in stocks.values() for gid in ids}
-    if mapped != grades:
-        raise ValueError("Film Stock grouping does not cover every production recipe")
+    if mapped != creative:
+        raise ValueError("Film Stock grouping does not cover every creative recipe")
 
     plugins = registered_plugins()
     ids = source_ids()
@@ -92,6 +95,8 @@ def validate(data, root=ROOT):
             raise ValueError(f"unknown grade in workflow {key}")
         if not workflow["steps"] or not workflow["checks"] or not workflow["nodes"]:
             raise ValueError(f"incomplete workflow {key}")
+        if not workflow.get("signal", "").strip():
+            raise ValueError(f"missing colour-management contract in workflow {key}")
         if not set(workflow["plugins"]) <= plugins:
             raise ValueError(f"unregistered OFX dependency in workflow {key}")
         missing = [control for control in workflow["controls"] if control not in ids]
