@@ -24,6 +24,7 @@ done
 
 echo "── presets"
 python3 tools/make_presets.py
+python3 tools/factory.py
 
 echo
 echo "── plugin tables (stocks + presets)"
@@ -35,15 +36,21 @@ rm -rf build/dctl
 mkdir -p build/dctl
 python3 - <<'PY'
 from pathlib import Path
-from filmlab import stocks, dctl, dctl_tools, look, dctl_companions, dctl_science, dctl_precision
+from filmlab import stocks, dctl, dctl_tools, look, dctl_companions, dctl_science, dctl_precision, dctl_tetra, dctl_two_strip
+import tools.gen_production_pg_dctls as pg_dctls
 
 count = 0
 # by stage: the node-splittable set
 for path in dctl_tools.write_all("build/dctl"):
     count += 1
 # by stock: one node, whole look
+stock_dir = Path("dctl/Stocks")
+stock_dir.mkdir(parents=True, exist_ok=True)
 for name in stocks.STOCKS:
     dctl.write(name, f"build/dctl/{name}.dctl")
+    mirror = stock_dir / f"{name}.dctl"
+    if not mirror.exists() and not mirror.is_symlink():
+        mirror.write_bytes(Path(f"build/dctl/{name}.dctl").read_bytes())
     count += 1
 for pair in ("vision3_500t@kodak_2383", "vision3_500t@fuji_3510", "vision3_250d@kodak_2393"):
     dctl.write(pair, "build/dctl/" + pair.replace("@", "_") + ".dctl")
@@ -55,6 +62,12 @@ for preset in presets:
 extra = len(dctl_companions.generate("build/dctl"))
 extra += len(dctl_science.write_all("build/dctl"))
 extra += len(dctl_precision.write_all("build/dctl"))
+dctl_tetra.write_native(Path("ofx/src"))
+Path("build/dctl/FL_Tetra.dctl").write_text(dctl_tetra.build())
+extra += 1
+Path("build/dctl/FL_Technicolor_2Strip.dctl").write_text(dctl_two_strip.build(), encoding="utf-8")
+extra += 1
+extra += len(pg_dctls.generate("build/dctl"))
 print(f"  {count + len(presets) + extra} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks, {extra} companion)")
 PY
 
@@ -62,6 +75,12 @@ PY
 mkdir -p dctl
 rm -f dctl/*.dctl
 cp build/dctl/*.dctl dctl/
+# Keep the existing category mirrors consistent with the installed flat set.
+for mirror in dctl/Core/*.dctl dctl/FL_Tools/*.dctl dctl/Looks/*.dctl dctl/Stocks/*.dctl; do
+    [ -f "$mirror" ] && [ ! -L "$mirror" ] || continue
+    src="build/dctl/${mirror##*/}"
+    if [ -f "$src" ]; then cp "$src" "$mirror"; fi
+done
 echo "  mirrored to dctl/"
 
 echo

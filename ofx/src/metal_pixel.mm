@@ -1,5 +1,6 @@
 #import <Metal/Metal.h>
 #include <cstdlib>
+#include <mutex>
 #include <cstddef>
 #include "metal_pixel.h"
 
@@ -9,6 +10,29 @@ struct FilmPipeline {
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
     id<MTLComputePipelineState> pipeline;
+
+    // A render takes exclusive ownership until the command completes.
+    // Concurrent frames never share storage. Retain at most one UHD frame.
+    std::mutex bufferLock;
+    id<MTLBuffer> idle = nil;
+
+    id<MTLBuffer> acquire(size_t bytes) {
+        {
+            std::lock_guard<std::mutex> guard(bufferLock);
+            if (idle && idle.length >= bytes) {
+                id<MTLBuffer> result = idle;
+                idle = nil;
+                return result;
+            }
+        }
+        return [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    }
+
+    void recycle(id<MTLBuffer> buffer) {
+        if (buffer.length > 3840ULL * 2160 * 3 * sizeof(float)) return;
+        std::lock_guard<std::mutex> guard(bufferLock);
+        if (!idle || idle.length < buffer.length) idle = buffer;
+    }
 
     FilmPipeline() {
         device = MTLCreateSystemDefaultDevice();
@@ -41,9 +65,9 @@ bool metalPixels(float *data, int width, int height, int x, int y, const FilmSto
             if (!gpu.device || !gpu.pipeline || !gpu.queue) return false;
             const size_t bytes = (size_t)width * (size_t)height * 3 * sizeof(float);
             if (bytes > gpu.device.maxBufferLength) return false;
-            id<MTLBuffer> buf = [gpu.device newBufferWithBytes:data length:bytes
-                                                      options:MTLResourceStorageModeShared];
+            id<MTLBuffer> buf = gpu.acquire(bytes);
             if (!buf) return false;
+            std::memcpy(buf.contents, data, bytes);
             id<MTLCommandBuffer> cmd = [gpu.queue commandBuffer];
             id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
             if (!enc) return false;
@@ -66,6 +90,7 @@ bool metalPixels(float *data, int width, int height, int x, int y, const FilmSto
             [cmd waitUntilCompleted];
             if (cmd.status != MTLCommandBufferStatusCompleted) return false;
             std::memcpy(data, buf.contents, bytes);
+            gpu.recycle(buf);
             static dispatch_once_t once;
             dispatch_once(&once, ^{
                 NSLog(@"CHROMA Metal film kernel completed on %@ (%dx%d)", gpu.device.name, width, height);

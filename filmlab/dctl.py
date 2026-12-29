@@ -118,7 +118,7 @@ DEFINE_UI_PARAMS(HIGHSOFT, Highlight softness, DCTLUI_SLIDER_FLOAT, 0.35f, 0.0f,
 DEFINE_UI_PARAMS(PRESERVE_NEGATIVES, Preserve negative RGB, DCTLUI_SLIDER_INT, $preserve_negatives, 0, 1, 1)
 DEFINE_UI_PARAMS(GRAIN, Grain, DCTLUI_SLIDER_FLOAT, ${grain}f, 0.0f, 1.0f, 0.01f)
 DEFINE_UI_PARAMS(SEED, Seed, DCTLUI_SLIDER_INT, 0, 0, 999, 1)
-
+${balance_controls}
 __DEVICE__ float logadd(float a, float b)
 {
     float m = _fmaxf(a, b);
@@ -173,7 +173,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 #endif
 
     float3 src = lin;
-
+${balance_trim}
     float3 x;
     // Match Python's np.maximum(lin, 1e-8) before log2: always clamp so
     // negative scene-linear values don't produce invalid results in log2.
@@ -251,7 +251,18 @@ def build(stock_name, *, natural_v1=False, preserve_negatives=False):
     sb = stock["speed_balance"]
     creative = stock.get("print_balance", (0.0, 0.0, 0.0))
     pb = [balance[i] + creative[i] for i in range(3)]
+    # The new fixed finishes expose scene balance in stops. Keep earlier UI layouts intact.
+    trims = isinstance(stock_name, str) and S._key(stock_name) in (
+        {S._key(k) for k in S.APPENDED_STILLS} | {S._key(k) for k in S.QA4_APPENDED_STILLS}
+    )
     text = TEMPLATE.substitute(
+        balance_controls="""DEFINE_UI_PARAMS(WARMTH, Warmth stops, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
+DEFINE_UI_PARAMS(TINT, Magenta tint stops, DCTLUI_SLIDER_FLOAT, 0.0f, -1.0f, 1.0f, 0.01f)
+""" if trims else "",
+        balance_trim="""    lin.x *= _exp2f(WARMTH + 0.5f * TINT);
+    lin.y *= _exp2f(-TINT);
+    lin.z *= _exp2f(-WARMTH + 0.5f * TINT);
+""" if trims else "",
         finish=NATURAL_FINISH if natural_v1 else LEGACY_FINISH,
         label=stock["label"],
         version=__version__,

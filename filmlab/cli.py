@@ -138,6 +138,22 @@ def _bench(args):
 PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
 
 
+def _check_system_dctls(catalogue, system):
+    """Resolve also lists prefixed copies outside the user's LUT directory."""
+    copies = sorted(system.glob("ZZ_CHROMA_*.dctl"))
+    if not copies or not catalogue.is_dir():
+        return True
+    stale = []
+    for copy in copies:
+        source = catalogue / copy.name.removeprefix("ZZ_CHROMA_")
+        if not source.is_file() or source.read_bytes() != copy.read_bytes():
+            stale.append(copy.name)
+    print(f"system LUT  {len(copies)-len(stale)}/{len(copies)} prefixed copies match")
+    if stale:
+        print("            changed or unknown: " + ", ".join(stale))
+    return not stale
+
+
 def _check_dctls(catalogue, installed, version):
     expected = {f.name: f for f in catalogue.glob("*.dctl")}
     found = {f.name: f for f in installed.glob("*.dctl")}
@@ -163,6 +179,45 @@ def _check_dctls(catalogue, installed, version):
     return bool(headers) and count == len(headers)
 
 
+def _resolve_plugin_state(binary):
+    """Compare Resolve's mapped FilmLab inode with the installed binary."""
+    import subprocess
+
+    try:
+        installed_inode = os.stat(binary).st_ino
+        processes = subprocess.run(["pgrep", "-x", "Resolve"], capture_output=True, text=True)
+        if processes.returncode != 0:
+            return "unknown"
+        pids = processes.stdout.split()
+        if not pids or not all(pid.isdigit() for pid in pids):
+            return "unknown"
+        mapped = subprocess.run(["lsof", "-n", "-P", "-a", "-p", ",".join(pids), "-Ffin"],
+                                capture_output=True, text=True)
+        if mapped.returncode != 0:
+            return "unknown"
+        inodes = []
+        inode = None
+        for line in mapped.stdout.splitlines():
+            if line.startswith("f"):
+                inode = None
+            elif line.startswith("i"):
+                inode = line[1:]
+            elif line.startswith("n"):
+                path = line[1:].removesuffix(" (deleted)")
+                # Atomic upgrades rename the old bundle while Resolve retains it.
+                if path != binary and not (path.startswith("/Library/OFX/Plugins/.chroma-")
+                                           and path.endswith("/Contents/MacOS/FilmLab.ofx")):
+                    continue
+                if inode is None or not inode.isdigit():
+                    return "unknown"
+                inodes.append(int(inode))
+        if not inodes:
+            return "unknown"
+        return "current" if all(i == installed_inode for i in inodes) else "stale"
+    except (OSError, ValueError):
+        return "unknown"
+
+
 def _doctor():
     """Report what is installed on this machine, and whether the host has loaded it.
 
@@ -180,12 +235,12 @@ def _doctor():
     ok = True
     bundle = "/Library/OFX/Plugins/FilmLab.ofx.bundle"
     plist = os.path.join(bundle, "Contents", "Info.plist")
+    binary = os.path.join(bundle, "Contents", "MacOS", "FilmLab.ofx")
     print(f"engine      {__version__}")
     if os.path.isdir(bundle):
         ver = subprocess.run(["/usr/libexec/PlistBuddy", "-c",
                               "Print :CFBundleShortVersionString", plist],
                              capture_output=True, text=True).stdout.strip()
-        binary = os.path.join(bundle, "Contents", "MacOS", "FilmLab.ofx")
         with open(binary, "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         print(f"plugin      {ver}  {digest}…")
@@ -202,7 +257,11 @@ def _doctor():
         print(f"shadow      {shadow} exists and overrides the system copy")
 
     lut = os.path.expanduser("~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT")
-    if not _check_dctls(Path(__file__).resolve().parents[1] / "dctl", Path(lut), __version__):
+    catalogue = Path(__file__).resolve().parents[1] / "dctl"
+    if not _check_dctls(catalogue, Path(lut), __version__):
+        ok = False
+    system = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT")
+    if not _check_system_dctls(catalogue, system):
         ok = False
 
     log = os.path.expanduser(
@@ -216,10 +275,18 @@ def _doctor():
             print("            a node created before that still shows the old panel;")
             print("            add a fresh CHROMA node to see the current controls")
         else:
-            print("host log    Resolve has not loaded CHROMA in the current log")
+            print("host log    no CHROMA load entry in the current log")
     else:
         print("host log    no Resolve log found")
-    print(f"verdict     {'consistent' if ok else 'something is stale - see above'}")
+    state = _resolve_plugin_state(binary)
+    if state == "stale":
+        ok = False
+        print("host        Resolve has a stale CHROMA binary mapped; restart Resolve")
+    elif state == "current":
+        print("host        Resolve has the installed CHROMA binary mapped")
+    else:
+        print("host        loaded CHROMA binary unknown")
+    print(f"verdict     {'consistent' if ok and state != 'unknown' else 'inconclusive - host state unknown' if ok else 'something is stale - see above'}")
     return 0 if ok else 1
 
 

@@ -1,4 +1,5 @@
 // Headless OFX checks for parameter sampling and UI actions.
+#define CHROMA_MOCK_HOST
 #include "filmlab_ofx.cpp"
 #include <cassert>
 #include <set>
@@ -64,7 +65,67 @@ static void testWorkingSpaces() {
 
 #include "test_presets.h"
 int main() {
+    for (int depth : {0, 1, 2}) {
+        gDepth = depth;
+        assert(!strcmp(stageParent(FilmStage::Combined, P_PRESET),
+                       depth ? "factoryGroup" : "filmCamera"));
+        assert(strcmp(stageParent(FilmStage::Negative, P_PRESET), "factoryGroup"));
+        assert(strcmp(stageParent(FilmStage::Print, P_PRESET), "factoryGroup"));
+    }
+    gDepth = 1;
     testWorkingSpaces();
+    {
+        // Frozen at 7c68622. Linear warm skin proxy through the default pair
+        // and Natural display, without spatial effects or output encoding.
+        const float expected[][3] = {
+            {0.00660854205f,0.00423639221f,0.00358800101f},
+            {0.0308466889f,0.0132804019f,0.00829067547f},
+            {0.165290937f,0.066270411f,0.0369617343f},
+            {0.532078028f,0.229953542f,0.1285519f},
+            {0.798731804f,0.429216921f,0.255288601f},
+            {0.790912688f,0.654652894f,0.505506217f},
+        };
+        const float natural[][3] = {
+            {0.0133592431f,0.00867554173f,0.00720409164f},
+            {0.0436454713f,0.0190560929f,0.0114963995f},
+            {0.170211136f,0.0690106452f,0.0373162553f},
+            {0.526697874f,0.228771284f,0.126208171f},
+            {0.774578273f,0.411567807f,0.250964642f},
+            {0.742883444f,0.61211437f,0.475628167f},
+        };
+        auto p=filmlab::defaultParams();
+        p.naturalV1=1;
+        const auto &stock=kStocks[kStockPairs[2][0]];
+        const auto cal=filmlab::calibrate(stock,1,0);
+        int i=0;
+        for (float v : {.018f,.06f,.18f,.42f,.8f,2.f}) {
+            float q[3];
+            filmlab::renderPixel(stock,cal,p,v,v*.52f,v*.34f,0,0,q);
+            filmlab::projectPixel(q,p);
+            for (int c=0;c<3;++c) assert(std::abs(q[c]-expected[i][c])<2e-5f);
+            auto trimmed=p;
+            trimmed.skinBalance=.72f;
+            trimmed.shadowDetail=.65f;
+            trimmed.naturalShoulder=.35f;
+            filmlab::renderPixel(stock,cal,trimmed,v,v*.52f,v*.34f,0,0,q);
+            filmlab::projectPixel(q,trimmed);
+            for (int c=0;c<3;++c) assert(std::abs(q[c]-natural[i][c])<2e-5f);
+            ++i;
+        }
+        p.processingMode=filmlab::kModeTwoStrip;
+        for (float contrast : {.4f,1.f,2.f}) {
+            p.contrast=contrast;
+            float prev=-1;
+            for (int step=-24;step<=24;++step) {
+                float v=.18f*exp2f(float(step)),q[3];
+                filmlab::renderPixel(stock,cal,p,v,v,v,0,0,q);
+                for (float channel:q) assert(std::isfinite(channel) && std::abs(channel-q[0])<2e-6f);
+                assert(q[0]>=prev && q[0]<=1.f);
+                if (!step) assert(std::abs(q[0]-.18f)<1e-5f);
+                prev=q[0];
+            }
+        }
+    }
     {
         auto p = filmlab::defaultParams();
         assert(p.naturalShoulder == 0.f && p.skinBalance == 0.f && p.shadowDetail == 0.f);
@@ -219,7 +280,7 @@ int main() {
                 "Lo vs Hi Strength","Pivot","Subtractive Lo","Subtractive Hi",
                 "Neutral Segment Width","Transition (stops)","Curve Start","Curve End",
                 "Floor Divergence","Peak Divergence","Sat Mask","Invert Sat Mask",
-                "Highlight Mode"};
+                "Show Mask (can appear in exports)"};
             assert(split.controls.size()==std::size(ids));
             for (size_t i=0;i<split.controls.size();++i) {
                 assert(!std::strcmp(split.controls[i].name,ids[i]));
@@ -250,10 +311,10 @@ int main() {
         bool showSat=false, showHue=false;
         for (const auto &preview : previews) {
             if (!std::strcmp(preview.id,"lookShowSat")) {
-                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve"));
+                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve (can appear in exports)"));
             }
             if (!std::strcmp(preview.id,"lookShowHue")) {
-                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve"));
+                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve (can appear in exports)"));
             }
         }
         assert(showSat && showHue);
@@ -261,6 +322,31 @@ int main() {
             float identity[]={.12f,.73f,.28f}, original[]={.12f,.73f,.28f};
             filmlab::applyLookDev(identity,defaults);
             for (int c=0;c<3;++c) assert(identity[c]==original[c]);
+        }
+        {
+            const auto &tetra=findModule("lookGroupTetra");
+            assert(tetra.controls.size()==33);
+            assert(!std::strcmp(tetra.enabled,"lookEnableTetra"));
+            assert(!std::strcmp(tetra.reset,"lookResetTetra"));
+            for (const auto &c : tetra.controls) {
+                const std::string id=c.name;
+                const bool one=id=="lookTetraAMOUNT" || id=="lookTetraMAT_RR" ||
+                               id=="lookTetraMAT_GG" || id=="lookTetraMAT_BB";
+                assert(c.value(defaults)==(one ? 1.f : 0.f));
+            }
+            Params grade;
+            float wide[]={-1.f,.5f,16.f};
+            filmlab::applyLookDev(wide,grade);
+            assert(wide[0]==-1.f && wide[1]==.5f && wide[2]==16.f);
+            grade.tetra.RED_G=.5f;
+            grade.tetra.MAT_BR=-.25f;
+            for (float mix : {0.f,.5f,1.f}) for (float amount : {0.f,.5f,1.f,2.f}) {
+                grade.mix=mix;
+                grade.tetra.AMOUNT=amount;
+                float red[]={1.f,0.f,0.f};
+                filmlab::applyLookDev(red,grade);
+                assert(red[0]==1.f && red[1]==.5f*amount*mix && red[2]==-.25f*amount*mix);
+            }
         }
         // Curve Start/End bound the split window; divergence and mask flags alter it.
         Params splitParams;
@@ -362,6 +448,10 @@ int main() {
     static double midDefault, chromaDefault;
     props.propSetDouble = [](OfxPropertySetHandle, const char *key, int, double value) {
         if (!strcmp(key, kOfxParamPropDefault)) {
+            if (defining == P_CONTRAST || defining == P_SATURATION || defining == P_PRINT_SAT)
+                assert(value == 1.0);
+            if (defining == P_PP_R || defining == P_PP_G || defining == P_PP_B)
+                assert(value == 25.0);
             if (defining == P_MIDEXP) midDefault = value;
             if (defining == P_CHREXP) chromaDefault = value;
         }
@@ -369,6 +459,15 @@ int main() {
     };
     props.propSetInt = [](OfxPropertySetHandle, const char *key, int, int value) {
         if (!strcmp(key,kOfxParamPropSecret) && value) hidden.insert(defining);
+        if (!strcmp(key,kOfxParamPropDefault)) {
+            const bool split = describeStage == FilmStage::Negative || describeStage == FilmStage::Print;
+            if (defining == P_NEG_STOCK) assert(value == (split ? 3 : 2));
+            if (defining == P_PRINT_STOCK) assert(value == 0);
+            if (defining == P_HAL_ON || defining == P_PRH_ON) assert(value == int(split));
+            if (defining == P_LINEAR) assert(value == (split ? 0 : 5));
+            if (defining == P_OUTPUT) assert(value == (split ? 0 : 3));
+            if (defining == P_NATURAL) assert(value == int(!split));
+        }
         return kOfxStatOK;
     };
     for (int depth : {0, 1, 2, 3, 4}) {
@@ -378,12 +477,13 @@ int main() {
         midDefault = chromaDefault = -1.0;
         auto stage = depth == 3 ? FilmStage::Negative : depth == 4 ? FilmStage::Print : FilmStage::Combined;
         assert(describeInContext(nullptr, stage) == kOfxStatOK);
-        if (names.count(P_MIDEXP)) assert(midDefault == 0.18);
-        if (names.count(P_CHREXP)) assert(chromaDefault == 0.08);
-        if (depth == 1 || depth == 2) {
+        if (stage == FilmStage::Negative) assert(midDefault == 0.18);
+        if (stage == FilmStage::Print) assert(chromaDefault == 0.08);
+        if (depth <= 2) {
             assert(names.count(P_MIDEXP) && names.count(P_CHREXP));
-            assert(midDefault == 0.18 && chromaDefault == 0.08);
+            assert(midDefault == 0.0 && chromaDefault == 0.0);
         }
+        assert(names.count(P_PRESET) && hidden.count(P_PRESET));
         assert(bool(hidden.count(P_NEG_STOCK)) == (stage == FilmStage::Print));
         assert(bool(hidden.count(P_PRINT_STOCK)) == (stage == FilmStage::Negative));
         assert(names.count(P_NEG_STOCK) && names.count(P_PRINT_STOCK));
@@ -541,5 +641,9 @@ int main() {
     negChoice = kCinemaCount + 10; prtEnabled = -1;
     refreshControls(set, FilmStage::Print, P_PRINT_STOCK);
     assert(prtEnabled == 0);
+    negChoice = 138;  // Saved Eastman 5294 index precedes the Fuji fixed finishes.
+    refreshControls(set, FilmStage::Combined, P_NEG_STOCK);
+    assert(prtEnabled == 1);
+    assert(!strcmp(kStockKeys[kStockPairs[negChoice][0]], "eastman_5294_400t@kodak_2383"));
     preset_test::roundTrip();
 }
