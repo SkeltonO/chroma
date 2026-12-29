@@ -262,12 +262,12 @@ static void roundTrip() {
                     assert(fields.at(P_HAL_ON).value==(recipe.halo>0));
                     assert(fields.at(P_HAL_AMT).value==recipe.halo);
                     assert(fields.at(P_MTF_S).value==recipe.mtf);
-                    auto saved=fields;
+                    const auto recipeState=fields;
                     fields.at("feCA").value=-8;
                     fields.at("feLensOn").value=1;
                     fields.at("factoryLook").value=offset+int(label-labels.begin());
                     assert(button("factoryLook")==kOfxStatOK);
-                    for(auto c:elements::controls) assert(fields.at(c.id).value==saved.at(c.id).value);
+                    for(auto c:elements::controls) assert(fields.at(c.id).value==recipeState.at(c.id).value);
                     assert(button("filmPresetSave")==kOfxStatOK);
                     fields.at("feEnabled").value=0;
                     assert(button("feEnabled")==kOfxStatOK);
@@ -276,7 +276,7 @@ static void roundTrip() {
                     assert(button("filmPresetLoad")==kOfxStatOK);
                     assert(fields.at("feEnabled").value==1);
                     for(auto c:elements::controls)
-                        assert(std::abs(fields.at(c.id).value-saved.at(c.id).value)<1e-6);
+                        assert(std::abs(fields.at(c.id).value-recipeState.at(c.id).value)<1e-6);
                 }
                 fields=initial;
             }

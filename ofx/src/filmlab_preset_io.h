@@ -225,6 +225,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     for (size_t i=0;i<loaded.size();++i) {
         if (seen[i]) continue;
         auto &v=loaded[i];
+        if (!strcmp(v.id,P_FREEZE_GRAIN)) { v.number=0; continue; }
         if (!v5 && elementDefault(v.id,v.number)) continue;
         if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;
         if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES)) ||

@@ -66,7 +66,58 @@ static void check(int n,int w,int h) {
         e=prepareElements(s,15,24);c=src;render(c);assert(a==c);
     }
 }
+// Exercise all three grain sources on a completely still input. Freeze is
+// intentionally independent of transport, flicker and contamination.
+static void temporal(int mode) {
+    constexpr int w=192,h=96;
+    auto &stock=kStocks[0];auto cal=calibrate(stock,1,0);
+    std::vector<float> src(w*h*3);
+    for(int i=0;i<w*h;++i)for(int c=0;c<3;c++)src[i*3+c]=.1f+.4f*(i%w/(w/3));
+    auto frame=[&](double t,bool freeze=false) {
+        auto p=defaultParams();p.textureSync=0;
+        p.grain=mode==0?.4f:0;p.prtGrain=mode==1?.4f:0;
+        p.seed=5;p.prtSeed=17;
+        if(!freeze)animateGrain(p,t);
+        FilmElementsSettings s;s.grain.enabled=mode==2;
+        s.grain.amount=.4f;s.grain.size=.8f;s.grain.density=1;s.grain.correlation=.65f;s.grain.seed=5;
+        auto e=prepareElements(s,t,24000./1001,freeze);
+        CapturePass pass{0,.4f,4.f,true};if(mode==2)pass.elements=&e;
+        auto out=src;
+        assert(metalFrame(out.data(),w,h,0,0,stock,cal,p,false,pass));
+        if(t==24){
+            auto ref=src;
+            if(mode==2)applyElements(ref,w,h,e);
+            for(int i=0;i<w*h;i++){
+                auto q=ref.data()+3*i;
+                renderPixel(stock,cal,p,q[0],q[1],q[2],i%w,i/w,q);
+            }
+            finishFrame(ref,h,w,p,stock,nullptr,false);
+            float err=0;
+            for(size_t i=0;i<ref.size();++i)err=std::max(err,fabsf(ref[i]-out[i]));
+            printf("grain source %d CPU/Metal max %.9g\n",mode,err);assert(err<=5e-4f);
+        }
+        return out;
+    };
+    auto first=frame(0),prev=first;
+    double low=1,high=0;
+    for(int i=1;i<120;i++){
+        auto next=frame(i);
+        double ss=0;
+        for(size_t j=0;j<next.size();j++){double d=next[j]-prev[j];ss+=d*d;}
+        double rms=sqrt(ss/next.size());assert(rms>0 && next!=first);
+        low=std::min(low,rms);high=std::max(high,rms);
+        if(i==1||i==2||i==12||i==24||i==48||i==72||i==119)
+            assert(next==frame(i+.25));
+        prev=next;
+    }
+    assert(first==frame(0) && first==frame(119,true));
+    assert(frame(-1)!=first && frame(-1)==frame(-.5));
+    assert(frame(86400)!=first && frame(86400)==frame(86400.75));
+    printf("source %d adjacent RMS %.9g..%.9g\n",mode,low,high);
+}
+
 int main(){
+    for(int mode=0;mode<3;mode++)temporal(mode);
     for(int i=0;i<=16;++i)check(i,257,149);
     check(14,1,1);check(14,641,359);
 }

@@ -82,6 +82,7 @@ def read_preset(path, effect):
     types = {**dict.fromkeys(ints, "i"), **dict.fromkeys(doubles, "d"), "masterCurves": "s"}
     if header[1] == "2":
         types["naturalV1"] = "i"
+    types["freezeGrain"] = "i"
     rows = {}
     position = header.end()
     while position < len(text):
@@ -101,7 +102,7 @@ def read_preset(path, effect):
             if kind == "i" and not value.is_integer():
                 raise ValueError(f"{path}: expected integer for {key}")
             bounds = CALIBRATION.get(key)
-            if key in ("naturalV1", "digitalNegativeSpace"):
+            if key in ("naturalV1", "digitalNegativeSpace", "freezeGrain"):
                 bounds = (0, 1)
             elif key == "negativeStock":
                 bounds = (0, len(NEGATIVES)-1)
@@ -110,6 +111,7 @@ def read_preset(path, effect):
             if bounds and not bounds[0] <= value <= bounds[1]:
                 raise ValueError(f"{path}: out of range {key}")
         rows[key] = (kind, raw)
+    types.pop("freezeGrain", None)  # Older presets default to evolving grain.
     if types:
         raise ValueError(f"{path}: missing {', '.join(types)}")
     return rows

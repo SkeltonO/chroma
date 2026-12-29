@@ -342,7 +342,7 @@ int main() {
                 "Lo vs Hi Strength","Pivot","Subtractive Lo","Subtractive Hi",
                 "Neutral Segment Width","Transition (stops)","Curve Start","Curve End",
                 "Floor Divergence","Peak Divergence","Sat Mask","Invert Sat Mask",
-                "Show Mask (can appear in exports)"};
+                "Show Mask"};
             assert(split.controls.size()==std::size(ids));
             for (size_t i=0;i<split.controls.size();++i) {
                 assert(!std::strcmp(split.controls[i].name,ids[i]));
@@ -373,10 +373,10 @@ int main() {
         bool showSat=false, showHue=false;
         for (const auto &preview : previews) {
             if (!std::strcmp(preview.id,"lookShowSat")) {
-                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve (can appear in exports)"));
+                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve"));
             }
             if (!std::strcmp(preview.id,"lookShowHue")) {
-                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve (can appear in exports)"));
+                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve"));
             }
         }
         assert(showSat && showHue);
@@ -480,6 +480,17 @@ int main() {
     gParam = &params;
     gEffect = &effect;
     gProp = &props;
+    props.propSetString=[](OfxPropertySetHandle,const char*,int,const char*){return kOfxStatOK;};
+    props.propSetInt=[](OfxPropertySetHandle h,const char*key,int,int v){
+        if(!strcmp(key,kOfxImageEffectFrameVarying))*reinterpret_cast<int*>(h)=v;
+        return kOfxStatOK;
+    };
+    for(auto stage:{FilmStage::Combined,FilmStage::Negative,FilmStage::Print,FilmStage::NegativeSpace}){
+        int flag=0;
+        assert(commonEntry(kOfxImageEffectActionGetClipPreferences,nullptr,nullptr,
+                           reinterpret_cast<OfxPropertySetHandle>(&flag),stage)==kOfxStatOK);
+        assert(flag==(stage!=FilmStage::NegativeSpace));
+    }
     // Resolve shares one namespace for groups, pages and parameter IDs.
     static std::set<std::string> names;
     effect.clipDefine = [](OfxImageEffectHandle, const char *, OfxPropertySetHandle *out) {

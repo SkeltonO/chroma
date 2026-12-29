@@ -5,9 +5,27 @@
 namespace filmlab {
 #include "element_math.h"
 
+// OFX supplies frame coordinates, including on fractional-rate timelines.
+// Preserve the authored field at zero. The unsigned permutation is bijective
+// over 32-bit frame indices, independent of render order, tiles and FPS.
+inline int frameSeed(int base, double time) {
+    const double f = std::fmod(std::floor(time), 4294967296.);
+    unsigned int x = static_cast<unsigned int>(static_cast<long long>(f));
+    x ^= x >> 16; x *= 0x7feb352du;
+    x ^= x >> 15; x *= 0x846ca68bu;
+    x ^= x >> 16;
+    x ^= static_cast<unsigned int>(base);
+    return x <= 0x7fffffffu ? int(x) : -1 - int(~x);
+}
+
+inline void animateGrain(Params &p, double time) {
+    if (p.grain>0) p.seed=frameSeed(p.seed,time);
+    if (!p.textureSync && p.prtGrain>0) p.prtSeed=frameSeed(p.prtSeed,time);
+}
+
 // Evaluate transport once per frame, independent of seek/render order.
 inline ElementFrame prepareElements(const filmlab_filmelements::FilmElementsSettings &s,
-                                    double time,double fps) {
+                                    double time,double fps,bool freezeGrain=false) {
     ElementFrame e{};
     const auto &g=s.gateWeave;
     const auto &f=s.flicker;
@@ -43,7 +61,7 @@ inline ElementFrame prepareElements(const filmlab_filmelements::FilmElementsSett
         e.grainSize=s.grain.size;
         e.grainDensity=s.grain.density;
         e.grainCorr=s.grain.correlation;
-        e.grainSeed=s.grain.seed;
+        e.grainSeed=freezeGrain ? s.grain.seed : frameSeed(s.grain.seed,time);
     }
     return e;
 }
