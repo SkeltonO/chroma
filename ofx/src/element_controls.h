@@ -129,7 +129,9 @@ inline bool apply(OfxParamSetHandle set,int index) {
        gProp->propGetString(props,kOfxParamPropChoiceOption,index,&label)!=kOfxStatOK || !label) return false;
     for(auto r:recipes) if(!strcmp(label,r.name)) {
         if(intOf(set,"factoryTextureLock",0)) return true;
-        for(auto c:controls) setIfExists(set,c.id,c.def);
+        // Optical Only must keep the existing negative and print grain scales.
+        const bool scaled=intOf(set,"feEnabled",0) && intOf(set,"feScale",0);
+        for(auto c:controls) if(strcmp(c.id,"feScale")) setIfExists(set,c.id,c.def);
         auto setPair=[&](const char *toggle,const char *amount,double v){
             setIfExists(set,toggle,v!=0);setIfExists(set,amount,v);
         };
@@ -138,8 +140,9 @@ inline bool apply(OfxParamSetHandle set,int index) {
         setPair("feFlickerOn","feFlicker",r.flicker);setPair("feDustOn","feDust",r.dust);
         setPair("feHairOn","feHair",r.hair);
         setIfExists(set,"feDirection",strstr(r.name,"Anamorphic")?.7:0);
-        setIfExists(set,"feScale",1);
-        setPair(P_GR_ON,P_GR_AMT,r.grain);setPair(P_HAL_ON,P_HAL_AMT,r.halo);
+        setIfExists(set,"feScale",r.grain>0 || scaled);
+        if(r.grain>0) setPair(P_GR_ON,P_GR_AMT,r.grain);
+        setPair(P_HAL_ON,P_HAL_AMT,r.halo);
         setIfExists(set,P_MTF_S,r.mtf);
         setIfExists(set,"feGrain",r.grain>0);setIfExists(set,"feHalo",r.halo>0);
         setIfExists(set,"feEnabled",1);

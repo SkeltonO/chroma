@@ -234,6 +234,52 @@ static void roundTrip() {
             }
             const auto initial = fields;
             const auto labels = fields.at(selector).labels;
+            if (deep) {
+                fields.at(P_GR_ON).value=1;
+                fields.at(P_GR_AMT).value=.37;
+                fields.at("feScale").value=0;
+                for (auto &recipe:elements::recipes) {
+                    auto label=std::find(labels.begin(),labels.end(),recipe.name);
+                    assert(label!=labels.end());
+                    auto before=fields;
+                    fields.at("factoryLook").value=offset+int(label-labels.begin());
+                    assert(button("factoryLook")==kOfxStatOK);
+                    assert(fields.at("feEnabled").value==1);
+                    for(auto id:{P_SKIN_BALANCE,P_NAT_SHOULDER,P_SHADOW_DETAIL,P_PRG_AMT,P_PRG_ON})
+                        assert(fields.at(id).value==before.at(id).value);
+                    for(auto pair:std::initializer_list<std::pair<const char*,double>>{
+                        {"feCA",recipe.ca},{"feBlur",recipe.soft},{"feVignette",recipe.falloff},
+                        {"feFlicker",recipe.flicker},{"feWeave",recipe.gate},{"feDust",recipe.dust},{"feHair",recipe.hair}}) {
+                        assert(fields.at(pair.first).value==pair.second);
+                        assert(fields.at(std::string(pair.first)+"On").value==(pair.second!=0));
+                    }
+                    if(recipe.grain==0) {
+                        for(auto id:{P_GR_ON,P_GR_AMT,P_GR_SIZE,"feScale"})
+                            assert(fields.at(id).value==before.at(id).value);
+                    } else assert(fields.at(P_GR_AMT).value==recipe.grain);
+                    assert(fields.at("feGrain").value==(recipe.grain>0));
+                    assert(fields.at("feHalo").value==(recipe.halo>0));
+                    assert(fields.at(P_HAL_ON).value==(recipe.halo>0));
+                    assert(fields.at(P_HAL_AMT).value==recipe.halo);
+                    assert(fields.at(P_MTF_S).value==recipe.mtf);
+                    auto saved=fields;
+                    fields.at("feCA").value=-8;
+                    fields.at("feLensOn").value=1;
+                    fields.at("factoryLook").value=offset+int(label-labels.begin());
+                    assert(button("factoryLook")==kOfxStatOK);
+                    for(auto c:elements::controls) assert(fields.at(c.id).value==saved.at(c.id).value);
+                    assert(button("filmPresetSave")==kOfxStatOK);
+                    fields.at("feEnabled").value=0;
+                    assert(button("feEnabled")==kOfxStatOK);
+                    assert(fields.at("feEnabled").value==0);
+                    for(auto c:elements::controls) fields.at(c.id).value=c.def;
+                    assert(button("filmPresetLoad")==kOfxStatOK);
+                    assert(fields.at("feEnabled").value==1);
+                    for(auto c:elements::controls)
+                        assert(std::abs(fields.at(c.id).value-saved.at(c.id).value)<1e-6);
+                }
+                fields=initial;
+            }
             std::ofstream mapping;
             if (const char *path = std::getenv("CHROMA_ROUTE_MAP"))
                 mapping.open(path, i == 0 ? std::ios::trunc : std::ios::app);
