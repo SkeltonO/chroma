@@ -243,6 +243,7 @@ struct float3 { float x, y, z; };
 static inline float3 make_float3(float x, float y, float z) {
     return float3{x, y, z};
 }
+#define TIMELINE_FRAME_INDEX 0
 #define __DEVICE__
 '''
         main = r'''

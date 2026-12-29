@@ -80,6 +80,7 @@ class NaturalTests(unittest.TestCase):
         self.assertNotIn('HIGHSOFT',shader)
         prefix = '''#include <cmath>
 #include <cstdio>
+#define TIMELINE_FRAME_INDEX 0
 #define __DEVICE__
 #define DEFINE_UI_PARAMS(key,label,kind,val,lo,hi,step) const auto key=val;
 struct float3 { float x,y,z; };

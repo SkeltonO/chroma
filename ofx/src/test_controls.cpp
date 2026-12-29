@@ -64,6 +64,68 @@ static void testWorkingSpaces() {
 }
 
 #include "test_presets.h"
+
+struct GrainRouteValue { const char *id; bool integer; double d; int i; };
+static GrainRouteValue grainRouteValues[] = {
+    {"feCAOn", true, 0, 0}, {"feBlurOn", true, 0, 0}, {"feLensOn", true, 0, 0},
+    {"feVignetteOn", true, 0, 0}, {"feBorderOn", true, 0, 0},
+    {"feWeaveOn", true, 0, 0}, {"feFlickerOn", true, 0, 0},
+    {"feReframeOn", true, 0, 0}, {"feDustOn", true, 0, 0},
+    {"feHairOn", true, 0, 0},
+    {"feGrain", true, 0, 0}, {P_GR_ON, true, 0, 0},
+    {P_GR_AMT, false, .2, 0}, {P_GR_SIZE, false, .8, 0},
+    {P_GR_DENS, false, 1, 0}, {P_GRAINCOL, false, .35, 0},
+    {P_SEED, true, 0, 0}, {"feSeed", false, 1, 0},
+};
+static GrainRouteValue *findGrainRouteValue(const char *id) {
+    for (auto &v : grainRouteValues) if (!strcmp(v.id, id)) return &v;
+    return nullptr;
+}
+static OfxStatus readGrainRouteValue(OfxParamHandle h, ...) {
+    auto *v = reinterpret_cast<GrainRouteValue *>(h);
+    va_list a;
+    va_start(a, h);
+    if (v->integer) *va_arg(a, int *) = v->i;
+    else *va_arg(a, double *) = v->d;
+    va_end(a);
+    return kOfxStatOK;
+}
+static void testGrainRouting() {
+    OfxParameterSuiteV1 ps{};
+    ps.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *out,
+                           OfxPropertySetHandle *) {
+        GrainRouteValue *v = findGrainRouteValue(id);
+        *out = (OfxParamHandle)v;
+        return v ? kOfxStatOK : kOfxStatFailed;
+    };
+    ps.paramGetValue = readGrainRouteValue;
+    auto *savedParam = gParam;
+    gParam = &ps;
+    activeRender = {};
+    auto set = (OfxParamSetHandle)&grainRouteValues;
+    for (int feEnabled : {0, 1})
+        for (int feGrain : {0, 1})
+            for (int negOn : {0, 1})
+                for (int prtOn : {0, 1}) {
+                    findGrainRouteValue("feGrain")->i = feGrain;
+                    findGrainRouteValue(P_GR_ON)->i = negOn;
+                    auto p = filmlab::defaultParams();
+                    p.grain = negOn ? .2f : 0.f;
+                    p.prtGrain = prtOn ? .2f : 0.f;
+                    const float grain = p.grain, prtGrain = p.prtGrain;
+                    if (feEnabled) {
+                        const auto settings = elements::read(set);
+                        assert(settings.grain.enabled == bool(feGrain && negOn));
+                        routeElementGrain(p, settings);
+                        assert(p.grain == (settings.grain.enabled ? 0.f : grain));
+                        assert(p.prtGrain == prtGrain);
+                    } else {
+                        assert(p.grain == grain && p.prtGrain == prtGrain);
+                    }
+                }
+    gParam = savedParam;
+}
+
 int main() {
     for (int depth : {0, 1, 2}) {
         gDepth = depth;
@@ -280,7 +342,7 @@ int main() {
                 "Lo vs Hi Strength","Pivot","Subtractive Lo","Subtractive Hi",
                 "Neutral Segment Width","Transition (stops)","Curve Start","Curve End",
                 "Floor Divergence","Peak Divergence","Sat Mask","Invert Sat Mask",
-                "Show Mask (can appear in exports)"};
+                "Show Mask"};
             assert(split.controls.size()==std::size(ids));
             for (size_t i=0;i<split.controls.size();++i) {
                 assert(!std::strcmp(split.controls[i].name,ids[i]));
@@ -311,10 +373,10 @@ int main() {
         bool showSat=false, showHue=false;
         for (const auto &preview : previews) {
             if (!std::strcmp(preview.id,"lookShowSat")) {
-                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve (can appear in exports)"));
+                showSat=true; assert(!std::strcmp(preview.label,"Show Sat Curve"));
             }
             if (!std::strcmp(preview.id,"lookShowHue")) {
-                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve (can appear in exports)"));
+                showHue=true; assert(!std::strcmp(preview.label,"Show Hue Curve"));
             }
         }
         assert(showSat && showHue);
@@ -418,6 +480,17 @@ int main() {
     gParam = &params;
     gEffect = &effect;
     gProp = &props;
+    props.propSetString=[](OfxPropertySetHandle,const char*,int,const char*){return kOfxStatOK;};
+    props.propSetInt=[](OfxPropertySetHandle h,const char*key,int,int v){
+        if(!strcmp(key,kOfxImageEffectFrameVarying))*reinterpret_cast<int*>(h)=v;
+        return kOfxStatOK;
+    };
+    for(auto stage:{FilmStage::Combined,FilmStage::Negative,FilmStage::Print,FilmStage::NegativeSpace}){
+        int flag=0;
+        assert(commonEntry(kOfxImageEffectActionGetClipPreferences,nullptr,nullptr,
+                           reinterpret_cast<OfxPropertySetHandle>(&flag),stage)==kOfxStatOK);
+        assert(flag==(stage!=FilmStage::NegativeSpace));
+    }
     // Resolve shares one namespace for groups, pages and parameter IDs.
     static std::set<std::string> names;
     effect.clipDefine = [](OfxImageEffectHandle, const char *, OfxPropertySetHandle *out) {
@@ -645,5 +718,6 @@ int main() {
     refreshControls(set, FilmStage::Combined, P_NEG_STOCK);
     assert(prtEnabled == 1);
     assert(!strcmp(kStockKeys[kStockPairs[negChoice][0]], "eastman_5294_400t@kodak_2383"));
+    testGrainRouting();
     preset_test::roundTrip();
 }

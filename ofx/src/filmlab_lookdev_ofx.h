@@ -1,6 +1,11 @@
 #pragma once
 
 #include "filmlab_lookdev.h"
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+#define GL_SILENCE_DEPRECATION
+#include <OpenGL/OpenGL.h>
+#include <OpenGL/gl.h>
+#endif
 
 namespace filmlab_lookdev_ofx {
 
@@ -52,7 +57,7 @@ static const Module modules[] = {
         TRIM("lookSplitPeakDiverge", "Peak Divergence", splitPeakDiverge, 0, 1),
         TRIM("lookSplitMask", "Sat Mask", splitMask, -1, 1),
         FLAG("lookSplitInvert", "Invert Sat Mask", splitInvert),
-        FLAG("lookSplitHighlight", "Show Mask (can appear in exports)", splitHighlight),
+        FLAG("lookSplitHighlight", "Show Mask", splitHighlight),
     }},
     {"lookGroupSat", "Saturation", "lookEnableSat", "lookResetSat", {
         TRIM("lookChromaLo", "Lo Sat Strength", chromaSat[0], 0, 2),
@@ -67,7 +72,7 @@ static const Module modules[] = {
         FLAG("lookSatOn1", "Enable Green/Magenta Sat", satOn[1]),
         FLAG("lookSatOn2", "Enable Blue/Yellow Sat", satOn[2]),
         FLAG("lookSatInvert", "Invert Lum Mask", invert[0]),
-        FLAG("lookSatHighlight", "Show Mask (can appear in exports)", highlightMask[0]),
+        FLAG("lookSatHighlight", "Show Mask", highlightMask[0]),
         TRIM("lookSatRed", "Red", hueSat[0], -1, 1),
         TRIM("lookSatGreen", "Green", hueSat[1], -1, 1),
         TRIM("lookSatBlue", "Blue", hueSat[2], -1, 1),
@@ -94,7 +99,7 @@ static const Module modules[] = {
         FLAG("lookDensityOn2", "Enable Blue/Yellow Density", densityOn[2]),
         TRIM("lookDensityMask", "Lum Mask", densityMask, -1, 1),
         FLAG("lookDensityInvert", "Invert Lum Mask", invert[1]),
-        FLAG("lookDensityHighlight", "Show Mask (can appear in exports)", highlightMask[1]),
+        FLAG("lookDensityHighlight", "Show Mask", highlightMask[1]),
         TRIM("lookHueRed", "Red (stops)", hueDensity[0], -2, 2),
         TRIM("lookHueGreen", "Green (stops)", hueDensity[1], -2, 2),
         TRIM("lookHueBlue", "Blue (stops)", hueDensity[2], -2, 2),
@@ -113,7 +118,7 @@ static const Module modules[] = {
         TRIM("lookHueFocus", "Focus", hueFocus, 0, 4),
         TRIM("lookHueMask", "Lum Mask", hueMask, -1, 1),
         FLAG("lookHueInvert", "Invert Lum Mask", invert[2]),
-        FLAG("lookHueHighlight", "Show Mask (can appear in exports)", highlightMask[2]),
+        FLAG("lookHueHighlight", "Show Mask", highlightMask[2]),
     }},
     {"lookGroupShadow", "Shadows RGB", "lookEnableShadow", "lookResetShadow", {
         TRIM("lookShadowR", "Red (stops)", shadow[0], -2, 2),
@@ -139,11 +144,11 @@ static const Module modules[] = {
 
 struct Preview { int section, mode; const char *id, *label; };
 static constexpr Preview previews[] = {
-    {1,2,"lookShowContrast","Show Contrast Curve (can appear in exports)"},
-    {2,3,"lookShowSplit","Show Split Curve (can appear in exports)"},
-    {3,4,"lookShowSat","Show Sat Curve (can appear in exports)"},
-    {5,5,"lookShowDensity","Show Density Curve (can appear in exports)"},
-    {6,6,"lookShowHue","Show Hue Curve (can appear in exports)"},
+    {1,2,"lookShowContrast","Show Contrast Curve"},
+    {2,3,"lookShowSplit","Show Split Curve"},
+    {3,4,"lookShowSat","Show Sat Curve"},
+    {5,5,"lookShowDensity","Show Density Curve"},
+    {6,6,"lookShowHue","Show Hue Curve"},
 };
 
 static const std::vector<StagePreset> kPresets = {
@@ -207,7 +212,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
     defineChoice(set, "lookEncoding", "Working space", 8, encodings);
     defineDouble(set,"lookAmount","Look amount",1,0,1,.01);
     const char *plots[] = {"Off", "Net RGB", "Contrast", "Split", "Saturation", "Density", "Hue"};
-    defineChoice(set,"lookPlot","Show plot (can appear in exports)",7,plots);
+    defineChoice(set,"lookPlot","Show plot",7,plots);
     addPage(set,"lookGeneral","Look Development",{"lookPreset","lookEncoding","lookAmount","lookPlot"});
     Params defaults;
     // Preserve descriptor order for stored presets. Put the six grading
@@ -317,34 +322,12 @@ static std::array<float,3> curveSample(float x, int mode, Params p, float chroma
     return sample;
 }
 
-static bool diagnosticsAllowed(OfxPropertySetHandle in) {
-    int background = 0;
-    if (gHost && gHost->host &&
-        gProp->propGetInt(gHost->host,kOfxImageEffectHostPropIsBackground,0,&background)==kOfxStatOK &&
-        background==1)
-        return false;
-
-    // A non-interactive frame alone can still be a viewer refresh.
-    int sequential = 0, interactive = 0;
-    return !(gProp->propGetInt(in,kOfxImageEffectPropSequentialRenderStatus,0,&sequential)==kOfxStatOK &&
-             sequential==1 &&
-             gProp->propGetInt(in,kOfxImageEffectPropInteractiveRenderStatus,0,&interactive)==kOfxStatOK &&
-             interactive==0);
-}
-
-static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, bool cube=false) {
-    OfxTime time = 0.0;
-    gProp->propGetDouble(in, kOfxPropTime, 0, &time);
-    OfxParamSetHandle set = nullptr;
-    gEffect->getParamSet(instance, &set);
-    filmlab::LookDevParams params;
-    int encoding = 0;
-    if (OfxParamHandle handle = getParam(set, "lookEncoding"))
-        gParam->paramGetValueAtTime(handle, time, &encoding);
+// Keep the viewer graph out of image buffers, caches, stills and deliveries.
+static bool readLook(OfxParamSetHandle set, OfxTime time, Params &params, bool diagnostics, int *plotOut) {
     bool altered = false;
     params.mix = std::clamp(valueAt(set,"lookAmount",time,1),0.f,1.f);
-    const bool diagnostics = !cube && diagnosticsAllowed(in);
-    bool showMask = false;
+
+
     bool moduleEnabled[sizeof(modules)/sizeof(modules[0])] = {};
     for (const auto &module : modules) {
         int on = 1;
@@ -362,7 +345,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
                 if (auto h=getParam(set,control.name)) gParam->paramGetValueAtTime(h,time,&flag);
                 altered |= flag!=v;
                 v=flag!=0;
-                showMask |= maskToggle && flag!=0;
+
                 continue;
             }
             const float input = valueAt(set,control.name,time,v);
@@ -373,6 +356,122 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
         }
     }
 
+    int plot=0;
+    if (plotOut) {
+        if (auto h=getParam(set,"lookPlot")) gParam->paramGetValueAtTime(h,time,&plot);
+        for (const auto &preview : previews)
+            if (plot==preview.mode && !moduleEnabled[preview.section]) plot=0;
+        for (const auto &preview : previews) {
+            if (!moduleEnabled[preview.section]) continue;
+            int on=0;
+            if (auto h=getParam(set,preview.id)) gParam->paramGetValueAtTime(h,time,&on);
+            if (on) plot=preview.mode;
+        }
+    }
+    if (plotOut) *plotOut=plot;
+    return altered;
+}
+
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+static OfxStatus drawLook(const char *action,const void *,OfxPropertySetHandle in,OfxPropertySetHandle) {
+    if (!strcmp(action,kOfxActionDescribe) || !strcmp(action,kOfxActionCreateInstance) ||
+        !strcmp(action,kOfxActionDestroyInstance)) return kOfxStatOK;
+    if (strcmp(action,kOfxInteractActionDraw) || !in || !CGLGetCurrentContext()) return kOfxStatReplyDefault;
+    try {
+        void *handle=nullptr;
+        if(gProp->propGetPointer(in,kOfxPropEffectInstance,0,&handle)!=kOfxStatOK || !handle)
+            return kOfxStatReplyDefault;
+        auto instance=(OfxImageEffectHandle)handle;
+        OfxParamSetHandle set=nullptr;
+        OfxPropertySetHandle props=nullptr;
+        if(gEffect->getParamSet(instance,&set)!=kOfxStatOK ||
+           gEffect->getPropertySet(instance,&props)!=kOfxStatOK) return kOfxStatReplyDefault;
+        double time=0, size[2]={}, origin[2]={}, pixel[2]={1,1};
+        gProp->propGetDouble(in,kOfxPropTime,0,&time);
+        int plot=0;
+        Params p;
+        readLook(set,time,p,false,&plot);
+        if(plot<1 || plot>6) return kOfxStatReplyDefault;
+        if(gProp->propGetDoubleN(props,kOfxImageEffectPropProjectSize,2,size)!=kOfxStatOK ||
+           !(size[0]>0 && size[1]>0)) return kOfxStatReplyDefault;
+        gProp->propGetDoubleN(props,kOfxImageEffectPropProjectOffset,2,origin);
+        gProp->propGetDoubleN(in,kOfxInteractPropPixelScale,2,pixel);
+        const int n=int(std::clamp(size[0]/std::max(.001,pixel[0]),128.,2048.));
+        auto point=[&](double x,double y) {glVertex2d(origin[0]+size[0]*x,origin[1]+size[1]*y);};
+        glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_COLOR_BUFFER_BIT|GL_LINE_BIT);
+        glDisable(GL_TEXTURE_2D);glDisable(GL_DEPTH_TEST);glDisable(GL_LIGHTING);
+        glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        if(plot>=4) {
+            const int bands=plot==4?12:1;
+            const double height=plot==4?.056:.018;
+            for(int k=0;k<bands;++k) {
+                glBegin(GL_QUAD_STRIP);
+                for(int i=0;i<=n;++i) {
+                    float x=float(i)/n;
+                    auto col=curveSample(x,plot,p,bands==1?1.f:float(k)/(bands-1));
+                    glColor3fv(col.data());
+                    for(int b=0;b<2;++b)point(x,.5+height*((k+b)/double(bands)-.5));
+                }
+                glEnd();
+            }
+        } else {
+            glEnable(GL_LINE_SMOOTH);glLineWidth(1.8f);
+            glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+            for(int c=0;c<(plot==2?1:3);++c) {
+                glColor3f(plot==2 || c==0,plot==2 || c==1,plot==2 || c==2);
+                glBegin(GL_LINE_STRIP);
+                for(int i=0;i<=n;++i) {
+                    float x=float(i)/n;
+                    point(x,curveSample(x,plot,p)[c]);
+                }
+                glEnd();
+            }
+            glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+            if(plot==2){
+                glColor3f(1,1,1);
+                glBegin(GL_LINES);
+                for(float stop:{-p.toeLength,p.shoulderLength}) {
+                    float x=.5f+stop/16.f,y=curveSample(x,plot,p)[0];
+                    point(x,std::max(0.f,y-.055f));point(x,std::min(1.f,y+.055f));
+                }
+                glEnd();
+            }
+            if(plot==3) {
+                glBegin(GL_QUADS);
+                for(int k=0;k<2;k++){
+                    float hue=k?p.highlightHue:p.shadowHue;
+                    float col[3];
+                    for(int c=0;c<3;c++)col[c]=(k?.55f:.22f)+.13f*std::cos((hue-120*c)*.01745329252f);
+                    glColor3fv(col);
+                    double x=.8+.1*k;
+                    point(x,0);point(x+.1,0);point(x+.1,.18);point(x,.18);
+                }
+                glEnd();
+            }
+        }
+        glPopAttrib();
+        return kOfxStatOK;
+    } catch(...) {return kOfxStatFailed;}
+}
+#endif
+
+static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, bool cube=false) {
+    OfxTime time = 0.0;
+    gProp->propGetDouble(in, kOfxPropTime, 0, &time);
+    OfxParamSetHandle set = nullptr;
+    gEffect->getParamSet(instance, &set);
+    filmlab::LookDevParams params;
+    int encoding = 0;
+    if (OfxParamHandle handle = getParam(set, "lookEncoding"))
+        gParam->paramGetValueAtTime(handle, time, &encoding);
+    int interactive=0,sequential=0,background=1;
+    // Only show mask isolation while the host explicitly reports a foreground edit.
+    const bool diagnostics=!cube && gHost && gHost->host &&
+        gProp->propGetInt(gHost->host,kOfxImageEffectHostPropIsBackground,0,&background)==kOfxStatOK && !background &&
+        gProp->propGetInt(in,kOfxImageEffectPropInteractiveRenderStatus,0,&interactive)==kOfxStatOK && interactive &&
+        gProp->propGetInt(in,kOfxImageEffectPropSequentialRenderStatus,0,&sequential)==kOfxStatOK && !sequential;
+    const bool altered=readLook(set,time,params,diagnostics,nullptr);
+    const bool showMask=params.splitHighlight || params.highlightMask[0] || params.highlightMask[1] || params.highlightMask[2];
     auto grade = [&](float *rgb) {
         if (encoding == 1) filmlab::srgbToLinear(rgb, rgb, 3);
         if (encoding >= 5 && encoding <= 7) filmlab::decodeWorking(rgb, encoding);
@@ -404,35 +503,13 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
     const int right = std::min({window.x2, src.bounds.x2, dst.bounds.x2});
     const int bottom = std::max({window.y1, src.bounds.y1, dst.bounds.y1});
     const int top = std::min({window.y2, src.bounds.y2, dst.bounds.y2});
-    int plot=0;
-    if (diagnostics && !showMask) {
-        if (auto h=getParam(set,"lookPlot")) gParam->paramGetValueAtTime(h,time,&plot);
-        for (const auto &preview : previews)
-            if (plot==preview.mode && !moduleEnabled[preview.section]) plot=0;
-        for (const auto &preview : previews) {
-            if (!moduleEnabled[preview.section]) continue;
-            int on=0;
-            if (auto h=getParam(set,preview.id)) gParam->paramGetValueAtTime(h,time,&on);
-            if (on) plot=preview.mode;
-        }
-    }
-    std::vector<std::array<float,3>> curve;
-    const int width=src.bounds.x2-src.bounds.x1, height=src.bounds.y2-src.bounds.y1;
-    const int bands=plot==4 ? 12 : 1;
-    const int stripHeight=std::max(1,int(std::round(height*(plot==4 ? .033f : .011f))));
-    if (plot>0 && plot<=6 && width>1 && height>1 && right>left) {
-        curve.reserve((right-left)*bands);
-        for (int band=0;band<bands;++band)
-            for (int x=left;x<right;++x)
-                curve.push_back(curveSample(float(x-src.bounds.x1)/(width-1),plot,params,bands==1 ? 1.f : float(band)/(bands-1)));
-    }
     filmlab::prepareLookDev(params);
     for (int y = bottom; y < top; ++y) {
         if (gEffect->abort(instance)) return kOfxStatOK;
         const char *sourceRow = src.row(y);
         char *outputRow = dst.row(y);
         // A neutral grade can preserve every source code without float conversion.
-        if (!altered && curve.empty() && right > left && src.depth == dst.depth &&
+        if (!altered && right > left && src.depth == dst.depth &&
             src.channels == dst.channels && src.premultiplied == dst.premultiplied &&
             (src.channels == 3 || !src.opaque)) {
             std::memmove(outputRow + size_t(dst.index(left))*dst.depth,
@@ -454,30 +531,6 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle in, 
                 }
                 if (dst.premultiplied)
                     for (float &value : rgb) value *= alpha;
-            }
-            const int strip=y-src.bounds.y1-(height-stripHeight)/2;
-            if (!curve.empty() && plot>=4) {
-                if (strip>=0 && strip<stripHeight) {
-                    const auto &color=curve[(strip*bands/stripHeight)*(right-left)+x-left];
-                    for (int c=0;c<3;++c) rgb[c]=color[c]*(dst.premultiplied?alpha:1.f);
-                }
-            } else if (!curve.empty()) {
-                float line[3];
-                for (int c=0;c<3;++c) {
-                    const float distance=std::abs((y-src.bounds.y1)-curve[x-left][c]*(height-1));
-                    line[c]=std::clamp(.65f+.00065f*std::max(width,height)-distance,0.f,1.f);
-                }
-                if (plot==2) {
-                    for (float stop : {-params.toeLength,params.shoulderLength}) {
-                        const float anchor=.5f+stop/16.f;
-                        if (std::abs(x-src.bounds.x1-anchor*(width-1))<.75f+width*.001f &&
-                            std::abs(y-src.bounds.y1-curve[x-left][0]*(height-1))<height*.032f)
-                            std::fill_n(line,3,1.f);
-                    }
-                }
-                const float a=std::max({line[0],line[1],line[2]});
-                for (int c=0;c<3;++c)
-                    rgb[c]=rgb[c]*(1.f-.9f*a)+.9f*line[c]*(dst.premultiplied?alpha:1.f);
             }
             for (int c = 0; c < 3; ++c) writeChan(outputRow, to + c, dst.depth, rgb[c]);
             if (dst.channels == 4) writeChan(outputRow, to + 3, dst.depth, alpha);
@@ -501,6 +554,10 @@ static OfxStatus entryLookDev(const char *action, const void *handle, OfxPropert
             const auto status = describe(instance, FilmStage::Combined);
             OfxPropertySetHandle props = nullptr;
             gEffect->getPropertySet(instance, &props);
+#if defined(__APPLE__) && defined(FILMLAB_METAL)
+            gProp->propSetPointer(props,kOfxImageEffectPluginPropOverlayInteractV1,0,
+                                  reinterpret_cast<void *>(filmlab_lookdev_ofx::drawLook));
+#endif
             static const std::string label = std::string("CHROMA Look Development ") + kVersion;
             gProp->propSetString(props, kOfxPropLabel, 0, label.c_str());
             gProp->propSetString(props, kOfxImageEffectPluginRenderThreadSafety, 0,

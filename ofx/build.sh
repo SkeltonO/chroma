@@ -27,7 +27,7 @@ python3 tools/gen_metal.py
 echo "compiling $BIN"
 $CC -std=c++17 -O2 -fPIC -bundle -arch arm64 -arch x86_64 \
     -I ofx/include -I ofx/src \
-    -DFILMLAB_METAL -fobjc-arc -I "$OUT" -framework Metal -framework Foundation -framework CoreFoundation \
+    -DFILMLAB_METAL -fobjc-arc -I "$OUT" -framework Metal -framework OpenGL -framework Foundation -framework CoreFoundation \
     ofx/src/metal_pixel.mm ofx/src/filmlab_metal.mm -o "$BIN" \
     ofx/src/filmlab_ofx.cpp
 

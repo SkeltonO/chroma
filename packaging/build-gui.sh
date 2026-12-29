@@ -18,6 +18,8 @@ for os in macOS-universal Windows-x64 Linux-x86_64; do
             cp -R "$src/FilmLab.ofx.bundle" "$root/Library/OFX/Plugins/"
             cp -R "$src"/{install.sh,Tools,dctl,docs,README.md,LICENSE,NOTICE,ofx} "$setup/"
             printf '<plist version="1.0"><array/></plist>\n' >"$tmp/components.plist"
+            # Keep Finder metadata and AppleDouble sidecars out of the staged payload.
+            xattr -cr "$root"
             pkgbuild --root "$root" --identifier com.skeltono.filmlab.setup --version "$version" \
                 --component-plist "$tmp/components.plist" --ownership recommended \
                 --scripts packaging/mac --install-location / "$out/$name-$os.pkg"

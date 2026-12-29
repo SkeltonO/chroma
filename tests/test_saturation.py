@@ -7,12 +7,13 @@ Validates every saturation-related operator for:
 - Gamut-boundary behavior (no neon clipping artifacts)
 
 FL_Saturation MODE 0 (additive: p + amp*(p - y)) is legacy additive-style
-saturation. It can cause brightness inflation and hue shift at extremes.
+saturation. It preserves linear luminance but can change perceived hue.
 MODE 2 (perceptual: y + (p - y)*k) is luminance-preserving and is the
 recommended mode for new work. MODE 0 is preserved unchanged for backward
 compatibility with existing grades.
 """
 
+import tempfile
 import unittest
 
 import numpy as np
@@ -20,9 +21,9 @@ import numpy as np
 
 def _oklab_from_rgb(r, g, b):
     """Float64 OkLab approximation matching the DCTL."""
-    l = np.maximum(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 1e-8)
-    m = np.maximum(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 1e-8)
-    s = np.maximum(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 1e-8)
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
     l_, m_, s_ = np.cbrt(l), np.cbrt(m), np.cbrt(s)
     L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
     a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
@@ -94,15 +95,37 @@ class TestSaturationLuminance(unittest.TestCase):
             np.testing.assert_allclose(y_out, y_in, atol=1e-10,
                                        err_msg=f"MODE2 amount={amt} changes luminance")
 
-    def test_mode0_luminance_inflation_at_extremes(self):
-        """MODE 0 is additive: it can inflate brightness on some colors."""
-        # Saturated magenta: MODE 0 adds amp*(p-y) which can raise luma
-        rgb = np.array([[[0.9, 0.1, 0.9]]])  # saturated magenta
-        y_in = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-        out = saturation_mode0(rgb, 1.0)
-        y_out = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
-        self.assertGreater(y_out[0, 0], y_in[0, 0],
-                           "MODE 0 inflates luminance on saturated magenta")
+    def test_compiled_saturation_modes(self):
+        from filmlab import dctl_precision
+        from tests.test_precision_dctls import make_shader, params_of, run_shader
+
+        source = dctl_precision.build("Saturation")
+        order = [(p["name"], float(p["default"].rstrip("f")), p["kind"])
+                 for p in params_of(source)]
+        rgb = np.array([[0.9, 0.1, 0.9], [-1, 0, 2], [16, -4, 32], [0.18]*3])
+        cases = [dict(AMOUNT=amount, HUE_RANGE=180, **mode)
+                 for amount in (-1, 0.5, 1)
+                 for mode in ({}, {"MODE": 0}, {"MODE": 1}, {"MODE": 2})]
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = make_shader(source, tmp, "saturation")
+            outputs = run_shader(exe, [dict(p, _order=order) for p in cases], rgb)
+        for params, output in zip(cases, outputs):
+            expected = dctl_precision.reference("Saturation", rgb, params)
+            np.testing.assert_allclose(output, expected, rtol=2e-6, atol=5e-6,
+                                       err_msg=str(params))
+
+    def test_mode0_luminance_preserved(self):
+        # Chroma offsets sum to zero under the Rec.709 luma weights.
+        rgb = np.array([[0.9, 0.1, 0.9], [-1, 0, 2], [16, -4, 32]])
+        weights = np.array([0.2126, 0.7152, 0.0722])
+        for amount in (-1, -0.5, 0.5, 1):
+            out = saturation_mode0(rgb, amount)
+            np.testing.assert_allclose(out @ weights, rgb @ weights, atol=1e-12, rtol=0)
+
+    def test_signed_oklab_roundtrip(self):
+        rgb = np.array([[-1, -0.2, -0.01], [0, 0, 0], [16, -4, 32]])
+        lab = _oklab_from_rgb(*rgb.T)
+        np.testing.assert_allclose(np.array(_rgb_from_oklab(*lab)).T, rgb, atol=5e-6)
 
     def test_mode0_hue_shift_on_saturated(self):
         """MODE 0 additive saturation can shift hue on saturated colors."""
