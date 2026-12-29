@@ -118,11 +118,13 @@ NumPy. Resolve effects and DCTLs work without Python.
 
 ## Graphical installers
 
-Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are **macOS-only** and ad-hoc signed. Windows and Linux binaries are cross-built but **not native host-tested**.
+Launch Resolve once to create its folders, then quit it. Back up your existing CHROMA bundle before upgrading. These installers are ad-hoc signed. Windows and Linux binaries are cross-built but **not native host-tested**.
 
-- [macOS universal](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-macOS-universal.pkg) — Double-click the package, choose **Continue → Install**, authorize and close the installer. Install on your startup disk while logged in as the Resolve user.
+- [macOS universal ZIP](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-macOS-universal.zip) — Unzip, then double-click `Install CHROMA.command`. Install on your startup disk while logged in as the Resolve user.
+- [Windows x64 ZIP](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Windows-x64.zip) — Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd`.
+- [Linux x86-64 tar.gz](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Linux-x86-64.tar.gz) — Cross-built, **not native host-tested**. Unzip, then run `./install.sh`.
 
-Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **CHROMA** in Effects. GUI checksums are in **GUI-SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
+Reopen Resolve and choose **Project Settings → Colour Management → Refresh LUTs**. Search for **CHROMA** in Effects. Checksums are in **SHA256SUMS.txt**. Windows and Linux desktop testing is pending.
 
 ## Original ZIP packages
 
