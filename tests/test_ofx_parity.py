@@ -296,13 +296,15 @@ class TestPluginPages(unittest.TestCase):
             names += re.findall(r"P_\w+", m.group(1))
         for m in re.finditer(r'%s\.insert\(%s\.end\(\), \{([^}]*)\}\)' % (name, name), body):
             names += re.findall(r"P_\w+", m.group(1))
+        names += re.findall(r'%s\.push_back\((P_\w+)\)' % name, body)
         return names
 
     def test_every_control_reaches_a_page(self):
-        src = open(self.SRC).read()
+        with open(self.SRC) as stream:
+            src = stream.read()
         body = src[src.index("static OfxStatus describeInContext"):
                    src.index("// ---------------------------------------------------------------- texture sync")]
-        define = r'define(?:Double|Bool|Int|Choice)\(set, (P_\w+)'
+        define = r'define(?:Double|Bool|Int|Choice|Gauge)\(set, (P_\w+)'
         # The dedicated Negative Space effect returns early with its own
         # controls; audit its pages separately so they do not leak into the
         # flagship depths as "defined but unplaced".
@@ -311,7 +313,13 @@ class TestPluginPages(unittest.TestCase):
                              body.index("return kOfxStatOK;", neg_start))
         neg_blk = body[neg_start:neg_end]
         shared = body[:neg_start] + body[neg_end:body.index("// --- Light stops here")]
-        base = set(re.findall(define, shared))
+        # Film format and rendering mode are declared in menu order before
+        # the Light return, under the same depth guard as Studio and Lab.
+        guard = re.search(r"^    if \(gDepth>0\) \{(.*?)^    \}", shared, re.S | re.M)
+        self.assertIsNotNone(guard)
+        film_options = set(re.findall(define, guard.group(1)))
+        self.assertEqual(film_options, {"P_TEX_FORMAT", "P_MODE"})
+        base = set(re.findall(define, shared[:guard.start()] + shared[guard.end():]))
         neg_pages_match = re.search(
             r'static const std::vector<StagePage> negativeSpacePages = \{(.*?)\n\s*\};',
             src, re.S)
@@ -325,12 +333,12 @@ class TestPluginPages(unittest.TestCase):
         light_blk = body[body.index("// --- Light stops here"):
                          body.index("    // --- Studio and Lab")]
         studio_blk = body[body.index("    // --- Studio and Lab"):
-                          body.index("    std::vector<const char *> printPage")]
+                          body.index("if (gDepth == 2) {")]
         lab_blk = body[body.index("if (gDepth == 2) {"):body.index("// Pages follow")]
         depths = {
             "Light": base | set(re.findall(define, light_blk)),
-            "Studio": base | set(re.findall(define, studio_blk)),
-            "Lab": base | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
+            "Studio": base | film_options | set(re.findall(define, studio_blk)),
+            "Lab": base | film_options | set(re.findall(define, studio_blk)) | set(re.findall(define, lab_blk)),
         }
 
         self.assertIn("for (const auto &page : lightPages())", light_blk)
@@ -351,7 +359,19 @@ class TestPluginPages(unittest.TestCase):
                 studio_pages += re.findall(r"P_\w+", arg)
             else:
                 studio_pages += self._vector(body, arg)
+        # The serialized workflow index is secret (checked by test_presets.h).
+        # Audit the actual visible replacement and every creative control.
+        self.assertNotIn("P_PRESET", studio_pages)
+        factory = re.findall(r'"(factory\w+)"', " ".join(page_calls))
+        self.assertCountEqual(factory, [
+            "factoryLook", "factoryMode", "factoryIntensity", "factoryStockLock",
+            "factoryPrintLock", "factoryTrimLock", "factoryTextureLock",
+            "factoryReset", "factoryModified",
+        ])
         for depth, defined in depths.items():
+            if depth != "Light":
+                self.assertIn("P_PRESET", defined)
+                defined = defined - {"P_PRESET"}
             pages = light_pages if depth == "Light" else studio_pages
             missing = sorted(defined - set(pages))
             self.assertEqual(missing, [], f"{depth}: defined but on no page: {missing}")

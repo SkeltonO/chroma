@@ -118,6 +118,7 @@ BLOCKS = [
     ("small", "Find each original at pexels.com/photo/ followed by its number. The photographs are cropped and graded for this edition. They are excluded from the software licence."),
     ("page", None),
     ("h1", "Your presets and LUTs"),
+    ("p", "Open Factory Looks & Presets and select a Workflow or Effect entry in Factory look. Negative Space uses file presets. For creative changes in Studio or Lab, use Factory look with Creative Only. On existing grades, check the saved settings before applying a workflow again."),
     ("p", "In any CHROMA effect, open Preset files and choose a file name. Save preset stores current settings in a .flpreset file. Load preset restores them on the same effect. Disable diagnostic charts and overlays before saving. Animation tracks stay in Resolve."),
     ("p", "Choose Export 33³ LUT for a colour-only .cube beside the preset. Use a fresh file name. Lens, Diffusion, grain, halation and other spatial effects require a preset. A combined film node is the simplest way to include spectral colour in one LUT."),
     ("p", "In the stock editor, Save preset keeps an editable look. Export JSON shares it. Download .cube writes a 17, 33 or 65 point colour transform to Downloads. The companion preview runs independently of Resolve."),
@@ -149,7 +150,7 @@ BLOCKS = [
           "preset to keep it. Export to Resolve writes a 33-point colour LUT: refresh LUTs, then "
           "apply it on a clean node. Grain and the optical effects stay separate, in the plugin. "
           "Python 3 with NumPy is required."),
-    ("p", "The 1.0.1 catalogue holds 64 camera profiles, 27 prints and 74 photo finishes, with 29 "
+    ("p", "The 1.1.0 catalogue holds 65 camera profiles, 27 prints and 74 photo finishes, with 29 "
           "presets. New finishes include Portra 800 Push 1 and Push 2, Verita 200D, Fujifilm C200, "
           "X-Tra 400, Kodak Ektachrome 100, Violet Shift, Kodak Kodachrome 100, Fuji Velvet 100, Fuji "
           "Chrome 100F, Eastman XX / Kodak 2302, Fuji Eterna 8563 250D and Ilford Ilfobrom Galerie "

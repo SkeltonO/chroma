@@ -43,7 +43,7 @@ inline std::vector<Item> read() {
     return items;
 }
 
-inline void apply(OfxParamSetHandle set, int index, FilmStage stage) {
+inline void apply(OfxParamSetHandle set, int index, FilmStage stage, bool locks = false) {
     OfxPropertySetHandle props=nullptr;
     char *label=nullptr;
     auto menu=getParam(set,P_PRESET);
@@ -54,14 +54,17 @@ inline void apply(OfxParamSetHandle set, int index, FilmStage stage) {
         auto curves=getParam(set,P_MASTER_CURVES);
         if(!curves) return;
         if(stage!=FilmStage::Print) {
-            setIfExists(set,P_NEG_STOCK,kStockMenus[v.stock][0]);
+            if (!locks || !intOf(set,"factoryStockLock",0)) {
+                setIfExists(set,P_NEG_STOCK,kStockMenus[v.stock][0]);
+                if (stage==FilmStage::Combined) syncStockMode(set,kStockMenus[v.stock][0]);
+            }
             setIfExists(set,P_EXPOSURE,v.exposure);
         }
         if(stage!=FilmStage::Negative) {
-            setIfExists(set,P_PRINT_STOCK,kStockMenus[v.stock][1]);
+            if (!locks || !intOf(set,"factoryPrintLock",0)) setIfExists(set,P_PRINT_STOCK,kStockMenus[v.stock][1]);
             setIfExists(set,P_PRPOWER,v.power);
         }
-        gParam->paramSetValue(curves,v.curves.c_str());
+        if (!locks || !intOf(set,"factoryTrimLock",0)) gParam->paramSetValue(curves,v.curves.c_str());
         break;
     }
     // Personal entries are commands. Never persist a changing menu position.
@@ -85,6 +88,25 @@ inline void refresh(OfxParamSetHandle set) {
     for(const auto &item:read()) labels.push_back(item.label);
     std::vector<const char *> pointers;
     for(const auto &label:labels) pointers.push_back(label.c_str());
-    gProp->propSetStringN(props,kOfxParamPropChoiceOption,int(pointers.size()),pointers.data());
+    // Retain the authored prefix in each menu. A refresh can run on the
+    // editor thread, so derive the offset from this instance, not gDepth.
+    int hiddenCount=0, visibleCount=0;
+    auto visible=getParam(set,"factoryLook");
+    OfxPropertySetHandle target=nullptr;
+    if (!visible || gParam->paramGetPropertySet(visible,&target)!=kOfxStatOK || !target ||
+        gProp->propGetDimension(props,kOfxParamPropChoiceOption,&hiddenCount)!=kOfxStatOK ||
+        gProp->propGetDimension(target,kOfxParamPropChoiceOption,&visibleCount)!=kOfxStatOK ||
+        hiddenCount<kPresetCount || visibleCount<hiddenCount) return;
+    std::vector<std::string> prefix;
+    for(int i=0;i<visibleCount-hiddenCount+kPresetCount;++i) {
+        char *label=nullptr;
+        if(gProp->propGetString(target,kOfxParamPropChoiceOption,i,&label)!=kOfxStatOK || !label) return;
+        prefix.emplace_back(label);
+    }
+    std::vector<const char *> display;
+    for(const auto &label:prefix) display.push_back(label.c_str());
+    display.insert(display.end(),pointers.begin()+kPresetCount,pointers.end());
+    if (gProp->propSetStringN(props,kOfxParamPropChoiceOption,int(pointers.size()),pointers.data())==kOfxStatOK)
+        gProp->propSetStringN(target,kOfxParamPropChoiceOption,int(display.size()),display.data());
 }
 }

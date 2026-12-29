@@ -37,7 +37,6 @@ struct float3 { float x, y, z; };
 float3 make_float3(float x, float y, float z) { return {x, y, z}; }
 #define _fminf fminf
 #define _fmaxf fmaxf
-#define _fabsf fabsf
 #define _floorf floorf
 #define _exp2f exp2f
 #define _expf expf

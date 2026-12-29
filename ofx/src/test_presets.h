@@ -29,6 +29,94 @@ static OfxStatus write(OfxParamHandle handle,...) {
     va_end(a);
     return kOfxStatOK;
 }
+static OfxStatus readAtTime(OfxParamHandle handle, OfxTime time,...) {
+    auto &p=*reinterpret_cast<Param *>(handle);
+    va_list args;
+    va_start(args,time);
+    if (p.type==kOfxParamTypeDouble) *va_arg(args,double *)=p.value;
+    else *va_arg(args,int *)=int(p.value);
+    va_end(args);
+    return kOfxStatOK;
+}
+
+template<class Button>
+static void tetraPresets(const std::string &file, Button button) {
+    using namespace filmlab_lookdev_ofx;
+    const auto initial=fields;
+    auto version=[&](const char *expected) {
+        assert(button("filmPresetSave")==kOfxStatOK);
+        std::ifstream stream(file);
+        std::string header;
+        std::getline(stream,header);
+        assert(header==expected);
+        return std::string(std::istreambuf_iterator<char>(stream),{});
+    };
+    const auto &tetra=modules[10];
+    assert(!strcmp(tetra.enabled,"lookEnableTetra"));
+    const auto edited=version("CHROMAPreset4 4");
+    assert(edited.find("lookTetraRED_G d 2\n")!=std::string::npos);
+    fields.at(tetra.enabled).value=0;
+    assert(button(tetra.reset)==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==1);
+    const auto legacy=version("CHROMAPreset1 4");
+    assert(legacy.find("lookTetra")==std::string::npos);
+    assert(legacy.find(tetra.enabled)==std::string::npos);
+
+    fields=initial;
+    fields.at(tetra.enabled).value=0;
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    Params defaults;
+    assert(fields.at(tetra.enabled).value==1);
+    for (const auto &c : tetra.controls) assert(fields.at(c.name).value==c.value(defaults));
+
+    // Reject incomplete v4 and mislabelled v1 files without applying any values.
+    for (int v : {1,4}) {
+        std::ofstream invalid(file);
+        invalid<<"CHROMAPreset"<<v<<" 4\n"<<(v==1 ? edited : legacy);
+        invalid.close();
+        fields.at("lookTetraRED_G").value=-.375;
+        assert(button("filmPresetLoad")==kOfxStatFailed);
+        assert(fields.at("lookTetraRED_G").value==-.375);
+    }
+    fields.at("lookTetraRED_G").value=0;
+
+    // A disabled block is a saved user choice, even with identity coefficients.
+    fields.at(tetra.enabled).value=0;
+    version("CHROMAPreset4 4");
+    fields.at(tetra.enabled).value=1;
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==0);
+
+    // Exercise actual OFX sampling, including the enable switch and global mix.
+    for (const auto &m : modules) fields.at(m.enabled).value=0;
+    fields.at("lookEncoding").value=0;
+    fields.at("lookAmount").value=.5;
+    fields.at("lookTetraRED_G").value=.5;
+    version("CHROMAPreset4 4");
+    assert(button(tetra.reset)==kOfxStatOK);
+    assert(button("filmPresetLoad")==kOfxStatOK);
+    assert(fields.at(tetra.enabled).value==0 && fields.at("lookTetraRED_G").value==.5);
+    const auto previous=gParam->paramGetValueAtTime;
+    gParam->paramGetValueAtTime=readAtTime;
+    auto cube=std::filesystem::path(file).replace_extension(".cube");
+    for (int enabled : {0,1}) {
+        fields.at(tetra.enabled).value=enabled;
+        auto in=reinterpret_cast<OfxPropertySetHandle>(&fields.at("lookAmount"));
+        assert(filmlab_lookdev_ofx::render(nullptr,in,true)==kOfxStatOK);
+        std::ifstream stream(cube);
+        std::string line;
+        std::getline(stream,line);
+        std::getline(stream,line);
+        float red,green,blue;
+        for (int x=0;x<filmlab_cube::edge;++x) assert(stream>>red>>green>>blue);
+        assert(red==1 && green==enabled*.25f && blue==0);
+        stream.close();
+        std::filesystem::remove(cube);
+    }
+    gParam->paramGetValueAtTime=previous;
+    fields=initial;
+}
+
 static void roundTrip() {
     gParam->paramDefine=[](OfxParamSetHandle,const char *type,const char *id,OfxPropertySetHandle *out) {
         assert(!fields.count(id));
@@ -88,16 +176,13 @@ static void roundTrip() {
         return kOfxStatOK;
     };
     const auto file="build/preset-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".flpreset";
+    testStockFolder=file+".browser";
+    assert(std::filesystem::create_directory(testStockFolder));
     for (int i=0;i<OfxGetNumberOfPlugins();++i) {
         fields.clear();
         auto entry=OfxGetPlugin(i)->mainEntry;
         assert(entry(kOfxImageEffectActionDescribeInContext,nullptr,nullptr,nullptr)==kOfxStatOK);
-        const auto &group = fields.at("filmPresetGroup");
-        assert(group.type == kOfxParamTypeGroup && !group.secret);
-        for (auto id : {"filmPresetFile", "filmPresetSave", "filmPresetLoad"}) {
-            const auto &control = fields.at(id);
-            assert(control.parent == "filmPresetGroup" && !control.secret);
-        }
+        assert(fields.count("filmPresetFile") && fields.count("filmPresetSave") && fields.count("filmPresetLoad"));
         assert(bool(fields.count("exportFilmCube"))==(i!=3 && i!=7));
         const bool film=i<3 || i==5 || i==6;
         const char *selector = film ? P_PRESET : i==3 ? "lensPreset" :
@@ -107,7 +192,19 @@ static void roundTrip() {
             assert(bool(fields.count(id)) == present);
             if (present) assert(fields.at(id).secret && fields.at(id).choices > 1);
         }
-        if (fields.count("factoryLook")) assert(!fields.at("factoryLook").secret);
+        assert(!fields.count("filmApplyGroup") && !fields.count("filmApply1"));
+        assert(bool(fields.count("factoryGroup")) == bool(selector));
+        assert(bool(fields.count("factoryLook")) == bool(selector));
+        for (const auto &[name, field] : fields)
+            if (name.rfind("factory", 0) == 0 && name != "factoryGroup")
+                assert(field.parent == "factoryGroup");
+        const bool deep = i == 1 || i == 2;
+        const int offset = deep ? int(std::size(factoryLooks)) : 0;
+        if (selector) {
+            const auto &menu = fields.at("factoryLook");
+            assert(!menu.secret && menu.choices == fields.at(selector).choices + offset);
+            assert(menu.labels.at(0) == "Manual");
+        }
 
         assert(bool(fields.count(P_NATURAL))==film);
         fields["filmPresetFile"].text=file;
@@ -116,7 +213,8 @@ static void roundTrip() {
         for (auto &[id,p] : fields) {
             if (p.type==kOfxParamTypeDouble || p.type==kOfxParamTypeChoice ||
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
-                if (id=="stock") continue; // migration sentinel
+                if (id=="factoryLook" && !deep) continue; // transient selector, legacy choice remains serialized
+                if (id.rfind("stockView",0)==0 || id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
                 p.value=p.type==kOfxParamTypeChoice ? p.choices-1 : p.hi;
@@ -127,6 +225,221 @@ static void roundTrip() {
             changed=name;
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
+        // Exercise every destination through the same callbacks as a host.
+        if (selector) {
+            const auto saved = fields;
+            if (deep) {
+                for (auto id : {"factoryStockLock","factoryPrintLock","factoryTextureLock","factoryTrimLock"})
+                    fields.at(id).value=0;
+            }
+            const auto initial = fields;
+            const auto labels = fields.at(selector).labels;
+            std::ofstream mapping;
+            if (const char *path = std::getenv("CHROMA_ROUTE_MAP"))
+                mapping.open(path, i == 0 ? std::ios::trunc : std::ios::app);
+            for (int n = 1; n < int(labels.size()); ++n) {
+                const int destination = offset + n;
+                assert(fields.at("factoryLook").labels.at(destination).find(labels[n]) != std::string::npos);
+                fields = initial;
+                fields.at(selector).value = n;
+                button(selector);
+                const auto legacy = fields;
+                fields = initial;
+                fields.at("factoryLook").value = destination;
+                button("factoryLook");
+                for (const auto &[key, expected] : legacy) {
+                    if (key == "factoryLook" || key == "factoryModified") continue;
+                    const auto &actual = fields.at(key);
+                    if (actual.value != expected.value || actual.text != expected.text) {
+                        std::fprintf(stderr, "route mismatch %d %s %s\n", i, labels[n].c_str(), key.c_str());
+                        assert(false);
+                    }
+                }
+                if (mapping) mapping << i << '\t' << selector << '\t' << n << '\t'
+                    << labels[n] << '\t' << destination << '\t'
+                    << (film ? (n >= kPresetCount ? "personal" : "workflow") : "effect") << '\n';
+            }
+            if (deep) {
+                fields = initial;
+                for (auto id : {"factoryStockLock","factoryPrintLock","factoryTextureLock","factoryTrimLock"})
+                    fields.at(id).value=1;
+                fields.at("factoryLook").value=offset+1;
+                assert(button("factoryLook")==kOfxStatOK);
+                for (auto id : {P_NEG_STOCK,P_PRINT_STOCK,P_GR_AMT,P_HAL_AMT,P_CONTRAST,P_BLEACH})
+                    assert(fields.at(id).value==initial.at(id).value);
+                fields.at("factoryLook").value=0;
+                const auto old=fields.at(P_CONTRAST).value;
+                assert(button("factoryLook")==kOfxStatOK && fields.at(P_CONTRAST).value==old);
+            }
+            fields = saved;
+            changed = nullptr;
+        } else assert(!fields.count("filmApply1"));
+        assert(bool(fields.count(P_REFERENCE)) == (i < 3));
+        if (i==4) tetraPresets(file,button);
+        if (film) {
+            const auto initial=fields;
+            if (fields.count("stockViewCine")) {
+                std::set<int> mapped;
+                for (int f=1;f<fields.at("stockFamily").choices;++f) {
+                    const auto indices=familyIndices(f);
+                    fields.at("stockFamily").value=f;
+                    const auto prior=fields.at(P_NEG_STOCK).value;
+                    assert(button("stockFamily")==kOfxStatOK && fields.at(P_NEG_STOCK).value==prior);
+                    assert(fields.at(familyViews[f]).choices==int(indices.size())+1);
+                    for (int n:indices) assert(mapped.insert(n).second);
+                    fields.at(familyViews[f]).value=1;
+                    assert(button(familyViews[f])==kOfxStatOK && fields.at(P_NEG_STOCK).value==indices.front());
+                }
+                assert(mapped.size()==size_t(fields.at(P_NEG_STOCK).choices));
+                assert(bool(fields.count("stockViewProcess"))==(i<3));
+                if (i<3) {
+                    fields.at("stockViewProcess").value=2;
+                    assert(button("stockViewProcess")==kOfxStatOK);
+                    assert(fields.at(P_NEG_STOCK).value==kProcessTwoStripIdx);
+                    if (i>0) {
+                        assert(fields.at(P_MODE).value==5);
+                        fields.at(P_MODE).value=4;
+                        assert(button(P_MODE)==kOfxStatOK);
+                        assert(fields.at(P_NEG_STOCK).value==kProcessThreeStripIdx);
+                        fields.at(P_NEG_STOCK).value=2;
+                        assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==0);
+                        fields.at(P_NEG_STOCK).value=kProcessTwoStripIdx;
+                        assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==5);
+                        fields.at(P_PRESET).value=1;
+                        assert(button(P_PRESET)==kOfxStatOK);
+                        assert(fields.at(P_MODE).value==0);
+                    }
+                }
+                fields=initial;
+            }
+            if (i!=0) {
+                fields.at("stockQuery").text="technicolor 2 strip";
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                if (i<3) {
+                    assert(fields.at("stockCandidate").text.find("2-strip")!=std::string::npos);
+                    assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_MODE).value==5);
+                    assert(fields.at(P_NEG_STOCK).value==kProcessTwoStripIdx);
+                } else assert(fields.at("stockCandidate").text.find("No match")==0);
+                assert(button("stockClear")==kOfxStatOK);
+                fields.at("stockQuery").text="8673";
+                const auto neg=fields.at(P_NEG_STOCK).value, prt=fields.at(P_PRINT_STOCK).value;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(fields.at(P_NEG_STOCK).value==neg && fields.at(P_PRINT_STOCK).value==prt);
+                assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==5);
+                assert(button("stockClear")==kOfxStatOK);
+                fields.at("stockScope").value=2;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(button("stockStar")==kOfxStatOK);
+                fields.at("stockScope").value=1;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("Eterna")!=std::string::npos);
+                assert(button("stockStar")==kOfxStatOK);
+                assert(button("stockBrowseNeg")==kOfxStatOK && fields.at("stockCandidate").text.find("No match")==0);
+                fields.at("stockScope").value=0;
+                fields.at("stockQuery").text="8673";
+                fields.at("stockMaker").value=1;
+                assert(button("stockBrowseNeg")==kOfxStatOK);
+                assert(fields.at("stockCandidate").text.find("No match")==0);
+                assert(button("stockClear")==kOfxStatOK && fields.at("stockQuery").text.empty());
+                assert(fields.at(P_NEG_STOCK).value==5 && fields.at(P_PRINT_STOCK).value==prt);
+            }
+            const bool print=fields.count(P_PRG_SIZE);
+            const char *selector=i==0 ? P_GAUGE : P_TEX_FORMAT;
+            assert(fields.at(selector).choices==9);
+            for (int j=1;j<9;++j) {
+                fields.at(selector).value=j;
+                assert(button(selector)==kOfxStatOK);
+                if (fields.count(P_GR_SIZE)) assert(fields.at(P_GR_SIZE).value==gauges[j].size);
+                if (print) assert(fields.at(P_PRH_RAD).value==gauges[j].radius);
+            }
+            fields.at(selector).value=0;
+            assert(button(selector)==kOfxStatOK);
+            assert(fields.at(print ? P_PRG_SIZE : P_GR_SIZE).value==gauges[8].size);
+            fields.at("stockFamily").value=0;
+            fields.at("stockQuery").text="5207";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="2393";
+            assert(button("stockFindPrint")==kOfxStatOK && fields.at(P_PRINT_STOCK).value==1);
+            fields=initial;
+        }
+        if (i < 3) {
+            auto before = fields;
+            fields.at("stockFamily").value=3;
+            fields.at("stockQuery").text="portra 400";
+            assert(button("stockFindNeg")==kOfxStatOK && !kCanPrint[int(fields.at(P_NEG_STOCK).value)]);
+            fields.at("stockFamily").value=0;
+            fields.at("stockQuery").text="5207";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="2393";
+            assert(button("stockFindPrint")==kOfxStatOK && fields.at(P_PRINT_STOCK).value==1);
+            fields.at("stockQuery").text="nonexistent";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==2);
+            fields.at("stockQuery").text="vision3";
+            assert(button("stockFindNeg")==kOfxStatOK && fields.at(P_NEG_STOCK).value==3);
+            assert(button(P_REFERENCE)==kOfxStatOK);
+            assert(fields.at(P_NEG_STOCK).value == 2 && fields.at(P_PRINT_STOCK).value == 0);
+            assert(fields.at(P_LINEAR).value == 5 && fields.at(P_OUTPUT).value == 3);
+            assert(fields.at(P_COMP).value == -1.10 && fields.at(P_CONTRAST).value == 1.25);
+            assert(fields.at(P_PRINT_SAT).value == .83 && fields.at(P_NAT_SHOULDER).value == .23);
+            assert(fields.at(P_GR_AMT).value == before.at(P_GR_AMT).value);
+            assert(fields.at(P_HAL_ON).value == 0 && fields.at(P_PP_G).value == 25);
+            fields = before;
+        }
+        if (i==1 || i==2) {
+            auto before=fields;
+            for (int mode : {4,5}) {
+                const std::string prefix=mode==4 ? "powergrades/three-strip/Three" : "powergrades/two-strip/Two";
+                const auto path=prefix+"-strip-"+(i==1 ? "Studio" : "Lab")+".flpreset";
+                assert(filmlab_presets::transfer(path,i,false,nullptr));
+                assert(fields.at(P_MODE).value==mode);
+                assert(fields.at(P_NEG_STOCK).value==(mode==4 ? 2 : kProcessTwoStripIdx));
+                assert(fields.at(P_LINEAR).value==5 && fields.at(P_OUTPUT).value==4);
+                fields=before;
+            }
+            fields.at("factoryMode").value=fields.at("factoryStockLock").value=0;
+            fields.at("factoryPrintLock").value=fields.at("factoryTrimLock").value=1;
+            fields.at("factoryLook").value=1;
+            fields.at(P_PRINT_STOCK).value=2;
+            fields.at(P_CONTRAST).value=.93;
+            assert(button("factoryLook")==kOfxStatOK);
+            assert(fields.at(P_PRINT_STOCK).value==2 && fields.at(P_CONTRAST).value==.93);
+            fields.at("factoryPrintLock").value=fields.at("factoryTrimLock").value=0;
+            fields.at("factoryTextureLock").value=0;
+            for (size_t j=0;j<std::size(factoryLooks);++j) {
+                const auto &look=factoryLooks[j];
+                fields.at("factoryLook").value=j+1;
+                fields.at("factoryIntensity").value=.5;
+                assert(button("factoryLook")==kOfxStatOK);
+                assert(std::abs(fields.at(P_CONTRAST).value-std::sqrt(look.contrast))<1e-6);
+                assert(fields.at(P_NEG_STOCK).value==kStockMenus[kPresets[look.preset].stockIndex][0]);
+                assert(fields.at(P_GR_AMT).value==look.grain*.5);
+                assert(fields.at(P_PDTRIM).value==look.density*.5);
+                const auto contrast = fields.at(P_CONTRAST).value;
+                fields.at(P_EXPOSURE).value = .8;
+                assert(button(P_EXPOSURE)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0);
+                fields.at(P_CONTRAST).value = contrast + .07;
+                assert(button(P_CONTRAST)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==1);
+                fields.at(P_CONTRAST).value = contrast;
+                assert(button(P_CONTRAST)==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0);
+                assert(button("factoryReset")==kOfxStatOK);
+                assert(fields.at("factoryModified").value==0 && fields.at(P_GR_AMT).value==look.grain);
+                assert(fields.at(P_PDTRIM).value==look.density);
+            }
+            fields.at("factoryMode").value=1;
+            fields.at("factoryTextureLock").value=1;
+            fields.at(P_NEG_STOCK).value=2;
+            fields.at(P_GR_AMT).value=.68;
+            fields.at("factoryIntensity").value=0;
+            assert(button("factoryIntensity")==kOfxStatOK);
+            assert(fields.at(P_NEG_STOCK).value==2 && fields.at(P_GR_AMT).value==.68);
+            assert(fields.at(P_CONTRAST).value==1);
+            fields=before;
+        }
         if (i<3 && std::getenv("FILMLAB_TEST_PERSONAL_MENU")) {
             auto &menu=fields.at(P_PRESET);
             assert(menu.labels.at(kPresetCount)=="My presets - Sample");
@@ -138,6 +451,29 @@ static void roundTrip() {
             assert(fields.at(P_MASTER_CURVES).text.find("FL2 ")==0);
         }
         assert(button("filmPresetSave")==kOfxStatOK);
+        if (i<3) {
+            // Reproduce the previous schema without the new controls, in reverse order.
+            std::ifstream prior(file);
+            std::string header,line;
+            std::getline(prior,header);
+            std::vector<std::string> rows;
+            while (std::getline(prior,line)) {
+                std::string id=line.substr(0,line.find(' '));
+                if (id=="factoryPrintLock" || id=="factoryTrimLock" || (i==1 && id==P_PDTRIM) ||
+                    (i==0 && (id==P_MIDEXP || id==P_CHREXP || id==P_NAT_SHOULDER))) continue;
+                rows.push_back(line);
+            }
+            prior.close();
+            std::ofstream legacy(file);
+            legacy<<header<<'\n';
+            for (auto row=rows.rbegin();row!=rows.rend();++row) legacy<<*row<<'\n';
+            legacy.close();
+            assert(button("filmPresetLoad")==kOfxStatOK);
+            if (i==1) assert(fields.at(P_PDTRIM).value==0);
+            if (i==0) assert(fields.at(P_MIDEXP).value==.18 && fields.at(P_CHREXP).value==.08);
+            else assert(fields.at("factoryPrintLock").value==0 && fields.at("factoryTrimLock").value==0);
+            assert(button("filmPresetSave")==kOfxStatOK);
+        }
         auto saved=fields;
         for (auto &[id,p] : fields) if (ids.count(id)) { p.value=0; p.text.clear(); }
         assert(button("filmPresetLoad")==kOfxStatOK);
@@ -170,5 +506,6 @@ static void roundTrip() {
         assert(button("filmPresetLoad")==kOfxStatFailed);
         std::filesystem::remove(file);
     }
+    std::filesystem::remove_all(testStockFolder);
 }
 }
