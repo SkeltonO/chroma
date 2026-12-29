@@ -523,4 +523,190 @@ bool filmlab::gpuDiffusion(float *rgb, int h, int w, float amount, float radius,
 #endif
 }
 
+// ===========================================================================
+// GPU MTF (Priority C - GPU spatial processing)
+//
+// Mathematically equivalent to filmlab::applyMtf() in ofx/src/filmlab_core.h:
+//   luma = rgb luminance, low = gaussianBlur(luma, radius),
+//   detail = luma - low, shaped = luma + (acutance - softness) * detail,
+//   gain = clamp(shaped / max(luma, 1e-6), 0, 4), rgb *= gain.
+//
+// On failure the caller falls back to the CPU applyMtf() implementation.
+// ===========================================================================
+
+#endif // __arm64__
+
+#if defined(__arm64__)
+
+namespace {
+
+// GPU MTF pass 1: compute luminance from RGB.
+constexpr char gpuMtfLumaSource[] = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+kernel void mtfComputeLuma(device const float *rgb [[buffer(0)]],
+                           device float *luma [[buffer(1)]],
+                           uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = (int(pos.y) * w + int(pos.x)) * 3;
+    luma[int(pos.y) * w + int(pos.x)] =
+        0.2126f * rgb[idx] + 0.7152f * rgb[idx + 1] + 0.0722f * rgb[idx + 2];
+}
+)MSL";
+
+// GPU MTF pass 3: apply gain from luma and low to RGB.
+constexpr char gpuMtfApplyGainSource[] = R"MSL(
+#include <metal_stdlib>
+using namespace metal;
+kernel void mtfApplyGain(device const float *luma [[buffer(0)]],
+                         device const float *low [[buffer(1)]],
+                         device float *rgb [[buffer(2)]],
+                         constant float4 &params [[buffer(3)]],
+                         uint2 pos [[thread_position_in_grid]]) {
+    int w = int(params[0]), h = int(params[1]);
+    float acutance = params[2];
+    float softness = params[3];
+    if (pos.x >= uint(w) || pos.y >= uint(h)) return;
+    int idx = int(pos.y) * w + int(pos.x);
+    float l = luma[idx], lo = low[idx];
+    float detail = l - lo;
+    float shaped = l + acutance * detail - softness * detail;
+    float gain = shaped / fmaxf(l, 1e-6f);
+    gain = gain < 0.0f ? 0.0f : (gain > 4.0f ? 4.0f : gain);
+    int ridx = idx * 3;
+    rgb[ridx] *= gain;
+    rgb[ridx + 1] *= gain;
+    rgb[ridx + 2] *= gain;
+}
+)MSL";
+
+// MTF runtime: persistent pipelines for luminance/gain passes.
+// The Gaussian blur step reuses metalBlur() which already has buffer pooling.
+struct MtfRuntime {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    id<MTLComputePipelineState> lumaPipeline = nil;
+    id<MTLComputePipelineState> applyGainPipeline = nil;
+    BlurBufferPool pool;
+
+    MtfRuntime() {
+        if (!queue) return;
+        auto makePipeline = [&](const char *src, const char *name) {
+            id<MTLLibrary> lib = [device newLibraryWithSource:
+                [NSString stringWithUTF8String:src] options:nil error:nil];
+            id<MTLFunction> fn = [lib newFunctionWithName:
+                [NSString stringWithUTF8String:name]];
+            if (!fn) return id<MTLComputePipelineState>(nil);
+            NSError *err = nil;
+            return [device newComputePipelineStateWithFunction:fn error:&err];
+        };
+        lumaPipeline = makePipeline(gpuMtfLumaSource, "mtfComputeLuma");
+        applyGainPipeline = makePipeline(gpuMtfApplyGainSource, "mtfApplyGain");
+    }
+};
+
+static MtfRuntime *gMtfRuntime() {
+    static MtfRuntime runtime;
+    return &runtime;
+}
+} // namespace
+
+bool filmlab::gpuMtf(float *rgb, int h, int w, float acutance, float softness,
+                     float radius) {
+#if defined(__arm64__)
+    if (!rgb || h <= 0 || w <= 0 ||
+        (acutance <= 0.0f && softness <= 0.0f) || radius <= 0.0f) return false;
+    auto *rt = gMtfRuntime();
+    if (!rt->device || !rt->queue || !rt->lumaPipeline || !rt->applyGainPipeline)
+        return false;
+    @autoreleasepool {
+        @try {
+            const size_t pixels = size_t(w) * h;
+            const size_t bytes = pixels * sizeof(float);
+            const float sigma = fmaxf(radius / 2.0f, 1e-3f);
+            const int r = (int)std::ceil(3.0f * sigma);
+
+            // Build 1D Gaussian kernel (radius r) for metalBlur()
+            std::vector<float> kernel(2 * r + 1);
+            float ksum = 0;
+            for (int i = -r; i <= r; ++i) {
+                kernel[i + r] = expf(-0.5f * (float)(i * i) / (sigma * sigma));
+                ksum += kernel[i + r];
+            }
+            for (float &v : kernel) v /= ksum;
+
+            id<MTLBuffer> kernelBuf = rt->pool.acquire(rt->device,
+                (2 * r + 1) * sizeof(float), MTLResourceStorageModeShared);
+            std::memcpy(kernelBuf.contents, kernel.data(),
+                        kernel.size() * sizeof(float));
+
+            // Allocate luma and low buffers
+            id<MTLBuffer> lumaBuf = rt->pool.acquire(rt->device, bytes,
+                                                     MTLResourceStorageModePrivate);
+            id<MTLBuffer> lowBuf = rt->pool.acquire(rt->device, bytes,
+                                                   MTLResourceStorageModePrivate);
+            id<MTLBuffer> rgbBuf = rt->pool.acquire(rt->device,
+                pixels * 3 * sizeof(float), MTLResourceStorageModeShared);
+            std::memcpy(rgbBuf.contents, rgb, pixels * 3 * sizeof(float));
+
+            id<MTLCommandBuffer> cmd = [rt->queue commandBuffer];
+            const NSUInteger lanes = rt->lumaPipeline.threadExecutionWidth;
+
+            // Pass 1: compute luminance
+            {
+                id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                [enc setComputePipelineState:rt->lumaPipeline];
+                [enc setBuffer:rgbBuf offset:0 atIndex:0];
+                [enc setBuffer:lumaBuf offset:0 atIndex:1];
+                [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                   threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                [enc endEncoding];
+            }
+
+            // Gaussian blur on luma using metalBlur() (single channel)
+            if (!metalBlur((float *)lumaBuf.contents, h, w, kernel.data(), r)) {
+                rt->pool.recycle(rt->device, lumaBuf);
+                rt->pool.recycle(rt->device, lowBuf);
+                rt->pool.recycle(rt->device, rgbBuf);
+                return false;
+            }
+
+            // Pass 3: apply gain to RGB
+            {
+                id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+                [enc setComputePipelineState:rt->applyGainPipeline];
+                [enc setBuffer:lumaBuf offset:0 atIndex:0];
+                [enc setBuffer:lowBuf offset:0 atIndex:1];
+                [enc setBuffer:rgbBuf offset:0 atIndex:2];
+                const float params[4] = {float(w), float(h), acutance, softness};
+                [enc setBytes:params length:sizeof(params) atIndex:3];
+                [enc dispatchThreads:MTLSizeMake(w, h, 1)
+                   threadsPerThreadgroup:MTLSizeMake(lanes, 4, 1)];
+                [enc endEncoding];
+            }
+
+            [cmd commit];
+            [cmd waitUntilCompleted];
+            if (cmd.status != MTLCommandBufferStatusCompleted) {
+                rt->pool.recycle(rt->device, lumaBuf);
+                rt->pool.recycle(rt->device, lowBuf);
+                rt->pool.recycle(rt->device, rgbBuf);
+                return false;
+            }
+            std::memcpy(rgb, rgbBuf.contents, pixels * 3 * sizeof(float));
+            rt->pool.recycle(rt->device, lumaBuf);
+            rt->pool.recycle(rt->device, lowBuf);
+            rt->pool.recycle(rt->device, rgbBuf);
+            rt->pool.recycle(rt->device, kernelBuf);
+            return true;
+        } @catch (NSException *) {
+            return false;
+        }
+    }
+#else
+    return false;
+#endif
+}
+
 #endif // __arm64__

@@ -18,4 +18,10 @@ bool gpuHalation(float *rgb, int h, int w, float amount, float threshold,
 // On failure the caller falls back to the CPU implementation.
 bool gpuDiffusion(float *rgb, int h, int w, float amount, float radius,
                   bool mono);
+
+// GPU MTF: luminance-based modulation transfer function.
+// Mathematically equivalent to filmlab::applyMtf() in ofx/src/filmlab_core.h.
+// On failure the caller falls back to the CPU implementation.
+bool gpuMtf(float *rgb, int h, int w, float acutance, float softness,
+            float radius);
 }
