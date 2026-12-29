@@ -48,6 +48,7 @@ prtHalationWeightR d 1
 prtHalationWeightG d 0.55000000000000004
 prtHalationWeightB d 0.25
 prtGrainOn i 0
+freezeGrain i 0
 prtGrainGauge i 0
 prtGrainAmount d 0.20000000000000001
 prtGrainSize d 0.80000000000000004

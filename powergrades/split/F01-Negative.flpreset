@@ -64,6 +64,7 @@ lightWrapColourR d 1
 lightWrapColourG d 0.84999999999999998
 lightWrapColourB d 0.65000000000000002
 grainOn i 1
+freezeGrain i 0
 grainGauge i 0
 grainAmount d 0.059999999999999998
 grainSize d 0.59999999999999998
