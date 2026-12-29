@@ -6,7 +6,7 @@ Keep existing grades on Legacy. Evaluate Natural v1 as an opt-in candidate.
 Keep the current stock catalogue fixed. The first 5219/2383 refit made the
 synthetic shadows darker and increased neutral drift. No comparative evidence yet establishes that viewers prefer Natural over any other rendering variant.
 
-The baseline was the clean `main` checkout of [filmlab-dev](https://github.com/SkeltonO/chroma-dev)
+The baseline was the clean `main` checkout of the internal development repository
 at `d7c8e2e974b6a44689e373fd4642be1306dcbe1d`, matching origin HEAD.
 [filmlab](https://github.com/SkeltonO/chroma) is the public distribution repository.
 The system FilmLab.ofx.bundle reported 1.2.2 and its Mach-O SHA-256 was
