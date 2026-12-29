@@ -30,7 +30,7 @@ class FilmElementsStructureTest(unittest.TestCase):
             tmpfile = f.name
         try:
             result = subprocess.run(
-                ['clang++', '-std=c++17', '-O2', '-fsyntax-only',
+                [os.getenv('CXX', 'c++'), '-std=c++17', '-O2', '-fsyntax-only',
                  '-I' + str(ROOT / 'ofx' / 'src'),
                  tmpfile],
                 capture_output=True, text=True, timeout=30
@@ -62,7 +62,7 @@ class FilmElementsBehaviorTest(unittest.TestCase):
             binary = Path(tmp) / "reference"
             subprocess.run([os.getenv("CXX", "c++"), "-std=c++17", "-O2",
                             "-Iofx/src", "tests/test_filmelements_cpu.cpp",
-                            "ofx/src/filmlab_filmelements.mm",
+                            "-x", "c++", "ofx/src/filmlab_filmelements.mm",
                             "-o", binary], cwd=ROOT, check=True)
             result = subprocess.run([binary], check=True, capture_output=True, text=True)
             self.assertIn("15 passed, 0 failed", result.stdout)
@@ -73,11 +73,10 @@ class FilmElementsBehaviorTest(unittest.TestCase):
             subprocess.run([os.getenv("CXX", "c++"), "-std=c++17", "-O2",
                             "-Iofx/src", "-Iofx/include",
                             "tests/test_filmelements_fidelity.cpp",
-                            "ofx/src/filmlab_filmelements.mm",
-                            "-framework", "Metal", "-framework", "Foundation",
+                            "-x", "c++", "ofx/src/filmlab_filmelements.mm",
                             "-o", binary], cwd=ROOT, check=True)
             result = subprocess.run([binary], check=True, capture_output=True, text=True)
-            self.assertIn("21 passed, 0 failed", result.stdout)
+            self.assertIn("Fidelity: 25 passed, 0 failed", result.stdout)
 
 
 if __name__ == "__main__":

@@ -1269,7 +1269,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         // block 1: the negative
         P_HAL_ON, P_HAL_GAUGE, P_HAL_AMT, P_HAL_RAD, P_HAL_THR,
         P_WRAP_ON, P_WRAP_AMT, P_WRAP_RAD, P_WRAP_R, P_WRAP_G, P_WRAP_B,
-        P_GR_ON, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
+        P_GR_ON, P_FREEZE_GRAIN, P_GR_AMT, P_GR_SIZE, P_SEED, P_GRAINCOL, P_GAUGE,
         P_MTF_A, P_MTF_S, P_MTF_R, P_MTF_PRESSURE, P_ANTIHAL,
         // block 2: the print
         P_PRH_ON, P_PRH_AMT, P_PRH_RAD, P_PRH_THR,
