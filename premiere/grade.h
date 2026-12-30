@@ -56,8 +56,9 @@ struct Grade {
         auto params=p;
         if(!freeze)animateGrain(params,frame);
         const auto &film=kStocks[stock];
-        const auto cal=calibrate(film,p.contrast,p.push,p.devFog,p.printDensityTrim);
-        if(film.monochrome)for(size_t i=0;i<rgb.size();i+=3)foldMono(film,rgb.data()+i);
+        const auto cal=calibrate(film,p.contrast,p.push,p.devFog,p.printDensityTrim,
+                                 p.layerGamma,p.layerDmax,p.layerSpeed);
+        if(film.monochrome && p.processingMode!=kModePrintDevelopedDensity)for(size_t i=0;i<rgb.size();i+=3)foldMono(film,rgb.data()+i);
         if(!elements.identity())applyElements(rgb,w,h,prepareElements(elements,frame,fps,freeze));
         if(halo>0)halation(rgb,h,w,halo,.55f,9,film.monochrome,film.monochrome?nullptr:p.halationWeights);
         if(p.mtfSoftness>0)applyMtf(rgb,h,w,0,p.mtfSoftness,p.mtfRadius);

@@ -16,7 +16,9 @@ namespace filmlab_diffusion {
 using Pixel = filmlab_lens::Pixel;
 using Frame = filmlab_lens::Frame;
 
+#ifndef CHROMA_OPTICS_ONLY
 constexpr char kSource[] = kOfxImageEffectSimpleSourceClipName;
+#endif
 
 struct Settings {
     int workingMode = 0;
@@ -128,6 +130,7 @@ static const std::vector<StagePreset> kPresets = {
         {"diffusionFine", .02}}},
 };
 
+#ifndef CHROMA_OPTICS_ONLY
 static void applyPreset(OfxImageEffectHandle instance, OfxPropertySetHandle in) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
@@ -198,6 +201,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance) {
             "diffusionSaturation"});
     return kOfxStatOK;
 }
+
+#endif
 
 static inline float luminance(const Pixel &p) {
     return 0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2];
@@ -305,6 +310,7 @@ static void applyDiffusion(const Frame &source, Frame &out, const Settings &sett
     for (size_t i = 0; i < count; ++i) out.pixels[i][3] = source.pixels[i][3];
 }
 
+#ifndef CHROMA_OPTICS_ONLY
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args,
                         OfxTime time, const Settings &settings) {
     OfxImageClipHandle sourceClip = nullptr, outputClip = nullptr;
@@ -378,8 +384,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
     return kOfxStatOK;
 }
 
+#endif
 }  // namespace filmlab_diffusion
 
+#ifndef CHROMA_OPTICS_ONLY
 static OfxStatus entryDiffusion(const char *action, const void *handle, OfxPropertySetHandle in,
                                 OfxPropertySetHandle out) {
     using namespace filmlab_diffusion;
@@ -432,3 +440,4 @@ static OfxStatus entryDiffusion(const char *action, const void *handle, OfxPrope
     }
     return kOfxStatReplyDefault;
 }
+#endif

@@ -1,0 +1,112 @@
+// Load the real bundles side by side. Exercise setup, float frames and density handoff.
+#include "frame.h"
+#include "AEConfig.h"
+#include "AE_Effect.h"
+#include "AE_EffectCB.h"
+#include "SPBasic.h"
+#include "PrSDKAESupport.h"
+#include <cassert>
+#include <cstdio>
+#include <dlfcn.h>
+using namespace chroma::premiere;
+using Pixels=std::vector<BGRA>;
+using Entry=PF_Err(*)(PF_Cmd,PF_InData*,PF_OutData*,PF_ParamDef**,PF_LayerDef*,void*);
+static PF_PixelFormatSuite1 formats{};
+static SPBasicSuite sp{};
+static int held;
+struct Effect {
+    PF_InData in{};
+    PF_OutData out{};
+    PF_ParamDef fields[64]{};
+    PF_ParamDef *p[64]{};
+    int count=1;
+    Entry entry;
+    explicit Effect(const char *path){
+        auto bundle=dlopen(path,RTLD_NOW|RTLD_LOCAL);
+        assert(bundle);
+        entry=reinterpret_cast<Entry>(dlsym(bundle,"EffectMain"));
+        assert(entry);
+        in.appl_id=kAppID_Premiere;in.pica_basicP=&sp;
+        in.effect_ref=reinterpret_cast<PF_ProgPtr>(this);
+        in.inter.add_param=[](PF_ProgPtr ref,PF_ParamIndex idx,PF_ParamDefPtr def)->PF_Err{
+            auto &fx=*reinterpret_cast<Effect*>(ref);
+            assert(idx==-1 && fx.count<64 && def->uu.id==300+fx.count);
+            fx.fields[fx.count++]=*def;
+            return 0;
+        };
+        assert(!entry(PF_Cmd_GLOBAL_SETUP,&in,&out,nullptr,nullptr,nullptr));
+        assert(!held && out.my_version==559105 && out.out_flags==0x04000004);
+        assert(!entry(PF_Cmd_PARAMS_SETUP,&in,&out,nullptr,nullptr,nullptr));
+        assert(out.num_params==count);
+        for(int i=0;i<count;i++)p[i]=fields+i;
+        in.local_time_step=1001;in.time_scale=24000;in.current_time=3003;
+    }
+    Pixels render(Pixels &src,bool invalid=false){
+        Pixels dst(src.size());
+        auto &w=fields[0].u.ld;
+        w.width=32;w.height=16;w.rowbytes=32*sizeof(BGRA);
+        w.data=reinterpret_cast<PF_Pixel*>(src.data());
+        auto result=w;result.data=reinterpret_cast<PF_Pixel*>(dst.data());
+        auto err=entry(PF_Cmd_RENDER,&in,&out,p,&result,nullptr);
+        assert(!held && err==(invalid?PF_Err_BAD_CALLBACK_PARAM:PF_Err_NONE));
+        if(!invalid)for(auto v:dst)assert(std::isfinite(v.r+v.g+v.b)&&v.a==.75f);
+        return dst;
+    }
+};
+static bool exact(const Pixels &a,const Pixels &b){
+    return !memcmp(a.data(),b.data(),a.size()*sizeof(BGRA));
+}
+int main(int argc,char **argv){
+    assert(argc==9);
+    sp.AcquireSuite=[](const char* name,int32 v,const void** s)->SPErr{
+        assert(!strcmp(name,kPFPixelFormatSuite)&&v==kPFPixelFormatSuiteVersion1);
+        *s=&formats;++held;return 0;
+    };
+    sp.ReleaseSuite=[](const char*,int32)->SPErr{--held;return 0;};
+    formats.ClearSupportedPixelFormats=[](PF_ProgPtr)->PF_Err{return 0;};
+    formats.AddSupportedPixelFormat=[](PF_ProgPtr,PrPixelFormat f)->PF_Err{
+        assert(f==PrPixelFormat_BGRA_4444_32f);return 0;
+    };
+    formats.GetPixelFormat=[](PF_EffectWorld*,PrPixelFormat* f)->PF_Err{
+        *f=PrPixelFormat_BGRA_4444_32f;return 0;
+    };
+    Pixels src(32*16);
+    for(int i=0;i<512;i++)src[i]={.01f+.01f*(i%33),.03f+.02f*(i%19),.04f+.05f*(i%27),.75f};
+    for(int i=1;i<argc;i++){
+        Effect fx(argv[i]);
+        fx.fields[3].u.bd.value=1;
+        assert(exact(fx.render(src),src));
+        fx.fields[3].u.bd.value=0;
+        for(int j=1;j<fx.count;j++){
+            if(fx.fields[j].param_type!=PF_Param_POPUP)continue;
+            auto &menu=fx.fields[j].u.pd;
+            auto initial=menu.value;
+            menu.value=0;fx.render(src,true);
+            menu.value=menu.num_choices+1;fx.render(src,true);
+            for(int k=1;k<=menu.num_choices;k++){menu.value=k;fx.render(src);}
+            menu.value=initial;
+        }
+        auto baseline=fx.render(src);
+        if(i>=7)fx.fields[4].u.pd.value=2;
+        else if(i>=5)fx.fields[4].u.fs_d.value=.4;
+        else if(i==2)fx.fields[15].u.fs_d.value=.12;
+        else fx.fields[6].u.fs_d.value=1.3;
+        auto changed=fx.render(src);
+        assert(!exact(changed,baseline)&&exact(changed,fx.render(src)));
+        printf("%s OK (%d parameters)\n",argv[i],fx.count);
+    }
+    Effect light(argv[1]),neg(argv[3]),print(argv[4]);
+    int checked=0;
+    for(int paper=1;paper<=neg.fields[5].u.pd.num_choices;paper++)
+    for(int space=1;space<=6;space++)for(int stock=1;stock<=neg.fields[4].u.pd.num_choices;stock++){
+        for(auto fx:{&light,&neg,&print}){
+            fx->fields[1].u.pd.value=space;
+            fx->fields[4].u.pd.value=stock;
+            fx->fields[5].u.pd.value=paper;
+        }
+        ++checked;
+        auto density=neg.render(src);
+        assert(exact(print.render(density),light.render(src)));
+    }
+    printf("%d split and combined renders match across all stocks, prints and six encodings\n",checked);
+}

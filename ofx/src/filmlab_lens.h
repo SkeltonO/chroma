@@ -6,7 +6,9 @@
 // Included by filmlab_ofx.cpp after the common OFX utilities.
 namespace filmlab_lens {
 
+#ifndef CHROMA_OPTICS_ONLY
 constexpr char kSource[] = kOfxImageEffectSimpleSourceClipName;
+#endif
 
 // Lens and Diffusion share a compact menu. Look Development reserves
 // indices 2–4 for its existing transfer-only modes.
@@ -347,6 +349,7 @@ static const std::vector<StagePreset> kPresets = {
         {"lensContrastHigh", -.1}}},
 };
 
+#ifndef CHROMA_OPTICS_ONLY
 static void applyPreset(OfxImageEffectHandle instance, OfxPropertySetHandle in) {
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
@@ -466,6 +469,8 @@ struct Image {
         return (x - bounds.x1) * channels;
     }
 };
+
+#endif
 
 using Pixel = std::array<float, 4>;
 
@@ -622,6 +627,97 @@ struct Aperture {
     }
 };
 
+template<class Cancel>
+static bool applyLens(const Frame &original, Frame &result, const Settings &settings,
+                      float par, bool opaque, Cancel cancelled) {
+    const int width = original.width, height = original.height;
+    const float halfW = 0.5f * (width - 1), halfH = 0.5f * (height - 1);
+    const float halfDiagonal = std::max(1.0f, std::hypot(halfW * par, halfH));
+    const float centreX = halfW * (1.0f + settings.centreX);
+    const float centreY = halfH * (1.0f + settings.centreY);
+    const float pixelUnit = std::min(width * par, (float)height) / 100.0f;
+
+    const Aperture aperture(settings);
+    const float maxX = halfW + std::abs(centreX - halfW);
+    const float maxY = halfH + std::abs(centreY - halfH);
+    const float maxR2 = (maxX*maxX*par*par + maxY*maxY) / (halfDiagonal*halfDiagonal);
+    const float zoom = settings.zoom * cropFactor(settings, maxR2);
+    auto draw = [&](int first, int last) {
+      for (int y = first; y < last; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const float dx = x - centreX, dy = y - centreY;
+            const float r2 = (dx * dx * par * par + dy * dy) / (halfDiagonal * halfDiagonal);
+            const float field = std::min(r2, 1.0f);
+            const float scale = (1.0f + r2 * (settings.distortion + settings.outerDistortion * r2)) /
+                                zoom;
+            const float sx = centreX + dx * scale, sy = centreY + dy * scale;
+            const float chromaticOffset = settings.aberration * pixelUnit * field / halfDiagonal;
+            auto sampleLens = [&](float sampleX, float sampleY) {
+                Pixel pixel = original.sample(sampleX, sampleY);
+                if (chromaticOffset != 0.0f) {
+                    const auto red = original.sample(sampleX + dx * chromaticOffset, sampleY + dy * chromaticOffset);
+                    const auto blue = original.sample(sampleX - dx * chromaticOffset, sampleY - dy * chromaticOffset);
+                    if (red[3] > 0.0f) pixel[0] = red[0] / red[3] * pixel[3];
+                    if (blue[3] > 0.0f) pixel[2] = blue[2] / blue[3] * pixel[3];
+                }
+                return pixel;
+            };
+            const float radius = pixelUnit * (settings.defocus + settings.bokeh * field);
+            Pixel pixel = radius > 0.f
+                ? aperture.gather(sampleLens, sx, sy, dx * par, dy, par, radius, field, settings)
+                : sampleLens(sx, sy);
+
+            if (settings.coma > 0.0f && field > 0.0f) {
+                const float offset = settings.coma * pixelUnit * field / halfDiagonal;
+                for (int tap = 1; tap <= 3; ++tap) {
+                    const float step = offset * tap / 3.0f;
+                    const auto light = original.sample(sx - dx * step, sy - dy * step);
+                    if (light[3] > 0.0f)
+                        for (int c = 0; c < 3; ++c)
+                            pixel[c] += std::max(0.0f, light[c] / light[3] * pixel[3] - pixel[c]) *
+                                        field * 0.18f;
+                }
+            }
+
+            const float edge = settings.vignette * field;
+            pixel[0] *= std::exp2(edge + settings.castRed * field);
+            pixel[1] *= std::exp2(edge);
+            pixel[2] *= std::exp2(edge + settings.castBlue * field);
+            result.at(x, y) = pixel;
+        }
+      }
+    };
+    // Synchronous bands keep host cancellation on the calling thread.
+    for (int first = 0; first < height; first += 256) {
+        if (cancelled()) return false;
+        const int rows = std::min(256, height - first);
+        auto band = [&](int lo, int hi) { draw(first + lo, first + hi); };
+        filmlab::runRows(width, rows, band);
+    }
+
+    if (cancelled()) return false;
+    applyOpticalContrast(result, settings, pixelUnit * 100.0f, opaque);
+    if (cancelled()) return false;
+    applyHighlightFringe(result, settings, pixelUnit);
+    if (settings.bloom > 0.0f) {
+        const float sigma = std::max(0.1f, settings.bloomRadius * pixelUnit / 2.0f);
+        std::vector<float> plane(result.pixels.size());
+        for (int c = 0; c < 3; ++c) {
+            if (cancelled()) return false;
+            for (size_t i = 0; i < plane.size(); ++i) {
+                const auto &p = result.pixels[i];
+                plane[i] = std::max(0.0f, p[c] - settings.bloomThreshold * p[3]);
+            }
+            filmlab::blurPlane(plane, height, width, sigma);
+            for (size_t i = 0; i < plane.size(); ++i)
+                result.pixels[i][c] += settings.bloom * plane[i] * result.pixels[i][3];
+        }
+    }
+
+    return true;
+}
+
+#ifndef CHROMA_OPTICS_ONLY
 static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args,
                         OfxTime time, const Settings &settings) {
     OfxImageClipHandle sourceClip = nullptr, outputClip = nullptr;
@@ -681,88 +777,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
     double sourcePAR = 1.0;
     gProp->propGetDouble(src.handle, kOfxImagePropPixelAspectRatio, 0, &sourcePAR);
     const float par = sourcePAR > 0.0 && std::isfinite(sourcePAR) ? (float)sourcePAR : 1.0f;
-    const float halfW = 0.5f * (width - 1), halfH = 0.5f * (height - 1);
-    const float halfDiagonal = std::max(1.0f, std::hypot(halfW * par, halfH));
-    const float centreX = halfW * (1.0f + settings.centreX);
-    const float centreY = halfH * (1.0f + settings.centreY);
-    const float pixelUnit = std::min(width * par, (float)height) / 100.0f;
-
-    const Aperture aperture(settings);
-    const float maxX = halfW + std::abs(centreX - halfW);
-    const float maxY = halfH + std::abs(centreY - halfH);
-    const float maxR2 = (maxX*maxX*par*par + maxY*maxY) / (halfDiagonal*halfDiagonal);
-    const float zoom = settings.zoom * cropFactor(settings, maxR2);
-    auto draw = [&](int first, int last) {
-      for (int y = first; y < last; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const float dx = x - centreX, dy = y - centreY;
-            const float r2 = (dx * dx * par * par + dy * dy) / (halfDiagonal * halfDiagonal);
-            const float field = std::min(r2, 1.0f);
-            const float scale = (1.0f + r2 * (settings.distortion + settings.outerDistortion * r2)) /
-                                zoom;
-            const float sx = centreX + dx * scale, sy = centreY + dy * scale;
-            const float chromaticOffset = settings.aberration * pixelUnit * field / halfDiagonal;
-            auto sampleLens = [&](float sampleX, float sampleY) {
-                Pixel pixel = original.sample(sampleX, sampleY);
-                if (chromaticOffset != 0.0f) {
-                    const auto red = original.sample(sampleX + dx * chromaticOffset, sampleY + dy * chromaticOffset);
-                    const auto blue = original.sample(sampleX - dx * chromaticOffset, sampleY - dy * chromaticOffset);
-                    if (red[3] > 0.0f) pixel[0] = red[0] / red[3] * pixel[3];
-                    if (blue[3] > 0.0f) pixel[2] = blue[2] / blue[3] * pixel[3];
-                }
-                return pixel;
-            };
-            const float radius = pixelUnit * (settings.defocus + settings.bokeh * field);
-            Pixel pixel = radius > 0.f
-                ? aperture.gather(sampleLens, sx, sy, dx * par, dy, par, radius, field, settings)
-                : sampleLens(sx, sy);
-
-            if (settings.coma > 0.0f && field > 0.0f) {
-                const float offset = settings.coma * pixelUnit * field / halfDiagonal;
-                for (int tap = 1; tap <= 3; ++tap) {
-                    const float step = offset * tap / 3.0f;
-                    const auto light = original.sample(sx - dx * step, sy - dy * step);
-                    if (light[3] > 0.0f)
-                        for (int c = 0; c < 3; ++c)
-                            pixel[c] += std::max(0.0f, light[c] / light[3] * pixel[3] - pixel[c]) *
-                                        field * 0.18f;
-                }
-            }
-
-            const float edge = settings.vignette * field;
-            pixel[0] *= std::exp2(edge + settings.castRed * field);
-            pixel[1] *= std::exp2(edge);
-            pixel[2] *= std::exp2(edge + settings.castBlue * field);
-            result.at(x, y) = pixel;
-        }
-      }
-    };
-    // Synchronous bands keep host cancellation on the calling thread.
-    for (int first = 0; first < height; first += 256) {
-        if (gEffect->abort(instance)) return kOfxStatOK;
-        const int rows = std::min(256, height - first);
-        auto band = [&](int lo, int hi) { draw(first + lo, first + hi); };
-        filmlab::runRows(width, rows, band);
-    }
-
-    if (gEffect->abort(instance)) return kOfxStatOK;
-    applyOpticalContrast(result, settings, pixelUnit * 100.0f, src.opaque);
-    if (gEffect->abort(instance)) return kOfxStatOK;
-    applyHighlightFringe(result, settings, pixelUnit);
-    if (settings.bloom > 0.0f) {
-        const float sigma = std::max(0.1f, settings.bloomRadius * pixelUnit / 2.0f);
-        std::vector<float> plane(result.pixels.size());
-        for (int c = 0; c < 3; ++c) {
-            if (gEffect->abort(instance)) return kOfxStatOK;
-            for (size_t i = 0; i < plane.size(); ++i) {
-                const auto &p = result.pixels[i];
-                plane[i] = std::max(0.0f, p[c] - settings.bloomThreshold * p[3]);
-            }
-            filmlab::blurPlane(plane, height, width, sigma);
-            for (size_t i = 0; i < plane.size(); ++i)
-                result.pixels[i][c] += settings.bloom * plane[i] * result.pixels[i][3];
-        }
-    }
+    if (!applyLens(original, result, settings, par, src.opaque,
+                   [&] { return gEffect->abort(instance); })) return kOfxStatOK;
 
     for (int y = window.y1; y < window.y2; ++y) {
         char *row = dst.row(y);
@@ -784,8 +800,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle args
     return kOfxStatOK;
 }
 
+#endif
 }  // namespace filmlab_lens
 
+#ifndef CHROMA_OPTICS_ONLY
 static OfxStatus entryLens(const char *action, const void *handle, OfxPropertySetHandle in,
                            OfxPropertySetHandle out) {
     using namespace filmlab_lens;
@@ -838,3 +856,4 @@ static OfxStatus entryLens(const char *action, const void *handle, OfxPropertySe
     }
     return kOfxStatReplyDefault;
 }
+#endif

@@ -46,3 +46,19 @@ The SDK harness accepts `--bench` after the executable path. M1 Pro medians
 in ms for five warm callbacks at HD and UHD respectively were Grain 28.64
 and 100.38, Studio default 14.28 and 42.24, Studio with factory and elements
 100.86 and 395.94. These synthetic callbacks exclude host overhead.
+
+## Private ten-effect staging
+
+Run `bash premiere/build.sh`, `bash premiere/studio.sh`, then
+`bash premiere/stages.sh` and `python3 tools/verify_premiere.py`.
+The eight additions use CPU processing and a subset of OFX controls. Their
+SDK tests cover parameter changes, float frames, alpha and bypass. Negative
+followed by Print matched Light exactly on a synthetic 32×16 frame for
+167 film selections × 27 print selections × six spaces. Stocks that do
+not take a print use their fixed pairing. This tests internal consistency.
+
+Rebuilt Grain and Studio differ from the installed trial. The camera check
+again measured peak 2.683e-7 or less over 45 comparisons. During concurrent
+testing the staged callback medians were 29.43/110.67 ms for Grain,
+14.92/47.10 for Studio and 139.15/408.03 for Studio with factory and elements
+(HD/UHD). Live validation, full controls and performance acceptance remain open.

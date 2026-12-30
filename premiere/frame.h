@@ -29,7 +29,8 @@ using Settings=filmlab_filmelements::FilmElementsSettings;
 // Caller supplies pixels in the Film Elements processing domain.
 template<class Pass>
 inline bool convert(const void *src, ptrdiff_t inStride, void *dst, ptrdiff_t outStride,
-                    int w,int h, Alpha alpha, Clock clock, bool bypass, ColourContext context, Pass pass) {
+                    int w,int h, Alpha alpha, Clock clock, bool bypass, ColourContext context, Pass pass,
+                    std::vector<float> *coverage=nullptr) {
     if (!src || !dst || w<=0 || h<=0 || w>INT32_MAX/3/h ||
         (src==dst && inStride!=outStride)) return false;
     const ptrdiff_t bytes=ptrdiff_t(w)*sizeof(BGRA);
@@ -48,10 +49,12 @@ inline bool convert(const void *src, ptrdiff_t inStride, void *dst, ptrdiff_t ou
     if(!clock.sample(frame,fps))return false;
 
     std::vector<float> rgb(size_t(w)*h*3);
+    if(coverage)coverage->resize(size_t(w)*h);
     auto read=[&](int first,int end){
         for(int y=first;y<end;++y)for(int x=0;x<w;++x){
             BGRA p;
             std::memcpy(&p,input(y)+x*sizeof p,sizeof p);
+            if(coverage)(*coverage)[y*w+x]=p.a;
             auto *q=rgb.data()+3*(y*w+x);
             q[0]=p.r;q[1]=p.g;q[2]=p.b;
             if(alpha==Alpha::associated)
@@ -65,6 +68,7 @@ inline bool convert(const void *src, ptrdiff_t inStride, void *dst, ptrdiff_t ou
         for(int y=first;y<end;++y)for(int x=0;x<w;++x){
             BGRA p;
             std::memcpy(&p,input(y)+x*sizeof p,sizeof p);
+            if(coverage)p.a=(*coverage)[y*w+x];
             float a=alpha==Alpha::associated?p.a:1.f;
             float *q=rgb.data()+3*(y*w+x);
             context.encode(q);

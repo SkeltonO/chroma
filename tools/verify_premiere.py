@@ -12,7 +12,9 @@ import subprocess
 import sys
 from xml.parsers.expat import ExpatError
 
-EFFECTS = ("Grain", "Studio")
+CORE = ("Grain", "Studio")
+STAGES = ("Light", "Lab", "Negative", "Print", "Negative Space",
+          "Look Development", "Lens", "Diffusion")
 
 
 def command(*args):
@@ -23,11 +25,11 @@ def command(*args):
     return result.stdout.strip()
 
 
-def inventory(stage):
-    """Require exactly the two top-level bundles, including no renamed copies."""
+def inventory(stage, effects):
+    """Require exactly the expected top-level bundles, including no renamed copies."""
     if not stage.is_dir() or stage.is_symlink():
         raise ValueError(f"expected a staging directory at {stage}")
-    expected = {stage / f"CHROMA{name}.plugin" for name in EFFECTS}
+    expected = {stage / f"CHROMA{name.replace(' ', '')}.plugin" for name in effects}
     found = set()
 
     def fail(error):
@@ -38,7 +40,7 @@ def inventory(stage):
             path = Path(directory) / name
             if path.is_symlink():
                 raise ValueError(f"unexpected symlink in staging directory: {path}")
-            if name.lower().endswith(".plugin") or (
+            if name.lower().replace(" ", "").endswith(".plugin") or (
                 name == "Info.plist" and path.parent.name == "Contents"
             ):
                 found.add(path.parent.parent if name == "Info.plist" else path)
@@ -49,12 +51,12 @@ def inventory(stage):
 
 
 def verify(stage, name):
-    executable = f"CHROMA{name}"
+    executable = "CHROMA" + name.replace(" ", "")
     bundle = stage / f"{executable}.plugin"
     contents = bundle / "Contents"
     binary = contents / "MacOS" / executable
     resource = contents / "Resources" / f"{executable}.rsrc"
-    identifier = f"com.chroma.premiere.{name.lower()}"
+    identifier = f"com.chroma.premiere.{name.lower().replace(" ", "")}"
     expected = dict(CFBundleName=f"CHROMA {name}", CFBundleExecutable=executable,
                     CFBundleIdentifier=identifier, CFBundleVersion="1.1.1",
                     CFBundleShortVersionString="1.1.1", CFBundlePackageType="eFKT",
@@ -70,6 +72,10 @@ def verify(stage, name):
         raise ValueError(f"missing or non-executable binary: {binary}")
     if not resource.is_file() or not resource.stat().st_size:
         raise ValueError(f"missing or empty Adobe resource: {resource}")
+    pipl = resource.read_bytes()
+    label = expected["CFBundleName"].encode("ascii")
+    if pipl.count(bytes([len(label)]) + label) != 2 or b"EffectMain" not in pipl:
+        raise ValueError(f"{bundle}: unexpected PiPL name, match name or entry point")
     arch = command("lipo", "-archs", binary)
     if arch != "arm64":
         raise ValueError(f"{binary}: expected arm64, got {arch}")
@@ -86,10 +92,14 @@ def verify(stage, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", nargs="?", type=Path, default=Path("build/premiere"))
-    stage = parser.parse_args().stage
+    parser.add_argument("--stages", type=Path, default=Path("build/stages"))
+    args = parser.parse_args()
     try:
-        inventory(stage)
-        if len({verify(stage, name) for name in EFFECTS}) != len(EFFECTS):
+        hashes = set()
+        for stage, effects in ((args.stage, CORE), (args.stages, STAGES)):
+            inventory(stage, effects)
+            hashes.update(verify(stage, name) for name in effects)
+        if len(hashes) != len(CORE) + len(STAGES):
             raise ValueError("duplicate Premiere executable content")
     except (OSError, ValueError, ExpatError, plistlib.InvalidFileException) as error:
         sys.exit(f"Premiere staging check failed: {error}")

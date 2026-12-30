@@ -8,11 +8,15 @@
 #include "PrSDKAESupport.h"
 #include "Param_Utils.h"
 
-#ifdef CHROMA_STUDIO
+#if defined(CHROMA_STAGE)
+#include "stage.h"
+#elif defined(CHROMA_STUDIO)
 #include "grade.h"
 #endif
 namespace {
-#ifdef CHROMA_STUDIO
+#if defined(CHROMA_STAGE)
+#include "stage.inc"
+#elif defined(CHROMA_STUDIO)
 #include "studio.inc"
 #else
 enum Index { Source, Amount, GrainSize, Density, Colour, Seed, Freeze, Associated, Space, Count };
@@ -47,7 +51,9 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
             return PF_Err_BAD_CALLBACK_PARAM;
     }
     if(src.width!=dst->width||src.height!=dst->height)return PF_Err_BAD_CALLBACK_PARAM;
-#ifdef CHROMA_STUDIO
+#if defined(CHROMA_STAGE)
+    return stage(in,p,dst);
+#elif defined(CHROMA_STUDIO)
     return studio(in,p,dst);
 #else
     Settings s;
@@ -67,7 +73,7 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
     PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
-#ifndef CHROMA_STUDIO
+#if !defined(CHROMA_STUDIO) && !defined(CHROMA_STAGE)
     if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
         auto *sp=in->pica_basicP;
         const void *suite=nullptr;
