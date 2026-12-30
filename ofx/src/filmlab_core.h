@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "stocks_generated.h"
+#include "dye_transfer.h"
 #ifdef FILMLAB_METAL
 #include "filmlab_metal.h"
 #include <cstdlib>
@@ -222,6 +223,7 @@ constexpr int kModeDevelopedDensity = 4;
 constexpr int kModePrintDevelopedDensity = 5;
 constexpr int kModeThreeStrip = 6;
 constexpr int kModeTwoStrip = 7;
+constexpr int kDyeIII = 8, kDyeIV = 9;
 
 struct Params {
     int masterCurves;
@@ -998,6 +1000,11 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             const float gain=(1.f+toe)/(1.f+.13f*hot*hot/(hot+.9f));
             for(int i=0;i<3;++i) lin[i]*=1.f+p.lightResponse*(gain-1.f);
         }
+    }
+    if (p.processingMode == kDyeIII || p.processingMode == kDyeIV) {
+        chroma::dyeTransfer(lin,p.processingMode==kDyeIII,p.contrast);
+        for(int c=0;c<3;++c)out[c]=lin[c];
+        return;
     }
     if (p.processingMode == kModeTwoStrip) {
         // Estimated Technicolor No. II / III two-colour dye transfer.

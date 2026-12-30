@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+sdk=${AE_SDK:-build/sdk/AfterEffectsSDK/Examples}
+test -f "$sdk/Headers/AE_Effect.h" || { echo "Set AE_SDK to Adobe's Examples directory"; exit 1; }
+bundle=build/premiere/CHROMAGrain.plugin
+dir=$bundle/Contents
+mkdir -p "$dir/MacOS" "$dir/Resources"
+clang++ -arch arm64 -std=c++17 -O3 -fvisibility=hidden -bundle -Iofx/src -isystem "$sdk/Headers" -isystem "$sdk/Headers/SP" -isystem "$sdk/Util" premiere/Grain.cpp -o "$dir/MacOS/CHROMAGrain"
+xcrun Rez -useDF -d __MACH__ -d __arm64__ -i "$sdk/Headers" -i "$sdk/Resources" premiere/Grain.r -o "$dir/Resources/CHROMAGrain.rsrc"
+python3 - "$dir/Info.plist" <<'PY'
+import plistlib,sys
+with open(sys.argv[1],'wb') as f:
+    plistlib.dump(dict(CFBundleName='CHROMA Grain',CFBundleExecutable='CHROMAGrain',
+        CFBundleIdentifier='com.chroma.premiere.grain',CFBundleVersion='1.1.1',
+        CFBundleShortVersionString='1.1.1',CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
+PY
+codesign --force --sign - "$bundle"
+codesign --verify --strict "$bundle"
+clang++ -arch arm64 -std=c++17 -O2 -Iofx/src -isystem "$sdk/Headers" -isystem "$sdk/Headers/SP" premiere/test_bundle.cpp -o build/premiere/test_bundle
+build/premiere/test_bundle "$dir/MacOS/CHROMAGrain"

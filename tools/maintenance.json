@@ -1,0 +1,28 @@
+{
+  "profiles": {
+    "quick": ["colour_science", "two_strip", "premiere_frame", "factory_consistency", "preset_order", "dctl_inventory"],
+    "controls": ["ofx_inventory", "controls", "chain_state", "factory_menu"],
+    "assets": ["provenance", "photo_catalogue", "powergrade_collections", "powergrade_workflows", "installer"],
+    "performance": ["performance_regression"]
+  },
+  "triggers": {
+    "host-update": "controls",
+    "sdk-change": "build",
+    "ci-failure": "full",
+    "security-advisory": "audit",
+    "asset-failure": "assets",
+    "performance-regression": "performance"
+  },
+  "ai": {
+    "enabled": false,
+    "provider": null,
+    "model": null,
+    "reasoning": "medium",
+    "cost_limits_usd": {"task": 0, "day": 0, "month": 0},
+    "retries": 0,
+    "timeout_seconds": 300,
+    "concurrency": 1,
+    "escalate_after_failures": 1,
+    "approval_required": ["paid execution", "creative changes", "breaking changes", "production release"]
+  }
+}

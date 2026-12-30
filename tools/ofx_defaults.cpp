@@ -7,14 +7,20 @@
 #include <sstream>
 #include <iomanip>
 
-struct Descriptor { std::string type, value; };
+struct Descriptor { std::string type, value, parent, low, high, label; };
 static std::map<std::string,Descriptor> descriptors;
 static Descriptor placeholder;
 static void capture(OfxPropertySetHandle h, const char *key, const std::string &value) {
-    if (h && !strcmp(key,kOfxParamPropDefault))
-        reinterpret_cast<Descriptor *>(h)->value=value;
+    if (!h) return;
+    auto &d=*reinterpret_cast<Descriptor *>(h);
+    if (!strcmp(key,kOfxParamPropDefault)) d.value=value;
+    if (!strcmp(key,kOfxParamPropParent)) d.parent=value;
+    if (!strcmp(key,kOfxParamPropMin)) d.low=value;
+    if (!strcmp(key,kOfxParamPropMax)) d.high=value;
+    if (!strcmp(key,kOfxPropLabel)) d.label=value;
 }
-int main() {
+int main(int argc,char **argv) {
+    bool full=argc==2 && !strcmp(argv[1],"--full");
     OfxParameterSuiteV1 params{};
     OfxImageEffectSuiteV1 effect{};
     OfxPropertySuiteV1 props{};
@@ -41,7 +47,7 @@ int main() {
     props.propSetDouble=[](OfxPropertySetHandle h,const char *key,int,double v){
         std::ostringstream s; s<<std::setprecision(17)<<v;
         capture(h,key,s.str()); return kOfxStatOK; };
-    puts("effect\tid\ttype\texplicit_default");
+    printf("effect\tid\ttype\texplicit_default%s\n",full?"\tparent\tmin\tmax\tlabel":"");
     const char *names[]={"Light","Studio","Lab","Lens","LookDev","Negative","Print","Diffusion","NegativeSpace"};
     const char *suffixes[]={".light","",".lab",".lens",".lookdev",".negative",".print",".diffusion",".negative_space"};
     static_assert(std::size(names)==std::size(suffixes));
@@ -54,7 +60,11 @@ int main() {
         // Use each exported entry so the preset wrapper and stage-specific depth match the host.
         auto status=plugin->mainEntry(kOfxImageEffectActionDescribeInContext,nullptr,nullptr,nullptr);
         if(status!=kOfxStatOK || descriptors.empty()) return 1;
-        for(const auto &entry:descriptors)
-            printf("%s\t%s\t%s\t%s\n",names[i],entry.first.c_str(),entry.second.type.c_str(),entry.second.value.c_str());
+        for(const auto &entry:descriptors) {
+            const auto &d=entry.second;
+            printf("%s\t%s\t%s\t%s",names[i],entry.first.c_str(),entry.second.type.c_str(),entry.second.value.c_str());
+            if(full)printf("\t%s\t%s\t%s\t%s",d.parent.c_str(),d.low.c_str(),d.high.c_str(),d.label.c_str());
+            puts("");
+        }
     }
 }

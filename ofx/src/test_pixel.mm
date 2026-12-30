@@ -12,10 +12,10 @@ int main() {
     if (!metalPixels(warm, 1, 1, 0, 0, kStocks[0], warmCal, warmParams)) return 2;
     for (int w : {1280,1920,3840,127}) {
         int h = w == 127 ? 81 : w*9/16;
-        for (int test : {0,4,5,6,7,8,9,10,11,12,13,14,15,16}) {
+        for (int test : {0,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18}) {
             if ((test == 14 || test == 16) ? w != 1920 : test >= 10 && w != 127) continue;
             if (test >= 7 && w == 3840 && test != 7) continue;
-            int mode = test >= 15 ? kModeTwoStrip : test >= 13 ? kModeThreeStrip : test >= 10 || test == 6 || test == 7 ? 0 : test >= 8 ? test - 4 : test;
+            int mode = test==17 ? kDyeIII : test==18 ? kDyeIV : test >= 15 ? kModeTwoStrip : test >= 13 ? kModeThreeStrip : test >= 10 || test == 6 || test == 7 ? 0 : test >= 8 ? test - 4 : test;
             const auto &s = kStocks[0];
             auto p = defaultParams();
             p.processingMode = mode;

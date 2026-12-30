@@ -33,6 +33,7 @@
 #include "ofxProperty.h"
 
 #include "filmlab_core.h"
+#include "colour_context.h"
 #include "element_frame.h"
 #include "filmlab_fnws.h"
 #ifdef FILMLAB_METAL
@@ -887,7 +888,7 @@ static void syncStockMode(OfxParamSetHandle set, int n) {
     if (!getParam(set,P_MODE)) return;
     const int current=intOf(set,P_MODE,0);
     const int mode=n==kProcessThreeStripIdx ? 4 : n==kProcessTwoStripIdx ? 5 :
-                   (current==4 || current==5) ? 0 : current;
+                   (current>=4) ? 0 : current;
     if (mode!=current) setIfExists(set,P_MODE,mode);
 }
 
@@ -1085,10 +1086,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineChoice(set, P_NEG_STOCK, "Film stock", split ? kProcessThreeStripIdx : std::size(kNegativeMenu), kNegativeMenu, split ? 3 : 2);
     if (gDepth>0) {
         defineGauge(set, P_TEX_FORMAT, "Film format");
-        defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 6,
+        defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 8,
                      (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
                                       "Digital Look", "Technicolor 3-strip (estimated)",
-                                      "Technicolor 2-strip (estimated)"});
+                                      "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)"});
     }
     defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
@@ -1675,7 +1676,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int negChoice = intOf(set, P_NEG_STOCK, 2);
     int choice = selectedStock(set, stage);
     if (stage == FilmStage::Combined &&
-        (modeChoice == 4 || modeChoice == 5 ||
+        (modeChoice >= 4 ||
          negChoice == kProcessThreeStripIdx || negChoice == kProcessTwoStripIdx))
         choice = kStockPairs[2][0];
     if (choice < 0 || choice >= kStockCount) choice = 0;
@@ -1797,7 +1798,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     else
         p.processingMode = modeChoice;
     if (stage == FilmStage::Combined) {
-        if (negChoice == kProcessThreeStripIdx || (negChoice != kProcessTwoStripIdx && modeChoice == 4))
+        if (modeChoice==6 || modeChoice==7) p.processingMode=modeChoice==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
+        else if (negChoice == kProcessThreeStripIdx || (negChoice != kProcessTwoStripIdx && modeChoice == 4))
             p.processingMode = filmlab::kModeThreeStrip;
         else if (modeChoice == 5 || negChoice == kProcessTwoStripIdx)
             p.processingMode = filmlab::kModeTwoStrip;
@@ -2187,9 +2189,30 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
             auto h = getParam(set, id);
             OfxPropertySetHandle props = nullptr;
             if (h && gParam->paramGetPropertySet(h, &props) == kOfxStatOK && props)
-                gProp->propSetInt(props, kOfxParamPropEnabled, 0, on);
+                gProp->propSetInt(props, kOfxParamPropEnabled, 0, chroma::availability(true,false,on)==chroma::State::Active);
         }
     };
+    if (stage==FilmStage::Combined && gDepth>0 &&
+        (!changed || !std::strncmp(changed,"fe",2))) {
+        const bool master=intOf(set,"feEnabled",0)!=0;
+        auto active=[&](const char *id){return master && intOf(set,id,0)!=0;};
+        auto hasMarks=active("feDustOn")||active("feHairOn");
+        for (const auto &c:elements::controls) {
+            if (c.lo==c.hi) enable(master,{c.id});
+        }
+        enable(active("feCAOn"),{"feCA","feDirection"});
+        enable(active("feBlurOn"),{"feBlur","feRadius"});
+        enable(active("feLensOn"),{"feLens"});
+        enable(active("feVignetteOn"),{"feVignette","feVigCentreX","feVigCentreY","feVigRadius","feVigFeather","feVigAspect"});
+        enable(active("feBorderOn"),{"feBorder"});
+        enable(active("feWeaveOn"),{"feWeave","feHz"});
+        enable(active("feFlickerOn"),{"feFlicker","feRate"});
+        enable(active("feDustOn"),{"feDust"});
+        enable(active("feHairOn"),{"feHair"});
+        enable(hasMarks,{"feSize","feOpacity","feHold"});
+        enable(hasMarks||active("feWeaveOn")||active("feFlickerOn"),{"feSeed"});
+        enable(active("feReframeOn"),{"feZoom","feX","feY","feRotation"});
+    }
     if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK) || matches(P_MODE))) {
         if (stage!=FilmStage::Print) syncFamilyView(set, stage);
         showStockPair(set);
