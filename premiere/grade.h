@@ -57,14 +57,24 @@ struct Grade {
         if(!freeze)animateGrain(params,frame);
         const auto &film=kStocks[stock];
         const auto cal=calibrate(film,p.contrast,p.push,p.devFog,p.printDensityTrim,
-                                 p.layerGamma,p.layerDmax,p.layerSpeed);
+                                 p.layerGamma,p.layerDmax,p.layerSpeed,p.developerCompetition,
+                                 p.negToeScale,p.negShoulderScale,p.negDminOffset,
+                                 p.prtToeScale,p.prtShoulderScale,p.prtDminOffset);
         if(film.monochrome && p.processingMode!=kModePrintDevelopedDensity)for(size_t i=0;i<rgb.size();i+=3)foldMono(film,rgb.data()+i);
-        if(!elements.identity())applyElements(rgb,w,h,prepareElements(elements,frame,fps,freeze));
-        if(halo>0)halation(rgb,h,w,halo,.55f,9,film.monochrome,film.monochrome?nullptr:p.halationWeights);
-        if(p.mtfSoftness>0)applyMtf(rgb,h,w,0,p.mtfSoftness,p.mtfRadius);
+        const bool active=!elements.identity();
+        const auto prepared=active?prepareElements(elements,frame,fps,freeze):ElementFrame{};
+        constexpr float threshold=.55f,radius=9.f;
 #ifdef CHROMA_PREMIERE_METAL
-        if(size_t(w)*h>=65536 && metalFrame(rgb.data(),w,h,0,0,film,cal,params,false))return;
+        // Keep capture and grading on one device. A failed submission leaves rgb intact.
+        if(size_t(w)*h>=65536){
+            if(film.monochrome)for(auto &weight:params.halationWeights)weight=1.f;
+            CapturePass capture{halo,threshold,radius,true,active?&prepared:nullptr};
+            if(metalFrame(rgb.data(),w,h,0,0,film,cal,params,false,capture))return;
+        }
 #endif
+        if(active)applyElements(rgb,w,h,prepared);
+        if(halo>0)halation(rgb,h,w,halo,threshold,radius,film.monochrome,film.monochrome?nullptr:p.halationWeights);
+        if(p.mtfSoftness>0)applyMtf(rgb,h,w,0,p.mtfSoftness,p.mtfRadius);
         auto rows=[&](int y0,int y1){
             for(int y=y0;y<y1;y++)for(int x=0;x<w;x++){
                 auto q=rgb.data()+3*(y*w+x);

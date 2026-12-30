@@ -1,7 +1,7 @@
 {
-  "engine": "1.1.0",
+  "engine": "1.1.1",
   "factory_schema": "chroma.factory/1",
-  "factory_sha256": "ee5736e0b52e68e23782cbe6385bef904744ca3ae6d60900bcbfae2d100b25f6",
+  "factory_sha256": "bc9e0fea5215e9aad0ca479409714f47c5393887be8f68ee3f9cf3162e311e05",
   "looks": 32,
   "groups": [
     "Cinematic",

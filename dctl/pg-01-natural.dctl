@@ -3,7 +3,7 @@
 // Single-node scene-linear Rec.709 DCTL starting point. Universal starting point; Light default pair; texture off.
 // Spatial texture (halation/diffusion) and multi-node OFX routing require Resolve manual setup.
 // CHROMA — Kodak Vision3 500T / Kodak 2383
-// CHROMA 1.1.0 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// CHROMA 1.1.1 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Natural v1 SDR. Scene-linear Rec.709 input, display-linear Rec.709 output.
 // Apply only a display encoding downstream.

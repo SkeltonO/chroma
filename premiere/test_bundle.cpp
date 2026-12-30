@@ -20,7 +20,7 @@ static PF_PixelFormatSuite1 formats{};
 static PrPixelFormat format{};
 static int held=0, count=1;
 #ifdef CHROMA_STUDIO
-constexpr int slots=14,base=200;
+constexpr int slots=68,base=200;
 #else
 constexpr int slots=9,base=100;
 #endif
@@ -116,7 +116,7 @@ int main(int argc,char**argv){
             w.width=width;w.height=height;w.rowbytes=width*sizeof(BGRA);
             w.data=reinterpret_cast<PF_Pixel*>(src.data());
             result=w;result.data=reinterpret_cast<PF_Pixel*>(dst.data());
-            for(int recipe=0;recipe<=(slots==14?1:0);++recipe){
+            for(int recipe=0;recipe<=(slots!=9?1:0);++recipe){
 #ifdef CHROMA_STUDIO
                 fields[2].u.pd.value=recipe?2:1;
                 fields[3].u.pd.value=recipe?3:1;
@@ -144,11 +144,11 @@ int main(int argc,char**argv){
     }
 #ifdef CHROMA_STUDIO
     // Exercise the registered menu lengths, including future appended entries.
-    for(int index : {1,2,3,4}){
+    for(int index : {1,2,3,4,14,15}){
         auto &menu=fields[index].u.pd;
         const int initial=menu.value;
         const int minimum[]={0,6,33,11,5};
-        assert(menu.num_choices>=minimum[index]);
+        assert(menu.num_choices>=(index<5?minimum[index]:2));
         for(int i=1;i<=menu.num_choices;i++){
             menu.value=i;
             assert(!render(1,false));
@@ -160,6 +160,34 @@ int main(int argc,char**argv){
         }
         menu.value=initial;
     }
+    // Process 1 is the stock chain, followed by four distinct dye models.
+    std::vector<BGRA> samples;
+    for(int mode=1;mode<=5;mode++){
+        fields[4].u.pd.value=mode;
+        assert(!render(0,true));
+        for(auto previous:samples)assert(memcmp(&previous,&dst[0],sizeof(BGRA)));
+        samples.push_back(dst[0]);
+    }
+    fields[4].u.pd.value=1;
+    fields[27].u.bd.value=1; // Manual replaces the selected recipe.
+    fields[45].u.bd.value=0; // Keep density grain.
+    assert(!render(0,true)&&!memcmp(first.data(),dst.data(),dst.size()*16));
+    fields[3].u.pd.value=3;
+    assert(!render(0,true)&&!memcmp(first.data(),dst.data(),dst.size()*16));
+    fields[36].u.bd.value=1; // Vignette
+    assert(!render(0,true)&&memcmp(first.data(),dst.data(),dst.size()*16));
+    fields[45].u.bd.value=1; // Freeze applies to grain only.
+    assert(!render(0,true));
+    auto frozen=dst;
+    for(auto v:dst)assert(std::isfinite(v.r+v.g+v.b)&&v.a==.8f);
+    assert(!render(12,true)&&!memcmp(frozen.data(),dst.data(),dst.size()*16));
+    assert(!render(12,false)&&memcmp(frozen.data(),dst.data(),dst.size()*16));
+    for(int i=28;i<slots;++i)
+        if(fields[i].param_type==PF_Param_CHECKBOX)fields[i].u.bd.value=1;
+    assert(!render(0,true));
+    auto moving=dst;
+    assert(!render(12,true)&&memcmp(moving.data(),dst.data(),dst.size()*16));
+    for(auto v:dst)assert(std::isfinite(v.r+v.g+v.b)&&v.a==.8f);
     fields[12].u.bd.value=1;
 #else
     fields[1].u.sd.value=0;

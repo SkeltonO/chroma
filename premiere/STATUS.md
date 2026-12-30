@@ -62,3 +62,25 @@ again measured peak 2.683e-7 or less over 45 comparisons. During concurrent
 testing the staged callback medians were 29.43/110.67 ms for Grain,
 14.92/47.10 for Studio and 139.15/408.03 for Studio with factory and elements
 (HD/UHD). Live validation, full controls and performance acceptance remain open.
+
+## 1.1.1 expanded trial, 30 December
+
+Premiere 26.5.4 mapped all ten binaries. Studio now exposes 67 controls,
+including 40 Film Elements controls. Light, Lab, Look Development and Negative
+Space gained 83 controls combined. The split SDK matrix passed again.
+The Studio Metal capture path matched the former implementation on ten
+synthetic recipes. With Arc Light and 35mm Cinema the SDK medians fell from
+139.15 to 23.62 ms HD and 408.03 to 92.40 ms UHD. Default Studio took
+14.54 and 43.92 ms. These are five warm callbacks, not playback rates.
+
+In the separate Controls111 project, Arc Light with Clean 35mm gave 120
+distinct RGB frame hashes, identical in sequence after reopening (QA 6/7).
+Arc Light with 35mm Cinema (QA 8) differed from the earlier QA 4 export
+(38.10 dB average PSNR). The saved source project changed after QA 4.
+Resolve this comparison under identical project state before release.
+
+Run `python3 -m tools.premiere_trial --install` only for a private trial with
+Premiere closed. Keep the printed recovery directory. Use
+`python3 -m tools.premiere_trial --restore "<recovery directory>"` with
+Premiere closed to restore the previous set. Local rollback was exercised
+in a temporary MediaCore copy. The approved Resolve installation remains 1.1.0.

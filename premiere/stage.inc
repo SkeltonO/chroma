@@ -8,9 +8,13 @@ enum Index {
 #ifdef LOOKDEV
     Warmth, Tint, Toe, Shoulder, Split,
 #else
-    Red, Green, Blue, Power, RedLight, GreenLight, BlueLight,
+    Red, Green, Blue, Power, RedLight, GreenLight, BlueLight, Position,
 #endif
+#ifdef LOOKDEV
+    Extra, Count=Extra+std::size(extraTrims)
+#else
     Count
+#endif
 #else
     Stock, Paper, Contrast, Push,
 #ifndef PRINT
@@ -22,7 +26,11 @@ enum Index {
 #ifdef LAB
     Fog, Red, Green, Blue, RedGamma, GreenGamma, BlueGamma, Halo, Density,
 #endif
+#if defined(LOOKDEV) || defined(LIGHT) || defined(LAB)
+    Extra, Count=Extra+std::size(extraTrims)
+#else
     Count
+#endif
 #endif
 };
 
@@ -70,6 +78,8 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data){
     TRIM(RedLight,"Red light",-2,2,0);
     TRIM(GreenLight,"Green light",-2,2,0);
     TRIM(BlueLight,"Blue light",-2,2,0);
+    def={}; PF_ADD_POPUP("Chain position",7,1,
+        "Auto|Scene input|Linear DWG to buffer|FNWS working|Between negative and print|After print|Display referred",300+Position);
 #endif
 #else
     auto labels=[](auto rows,int count){
@@ -104,6 +114,13 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data){
     TRIM(Halo,"Halation",0,1,0);
     TRIM(Density,"Print density",-.5,.5,0);
 #endif
+#endif
+#if defined(LOOKDEV) || defined(LIGHT) || defined(LAB)
+    TrimTarget defaults;
+    for(int i=Extra;i<Count;i++){
+        const auto &t=extraTrims[i-Extra];
+        TRIM(i,t.label,t.minimum,t.maximum,t.field(defaults));
+    }
 #endif
 #undef TRIM
     out_data->num_params=Count;
@@ -170,6 +187,11 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
 #else
     fnws::Params q;
     q.input=q.output=1;
+    q.chainPosition=choice(Position);
+    if(q.chainPosition<0 || q.chainPosition>6)return PF_Err_BAD_CALLBACK_PARAM;
+    const auto output=context;
+    if(q.chainPosition>=2)context.space=chroma::BufferSpace::Linear709;
+    if(q.chainPosition>=4)bypass=true;
     q.hueShift=value(Hue);q.printerPower=value(Power);
     for(int i=0;i<3;i++){
         q.balance[i]=value(Red+i);q.printerLight[i]=value(RedLight+i);
@@ -178,6 +200,7 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     q.exposure=value(Exposure);q.contrast=value(Contrast);
     q.saturation=value(Saturation);q.density=value(Density);
 #ifdef LOOKDEV
+    for(int i=Extra;i<Count;i++)extraTrims[i-Extra].field(q)=value(i);
     filmlab::prepareLookDev(q);
 #endif
     auto apply=[&](auto &rgb,double,double){
@@ -187,6 +210,7 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
                 filmlab::applyLookDev(rgb.data()+3*i,q);
 #else
                 fnws::transform(rgb.data()+3*i,q);
+                if(q.chainPosition==2)output.encode(rgb.data()+3*i);
 #endif
             }
         };
@@ -216,6 +240,9 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     for(int c=0;c<3;c++){
         g.p.layerSpeed[c]=value(Red+c);g.p.layerGamma[c]=value(RedGamma+c);
     }
+#endif
+#if defined(LIGHT) || defined(LAB)
+    for(int i=Extra;i<Count;i++)extraTrims[i-Extra].field(g)=value(i);
 #endif
     // Split stages exchange raw densities. Only the scene side is encoded.
 #if defined(NEGATIVE) || defined(PRINT)

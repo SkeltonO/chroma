@@ -1,5 +1,8 @@
 # CHROMA
 
+**1.1.1 is a private test build.** The downloads below remain at 1.1.0.
+See [Premiere trial requirements and limits](premiere/STATUS.md).
+
 **CHROMA v1.1.0 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Published v1.1.0 download links are below.
 
 

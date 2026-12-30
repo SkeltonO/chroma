@@ -1,5 +1,12 @@
 # CHROMA releases
 
+## 1.1.1 · Unreleased
+
+- Added Apple Silicon Premiere trials for ten native effects, including split negative and print processing.
+- Added optional two-record and three-record dye models. Both use estimated coefficients.
+- Shared the Metal capture pass with Studio and expanded manual Film Elements controls.
+- Added SDK, catalogue, staging and camera comparison checks.
+
 ## 1.1.0 · Local release candidate · 2026-12-28
 
 - Consolidate the QA7 selector, saved preset compatibility, Natural starting settings and Resolve placement guidance. The version bump leaves the colour engine and OFX identifiers unchanged.

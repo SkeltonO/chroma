@@ -21,6 +21,8 @@ jobs:
         run: python3 -m pip install numpy
       - name: Build sources
         run: ./build.sh --no-tests
+      - name: Validate factory and exchange catalogues
+        run: python3 tools/check_factory_catalogue.py
       - name: Run full test gate
         run: python3 tools/run_tests.py --jobs 4
 

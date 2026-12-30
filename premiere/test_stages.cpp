@@ -87,6 +87,44 @@ int main(int argc,char **argv){
             menu.value=initial;
         }
         auto baseline=fx.render(src);
+        if(i==1 || i==2){
+            const int first=i==1?14:23;
+            assert(fx.count==first+(i==1?15:23));
+            fx.fields[first].u.fs_d.value=.7;
+            assert(!exact(fx.render(src),baseline));
+            fx.fields[first].u.fs_d.value=0;
+            if(i==2){
+                for(int j=36;j<46;j++){
+                    auto &v=fx.fields[j].u.fs_d.value;
+                    const auto initial=v;
+                    v=initial+.1;
+                    assert(!exact(fx.render(src),baseline));
+                    v=initial;
+                }
+            }
+        }
+        if(i==5){
+            assert(fx.count==17);
+            fx.fields[4].u.fs_d.value=1;
+            fx.fields[1].u.pd.value=3;
+            for(int position=4;position<=7;position++){
+                fx.fields[16].u.pd.value=position;
+                assert(exact(fx.render(src),src));
+            }
+            fx.fields[16].u.pd.value=1;
+            fx.fields[1].u.pd.value=1;
+        }
+        if(i==6){
+            assert(fx.count==58);
+            fx.fields[4].u.fs_d.value=1;
+            fx.fields[14].u.fs_d.value=0;
+            assert(exact(fx.render(src),src));
+            fx.fields[14].u.fs_d.value=1;
+            fx.fields[4].u.fs_d.value=0;
+            fx.fields[57].u.fs_d.value=.5;
+            assert(!exact(fx.render(src),baseline));
+            fx.fields[57].u.fs_d.value=0;
+        }
         if(i>=7)fx.fields[4].u.pd.value=2;
         else if(i>=5)fx.fields[4].u.fs_d.value=.4;
         else if(i==2)fx.fields[15].u.fs_d.value=.12;
