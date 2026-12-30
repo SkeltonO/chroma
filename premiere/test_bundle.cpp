@@ -9,6 +9,7 @@
 #include "SPBasic.h"
 #include "PrSDKAESupport.h"
 #include <cassert>
+#include "test_ui.h"
 #include <dlfcn.h>
 #include <cstdio>
 #include <chrono>
@@ -20,7 +21,7 @@ static PF_PixelFormatSuite1 formats{};
 static PrPixelFormat format{};
 static int held=0, count=1;
 #ifdef CHROMA_STUDIO
-constexpr int slots=68,base=200;
+constexpr int slots=73,base=200;
 #else
 constexpr int slots=9,base=100;
 #endif
@@ -38,6 +39,7 @@ int main(int argc,char**argv){
     assert(entry);
     SPBasicSuite sp{};
     sp.AcquireSuite=[](const char* name,int32 v,const void** s)->SPErr{
+        if(acquireUI(name,v,s)){++held;return 0;}
         assert(!strcmp(name,kPFPixelFormatSuite)&&v==kPFPixelFormatSuiteVersion1);
         *s=&formats;++held;return 0;
     };
@@ -160,6 +162,19 @@ int main(int argc,char**argv){
         }
         menu.value=initial;
     }
+    checkProcess(entry,in,out,params,4,68,14);
+    for(int look:{34,35}){
+        fields[2].u.pd.value=look;
+        assert(!entry(PF_Cmd_UPDATE_PARAMS_UI,&in,&out,params,nullptr,nullptr));
+        assert(!(fields[68].ui_flags&PF_PUI_DISABLED));
+        assert(bool(fields[70].ui_flags&PF_PUI_DISABLED)==(look==34));
+        assert(!render(0,true));
+        auto implicit=dst;
+        fields[4].u.pd.value=look-30;
+        assert(!render(0,true)&&!memcmp(implicit.data(),dst.data(),dst.size()*16));
+        fields[4].u.pd.value=1;
+    }
+    fields[2].u.pd.value=1;
     // Process 1 is the stock chain, followed by four distinct dye models.
     std::vector<BGRA> samples;
     for(int mode=1;mode<=5;mode++){

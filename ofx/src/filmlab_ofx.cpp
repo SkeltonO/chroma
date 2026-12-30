@@ -152,6 +152,22 @@ static const char *P_DIFF_AMT = "diffusionAmount";
 static const char *P_DIFF_RAD = "diffusionRadius";
 static const char *P_DIG_CONTRAST = "digitalContrast";
 static const char *P_DIG_PIVOT = "digitalPivot";
+static constexpr const char *P_SPLIT_PROCESS="splitTransferMode";
+static int splitProcess(int choice) {
+    return choice==1 ? filmlab::kDyeIII : choice==2 ? filmlab::kDyeIV : 0;
+}
+static constexpr const char *recordIds[]={"recordTrimR","recordTrimG","recordTrimB"};
+static constexpr const char *P_TRANSFER_DENSITY="transferDensity", *P_TRANSFER_CHROMA="transferChroma";
+static constexpr const char *transferIds[]={recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA};
+
+static int combinedMode(int mode, int stock) {
+    if (mode==6 || mode==7) return mode==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
+    if (stock==kProcessThreeStripIdx || (stock!=kProcessTwoStripIdx && mode==4))
+        return filmlab::kModeThreeStrip;
+    if (mode==5 || stock==kProcessTwoStripIdx) return filmlab::kModeTwoStrip;
+    return mode;
+}
+
 static const char *P_MODE = "processingMode";
 static const char *P_TESTPAT = "testPattern";
 static const char *P_ANTIHAL = "antiHalation";
@@ -578,6 +594,7 @@ static const Hint kHints[] = {
     {P_DIG_CONTRAST, "The digital path's contrast about a pivot, in stops. Inert at 1.0 and unused by the film modes, which get their contrast from the negative curve."},
     {P_DIG_PIVOT, "The value the digital contrast hinges on. 0.18 is mid-grey."},
     {P_SAT_AWARE, "How much the rescale preserves colour relationships. 0 stretches each layer by its own factor, which flattens saturated colour as the range compresses; 1 rescales luminance and lets every channel keep its ratio to it."},
+    {P_SPLIT_PROCESS, "Choose the same process on Negative and Print. Process III passes two records and Process IV passes three."},
     {P_MODE, "Technicolor 3-strip and 2-strip model dye-transfer separation without the stock curves. Neg to Print runs the whole chain. Scanned Negative stops at the developed negative. Print Only treats the input as a scanned negative."},
     {P_TESTPAT, "Replaces the frame with -1 / 18% / +1 stop bands so you can neutralise the stock on a waveform."},
     {P_ANTIHAL, "Anti-halation backing. 1 suppresses the bleed completely, 0 is no backing at all."},
@@ -748,7 +765,8 @@ static bool lightControl(const char *id) {
 static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
         {"filmQuick", "Quick Grade", {P_REFERENCE,P_EXPOSURE,P_COMP,P_CONTRAST,P_PRINT_SAT,P_AMOUNT}},
-        {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_TEX_FORMAT,P_MODE,P_PRINT_STOCK,P_PRESET}},
+        {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_TEX_FORMAT,P_MODE,P_PRINT_STOCK,P_PRESET,
+            recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA}},
         {"filmPrint", "Output", {P_OUTPUT,P_CHREXP,P_NAT_SHOULDER}},
         {"filmDevelop", "Development", {P_PUSH,P_DEVCOMP,P_SATURATION,P_BLEACH,P_DEVFOG,P_SILVERTONE,
             P_BBR,P_BBG,P_BBB,P_MIDEXP,P_NEG_INTERACTION_R,P_NEG_INTERACTION_G,P_NEG_INTERACTION_B,
@@ -798,7 +816,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     }
     static const std::vector<StagePage> negativePages = {
         {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_CHART}},
-        {"negativeInput", "Input", {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_TEX_FORMAT, P_LINEAR, P_FILTER, P_TESTPAT,
+        {"negativeInput", "Input", {P_SPLIT_PROCESS,recordIds[0],recordIds[1],recordIds[2],P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_TEX_FORMAT, P_LINEAR, P_FILTER, P_TESTPAT,
                                     P_EXPOSURE, P_IN_RANGE, P_TG_RANGE, P_PIVOT, P_SAT_AWARE}},
         {"negativeDevelopment", "Negative Development",
          {P_CONTRAST, P_PUSH, P_DEVFOG, P_SATURATION, P_DEVCOMP,
@@ -816,7 +834,7 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> printPages = {
         {"filmResponse", "Digital Negative Space and Texture", {P_RESET_TRIMS, P_NATURAL, P_DNS, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_UHD, P_SEPARATION, P_PRINT_PUSH, P_MTF_PRESSURE}},
         {"printStockGroup", "Print and Printer Lights",
-         {P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
+         {P_SPLIT_PROCESS,P_TRANSFER_DENSITY,P_TRANSFER_CHROMA,P_PRESET, P_NEG_STOCK, P_PRINT_STOCK, P_PRPOWER, P_PP_R, P_PP_G, P_PP_B, P_GANG, P_PR_R, P_PR_G, P_PR_B,
           P_CAL_R, P_CAL_G, P_CAL_B, P_LAMP_CEIL, P_CEIL_SOFT, P_PDTRIM, P_PRT_TOE,
           P_PRT_SHOULDER, P_PRT_BASE, P_PRT_BLEACH,
             P_PRINT_INTERACTION_R, P_PRINT_INTERACTION_G, P_PRINT_INTERACTION_B, P_SCREEN}},
@@ -1091,6 +1109,16 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                                       "Digital Look", "Technicolor 3-strip (estimated)",
                                       "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)"});
     }
+    if (split)
+        defineChoice(set,P_SPLIT_PROCESS,"Process (match both nodes)",3,
+                     (const char *[]){"Film stock","Process III / two records (model)","Process IV / three records (model)"});
+    if (gDepth>0) {
+        defineDouble(set,recordIds[0],"Red record (stops)",0,-2,2,.01);
+        defineDouble(set,recordIds[1],"Green / blue-green record (stops)",0,-2,2,.01);
+        defineDouble(set,recordIds[2],"Blue record (stops)",0,-2,2,.01);
+        defineDouble(set,P_TRANSFER_DENSITY,"Transfer density (log10)",0,-.5,.5,.01);
+        defineDouble(set,P_TRANSFER_CHROMA,"Transfer chroma",1,0,2,.01);
+    }
     defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
 
@@ -1105,7 +1133,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set,"lightResponseV2","Photographic response",0,0,1,.01,"filmQuick");
         defineDouble(set, P_NAT_SHOULDER, "Highlight roll-off", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
-        defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+        defineDouble(set, P_CONTRAST, stage==FilmStage::Negative ? "Negative contrast" : "Print contrast", 1.0, 0.4, 2.0, 0.01);
         defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
         defineDouble(set, P_BLEACH, "Bleach bypass", 0.0, 0.0, 1.0, 0.01);
         defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
@@ -1159,7 +1187,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineDouble(set, P_SATURATION, "Interlayer coupling", 1.0, 0.0, 2.0, 0.01);
     defineDouble(set, P_EXPOSURE, "Exposure (stops)", 0.0, -4.0, 4.0, 0.01);
     defineDouble(set, P_PUSH, "Push / pull (stops)", 0.0, -3.0, 3.0, 0.1);
-    defineDouble(set, P_CONTRAST, "Print contrast", 1.0, 0.4, 2.0, 0.01);
+    defineDouble(set, P_CONTRAST, stage==FilmStage::Negative ? "Negative contrast" : "Print contrast", 1.0, 0.4, 2.0, 0.01);
     defineDouble(set, P_PRPOWER, "Printer power", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_R, "Printer R", 0.0, -2.0, 2.0, 0.01);
     defineDouble(set, P_PR_G, "Printer G", 0.0, -2.0, 2.0, 0.01);
@@ -1325,7 +1353,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         P_PROJ_POWER, P_PROJ_R, P_PROJ_G, P_PROJ_B, P_BLACK, P_BLUYEL,
     };
     std::vector<const char *> io = {
-        P_MODE, P_FILTER, P_TESTPAT, P_LINEAR, P_OUTPUT,
+        P_MODE, recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA,
+        P_FILTER, P_TESTPAT, P_LINEAR, P_OUTPUT,
     };
     // Input Condition is its own group, as it is in PhotoChemist: the rescale
     // is a scene-wide decision, not an I/O setting
@@ -1675,9 +1704,10 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const int modeChoice = intOf(set, P_MODE, 0);
     const int negChoice = intOf(set, P_NEG_STOCK, 2);
     int choice = selectedStock(set, stage);
-    if (stage == FilmStage::Combined &&
+    const int splitMode=stage==FilmStage::Combined ? 0 : splitProcess(intOf(set,P_SPLIT_PROCESS,0));
+    if (splitMode || (stage == FilmStage::Combined &&
         (modeChoice >= 4 ||
-         negChoice == kProcessThreeStripIdx || negChoice == kProcessTwoStripIdx))
+         negChoice == kProcessThreeStripIdx || negChoice == kProcessTwoStripIdx)))
         choice = kStockPairs[2][0];
     if (choice < 0 || choice >= kStockCount) choice = 0;
     const FilmStock &stock = kStocks[choice];
@@ -1791,18 +1821,16 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.mtfAcutance = valueOf(set, P_MTF_A, 0.0f);
     p.mtfSoftness = valueOf(set, P_MTF_S, 0.0f);
     p.mtfRadius = valueOf(set, P_MTF_R, 1.2f);
-    if (stage == FilmStage::Negative)
-        p.processingMode = filmlab::kModeDevelopedDensity;
-    else if (readsDensity)
-        p.processingMode = filmlab::kModePrintDevelopedDensity;
-    else
-        p.processingMode = modeChoice;
-    if (stage == FilmStage::Combined) {
-        if (modeChoice==6 || modeChoice==7) p.processingMode=modeChoice==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
-        else if (negChoice == kProcessThreeStripIdx || (negChoice != kProcessTwoStripIdx && modeChoice == 4))
-            p.processingMode = filmlab::kModeThreeStrip;
-        else if (modeChoice == 5 || negChoice == kProcessTwoStripIdx)
-            p.processingMode = filmlab::kModeTwoStrip;
+    p.splitTransferMode=splitMode;
+    p.processingMode=stage==FilmStage::Negative ? filmlab::kModeDevelopedDensity :
+                     readsDensity ? filmlab::kModePrintDevelopedDensity : combinedMode(modeChoice,negChoice);
+    if (gDepth>0 && (splitMode || p.processingMode>=filmlab::kModeThreeStrip)) {
+        if (!readsDensity)
+            for (int i=0;i<3;++i) p.recordTrim[i]=valueOf(set,recordIds[i],0.f);
+        if (stage!=FilmStage::Negative) {
+            p.transferDensity=valueOf(set,P_TRANSFER_DENSITY,0.f);
+            p.transferChroma=valueOf(set,P_TRANSFER_CHROMA,1.f);
+        }
     }
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
@@ -2169,7 +2197,7 @@ static void setHost(OfxHost *host) {
 static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed = nullptr) {
     if (!set) return;
     if (!changed && stage == FilmStage::Combined && gDepth > 0) {
-        const int choice = intOf(set, "factoryLook", 0);
+        const int choice = factoryRecipeIndex(intOf(set, "factoryLook", 0));
         factoryAvailability(set, choice > 0 && choice <= int(std::size(factoryLooks)));
     }
     // Split effects expose different controls. Skip the other panel's switches.
@@ -2213,11 +2241,40 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
         enable(hasMarks||active("feWeaveOn")||active("feFlickerOn"),{"feSeed"});
         enable(active("feReframeOn"),{"feZoom","feX","feY","feRotation"});
     }
-    if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK) || matches(P_MODE))) {
+    if (stage != FilmStage::NegativeSpace && (matches(P_NEG_STOCK) || matches(P_PRINT_STOCK) || matches(P_MODE) || matches(P_SPLIT_PROCESS))) {
         if (stage!=FilmStage::Print) syncFamilyView(set, stage);
         showStockPair(set);
         const int n = intOf(set, P_NEG_STOCK, 3);
-        enable(n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
+        const int mode=stage==FilmStage::Combined ? combinedMode(intOf(set,P_MODE,0),n) : splitProcess(intOf(set,P_SPLIT_PROCESS,0));
+        const bool transfer=mode>=filmlab::kModeThreeStrip;
+        enable(!transfer && n >= 0 && n < int(std::size(kCanPrint)) && kCanPrint[n], {P_PRINT_STOCK});
+        auto hide=[&](const char *id,bool hidden) {
+            auto h=getParam(set,id);
+            OfxPropertySetHandle props=nullptr;
+            if (h && gParam->paramGetPropertySet(h,&props)==kOfxStatOK && props)
+                gProp->propSetInt(props,kOfxParamPropSecret,0,hidden);
+        };
+        if (gDepth>0) {
+            const bool two=mode==filmlab::kDyeIII || mode==filmlab::kModeTwoStrip;
+            for (auto id:transferIds)
+                if (stageParent(stage,id)) hide(id,!transfer || (two && id==recordIds[2]));
+        }
+        if (stage==FilmStage::Negative || stage==FilmStage::Print) {
+            const char *group=stage==FilmStage::Negative ? "negativeDevelopment" : "printStockGroup";
+            for (const auto &page:stagePages(stage)) {
+                if (strcmp(page.name,group)) continue;
+                for (auto id:page.controls)
+                    if (id!=P_SPLIT_PROCESS && id!=P_TRANSFER_DENSITY && id!=P_TRANSFER_CHROMA &&
+                        id!=P_PRESET && id!=P_NEG_STOCK && id!=P_CONTRAST) hide(id,transfer);
+            }
+            hide("filmBrowser",transfer);
+        }
+        if (stage==FilmStage::Negative) hide(P_NEG_STOCK,transfer);
+        if (stage==FilmStage::Print) {
+            hide("printNegativeCalibration",transfer);
+            hide(P_SEPARATION,transfer);
+            hide(P_PRINT_PUSH,transfer);
+        }
     }
     if (stage==FilmStage::Print && matches(P_TEX_SYNC))
         enable(!intOf(set,P_TEX_SYNC,1),{P_TEX_FORMAT,P_REACH,P_GRAIN_GAIN,P_HALO_GAIN});
@@ -2403,6 +2460,8 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
                     const bool grouped = gParam->paramEditBegin && gParam->paramEditEnd &&
                         gParam->paramEditBegin(set, "Reset CHROMA trims") == kOfxStatOK;
+                    if (gDepth>0)
+                        for (auto id:transferIds) if (stageParent(stage,id)) setIfExists(set,id,id==P_TRANSFER_CHROMA ? 1. : 0.);
                     for (const char *id : {P_CHART, P_SEPARATION, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_PRINT_PUSH,
                             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B,
                             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B,

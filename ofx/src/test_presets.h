@@ -199,6 +199,11 @@ static void roundTrip() {
             if (name.rfind("factory", 0) == 0 && name != "factoryGroup")
                 assert(field.parent == "factoryGroup");
         const bool deep = i == 1 || i == 2;
+        assert(bool(fields.count(P_SPLIT_PROCESS))==(i==5 || i==6));
+        for (auto id:transferIds) {
+            const bool print=id==P_TRANSFER_CHROMA || id==P_TRANSFER_DENSITY;
+            assert(bool(fields.count(id))==(deep || i==(print ? 6 : 5)));
+        }
         const int offset = deep ? int(std::size(factoryLooks)) : 0;
         if (selector) {
             const auto &menu = fields.at("factoryLook");
@@ -225,6 +230,31 @@ static void roundTrip() {
             changed=name;
             return entry(kOfxActionInstanceChanged,nullptr,(OfxPropertySetHandle)&fields,nullptr);
         };
+        if (i==5 || i==6) {
+            const auto saved=fields;
+            assert(fields.at(P_SPLIT_PROCESS).choices==3);
+            const auto path=i==5 ? "powergrades/split/F01-Negative.flpreset" : "powergrades/split/F01-Print.flpreset";
+            assert(filmlab_presets::transfer(path,i,false,nullptr));
+            assert(fields.at(P_SPLIT_PROCESS).value==0);
+            for (auto id:transferIds) if (fields.count(id))
+                assert(fields.at(id).value==(id==P_TRANSFER_CHROMA ? 1 : 0));
+            for (int mode:{1,2,0}) {
+                fields.at(P_SPLIT_PROCESS).value=mode;
+                assert(button(P_SPLIT_PROCESS)==kOfxStatOK);
+                assert(fields.at(i==5 ? P_NEG_STOCK : P_PRINT_STOCK).secret==(mode!=0));
+                assert(fields.at(i==5 ? P_PUSH : P_PRPOWER).secret==(mode!=0));
+                assert(fields.at(i==5 ? P_PRINT_STOCK : P_NEG_STOCK).secret);
+                if (i==5) {
+                    assert(!fields.at(P_CONTRAST).secret && !fields.at(P_EXPOSURE).secret);
+                    assert(fields.at(recordIds[0]).secret==(mode==0));
+                    assert(fields.at(recordIds[2]).secret==(mode!=2));
+                } else {
+                    assert(fields.at(P_TRANSFER_DENSITY).secret==(mode==0));
+                    assert(fields.at(P_TRANSFER_CHROMA).secret==(mode==0));
+                }
+            }
+            fields=saved;
+        }
         // Exercise every destination through the same callbacks as a host.
         if (selector) {
             const auto saved = fields;
@@ -284,7 +314,7 @@ static void roundTrip() {
             if (const char *path = std::getenv("CHROMA_ROUTE_MAP"))
                 mapping.open(path, i == 0 ? std::ios::trunc : std::ios::app);
             for (int n = 1; n < int(labels.size()); ++n) {
-                const int destination = offset + n;
+                const int destination = (deep && n < kPresetCount ? 32 : offset) + n;
                 assert(fields.at("factoryLook").labels.at(destination).find(labels[n]) != std::string::npos);
                 fields = initial;
                 fields.at(selector).value = n;
@@ -309,7 +339,7 @@ static void roundTrip() {
                 fields = initial;
                 for (auto id : {"factoryStockLock","factoryPrintLock","factoryTextureLock","factoryTrimLock"})
                     fields.at(id).value=1;
-                fields.at("factoryLook").value=offset+1;
+                fields.at("factoryLook").value=33;
                 assert(button("factoryLook")==kOfxStatOK);
                 for (auto id : {P_NEG_STOCK,P_PRINT_STOCK,P_GR_AMT,P_HAL_AMT,P_CONTRAST,P_BLEACH})
                     assert(fields.at(id).value==initial.at(id).value);
@@ -344,11 +374,20 @@ static void roundTrip() {
                     assert(fields.at(P_NEG_STOCK).value==kProcessTwoStripIdx);
                     if (i>0) {
                         assert(fields.at(P_MODE).value==5);
+                        for (int mode:{6,7,5,4}) {
+                            fields.at(P_MODE).value=mode;
+                            assert(button(P_MODE)==kOfxStatOK);
+                            for (auto id:transferIds) {
+                                assert(fields.at(id).parent=="filmCamera");
+                                assert(fields.at(id).secret==(id==recordIds[2] && (mode==5 || mode==6)));
+                            }
+                        }
                         fields.at(P_MODE).value=4;
                         assert(button(P_MODE)==kOfxStatOK);
                         assert(fields.at(P_NEG_STOCK).value==kProcessThreeStripIdx);
                         fields.at(P_NEG_STOCK).value=2;
                         assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==0);
+                        for (auto id:transferIds) assert(fields.at(id).secret);
                         fields.at(P_NEG_STOCK).value=kProcessTwoStripIdx;
                         assert(button(P_NEG_STOCK)==kOfxStatOK && fields.at(P_MODE).value==5);
                         fields.at(P_PRESET).value=1;
@@ -438,7 +477,9 @@ static void roundTrip() {
             for (int mode : {4,5}) {
                 const std::string prefix=mode==4 ? "powergrades/three-strip/Three" : "powergrades/two-strip/Two";
                 const auto path=prefix+"-strip-"+(i==1 ? "Studio" : "Lab")+".flpreset";
+                for (auto id:transferIds) fields.at(id).value=.23;
                 assert(filmlab_presets::transfer(path,i,false,nullptr));
+                for (auto id:transferIds) assert(fields.at(id).value==(id==P_TRANSFER_CHROMA ? 1 : 0));
                 assert(fields.at(P_MODE).value==mode);
                 assert(fields.at(P_NEG_STOCK).value==(mode==4 ? 2 : kProcessTwoStripIdx));
                 assert(fields.at(P_LINEAR).value==5 && fields.at(P_OUTPUT).value==4);
@@ -455,9 +496,10 @@ static void roundTrip() {
             fields.at("factoryTextureLock").value=0;
             for (size_t j=0;j<std::size(factoryLooks);++j) {
                 const auto &look=factoryLooks[j];
-                fields.at("factoryLook").value=j+1;
+                fields.at("factoryLook").value=j+1+(j>=32 ? 29 : 0);
                 fields.at("factoryIntensity").value=.5;
                 assert(button("factoryLook")==kOfxStatOK);
+                if (look.processingMode) assert(fields.at(P_MODE).value==look.processingMode-2);
                 assert(std::abs(fields.at(P_CONTRAST).value-std::sqrt(look.contrast))<1e-6);
                 assert(fields.at(P_NEG_STOCK).value==kStockMenus[kPresets[look.preset].stockIndex][0]);
                 assert(fields.at(P_GR_AMT).value==look.grain*.5);

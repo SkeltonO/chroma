@@ -85,6 +85,16 @@ class SplitCalibration(unittest.TestCase):
         for key, value in original.items():
             self.assertEqual(result[key], neg[key] if key in tool.TRANSFER else value, key)
 
+    def test_process_sync_with_legacy_print(self):
+        self.prt.write_text(re.sub(r"^(splitTransferMode|transferDensity|transferChroma) .*\n",
+                                   "", self.prt.read_text(), flags=re.M))
+        tool.sync(self.neg, self.prt, self.out)
+        self.run_host()
+        result = tool.read_preset(self.root / "reload.flpreset", 6)
+        self.assertEqual(result["splitTransferMode"], ("i", "2"))
+        self.assertEqual(result["transferDensity"], ("d", "0"))
+        self.assertEqual(result["transferChroma"], ("d", "1"))
+
     def test_versions_follow_negative(self):
         for legacy in (self.neg, self.prt):
             self.write_inputs()
@@ -108,6 +118,8 @@ class SplitCalibration(unittest.TestCase):
         fixed = tool.NEGATIVES.index(next(iter(tool.stocks.STILLS)))
         for old, new in (("CHROMAPreset2 5", "CHROMAPreset3 5"),
                          ("CHROMAPreset2 5", "CHROMAPreset2 6"),
+                         ("splitTransferMode i 2", "splitTransferMode i 3"),
+                         ("recordTrimB d 2\n", ""), ("recordTrimG d 2", "recordTrimG d 3"),
                          ("push d 0.75", "push d nan"), ("push d 0.75", "push d 4"),
                          ("push d 0.75", "push d 1\npush d 2"),
                          ("push d 0.75", "push i 1"), ("push d 0.75\n", ""),

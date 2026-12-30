@@ -6,6 +6,7 @@
 #include "SPBasic.h"
 #include "PrSDKAESupport.h"
 #include <cassert>
+#include "test_ui.h"
 #include <cstdio>
 #include <dlfcn.h>
 using namespace chroma::premiere;
@@ -59,6 +60,7 @@ static bool exact(const Pixels &a,const Pixels &b){
 int main(int argc,char **argv){
     assert(argc==9);
     sp.AcquireSuite=[](const char* name,int32 v,const void** s)->SPErr{
+        if(acquireUI(name,v,s)){++held;return 0;}
         assert(!strcmp(name,kPFPixelFormatSuite)&&v==kPFPixelFormatSuiteVersion1);
         *s=&formats;++held;return 0;
     };
@@ -89,7 +91,23 @@ int main(int argc,char **argv){
         auto baseline=fx.render(src);
         if(i==1 || i==2){
             const int first=i==1?14:23;
-            assert(fx.count==first+(i==1?15:23));
+            assert(fx.count==first+(i==1?15:23)+6);
+            const int process=fx.count-6;
+            checkProcess(fx.entry,fx.in,fx.out,fx.p,process,process+1,4);
+            for(int mode=2;mode<=5;mode++){
+                fx.fields[process].u.pd.value=mode;
+                auto reference=fx.render(src);
+                assert(!exact(reference,baseline));
+                for(int j=1;j<=5;j++){
+                    auto &v=fx.fields[process+j].u.fs_d.value;
+                    const auto initial=v;
+                    v+=.15;
+                    assert(exact(reference,fx.render(src))==(j==3 && (mode==2 || mode==4)));
+                    v=initial;
+                }
+            }
+            fx.fields[process].u.pd.value=1;
+            assert(exact(fx.render(src),baseline));
             fx.fields[first].u.fs_d.value=.7;
             assert(!exact(fx.render(src),baseline));
             fx.fields[first].u.fs_d.value=0;
@@ -147,4 +165,39 @@ int main(int argc,char **argv){
         assert(exact(print.render(density),light.render(src)));
     }
     printf("%d split and combined renders match across all stocks, prints and six encodings\n",checked);
+    assert(neg.count==16 && print.count==13);
+    float peak=0;
+    for(int mode:{2,3,1}){
+        neg.fields[12].u.pd.value=print.fields[10].u.pd.value=mode;
+        for(auto fx:{&neg,&print}){
+            uiFields=fx->fields;
+            assert(!fx->entry(PF_Cmd_UPDATE_PARAMS_UI,&fx->in,&fx->out,fx->p,nullptr,nullptr));
+            auto active=[&](int j){return !(fx->fields[j].ui_flags&PF_PUI_DISABLED);};
+            assert(active(4)==(mode==1) && active(7)==(mode==1));
+            assert(active(6)==(mode==1 || fx==&neg));
+            if(fx==&neg){
+                assert(active(8) && active(13)==(mode>1) && active(15)==(mode==3));
+            }else assert(active(11)==(mode>1) && active(12)==(mode>1));
+        }
+        if(mode==1)break;
+        light.fields[29].u.pd.value=mode+2;
+        for(int space=1;space<=6;space++)for(int trim:{0,1}){
+            for(auto fx:{&light,&neg,&print})fx->fields[1].u.pd.value=space;
+            neg.fields[6].u.fs_d.value=light.fields[6].u.fs_d.value=1+.17*trim;
+            neg.fields[8].u.fs_d.value=light.fields[8].u.fs_d.value=.23*trim;
+            for(int i=0;i<3;i++)
+                neg.fields[13+i].u.fs_d.value=light.fields[30+i].u.fs_d.value=(.18-.15*i)*trim;
+            print.fields[11].u.fs_d.value=light.fields[33].u.fs_d.value=.09*trim;
+            print.fields[12].u.fs_d.value=light.fields[34].u.fs_d.value=1-.22*trim;
+            print.fields[6].u.fs_d.value=1.6; // Contrast belongs to capture.
+            auto records=neg.render(src);
+            auto result=print.render(records),reference=light.render(src);
+            for(size_t j=0;j<src.size();j++){
+                const auto a=result[j],b=reference[j];
+                peak=std::max({peak,std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)});
+            }
+        }
+    }
+    printf("24 split Process III/IV comparisons against Light, peak %.9g\n",peak);
+    assert(peak<1e-5f);
 }

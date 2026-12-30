@@ -288,8 +288,12 @@ static void showStockPair(OfxParamSetHandle set) {
             if (name.rfind(brand,0)==0) return name.substr(std::strlen(brand));
         return name;
     };
-    std::string pair=(n==kProcessThreeStripIdx ? "Technicolor 3-strip (estimated) / Dye transfer" :
-                      n==kProcessTwoStripIdx ? "Technicolor 2-strip (estimated) / Dye transfer" :
+    const int split=splitProcess(intOf(set,P_SPLIT_PROCESS,0));
+    const int mode=split ? split : combinedMode(intOf(set,P_MODE,0),n);
+    std::string pair=(mode==filmlab::kDyeIII ? "Process III / Two records / Six-band model" :
+                      mode==filmlab::kDyeIV ? "Process IV / Three records / Six-band model" :
+                      mode==filmlab::kModeThreeStrip ? "Technicolor 3-strip (estimated) / Dye transfer" :
+                      mode==filmlab::kModeTwoStrip ? "Technicolor 2-strip (estimated) / Dye transfer" :
                       shortName(kNegativeMenu[n])+" / "+(kCanPrint[n] ? shortName(kPrintMenu[p]) : "Fixed finish"));
     gParam->paramSetValue(result,pair.c_str());
 }

@@ -33,8 +33,10 @@ struct StageTrim {
     const char *label;
     double minimum,maximum;
     float &(*field)(TrimTarget &);
+    bool transfer=false;
 };
 #define FIELD(label,lo,hi,member) {label,lo,hi,[](TrimTarget &t)->float& {return t.member;}}
+#define SHARED(label,lo,hi,member) {label,lo,hi,[](TrimTarget &t)->float& {return t.member;},true}
 static constexpr StageTrim extraTrims[]={
 #ifdef LOOKDEV
     FIELD("Mix",0,1,mix),
@@ -84,11 +86,11 @@ static constexpr StageTrim extraTrims[]={
     FIELD("Highlight roll-off",0,1,p.naturalShoulder),
     FIELD("Skin balance",0,1,p.skinBalance),
     FIELD("Shadow detail",0,1,p.shadowDetail),
-    FIELD("Blue vs yellow",-1,1,p.blueYellow),
-    FIELD("Diffusion amount",0,1,p.diffusionAmount),
-    FIELD("Diffusion radius (px)",1,200,p.diffusionRadius),
+    SHARED("Blue vs yellow",-1,1,p.blueYellow),
+    SHARED("Diffusion amount",0,1,p.diffusionAmount),
+    SHARED("Diffusion radius (px)",1,200,p.diffusionRadius),
 #ifdef LIGHT
-    FIELD("Halation",0,1,halo),
+    SHARED("Halation",0,1,halo),
     FIELD("Print density",-.5,.5,p.printDensityTrim),
 #else
     FIELD("Layer dmax R",.6,1.2,p.layerDmax[0]),
@@ -105,4 +107,5 @@ static constexpr StageTrim extraTrims[]={
 #endif
 };
 #undef FIELD
+#undef SHARED
 #endif

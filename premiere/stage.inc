@@ -26,14 +26,20 @@ enum Index {
 #ifdef LAB
     Fog, Red, Green, Blue, RedGamma, GreenGamma, BlueGamma, Halo, Density,
 #endif
-#if defined(LOOKDEV) || defined(LIGHT) || defined(LAB)
-    Extra, Count=Extra+std::size(extraTrims)
-#else
-    Count
+#if defined(LIGHT) || defined(LAB)
+    Extra, Process=Extra+std::size(extraTrims),
+    Record1,Record2,Record3,TransferDensity,TransferChroma,Count
+#elif defined(NEGATIVE)
+    Process,Record1,Record2,Record3,Count
+#elif defined(PRINT)
+    Process,TransferDensity,TransferChroma,Count
 #endif
 #endif
 };
 
+#if defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
+#include "process.inc"
+#endif
 PF_Err controls(PF_InData *in_data, PF_OutData *out_data){
     PF_ParamDef def{};
 #ifdef NEGATIVE
@@ -117,10 +123,14 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data){
 #endif
 #if defined(LOOKDEV) || defined(LIGHT) || defined(LAB)
     TrimTarget defaults;
-    for(int i=Extra;i<Count;i++){
+    for(int i=Extra;i<Extra+std::size(extraTrims);i++){
         const auto &t=extraTrims[i-Extra];
         TRIM(i,t.label,t.minimum,t.maximum,t.field(defaults));
     }
+#endif
+#if defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
+    def={}; PF_ADD_POPUP("Process",std::size(processModes),1,processLabels,300+Process);
+    if(auto err=transferControls(in_data,300))return err;
 #endif
 #undef TRIM
     out_data->num_params=Count;
@@ -200,7 +210,7 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     q.exposure=value(Exposure);q.contrast=value(Contrast);
     q.saturation=value(Saturation);q.density=value(Density);
 #ifdef LOOKDEV
-    for(int i=Extra;i<Count;i++)extraTrims[i-Extra].field(q)=value(i);
+    for(int i=Extra;i<Extra+std::size(extraTrims);i++)extraTrims[i-Extra].field(q)=value(i);
     filmlab::prepareLookDev(q);
 #endif
     auto apply=[&](auto &rgb,double,double){
@@ -242,8 +252,11 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     }
 #endif
 #if defined(LIGHT) || defined(LAB)
-    for(int i=Extra;i<Count;i++)extraTrims[i-Extra].field(g)=value(i);
+    for(int i=Extra;i<Extra+std::size(extraTrims);i++)extraTrims[i-Extra].field(g)=value(i);
 #endif
+    const int mode=effectiveMode(p);
+    if(mode<0)return PF_Err_BAD_CALLBACK_PARAM;
+    applyProcess(p,g,mode);
     // Split stages exchange raw densities. Only the scene side is encoded.
 #if defined(NEGATIVE) || defined(PRINT)
     const auto scene=context;

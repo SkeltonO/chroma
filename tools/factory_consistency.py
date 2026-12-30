@@ -34,8 +34,8 @@ def check(root=ROOT):
     looks = data["looks"]
     if data.get("schema") != "chroma.factory/1" or not looks:
         raise ValueError("unsupported factory catalogue")
-    if len(looks) != 32:
-        raise ValueError(f"expected 32 factory looks, found {len(looks)}")
+    if len(looks) != 34:
+        raise ValueError(f"expected 34 factory looks, found {len(looks)}")
     presets = sorted((root / "presets").glob("*.json"))
     rows = (root / "ofx/src/factory_rows.inc").read_text(encoding="utf-8").splitlines()
     if len(rows) != len(looks):
@@ -84,6 +84,9 @@ def check(root=ROOT):
             raise ValueError(f"native row index invalid for {name}")
         if presets[index - 1].stem != deps["preset"]:
             raise ValueError(f"native row preset mismatch for {name}")
+        mode = {"Technicolor Process III": 8, "Technicolor Process IV": 9}.get(name)
+        if deps.get("processingMode") != mode or (mode and values.pop() != mode):
+            raise ValueError(f"native process mismatch for {name}")
         if values != [params[key] for key in FIELDS]:
             raise ValueError(f"native row values mismatch for {name}")
     if set(families) != FAMILIES:

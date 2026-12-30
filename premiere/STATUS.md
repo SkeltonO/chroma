@@ -84,3 +84,38 @@ Premiere closed. Keep the printed recovery directory. Use
 `python3 -m tools.premiere_trial --restore "<recovery directory>"` with
 Premiere closed to restore the previous set. Local rollback was exercised
 in a temporary MediaCore copy. The approved Resolve installation remains 1.1.0.
+
+## Staged process controls, 30 December
+
+Studio, Light and Lab expose two estimated strip processes and two modelled
+dye transfers. Record exposures, transfer density and transfer chroma follow
+the existing controls so their saved IDs stay intact. Studio's first process
+choice follows the factory look, falling back to stock development. Explicit
+process choices take precedence. For split development, select the
+same process on Negative and Print. The default uses matching stock and
+paper selections. Process III and IV exchange raw record densities. Adjust
+exposure, contrast and record stops on Negative, then transfer density and
+chroma on Print. Keep the intermediate signal in float without a colour
+transform between effects.
+
+All ten staged bundles passed the SDK callback harness. The simulated UI
+switched between stock, two-record and three-record controls. Both new
+Studio factory looks matched explicit process selections. Light and Lab
+responded to each enabled transfer trim, ignored the third record for
+two-record processes and restored the stock baseline. All 27,054 stock comparisons matched.
+The 24 split Process III and IV comparisons against Light had zero peak
+RGB error across six encodings and two trim settings. Premiere UI refresh, keyframing and
+saved-project compatibility still need a live host check for this revision.
+
+## Transfer controls
+
+Process III and IV are estimated models. Studio, Light and Lab support
+record exposure trims in stops, transfer density in log10 units and
+transfer chroma. Process III uses two records. The third trim is inactive.
+Studio supports 34 factory selections. Existing indices remain fixed.
+
+For split processing, select the same transfer process on Negative and
+Print. Place Negative first. The connection carries matrix densities.
+Avoid tone curves, colour transforms or clamping between the two effects.
+The ordinary negative and print chain remains the default. Adobe SDK
+tests cover all 27,054 ordinary selections and 24 transfer comparisons.

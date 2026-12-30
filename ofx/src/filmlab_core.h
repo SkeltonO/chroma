@@ -322,6 +322,10 @@ struct Params {
     float prtMtfSoftness;
     float prtMtfRadius;
     float lightResponse;         // optional scene response, zero preserves v1
+    int splitTransferMode;       // 0 ordinary stock, 8 or 9 matrix densities
+    float recordTrim[3];         // exposure of each captured record in stops
+    float transferDensity;       // neutral log10 density adjustment
+    float transferChroma = 1.f;        // scale channel differences in optical density
     int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
@@ -329,6 +333,7 @@ struct Params {
 // 0, which makes the chain a passthrough, and printerPoints of 0 is +2 stops.
 inline Params defaultParams() {
     Params p{};
+    p.transferChroma = 1.f;
     p.printSaturation = 1.0f;
     p.contrast = 1.0f;
     p.amount = 1.0f;
@@ -740,6 +745,19 @@ inline void packChan(char *row, int i, int depth, float v) {
 // Beer-Lambert transmission through three overlapping dye layers. The first
 // pass exposes print layers. The second observes the developed print under D65.
 // A common density adds a neutral attenuation at every wavelength.
+// Apply print timing only after separation so a two-record image cannot
+// recover a third component from the original scene. Preserve legacy bits.
+inline void timeTransfer(float *v, const Params &p) {
+    if (p.transferDensity==0.f && p.transferChroma==1.f) return;
+    float d[3];
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c],1.e-30f));
+    const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
+    for(int c=0;c<3;++c){
+        const float adjusted=mean+p.transferChroma*(d[c]-mean)+p.transferDensity*kLog2_10;
+        v[c]=exp2f(-fmaxf(0.f,adjusted));
+    }
+}
+
 inline void transmitBands(const float *density, float *result, int offset) {
     // Both illuminants are normalised. Equal densities have one exact
     // transmittance, including grey calibration and monochrome pixels.
@@ -940,6 +958,12 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     // the texture passes see the folded value
     float lin[3] = {linR, linG, linB};
     if (p.processingMode == kModePrintDevelopedDensity) {
+        if (p.splitTransferMode==kDyeIII || p.splitTransferMode==kDyeIV) {
+            chroma::printRecords(lin,p.splitTransferMode==kDyeIII);
+            timeTransfer(lin,p);
+            for(int c=0;c<3;++c)out[c]=lin[c];
+            return;
+        }
         printDevelopedDensity(s, c, p, lin, px, py, out);
         return;
     }
@@ -1001,8 +1025,17 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             for(int i=0;i<3;++i) lin[i]*=1.f+p.lightResponse*(gain-1.f);
         }
     }
+    if (p.processingMode==kModeDevelopedDensity &&
+        (p.splitTransferMode==kDyeIII || p.splitTransferMode==kDyeIV)) {
+        chroma::developRecords(lin,p.splitTransferMode==kDyeIII,p.contrast,
+                               exp2f(p.recordTrim[0]),exp2f(p.recordTrim[1]),exp2f(p.recordTrim[2]));
+        for(int c=0;c<3;++c)out[c]=lin[c];
+        return;
+    }
     if (p.processingMode == kDyeIII || p.processingMode == kDyeIV) {
-        chroma::dyeTransfer(lin,p.processingMode==kDyeIII,p.contrast);
+        chroma::dyeTransfer(lin,p.processingMode==kDyeIII,p.contrast,
+                            exp2f(p.recordTrim[0]),exp2f(p.recordTrim[1]),exp2f(p.recordTrim[2]));
+        timeTransfer(lin,p);
         for(int c=0;c<3;++c)out[c]=lin[c];
         return;
     }
@@ -1015,7 +1048,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float dye[2];
         const float rec[2] = {recR, recBG};
         for (int j=0;j<2;++j) {
-            float stops = log2f(fmaxf(rec[j],1e-8f)/.18f);
+            float stops = log2f(fmaxf(rec[j]*exp2f(p.recordTrim[j]),1e-8f)/.18f);
             float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
             dye[j] = load/(1.f+load*.015f) * 1.037108968f;
         }
@@ -1023,6 +1056,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         out[0]=exp2f(-(.94f*dye[0]+.06f*dye[1]));
         out[1]=exp2f(-(.30f*dye[0]+.70f*dye[1]));
         out[2]=exp2f(-(.12f*dye[0]+.88f*dye[1]));
+        timeTransfer(out,p);
         return;
     }
 
@@ -1036,7 +1070,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float dye[3];
         for (int j=0;j<3;++j) {
             // Inverse relief loading in log2 optical density, anchored at grey.
-            float stops = log2f(fmaxf(record[j],1e-8f)/.18f);
+            float stops = log2f(fmaxf(record[j]*exp2f(p.recordTrim[j]),1e-8f)/.18f);
             float gain = 1.38f*p.contrast;
             float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
             dye[j] = load/(1.f+load*.015f) * 1.037108f;
@@ -1045,6 +1079,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         out[0]=exp2f(-(.947f*dye[0]+.041f*dye[1]+.012f*dye[2]));
         out[1]=exp2f(-(.047f*dye[0]+.916f*dye[1]+.037f*dye[2]));
         out[2]=exp2f(-(.018f*dye[0]+.062f*dye[1]+.920f*dye[2]));
+        timeTransfer(out,p);
         return;
     }
 

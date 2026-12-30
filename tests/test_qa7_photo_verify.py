@@ -22,7 +22,7 @@ class PackageAudit(TestCase):
 
     def test_shipped_members(self):
         counts = audit(BytesIO(self.data))
-        self.assertEqual(sum(counts.values()), 118)
+        self.assertEqual(sum(counts.values()), 124)
         self.assertEqual(counts[GRAIN], 22)
 
     def test_rejects_inconsistent_packages(self):

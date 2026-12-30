@@ -140,6 +140,10 @@ def check_photo(root, factory_data, factory_raw, findings):
     expected_meta = {
         "engine": factory_data["engine"],
         "factory_schema": factory_data["schema"],
+        "source_process_modes": {
+            look["id"]: look["dependencies"]["processingMode"]
+            for look in looks if "processingMode" in look["dependencies"]
+        },
         "factory_sha256": sha256(factory_raw).hexdigest(),
         "looks": len(looks),
         "host_import": "pending",

@@ -190,7 +190,7 @@
         }
       },
       "steps": [
-        "Use a fresh Studio or Lab combined node. The installed 1.0.0 bundle predates Film Elements; a 1.1.0 candidate with element_controls.h registered is required and installation needs user confirmation with Resolve closed.",
+        "Use a fresh Studio or Lab combined node. Use the 1.1.1 candidate for the modelled Technicolor Process III and IV factory looks. Vintage Technicolor applies Film Elements separately.",
         "The ten recipes are listed in the Workflow preset (preset) menu of a combined Studio or Lab node and populate Film Elements plus shared grain, halation, MTF and light response controls when selected.",
         "Enable Film Elements with feEnabled (default off) and open the Film Elements page. Sections are Optical, Photochemical, Mechanical, Physical and Geometry characteristics with the fe* controls.",
         "Apply a starting recipe, then adjust only the controls the shot needs. feVignette is linear AMOUNT 0-1 (FL_Vignette semantics) and recipe values are linear amounts. Changing a recipe while you have locked texture (factoryTextureLock) leaves existing texture untouched.",

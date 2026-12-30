@@ -88,6 +88,13 @@ struct Value {
     }
 };
 
+inline bool transferDefault(const char *id, double &number) {
+    if (id==P_SPLIT_PROCESS) { number=0; return true; }
+    if (std::find(std::begin(transferIds),std::end(transferIds),id)==std::end(transferIds)) return false;
+    number=id==P_TRANSFER_CHROMA ? 1 : 0;
+    return true;
+}
+
 inline bool snapshot(OfxParamSetHandle set,int index,std::vector<Value> &values) {
     for (const auto id : names(index)) {
         OfxParamHandle h=nullptr;
@@ -166,6 +173,10 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             double initial;
             return tetraDefault(v.id,initial) && v.number!=initial;
         });
+        const bool adjustedTransfer=std::any_of(original.begin(),original.end(),[](const Value &v) {
+            double initial;
+            return transferDefault(v.id,initial) && v.number!=initial;
+        });
         const bool extended=std::any_of(original.begin(),original.end(),[](const Value &v) {
             double initial;
             return elementDefault(v.id,initial) && v.number!=initial;
@@ -173,6 +184,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         out<<(extended ? "CHROMAPreset5 " : tetra ? "CHROMAPreset4 " : preserve ? "CHROMAPreset3 " : natural ? "CHROMAPreset2 " : "CHROMAPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
             double initial;
+            if (!adjustedTransfer && transferDefault(v.id,initial)) continue;
             if (!extended && elementDefault(v.id,initial)) continue;
             if (index==4 && !tetra && tetraDefault(v.id,initial)) continue;
             if (index==1 && !strcmp(v.id,P_PDTRIM) && v.number==0) continue;
@@ -205,12 +217,14 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     // Visual group order may change. Validate by stable ID before applying.
     auto loaded=original;
     std::vector<bool> seen(loaded.size());
+    size_t transferCount=0;
     while (in>>token) {
         auto pos=std::find_if(loaded.begin(),loaded.end(),[&](const Value &v){return token==v.id;});
         if (pos==loaded.end() || seen[pos-loaded.begin()]) return false;
         seen[pos-loaded.begin()]=true;
         auto &v=*pos;
         double initial;
+        if (transferDefault(v.id,initial)) ++transferCount;
         if (!v5 && elementDefault(v.id,initial)) return false;
         if (index==4 && !v4 && tetraDefault(v.id,initial)) return false;
         if ((v1 && token==P_NATURAL) || (!v3 && token==P_PRESERVE_NEGATIVES)) return false;
@@ -221,10 +235,13 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         } else if (!(in>>v.number) || !std::isfinite(v.number) || v.number<v.lo || v.number>v.hi ||
                    (type=='i' && v.number!=std::trunc(v.number))) return false;
     }
-    if (!in.eof()) return false;
+    // Older files have no transfer block. A partial block indicates a damaged save.
+    const size_t expectedTransfer=index==5 ? 4 : index==6 ? 3 : std::size(transferIds);
+    if (!in.eof() || (transferCount && transferCount!=expectedTransfer)) return false;
     for (size_t i=0;i<loaded.size();++i) {
         if (seen[i]) continue;
         auto &v=loaded[i];
+        if (transferDefault(v.id,v.number)) continue;
         if (!strcmp(v.id,P_FREEZE_GRAIN)) { v.number=0; continue; }
         if (!v5 && elementDefault(v.id,v.number)) continue;
         if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;

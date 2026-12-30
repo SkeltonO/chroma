@@ -1,6 +1,8 @@
 # CHROMA
 
 **1.1.1 is a private test build.** The downloads below remain at 1.1.0.
+The candidate adds two estimated Technicolor recipes for 34 Factory Looks. For split transfer, select the same Process III or IV on Negative and Print. Keep the intermediate matrix densities ungraded. Record trims adjust separation exposures in stops. Transfer density and chroma adjust the print.
+
 See [Premiere trial requirements and limits](premiere/STATUS.md).
 
 **CHROMA v1.1.0 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Published v1.1.0 download links are below.

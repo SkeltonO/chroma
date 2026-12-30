@@ -19,6 +19,10 @@ int main() {
             const auto &s = kStocks[0];
             auto p = defaultParams();
             p.processingMode = mode;
+            if (test>=13 && w==127) {
+                p.recordTrim[0]=.3f; p.recordTrim[1]=-.2f; p.recordTrim[2]=.4f;
+                p.transferDensity=.09f; p.transferChroma=1.12f;
+            }
             if (w == 127) {
                 p.masterCurves = 1;
                 p.responseMask = 15;

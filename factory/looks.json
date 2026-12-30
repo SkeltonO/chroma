@@ -867,6 +867,62 @@
         },
         "profile": "Natural v1"
       }
+    },
+    {
+      "id": "studio.technicolor-process-iii",
+      "name": "Technicolor Process III",
+      "category": "Historical processes",
+      "workflow": "Modelled two-colour dye transfer. Compare red fabric and cyan shadows, then check blue skies for lost separation.",
+      "mono": false,
+      "parameters": {
+        "contrast": 1.035,
+        "saturation": 0.93,
+        "grain": 0.175,
+        "halation": 0.125,
+        "diffusion": 0.025,
+        "bleach": 0,
+        "warmth": 0.025,
+        "shoulder": 0.35,
+        "shadows": 0.115,
+        "density": 0.015
+      },
+      "dependencies": {
+        "preset": "vision3-250d-2393",
+        "stock": {
+          "negative": "vision3_250d",
+          "print": "kodak_2393"
+        },
+        "profile": "Natural v1",
+        "processingMode": 8
+      }
+    },
+    {
+      "id": "studio.technicolor-process-iv",
+      "name": "Technicolor Process IV",
+      "category": "Historical processes",
+      "workflow": "Modelled three-colour dye transfer. Balance neutral whites before comparing skin, green foliage and vivid reds.",
+      "mono": false,
+      "parameters": {
+        "contrast": 1.07,
+        "saturation": 1.055,
+        "grain": 0.11,
+        "halation": 0.085,
+        "diffusion": 0.01,
+        "bleach": 0,
+        "warmth": 0.005,
+        "shoulder": 0.33,
+        "shadows": 0.095,
+        "density": 0.02
+      },
+      "dependencies": {
+        "preset": "vision3-250d-2393",
+        "stock": {
+          "negative": "vision3_250d",
+          "print": "kodak_2393"
+        },
+        "profile": "Natural v1",
+        "processingMode": 9
+      }
     }
   ]
 }

@@ -196,7 +196,10 @@ def main():
             entry['assets'][kind] = dict(path=path, uuid=str(uid), sha256=sha256(data).hexdigest())
         total += len(assets)
         files[kind+'.zip'] = archive(assets)
-    manifest = dict(engine=factory['engine'], factory_schema=factory['schema'],
+    manifest = dict(translation='Creative adjustments only. Native stock curves and dye-transfer models are unavailable.',
+                    source_process_modes={look['id']: look['dependencies']['processingMode']
+                                          for look in looks if 'processingMode' in look['dependencies']},
+                    engine=factory['engine'], factory_schema=factory['schema'],
                     factory_sha256=sha256(src).hexdigest(), looks=len(looks),
                     groups=sorted(set(map(group,looks))), xml_verified=total, catalogue=catalogue,
                     host_import='pending', raw_validation='pending')

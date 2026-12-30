@@ -24,11 +24,18 @@ class FactoryConsistency(unittest.TestCase):
 
     def test_catalogue(self):
         result = check()
-        self.assertEqual(result["looks"], 32)
+        self.assertEqual(result["looks"], 34)
         self.assertEqual(result["presets"], 29)
         self.assertEqual(len(result["families"]), 8)
         self.assertEqual(len(result["film_elements_recipes"]), 10)
         self.assertEqual(load()["engine"], __version__)
+
+    def test_process_swap_rejected(self):
+        data = load()
+        data["looks"][-1]["dependencies"]["processingMode"] = 8
+        with TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "native process mismatch"):
+                check(self.copy_root(tmp, data))
 
     def test_duplicate_name_rejected(self):
         data = load()

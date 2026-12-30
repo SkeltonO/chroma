@@ -30,3 +30,5 @@
     {"Monochrome / Silver Screen", 29, 1.085, 0, 0.195, 0.105, 0.015, 0, 0, 0.36, 0.13, 0.015},
     {"Photographic rendering / Pocket Camera", 17, 0.885, 1.14, 0.39, 0.315, 0.07, 0, 0.075, 0.55, 0.24, -0.045},
     {"Experimental / Cold Silver", 2, 1.22, 0.47, 0.12, 0.035, 0, 0.58, -0.085, 0.21, 0.065, 0.065},
+    {"Historical processes / Technicolor Process III", 10, 1.035, 0.93, 0.175, 0.125, 0.025, 0, 0.025, 0.35, 0.115, 0.015, 8},
+    {"Historical processes / Technicolor Process IV", 10, 1.07, 1.055, 0.11, 0.085, 0.01, 0, 0.005, 0.33, 0.095, 0.02, 9},

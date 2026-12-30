@@ -3,14 +3,16 @@ enum Index {Source,Space,LookMenu,Elements,Process,Exposure,Contrast,Saturation,
             Seed,Freeze,Associated,Bypass,Response,
             Stock, Paper, Push, Fog, Bleach, Density, Separation, GrainSize, GrainDensity,
             GrainColour, Halo, Softness, Radius, Manual, FirstElement,
-            Count=FirstElement+std::size(chroma_recipes::controls)};
+            Record1=FirstElement+std::size(chroma_recipes::controls),
+            Record2,Record3,TransferDensity,TransferChroma,Count};
+#include "process.inc"
 PF_Err controls(PF_InData *in_data,PF_OutData *out_data){
     static auto factory=menu(looks), elements=menu(chroma_recipes::recipes);
     PF_ParamDef def{};
     PF_ADD_POPUP("Buffer space",6,1,"Linear Rec.709|sRGB|ACEScct AP1|DaVinci Intermediate DWG|ACES2065-1|Rec.709 Gamma 2.4",201);
     def={}; PF_ADD_POPUP("Factory Looks",1+std::size(looks),1,factory.data(),202);
     def={}; PF_ADD_POPUP("Film Elements",1+std::size(chroma_recipes::recipes),1,elements.data(),203);
-    def={}; PF_ADD_POPUP("Process",5,1,"Negative to print|Technicolor 2-strip (estimated)|Technicolor 3-strip (estimated)|Process III model|Process IV model",204);
+    def={}; PF_ADD_POPUP("Process",5,1,"Factory or stock|Technicolor 2-strip (estimated)|Technicolor 3-strip (estimated)|Process III model|Process IV model",204);
     def={}; PF_ADD_SLIDER("Exposure (1/100 stop)",-400,400,-200,200,0,205);
     def={}; PF_ADD_SLIDER("Contrast (%)",40,200,40,200,100,206);
     def={}; PF_ADD_SLIDER("Print saturation (%)",0,200,0,200,100,207);
@@ -45,7 +47,7 @@ PF_Err controls(PF_InData *in_data,PF_OutData *out_data){
     TRIM(Softness,"MTF softness trim",-1,1,0);
     TRIM(Radius,"MTF radius (px)",0,8,1.2);
     def={}; PF_ADD_CHECKBOX("Replace recipe with manual","",false,0,200+Manual);
-    for(int i=FirstElement;i<Count;++i){
+    for(int i=FirstElement;i<Record1;++i){
         auto &c=chroma_recipes::controls[i-FirstElement];
         if(c.lo==c.hi){
             def={}; PF_ADD_CHECKBOX(c.label,"",int(c.def),0,200+i);
@@ -54,6 +56,7 @@ PF_Err controls(PF_InData *in_data,PF_OutData *out_data){
         }
     }
 #undef TRIM
+    if(auto err=transferControls(in_data,200))return err;
     out_data->num_params=Count;
     return PF_Err_NONE;
 }
@@ -61,7 +64,7 @@ void manualElements(PF_ParamDef **p,Grade &grade,int width){
     auto &s=grade.elements;
     auto &q=grade.p;
     auto get=[&](const char *name){
-        for(int i=FirstElement;i<Count;++i){
+        for(int i=FirstElement;i<Record1;++i){
             auto &c=chroma_recipes::controls[i-FirstElement];
             if(!strcmp(name,c.id)){
                 if(c.lo==c.hi)return float(p[i]->u.bd.value);
@@ -116,8 +119,8 @@ void manualElements(PF_ParamDef **p,Grade &grade,int width){
 PF_Err studio(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     auto &src=p[Source]->u.ld;
     const int space=p[Space]->u.pd.value-1, look=p[LookMenu]->u.pd.value-1;
-    const int recipe=p[Elements]->u.pd.value-1, mode=p[Process]->u.pd.value-1;
-    if(space<0||space>5||mode<0||mode>4||look<0||look>int(std::size(looks))||
+    const int recipe=p[Elements]->u.pd.value-1, mode=effectiveMode(p);
+    if(space<0||space>5||mode<0||look<0||look>int(std::size(looks))||
        recipe<0||recipe>int(std::size(chroma_recipes::recipes)))return PF_Err_BAD_CALLBACK_PARAM;
     const int stock=p[Stock]->u.pd.value-2, paper=p[Paper]->u.pd.value-1;
     if(stock < -1 || stock>=kProcessThreeStripIdx || paper<0 || paper>=int(std::size(kPrintMenu)))
@@ -130,9 +133,7 @@ PF_Err studio(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     g.freeze=p[Freeze]->u.bd.value;
     const bool manual=p[Manual]->u.bd.value;
     if(recipe&&!manual)g.recipe(chroma_recipes::recipes[recipe-1],src.width);
-    constexpr int modes[]={0,filmlab::kModeTwoStrip,filmlab::kModeThreeStrip,filmlab::kDyeIII,filmlab::kDyeIV};
-    g.p.processingMode=modes[mode];
-    if(mode)g.stock=kStockPairs[2][0];
+    applyProcess(p,g,mode);
     g.p.exposure=p[Exposure]->u.sd.value/100.f;
     g.p.lightResponse=p[Response]->u.sd.value/100.f;
     g.p.contrast*=p[Contrast]->u.sd.value/100.f;

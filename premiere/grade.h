@@ -8,6 +8,7 @@ struct Look {
     const char *name;
     int preset;
     double contrast,saturation,grain,halation,diffusion,bleach,warmth,shoulder,shadows,density;
+    int processingMode=0;
 };
 inline constexpr Look looks[]={
 #include "factory_rows.inc"

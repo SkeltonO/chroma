@@ -83,6 +83,12 @@ def read_preset(path, effect):
     if header[1] == "2":
         types["naturalV1"] = "i"
     types["freezeGrain"] = "i"
+    # Native saves omit the entire transfer block when all values are neutral.
+    trims = (dict.fromkeys(("recordTrimR", "recordTrimG", "recordTrimB"), (-2, 2))
+             if effect == 5 else {"transferDensity": (-.5, .5), "transferChroma": (0, 2)})
+    types.update(dict.fromkeys(trims, "d"))
+    types["splitTransferMode"] = "i"
+    trims["splitTransferMode"] = (0, 2)
     rows = {}
     position = header.end()
     while position < len(text):
@@ -101,7 +107,7 @@ def read_preset(path, effect):
                 raise ValueError(f"{path}: invalid number for {key}")
             if kind == "i" and not value.is_integer():
                 raise ValueError(f"{path}: expected integer for {key}")
-            bounds = CALIBRATION.get(key)
+            bounds = trims.get(key, CALIBRATION.get(key))
             if key in ("naturalV1", "digitalNegativeSpace", "freezeGrain"):
                 bounds = (0, 1)
             elif key == "negativeStock":
@@ -112,6 +118,9 @@ def read_preset(path, effect):
                 raise ValueError(f"{path}: out of range {key}")
         rows[key] = (kind, raw)
     types.pop("freezeGrain", None)  # Older presets default to evolving grain.
+    if rows.keys().isdisjoint(trims):
+        for key in trims:
+            types.pop(key)
     if types:
         raise ValueError(f"{path}: missing {', '.join(types)}")
     return rows
@@ -128,6 +137,11 @@ def sync(negative, print_preset, output):
         raise ValueError(f"{stock} has a fixed finish and cannot use an independent print")
     for key in TRANSFER:
         prt[key] = neg[key]
+    mode = neg.get("splitTransferMode", ("i", "0"))
+    if float(mode[1]) or "splitTransferMode" in prt:
+        prt["splitTransferMode"] = mode
+        prt.setdefault("transferDensity", ("d", "0"))
+        prt.setdefault("transferChroma", ("d", "1"))
     if "naturalV1" in neg:
         prt["naturalV1"] = neg["naturalV1"]
     else:

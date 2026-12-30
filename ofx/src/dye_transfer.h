@@ -22,35 +22,8 @@ inline T relief(T logExposure,T slope,T capacity) {
 }
 
 template<class T>
-inline void transfer(T *v,bool two,T contrast) {
-    const T r=v[0], g=v[1], b=v[2];
-    T record[3]{};
-    if(two){
-        record[0]=T(.80)*r+T(.19)*g+T(.01)*b;
-        record[1]=T(.02)*r+T(.62)*g+T(.36)*b;
-    }else{
-        record[0]=T(.945)*r+T(.05)*g+T(.005)*b;
-        record[1]=T(.035)*r+T(.935)*g+T(.03)*b;
-        record[2]=T(.01)*r+T(.065)*g+T(.925)*b;
-    }
-    // The timing reference uses only the captured records. In particular,
-    // the two-record process must not leak a third colour through luminance.
-    const T mean=two ? T(.30)*record[0]+T(.70)*record[1] :
-                       T(.21)*record[0]+T(.72)*record[1]+T(.07)*record[2];
-    const T gain=std::clamp(contrast,T(.05),T(8));
-    const T reference=gain*(std::log(std::max(mean,T(1e-10)))-T(-1.7147984280919266));
-    const T neutral=relief(reference,T(.91),T(2.65));
-    T dye[3]{};
-    // Match each record to the neutral aim at the same exposure. Subtract
-    // before adding the aim to retain neutral tracking through toe/shoulder.
-    const T slopes[]={T(.89),two?T(.95):T(.93),T(.86)};
-    const T caps[]={T(2.62),T(2.72),T(2.52)};
-    for(int i=0;i<(two?2:3);++i){
-        const T capacity=caps[i];
-        const T d=relief(gain*(std::log(std::max(record[i],T(1e-10)))-T(-1.7147984280919266)),slopes[i],capacity);
-        const T balance=relief(reference,slopes[i],capacity);
-        dye[i]=std::clamp(neutral+(d-balance),T(0),T(2.75));
-    }
+inline void printRecords(T *v,bool two) {
+    const T dye[]={v[0],v[1],two?T(0):v[2]};
     // Two effective bands per output channel, equal white-normalised weights.
     // Sum optical densities first, then integrate transmitted light. This is
     // a six-band surrogate, not a CIE observer or recovered spectral negative.
@@ -69,9 +42,50 @@ inline void transfer(T *v,bool two,T contrast) {
     }
     for(int c=0;c<3;++c)v[c]=(band[2*c]+band[2*c+1])*T(.5);
 }
+template<class T>
+inline void developRecords(T *v,bool two,T contrast,T red=T(1),T green=T(1),T blue=T(1)) {
+    const T r=v[0], g=v[1], b=v[2];
+    T record[3]{};
+    if(two){
+        record[0]=T(.80)*r+T(.19)*g+T(.01)*b;
+        record[1]=T(.02)*r+T(.62)*g+T(.36)*b;
+    }else{
+        record[0]=T(.945)*r+T(.05)*g+T(.005)*b;
+        record[1]=T(.035)*r+T(.935)*g+T(.03)*b;
+        record[2]=T(.01)*r+T(.065)*g+T(.925)*b;
+    }
+    record[0]*=red; record[1]*=green; record[2]*=blue;
+    // The timing reference uses only the captured records. In particular,
+    // the two-record process must not leak a third colour through luminance.
+    const T mean=two ? T(.30)*record[0]+T(.70)*record[1] :
+                       T(.21)*record[0]+T(.72)*record[1]+T(.07)*record[2];
+    const T gain=std::clamp(contrast,T(.05),T(8));
+    const T reference=gain*(std::log(std::max(mean,T(1e-10)))-T(-1.7147984280919266));
+    const T neutral=relief(reference,T(.91),T(2.65));
+    T dye[3]{};
+    // Match each record to the neutral aim at the same exposure. Subtract
+    // before adding the aim to retain neutral tracking through toe/shoulder.
+    const T slopes[]={T(.89),two?T(.95):T(.93),T(.86)};
+    const T caps[]={T(2.62),T(2.72),T(2.52)};
+    for(int i=0;i<(two?2:3);++i){
+        const T capacity=caps[i];
+        const T d=relief(gain*(std::log(std::max(record[i],T(1e-10)))-T(-1.7147984280919266)),slopes[i],capacity);
+        const T balance=relief(reference,slopes[i],capacity);
+        dye[i]=std::clamp(neutral+(d-balance),T(0),T(2.75));
+    }
+    for(int c=0;c<3;++c)v[c]=dye[c];
+}
+
+template<class T>
+inline void transfer(T *v,bool two,T contrast,T red=T(1),T green=T(1),T blue=T(1)) {
+    developRecords(v,two,contrast,red,green,blue);
+    printRecords(v,two);
+}
 } // namespace dye_detail
 
-inline void dyeTransfer(float *rgb,bool two,float contrast) {
-    dye_detail::transfer(rgb,two,contrast);
+using dye_detail::developRecords;
+using dye_detail::printRecords;
+inline void dyeTransfer(float *rgb,bool two,float contrast,float red=1,float green=1,float blue=1) {
+    dye_detail::transfer(rgb,two,contrast,red,green,blue);
 }
 } // namespace chroma

@@ -73,17 +73,26 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
     PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
-#if !defined(CHROMA_STUDIO) && !defined(CHROMA_STAGE)
+#if defined(CHROMA_STUDIO) || !defined(CHROMA_STAGE) || defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
     if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
         auto *sp=in->pica_basicP;
         const void *suite=nullptr;
         if(!sp || sp->AcquireSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3,&suite))
             return PF_Err_NONE;
         auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
-        auto state=chroma::availability(true,false,params[Amount]->u.sd.value>0);
-        for(int i=GrainSize;i<Count;i++){
+        for(int i=1;i<Count;i++){
+#if defined(CHROMA_STUDIO) || defined(LIGHT) || defined(LAB) || defined(NEGATIVE) || defined(PRINT)
+            bool active=processActive(params,i);
+#if !defined(CHROMA_STUDIO)
+            const int n=params[Stock]->u.pd.value-1;
+            if(i==Paper)active &= n>=0 && n<kProcessThreeStripIdx && kCanPrint[n];
+#endif
+#else
+            if(i<GrainSize)continue;
+            bool active=params[Amount]->u.sd.value>0;
+#endif
             auto copy=*params[i];
-            if(state==chroma::State::Active)copy.ui_flags &= ~PF_PUI_DISABLED;
+            if(active)copy.ui_flags &= ~PF_PUI_DISABLED;
             else copy.ui_flags |= PF_PUI_DISABLED;
             if(copy.ui_flags!=params[i]->ui_flags)ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
         }

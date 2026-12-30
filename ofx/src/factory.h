@@ -3,6 +3,7 @@ struct FactoryLook {
     const char *name;
     int preset;
     double contrast, saturation, grain, halation, diffusion, bleach, warmth, shoulder, shadows, density;
+    int processingMode=0;
 };
 static constexpr FactoryLook factoryLooks[] = {
 #include "factory_rows.inc"
@@ -15,8 +16,22 @@ static bool factoryUserEdit(OfxPropertySetHandle in) {
            reason && !strcmp(reason, kOfxChangeUserEdited);
 }
 
+// Preserve persisted slots 1..32 (looks), 33..61 (workflows). New looks
+// follow these fixed slots, before transient personal and element commands.
+static constexpr int originalLooks = 32;
+static constexpr int originalWorkflows = 29;
+static_assert(kPresetCount == originalWorkflows + 1, "Append new workflows after the saved menu");
+static int factoryRecipeIndex(int slot) {
+    if (slot <= originalLooks) return slot;
+    if (slot <= originalLooks + originalWorkflows) return 0;
+    return slot - originalWorkflows;
+}
+
 static int workflowIndex(OfxParamSetHandle set, bool deep) {
-    return intOf(set, "factoryLook", 0) - (deep ? int(std::size(factoryLooks)) : 0);
+    const int slot = intOf(set, "factoryLook", 0);
+    if (!deep) return slot;
+    if (slot <= originalLooks + originalWorkflows) return slot - originalLooks;
+    return slot - originalWorkflows <= int(std::size(factoryLooks)) ? 0 : slot - int(std::size(factoryLooks));
 }
 
 static void factoryAvailability(OfxParamSetHandle set, bool creative) {
@@ -45,9 +60,13 @@ static void defineFactory(OfxParamSetHandle set, const char *legacy, int count,
     gProp->propSetInt(menu, kOfxParamPropAnimates, 0, 0);
     gProp->propSetString(menu, kOfxParamPropChoiceOption, 0, "Manual");
     int slot = 1;
-    if (deep) for (const auto &look : factoryLooks)
-        gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, look.name);
-    for (int i = 1; i < count; ++i) {
+    if (deep) for (int j=0; j<originalLooks; ++j)
+        gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, factoryLooks[j].name);
+    for (int i = 1; i <= count; ++i) {
+        if (deep && i == kPresetCount)
+            for (int j=originalLooks; j<int(std::size(factoryLooks)); ++j)
+                gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, factoryLooks[j].name);
+        if (i == count) break;
         std::string label = film && i >= kPresetCount ? options[i] :
             std::string(film ? "Workflow / " : "Effect / ") + options[i];
         gProp->propSetString(menu, kOfxParamPropChoiceOption, slot++, label.c_str());
@@ -71,7 +90,7 @@ static void defineFactory(OfxParamSetHandle set, const char *legacy, int count,
     }
 }
 static bool factoryChange(OfxParamSetHandle set,const char *name) {
-    int choice=intOf(set,"factoryLook",0);
+    int choice=factoryRecipeIndex(intOf(set,"factoryLook",0));
     bool reset=!strcmp(name,"factoryReset");
     bool apply=reset || !strcmp(name,"factoryLook") || !strcmp(name,"factoryMode") || !strcmp(name,"factoryIntensity");
     if (apply) factoryAvailability(set, choice>0 && choice<=int(std::size(factoryLooks)));
@@ -99,7 +118,8 @@ static bool factoryChange(OfxParamSetHandle set,const char *name) {
     if (!intOf(set,"factoryMode",0)) {
         if (!intOf(set,"factoryStockLock",0)) {
             check(P_NEG_STOCK,kStockMenus[stock][0],true);
-            if (apply) syncStockMode(set,kStockMenus[stock][0]);
+            if (l.processingMode) check(P_MODE,l.processingMode == 8 ? 6 : 7,true);
+            else if (apply) syncStockMode(set,kStockMenus[stock][0]);
             check(P_NATURAL,1,true);
         }
         if (!intOf(set,"factoryPrintLock",0)) check(P_PRINT_STOCK,kStockMenus[stock][1],true);

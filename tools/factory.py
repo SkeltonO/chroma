@@ -1,8 +1,12 @@
 """Compile the append-only Studio and Lab factory menu. Existing preset menu stays intact."""
 import json
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+from filmlab import __version__
+
 fields = 'contrast saturation grain halation diffusion bleach warmth shoulder shadows density'.split()
 families = ['Photochemical cinema','Contemporary cinema','Historical processes','Editorial and fashion','Photographic rendering','Monochrome','Experimental','Neutral foundations']
 # Family, title, existing look dependency, then values in fields order.
@@ -39,9 +43,15 @@ recipes = [
  (1,'Dense Red','z-look-11-tungsten-premier',1.145,.975,.165,.11,.005,.095,.035,.325,.075,.045),
  (5,'Silver Screen','z-look-15-silver-2302',1.085,0,.195,.105,.015,0,0,.36,.13,.015),
  (4,'Pocket Camera','z-look-03-small-format',.885,1.14,.39,.315,.07,0,.075,.55,.24,-.045),
- (6,'Cold Silver','bleach-bypass-80',1.22,.47,.12,.035,0,.58,-.085,.21,.065,.065)]
+ (6,'Cold Silver','bleach-bypass-80',1.22,.47,.12,.035,0,.58,-.085,.21,.065,.065),
+ (2,'Technicolor Process III','vision3-250d-2393',1.035,.93,.175,.125,.025,0,.025,.35,.115,.015),
+ (2,'Technicolor Process IV','vision3-250d-2393',1.07,1.055,.11,.085,.01,0,.005,.33,.095,.02)]
+# Native engine codes. OFX menu choices use a different numbering scheme.
+process_modes = {'Technicolor Process III':8, 'Technicolor Process IV':9}
 # Operating notes are keyed by name so an insertion cannot shift their meaning.
 intent = {
+ 'Technicolor Process III':'Modelled two-colour dye transfer. Compare red fabric and cyan shadows, then check blue skies for lost separation.',
+ 'Technicolor Process IV':'Modelled three-colour dye transfer. Balance neutral whites before comparing skin, green foliage and vivid reds.',
  'Pocket Camera':'Warm, soft small-format colour with visible grain. Check bright practicals before raising halation.',
  'Cold Silver':'Cool, nearly monochrome silver retention. Preserve one saturated accent and inspect shadow separation.',
  'Arc Light':'Tungsten stage light. Set faces first and check the warm rims on practical lights.',
@@ -86,9 +96,13 @@ def generate():
         looks.append(dict(id='studio.'+name.lower().replace(' ', '-'),name=name,
             category=families[family], workflow=intent[name], mono=family==5, parameters=dict(zip(fields,values,strict=True)),
             dependencies=dict(preset=key,stock=stock,profile='Natural v1')))
+        if name in process_modes:
+            mode = process_modes[name]
+            looks[-1]['dependencies']['processingMode'] = mode
+            values.append(mode)
         rows.append('    {'+json.dumps(label)+', '+str(presets.index(path)+1)+', '+', '.join(map(str,values))+'},')
     assert len({x['id'] for x in looks}) == len(looks)
-    data=dict(schema='chroma.factory/1',engine='1.1.1',compatibility='Studio and Lab combined',
+    data=dict(schema='chroma.factory/1',engine=__version__,compatibility='Studio and Lab combined',
         startingPoint='Fresh combined node, correct input and output encoding, upstream balance, exposure 0 stops. Fixed mode at full intensity with locks off. Exposure is preserved.',
         locks=['stock and profile','print','colour trims','texture'],intensity='Absolute from neutral, geometric contrast, discrete stock and profile in Fixed',
         validation='Host review pending', looks=looks)

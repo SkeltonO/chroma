@@ -1,8 +1,13 @@
 {
+  "translation": "Creative adjustments only. Native stock curves and dye-transfer models are unavailable.",
+  "source_process_modes": {
+    "studio.technicolor-process-iii": 8,
+    "studio.technicolor-process-iv": 9
+  },
   "engine": "1.1.1",
   "factory_schema": "chroma.factory/1",
-  "factory_sha256": "bc9e0fea5215e9aad0ca479409714f47c5393887be8f68ee3f9cf3162e311e05",
-  "looks": 32,
+  "factory_sha256": "d9b40933c97ac1bd9ca19a1ef28784e3d77787da5a01293eba3ce8dac45adcad",
+  "looks": 34,
   "groups": [
     "Cinematic",
     "Editorial",
@@ -10,7 +15,7 @@
     "Monochrome",
     "Neutral"
   ],
-  "xml_verified": 118,
+  "xml_verified": 124,
   "catalogue": {
     "studio.arc-light": {
       "name": "Arc Light",
@@ -1185,6 +1190,80 @@
           "path": "Film Inspired/CHROMA Summer Reel.copreset",
           "uuid": "979df0ec-9fdf-52f3-97e6-f1459924a6b6",
           "sha256": "553fdf30a59cbd012227c184862a57a802c6788a8c132b473f5d1f1e987a56dc"
+        }
+      }
+    },
+    "studio.technicolor-process-iii": {
+      "name": "Technicolor Process III",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 4,
+        "saturation": -6,
+        "soft": 3,
+        "tint": 2,
+        "grain": 17
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Technicolor Process III.xmp",
+          "uuid": "95448302-9ffb-5b00-b87c-ff08b65ed1bc",
+          "sha256": "5e629b673dd7a66d2923933e8b2923d61dabad442664f8efd6d91c6f81fdd27c"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Technicolor Process III.xmp",
+          "uuid": "0873c3b5-c27a-577e-aa77-e73f6febdcdb",
+          "sha256": "25790177a7f8a956848678a4813826d56ce6b823d2341e21c9dfddb2649b2c7d"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Technicolor Process III.costyle",
+          "uuid": "fb9cd85f-8bf2-5214-bfe1-d9ced9520e21",
+          "sha256": "dd1581a1be07ebe815c025ac63a1bb2329a79847a8951e58cf60bd4618698c7f"
+        },
+        "Capture One Grain Presets": {
+          "path": "Cinematic/CHROMA Blue Hour.copreset",
+          "uuid": "f043f08e-8225-5173-acdb-10937e55a9ff",
+          "sha256": "a35f767d9575df722d7b4b761a24496216793254a8435e094fa82c27872ec85d"
+        }
+      }
+    },
+    "studio.technicolor-process-iv": {
+      "name": "Technicolor Process IV",
+      "group": "Film Inspired",
+      "stock": {
+        "negative": "vision3_250d",
+        "print": "kodak_2393"
+      },
+      "adjustments": {
+        "contrast": 7,
+        "saturation": 5,
+        "soft": 1,
+        "tint": 0,
+        "grain": 10
+      },
+      "assets": {
+        "Lightroom Presets": {
+          "path": "Film Inspired/CHROMA Technicolor Process IV.xmp",
+          "uuid": "4c4095dd-0348-598f-afd3-31fc1a1f3baa",
+          "sha256": "492b579272d778a087484a9ce0c1f10972b8779a15e5e1cd02367c1d1ce94e16"
+        },
+        "Lightroom Profiles": {
+          "path": "Film Inspired/CHROMA Technicolor Process IV.xmp",
+          "uuid": "4c7fad23-05a8-5101-8690-1e56619c1da3",
+          "sha256": "652f188cf23b9de3c94217152364faaad0b608f869010c783a545df079ab4727"
+        },
+        "Capture One Styles": {
+          "path": "Film Inspired/CHROMA Technicolor Process IV.costyle",
+          "uuid": "c0318119-18c6-5068-8add-b9b47f4431fb",
+          "sha256": "e5f513140bbdf8e3fac1c4667bc03f95993fa4a5891e3c06101a2755d8a53174"
+        },
+        "Capture One Grain Presets": {
+          "path": "Film Inspired/CHROMA Dye Theatre.copreset",
+          "uuid": "c1ed4717-75dd-5018-9352-c91ef293f4c9",
+          "sha256": "b85c0e2db68731cf6d50441ea7b60a9f4f3f7bd9448249abf82eca35b8d16421"
         }
       }
     }
