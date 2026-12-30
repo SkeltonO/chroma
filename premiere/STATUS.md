@@ -28,3 +28,21 @@ In build/FlagshipTest.prproj, CHROMA_QA_1.mxf and CHROMA_QA_2.mxf matched every 
 | Delivery | python3 tools/maintain.py quick, paid maintenance disabled | Native Adobe GPU validation, performance, full CI, supporting assets and installer |
 
 [Reference capabilities](https://dec18studios.com/color-grading-tools/technicolordrt) informed the comparison. The demo failed strict signature verification and licence clearance was unavailable. It was never run. [FilmColors](https://filmcolors.org/timeline-entry/1300/), [historical process records](https://filmcolors.org/timeline-entry/1301/) and [patent literature](https://patents.google.com/patent/US2387914A/en) provide historical context. Record weights, curves and dye coefficients are estimates. Numerical agreement tests implementation consistency only. No historical calibration or commercial equivalence is established.
+
+## Additional private checks on the installed candidate
+
+Decoded all six prior MXFs to gbrp16le with FFmpeg framehash SHA-256. All
+120 ordered RGB hashes matched for each pair (animated vs QA 1, frozen vs
+QA 2, stack QA 3 vs reopened QA 4). Unique counts were 120, 1 and 120.
+
+After staging Studio, run `bash premiere/camera_reference.sh <HD-DWG-movies...>`.
+On the first frames of nine local QA7 DWG/Intermediate exports, five Studio
+processes each, maximum absolute encoded RGB difference between the staged
+SDK callback and shared CPU Grade was 2.683e-7 or less. Metal logged a film
+kernel per movie. This does not establish acceleration of every process or
+agreement between host colour pipelines.
+
+The SDK harness accepts `--bench` after the executable path. M1 Pro medians
+in ms for five warm callbacks at HD and UHD respectively were Grain 28.64
+and 100.38, Studio default 14.28 and 42.24, Studio with factory and elements
+100.86 and 395.94. These synthetic callbacks exclude host overhead.
