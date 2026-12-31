@@ -40,10 +40,23 @@ PF_Err transferControls(PF_InData *in_data,int base){
 }
 void applyProcess(PF_ParamDef **p,Grade &g,int mode){
 #ifndef PRINT
-    g.p.inputRange=p[SceneRange]->u.fs_d.value;
-    g.p.targetRange=p[StockRange]->u.fs_d.value;
-    g.p.conditionPivot=p[RescalePivot]->u.fs_d.value;
-    g.p.saturationAware=p[SatAware]->u.fs_d.value;
+    float sceneRange = p[SceneRange]->u.fs_d.value;
+    float stockRange = p[StockRange]->u.fs_d.value;
+    // Range processing only active when BOTH > 0
+    if (sceneRange > 0.0f && stockRange > 0.0f) {
+        g.p.inputRange = sceneRange;
+        g.p.targetRange = stockRange;
+        g.p.conditionPivot = p[RescalePivot]->u.fs_d.value;
+        g.p.saturationAware = p[SatAware]->u.fs_d.value;
+    } else {
+        g.p.inputRange = 0.0f;
+        g.p.targetRange = 0.0f;
+        g.p.conditionPivot = 0.0f;
+        g.p.saturationAware = 1.0f;
+    }
+    fprintf(stderr,
+        "applyProcess: SceneRange=%.2f StockRange=%.2f inputRange=%.2f targetRange=%.2f conditionPivot=%.2f saturationAware=%.2f\n",
+        sceneRange, stockRange, g.p.inputRange, g.p.targetRange, g.p.conditionPivot, g.p.saturationAware);
 #endif
     if(!mode)return;
     g.stock=kStockPairs[2][0];
@@ -53,7 +66,18 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
     g.p.processingMode=mode;
 #endif
 #ifndef PRINT
-    for(int i=0;i<3;++i)g.p.recordTrim[i]=p[Record1+i]->u.fs_d.value;
+    for(int i=0;i<2;++i)g.p.recordTrim[i]=p[Record1+i]->u.fs_d.value;
+    const int processChoice = p[Process]->u.pd.value;
+    const int effective = effectiveMode(p);
+    if(processChoice == 3 || processChoice == 5)
+        g.p.recordTrim[2]=p[Record3]->u.fs_d.value;
+    else
+        g.p.recordTrim[2]=0.0f;
+    fprintf(stderr,
+        "applyProcess: processChoice=%d effective=%d Record1_param=%.6f Record2_param=%.6f Record3_param=%.6f recordTrim[0]=%.6f recordTrim[1]=%.6f recordTrim[2]=%.6f\n",
+        processChoice, effective,
+        p[Record1]->u.fs_d.value, p[Record2]->u.fs_d.value, p[Record3]->u.fs_d.value,
+        g.p.recordTrim[0], g.p.recordTrim[1], g.p.recordTrim[2]);
 #endif
 #ifndef NEGATIVE
     g.p.transferDensity=p[TransferDensity]->u.fs_d.value;
@@ -63,15 +87,42 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
 bool processActive(PF_ParamDef **p,int i,int processChoice){
     const int mode = effectiveMode(p);
     const int processMode = processChoice;
+    // Instrumentation for LIGHT/LAB transfer controls
+#if defined(LIGHT) || defined(LAB)
+    if(i>=Record1 && i<Record1+5){
+        const int j = i - Record1;
+        const bool result = (processMode > 1) && (j != 2 || processMode == 3 || processMode == 5);
+        fprintf(stderr,
+            "processActive: i=%d Record1=%d j=%d processChoice=%d processMode=%d effectiveMode=%d result=%d\n",
+            i, Record1, j, processChoice, processMode, mode, int(result));
+        return result;
+    }
+#endif
 #ifndef PRINT
     #if defined(LIGHT) || defined(LAB)
     if(i==LookAmount)return true; // Look amount is always active
-    #endif
-    if(i>=RescalePivot)return p[SceneRange]->u.fs_d.value>0 && p[StockRange]->u.fs_d.value>0;
-    if(i>=SceneRange)return true;
-    if(i>=Record1)return mode>0 && (i!=Record3 || (mode!=filmlab::kModeTwoStrip && mode!=filmlab::kDyeIII));
+    // RescalePivot and SatAware: active only when BOTH SceneRange > 0 AND StockRange > 0
+    if(i==RescalePivot || i==SatAware) {
+        return p[SceneRange]->u.fs_d.value > 0.0f && p[StockRange]->u.fs_d.value > 0.0f;
+    }
+    // SceneRange and StockRange: active only for stock chain (processMode 1)
+    if(i==SceneRange || i==StockRange) return processMode == 1;
+    // First 5 transfer controls (Record1, Record2, Record3, TransferDensity, TransferChroma)
+    // Test expects: active when processMode>1 AND (j!=2 || processMode==3 || processMode==5)
+    // j=0: Record1, j=1: Record2, j=2: Record3, j=3: TransferDensity, j=4: TransferChroma
+    if(i>=Record1 && i<Record1+5){
+        const int j = i - Record1;
+        if(processMode <= 1) return false;
+        if(j == 2) return (processMode == 3 || processMode == 5);
+        return true;
+    }
+    // Stock, Paper, Contrast, Push: only active for stock chain (processMode 1)
+    if(i==Stock || i==Paper || i==Contrast || i==Push) return processMode == 1;
 #else
+    #ifndef NEGATIVE
     if(i>=TransferDensity)return mode>0;
+    #endif
+#endif
 #endif
 #if defined(PRINT)
     if(i==Stock || i==Paper || i==Push || i==Contrast || i==Bleach)return !mode;

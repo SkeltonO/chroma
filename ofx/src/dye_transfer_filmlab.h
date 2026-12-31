@@ -45,6 +45,10 @@ struct DyeTransferParams {
     float recordContrastR = 1.0f;
     float recordContrastBG = 1.0f;
 
+    // Per-record exposure adjustment in stops (recordTrim).
+    float exposureR = 0.0f;
+    float exposureBG = 0.0f;
+
     // Dye absorption matrix (2 dyes x 3 RGB channels).
     float absorbR[2] = {0.94f, 0.06f};
     float absorbG[2] = {0.30f, 0.70f};
@@ -96,6 +100,8 @@ struct DyeTransferConstants {
     float crossBleed;
     float recordContrastR;
     float recordContrastBG;
+    float exposureR;
+    float exposureBG;
     float recordBalance;
     float dyeStrength;
     float amount;
@@ -140,6 +146,8 @@ inline DyeTransferConstants buildDyeTransferConstants(const DyeTransferParams &p
     c.crossBleed = std::max(0.0f, p.crossBleed);
     c.recordContrastR = std::max(0.05f, p.recordContrastR);
     c.recordContrastBG = std::max(0.05f, p.recordContrastBG);
+    c.exposureR = p.exposureR;
+    c.exposureBG = p.exposureBG;
     c.recordBalance = p.recordBalance;
     c.dyeStrength = std::clamp(p.dyeStrength, 0.0f, 2.0f);
     c.amount = std::clamp(p.amount, 0.0f, 1.0f);
@@ -174,13 +182,17 @@ inline void dyeTransferPixel(const float *inRGB, float *outRGB, float exposure,
         lb = std::max(lb, 1e-8f);
     }
 
+    // Per-record exposure adjustment (recordTrim)
+    float expR = std::exp2(c.exposureR);
+    float expBG = std::exp2(c.exposureBG);
+
     // Apply record balance (split in stops, converted to linear gain)
     float balR = std::exp2(0.5f * c.recordBalance);
     float balBG = std::exp2(-0.5f * c.recordBalance);
 
-    // Two separation records
-    float recR = (c.recordRWeight[0] * lr + c.recordRWeight[1] * lg + c.recordRWeight[2] * lb) * balR;
-    float recBG = (c.recordBGWeight[0] * lr + c.recordBGWeight[1] * lg + c.recordBGWeight[2] * lb) * balBG;
+    // Two separation records with per-record exposure
+    float recR = (c.recordRWeight[0] * lr + c.recordRWeight[1] * lg + c.recordRWeight[2] * lb) * balR * expR;
+    float recBG = (c.recordBGWeight[0] * lr + c.recordBGWeight[1] * lg + c.recordBGWeight[2] * lb) * balBG * expBG;
 
     // Inverse-relief density for each record
     float dR = reliefDensity(recR, c);

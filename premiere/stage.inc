@@ -149,6 +149,7 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     if(choice(Space)<0 || choice(Space)>5)return PF_Err_BAD_CALLBACK_PARAM;
     chroma::ColourContext context{chroma::BufferSpace(choice(Space))};
     bool bypass=p[Bypass]->u.bd.value;
+    bool effectiveBypass = bypass;  // default, may be overridden in main branch
     std::vector<float> *coverage=nullptr;
 #if defined(LENS) || defined(DIFFUSION)
     optics::Settings settings;
@@ -268,15 +269,24 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
 #endif
 #if defined(LIGHT) || defined(LAB)
     float lookAmount=value(LookAmount);
+    effectiveBypass = bypass || (lookAmount == 0.0f);
+#else
+    effectiveBypass = bypass;
 #endif
     auto apply=[&](auto &rgb,double f,double fps){
+        // Capture source for partial LookAmount blending AFTER decode, BEFORE grading
+        std::vector<float> source;
+#if defined(LIGHT) || defined(LAB)
+        if(lookAmount > 0.0f && lookAmount < 1.0f){
+            source = rgb;  // capture after decode, before grading
+        }
+#endif
 #ifdef NEGATIVE
         for(size_t i=0;i<rgb.size();i+=3)scene.decode(rgb.data()+i);
 #endif
         g.render(rgb,w,h,f,fps);
 #if defined(LIGHT) || defined(LAB)
-        if(lookAmount<1.f){
-            std::vector<float> source(rgb);
+        if(lookAmount > 0.0f && lookAmount < 1.0f){
             for(size_t i=0;i<rgb.size();i+=3){
                 rgb[i]=source[i]+(rgb[i]-source[i])*lookAmount;
                 rgb[i+1]=source[i+1]+(rgb[i+1]-source[i+1])*lookAmount;
@@ -292,5 +302,10 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     auto alpha=p[Associated]->u.bd.value?Alpha::associated:Alpha::straight;
     Clock time{in->current_time,in->local_time_step,in->time_scale};
     return convert(src.data,src.rowbytes,dst->data,dst->rowbytes,w,h,alpha,time,
-                   bypass,context,apply,coverage)?PF_Err_NONE:PF_Err_BAD_CALLBACK_PARAM;
+                   effectiveBypass,context,apply,coverage)?PF_Err_NONE:PF_Err_BAD_CALLBACK_PARAM;
 }
+
+#if defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
+// Adaptive UI removed for stable release. All parameters statically registered.
+// Host manages visibility via standard Premiere UI conventions.
+#endif

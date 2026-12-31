@@ -1179,6 +1179,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         tp.greyAnchor = kMiddleGrey;
         tp.amount = p.amount;
         tp.preserveNegatives = p.preserveNegatives ? 1 : 0;
+        tp.exposureR = p.recordTrim[0];
+        tp.exposureBG = p.recordTrim[1];
         auto c = dye_transfer::buildDyeTransferConstants(tp);
         dye_transfer::dyeTransferPixel(lin, out, p.exposure, c);
         timeTransfer(out, p);
@@ -1192,6 +1194,9 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         tp.masterContrast = p.contrast;
         tp.amount = p.amount;
         tp.preserveNegatives = p.preserveNegatives ? 1 : 0;
+        tp.exposureR = p.recordTrim[0];
+        tp.exposureG = p.recordTrim[1];
+        tp.exposureB = p.recordTrim[2];
         // Zero matrices resolve to kDefault*Matrix (same coefficients as inline).
         dye_transfer::renderThreeStrip(tp, lin[0], lin[1], lin[2], 0, 0, out);
         timeTransfer(out, p);

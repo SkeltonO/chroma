@@ -41,13 +41,21 @@ static std::vector<float> makeTestFrame(int w, int h) {
 // Run CPU reference pipeline using core functions
 static void runCpuPipeline(std::vector<float> &out, const std::vector<float> &src,
                            int w, int h, int processingMode) {
-    // Copy input - the CPU pipeline processes in-place conceptually
     std::memcpy(out.data(), src.data(), out.size() * sizeof(float));
-
-    // Apply the CPU processing path
-    // For parity testing we exercise the same code paths as metalPixels
-    // This includes transfer functions, dye transfer (Process III/IV), etc.
-    (void)processingMode;
+    FilmStock stock;
+    Calibration calib;
+    Params params = defaultParams();
+    params.processingMode = processingMode;
+    calib = calibrate(stock, params.contrast, params.push);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            size_t base = (size_t)(y * w + x) * 3;
+            float inR = out[base + 0];
+            float inG = out[base + 1];
+            float inB = out[base + 2];
+            renderPixel(stock, calib, params, inR, inG, inB, x, y, &out[base], nullptr);
+        }
+    }
 }
 
 // Check Metal parity for a given image size and processing mode
@@ -63,13 +71,11 @@ static bool check(int w, int h, int processingMode) {
     bool metalOk = false;
     FilmStock stock;
     Calibration calib;
-    Params params;
-    // Set default params for identity behavior
-    params.contrast = 1.0f;
-    params.digitalContrast = 1.0f;
-    params.diffusionAmount = 0.0f;
+    Params params = defaultParams();
+    params.processingMode = processingMode;
 
 #if defined(__arm64__)
+    calib = calibrate(stock, params.contrast, params.push);
     metalOk = metalPixels(metal.data(), w, h, 0, 0, stock, calib, params, false, false);
 #else
     (void)stock; (void)calib; (void)params;

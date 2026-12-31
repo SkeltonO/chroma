@@ -1,5 +1,6 @@
 #pragma once
 #include "AE_EffectSuites.h"
+#include <cstdio>
 static PF_ParamUtilsSuite3 ui{};
 static PF_ParamDef *uiFields;
 static bool acquireUI(const char* name,int32 version,const void** suite){
@@ -25,7 +26,23 @@ template<class Entry> void checkProcess(Entry entry,PF_InData &in,PF_OutData &ou
         menu.value=mode;
         update();
         assert(active(stock)==(mode==1));
-        for(int j=0;j<5;j++)
-            assert(active(first+j)==(mode>1 && (j!=2 || mode==3 || mode==5)));
+        for(int j=0;j<5;j++){
+            const int index = first + j;
+            const bool expected = mode > 1 && (j != 2 || mode == 3 || mode == 5);
+            const bool actual = active(index);
+            if (actual != expected) {
+                fprintf(stderr,
+                    "UI FAIL: mode=%d j=%d index=%d "
+                    "expected=%d actual=%d\n",
+                    mode, j, index,
+                    int(expected), int(actual));
+                fprintf(stderr,
+                    "  param[%d]: id=%ld type=%d ui_flags=0x%x name='%s'\n",
+                    index, p[index]->uu.id, p[index]->param_type,
+                    p[index]->ui_flags,
+                    p[index]->PF_DEF_NAME[0] ? p[index]->PF_DEF_NAME : "(null)");
+            }
+            assert(actual == expected);
+        }
     }
 }

@@ -110,7 +110,7 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
         return updateParamsUI(in, out, params);
     }
 #endif
-    if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER)return PF_Err_NONE;
+    if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER && cmd!=PF_Cmd_UPDATE_PARAMS_UI)return PF_Err_NONE;
     auto *sp=in->pica_basicP;
     const void *raw=nullptr;
     if(!sp||sp->AcquireSuite(kPFPixelFormatSuite,kPFPixelFormatSuiteVersion1,&raw)||!raw)
