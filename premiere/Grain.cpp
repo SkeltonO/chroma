@@ -68,56 +68,46 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
                    alpha,time,s,p[Freeze]->u.bd.value,false,{chroma::BufferSpace(space)})?PF_Err_NONE:PF_Err_BAD_CALLBACK_PARAM;
 #endif
 }
+
+// Grain-only functions (not CHROMA_STUDIO)
+#if !defined(CHROMA_STUDIO)
+// Grain effect: no Process parameter, mode always 0
+int effectiveMode(PF_ParamDef **p){
+    return 0;
 }
+
+bool processActive(PF_ParamDef **p,int i){
+    return p[Amount]->u.sd.value>0;
+}
+
+PF_Err updateParamsUI(PF_InData* in, PF_OutData* out, PF_ParamDef** params) {
+    auto *sp=in->pica_basicP;
+    const void *suite=nullptr;
+    if(!sp || sp->AcquireSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3,&suite))
+        return PF_Err_NONE;
+    auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
+    for(int i=1;i<Count;i++){
+        bool active=params[Amount]->u.sd.value>0;
+        bool visible=true;
+        auto copy=*params[i];
+        if(active) copy.ui_flags &= ~PF_PUI_DISABLED;
+        else copy.ui_flags |= PF_PUI_DISABLED;
+        if(!visible) copy.ui_flags |= PF_PUI_INVISIBLE;
+        else copy.ui_flags &= ~PF_PUI_INVISIBLE;
+        if(copy.ui_flags!=params[i]->ui_flags) ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
+    }
+    sp->ReleaseSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3);
+    return PF_Err_NONE;
+}
+#endif
+} // namespace ends here
 extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
     PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
-#if defined(CHROMA_STUDIO) || !defined(CHROMA_STAGE) || defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
-    if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
-        auto *sp=in->pica_basicP;
-        const void *suite=nullptr;
-        if(!sp || sp->AcquireSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3,&suite))
-            return PF_Err_NONE;
-        auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
-        const int mode = effectiveMode(params);
-        for(int i=1;i<Count;i++){
-#if defined(CHROMA_STUDIO) || defined(LIGHT) || defined(LAB) || defined(NEGATIVE) || defined(PRINT)
-            bool active=processActive(params,i);
-            bool visible=true;
 #if !defined(CHROMA_STUDIO)
-            const int n=params[Stock]->u.pd.value-1;
-            if(i==Paper){
-                active &= n>=0 && n<kProcessThreeStripIdx && kCanPrint[n];
-                visible = active; // Hide print stock if not applicable
-            }
-            // P1-3: Hide transfer block controls for modes that don't use them
-            if(mode==filmlab::kModeTwoStrip || mode==filmlab::kDyeIII){
-                if(i==Record3) visible=false; // Record 3 not used in 2-strip modes
-            }
-            if(mode==0){
-                // Ordinary stock mode: hide transfer controls
-                if(i==TransferDensity || i==TransferChroma) visible=false;
-            }
-            // SceneRange/StockRange gate RescalePivot and SatAware
-            if(i==RescalePivot || i==SatAware){
-                visible = active; // Hide when gated off
-            }
-#endif
-#else
-            if(i<GrainSize)continue;
-            bool active=params[Amount]->u.sd.value>0;
-            bool visible=active;
-#endif
-            auto copy=*params[i];
-            if(active) copy.ui_flags &= ~PF_PUI_DISABLED;
-            else copy.ui_flags |= PF_PUI_DISABLED;
-            if(!visible) copy.ui_flags |= PF_PUI_INVISIBLE;
-            else copy.ui_flags &= ~PF_PUI_INVISIBLE;
-            if(copy.ui_flags!=params[i]->ui_flags) ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
-        }
-        sp->ReleaseSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3);
-        return PF_Err_NONE;
+    if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
+        return updateParamsUI(in, out, params);
     }
 #endif
     if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER)return PF_Err_NONE;
