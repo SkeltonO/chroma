@@ -52,83 +52,17 @@ code = code.replace('float transferChroma = 1.f;', 'float transferChroma;')
 code = code.replace('constexpr ', 'const ')
 
 # Fix std:: and precise:: namespaces - MSL math functions are in global namespace
-code = code.replace('std::exp', 'exp')
-code = code.replace('std::log', 'log')
-code = code.replace('std::log2', 'log2')
-code = code.replace('std::exp2', 'exp2')
-code = code.replace('std::pow', 'pow')
-code = code.replace('std::sqrt', 'sqrt')
-code = code.replace('std::sin', 'sin')
-code = code.replace('std::cos', 'cos')
-code = code.replace('std::tan', 'tan')
-code = code.replace('std::asin', 'asin')
-code = code.replace('std::acos', 'acos')
-code = code.replace('std::atan', 'atan')
-code = code.replace('std::atan2', 'atan2')
-code = code.replace('std::sinh', 'sinh')
-code = code.replace('std::cosh', 'cosh')
-code = code.replace('std::tanh', 'tanh')
-code = code.replace('std::floor', 'floor')
-code = code.replace('std::ceil', 'ceil')
-code = code.replace('std::fabs', 'fabs')
-code = code.replace('std::fmod', 'fmod')
-code = code.replace('std::max', 'max')
-code = code.replace('std::min', 'min')
-code = code.replace('std::clamp', 'clamp')
-code = code.replace('std::abs', 'abs')
-code = code.replace('precise::exp', 'exp')
-code = code.replace('precise::log', 'log')
-code = code.replace('precise::log2', 'log2')
-code = code.replace('precise::exp2', 'exp2')
-code = code.replace('precise::pow', 'pow')
-code = code.replace('precise::sqrt', 'sqrt')
-code = code.replace('precise::sin', 'sin')
-code = code.replace('precise::cos', 'cos')
-code = code.replace('precise::tan', 'tan')
-code = code.replace('precise::asin', 'asin')
-code = code.replace('precise::acos', 'acos')
-code = code.replace('precise::atan', 'atan')
-code = code.replace('precise::atan2', 'atan2')
-code = code.replace('precise::sinh', 'sinh')
-code = code.replace('precise::cosh', 'cosh')
-code = code.replace('precise::tanh', 'tanh')
-code = code.replace('precise::floor', 'floor')
-code = code.replace('precise::ceil', 'ceil')
-code = code.replace('precise::fabs', 'fabs')
-code = code.replace('precise::fmod', 'fmod')
-code = code.replace('precise::max', 'max')
-code = code.replace('precise::min', 'min')
-code = code.replace('precise::clamp', 'clamp')
-code = code.replace('precise::abs', 'abs')
+for fn in ['exp', 'log', 'log2', 'exp2', 'pow', 'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'floor', 'ceil', 'fabs', 'fmod', 'max', 'min', 'clamp', 'abs']:
+    code = code.replace(f'std::{fn}', fn)
+    code = code.replace(f'precise::{fn}', fn)
 
 # Fix fminf/fmaxf -> fmin/fmax (MSL names) then fmin/fmax -> min/max
-code = code.replace('fminf(', 'fmin(')
-code = code.replace('fmaxf(', 'fmax(')
-code = code.replace('fmin(', 'min(')
-code = code.replace('fmax(', 'max(')
+code = code.replace('fminf(', 'fmin(').replace('fmaxf(', 'fmax(')
+code = code.replace('fmin(', 'min(').replace('fmax(', 'max(')
 
 # Fix sqrtf -> sqrt, logf -> log, expf -> exp, powf -> pow, etc.
-code = code.replace('sqrtf(', 'sqrt(')
-code = code.replace('logf(', 'log(')
-code = code.replace('expf(', 'exp(')
-code = code.replace('powf(', 'pow(')
-code = code.replace('sinf(', 'sin(')
-code = code.replace('cosf(', 'cos(')
-code = code.replace('tanf(', 'tan(')
-code = code.replace('asinf(', 'asin(')
-code = code.replace('acosf(', 'acos(')
-code = code.replace('atanf(', 'atan(')
-code = code.replace('atan2f(', 'atan2(')
-code = code.replace('floorf(', 'floor(')
-code = code.replace('ceilf(', 'ceil(')
-code = code.replace('fabsf(', 'fabs(')
-code = code.replace('fmodf(', 'fmod(')
-code = code.replace('roundf(', 'round(')
-code = code.replace('truncf(', 'trunc(')
-code = code.replace('rintf(', 'rint(')
-
-# Fix exp2f -> exp2
-code = code.replace('exp2f(', 'exp2(')
+for fn in ['sqrtf', 'logf', 'expf', 'powf', 'sinf', 'cosf', 'tanf', 'asinf', 'acosf', 'atanf', 'atan2f', 'floorf', 'ceilf', 'fabsf', 'fmodf', 'roundf', 'truncf', 'rintf', 'exp2f', 'log2f']:
+    code = code.replace(f'{fn}(', f'{fn[:-1]}(')
 
 # Remove nullptr (not valid in MSL)
 code = code.replace(' = nullptr', '')
@@ -149,23 +83,17 @@ code = re.sub(r'dye_transfer::ThreeStripParams\s+(\w+);', r'ThreeStripParams \1;
 # Fix auto keyword (not in MSL) - replace with explicit type
 code = re.sub(r'\bauto\s+(\w+)\s*=', r'float \1 =', code)
 
-# Fix TransferControls usage: change reference parameters to pointers
-# Function signatures: const TransferControls &ctrl -> thread TransferControls *ctrl (thread address space for per-thread data)
+# Fix TransferControls usage: change reference parameters to pointers with thread address space
 code = re.sub(r'const\s+TransferControls\s*&\s*(\w+)', r'thread TransferControls *\1', code)
 code = re.sub(r'TransferControls\s*&\s*(\w+)', r'thread TransferControls *\1', code)
 
 # Fix member access on TransferControls pointers: ctrl.member -> ctrl->member
-# Explicitly replace each known member name
 for member in ['recordSeparation', 'recordContrast', 'dyePurity', 'densitySaturation', 
                'shadowSeparation', 'highlightCompression', 'neutralLock', 'printDensityTrim', 
                'gamutContain']:
     code = code.replace(f'ctrl.{member}', f'ctrl->{member}')
 
 # Fix function calls passing TransferControls by value -> pass address
-# developRecords(..., ctrl) -> developRecords(..., &ctrl)
-# printRecords(..., ctrl) -> printRecords(..., &ctrl)
-# applyPrintDensityTrim(..., ctrl) -> applyPrintDensityTrim(..., &ctrl)
-# dyeTransfer(..., ctrl) -> dyeTransfer(..., &ctrl)
 code = re.sub(r'(developRecords|printRecords|applyPrintDensityTrim|dyeTransfer)\s*\(([^)]+),\s*ctrl\)', r'\1(\2, &ctrl)', code)
 
 # Fix dyeTransfer function: ctrl is already a pointer, so calls inside should use ctrl not &ctrl
@@ -179,8 +107,6 @@ code = re.sub(r'=\s*DyeTransferParams\(\)', '', code)
 code = re.sub(r'=\s*ThreeStripParams\(\)', '', code)
 
 # Fix the buildAbsorptions pointer assignment with ternary
-# const float (*orig_f)[3] = two ? origIII_f : origIV_f;
-# In MSL, we can't do this directly with stack arrays. Use if/else instead.
 code = re.sub(
     r'const float \(\*orig_f\)\[3\] = two \? origIII_f : origIV_f;',
     'thread const float (*orig_f)[3];\n    if (two) orig_f = origIII_f; else orig_f = origIV_f;',
@@ -244,7 +170,6 @@ if params_end != -1:
     code = code[:params_end] + transfer_controls_struct + dye_transfer_params_struct + code[params_end:]
 
 # Stub implementations for two-strip/three-strip (not tested but needed for compilation)
-# Use thread address space for local variables (not constant)
 stubs = '''
 // Stubs for two-strip/three-strip dye transfer (not ported to MSL yet)
 inline DyeTransferConstants buildDyeTransferConstants(thread DyeTransferParams *tp) {
@@ -275,27 +200,10 @@ if render_pixel_pos != -1:
     code = code[:render_pixel_pos] + stubs + '\n' + code[render_pixel_pos:]
 
 # Fix renderPixel local TransferControls usage:
-# TransferControls ctrl; -> TransferControls ctrl; (keep as local)
-# ctrl->member -> ctrl.member (since it's a local variable, not a pointer)
+# In renderPixel, TransferControls is a local variable, so use . not ->
 # developRecords(..., ctrl) -> developRecords(..., &ctrl)
 # dyeTransfer(..., ctrl) -> dyeTransfer(..., &ctrl)
-# printRecords(lin, two) -> printRecords(lin, two, &ctrl) with a zero ctrl
 
-# Fix the two TransferControls blocks in renderPixel
-# Pattern: TransferControls ctrl;\n        ctrl->member = ...
-# Replace ctrl-> with ctrl. for these local variables
-# This is tricky with regex. Let's do a more targeted fix.
-
-# First, fix the printRecords call in the splitTransferMode block
-# MSL doesn't support {} initialization, so initialize members explicitly
-code = re.sub(
-    r'printRecords\(lin,p\.splitTransferMode==kDyeIII\);',
-    'TransferControls ctrl_split;\n            ctrl_split.recordSeparation = 0.0f;\n            ctrl_split.recordContrast[0] = 1.0f;\n            ctrl_split.recordContrast[1] = 1.0f;\n            ctrl_split.recordContrast[2] = 1.0f;\n            ctrl_split.dyePurity = 0.0f;\n            ctrl_split.densitySaturation = 0.0f;\n            ctrl_split.shadowSeparation = 0.0f;\n            ctrl_split.highlightCompression = 0.0f;\n            ctrl_split.neutralLock = 0.0f;\n            ctrl_split.printDensityTrim[0] = 0.0f;\n            ctrl_split.printDensityTrim[1] = 0.0f;\n            ctrl_split.printDensityTrim[2] = 0.0f;\n            ctrl_split.gamutContain = 0.0f;\n            printRecords(lin, p.splitTransferMode==kDyeIII, &ctrl_split);',
-    code
-)
-
-# Fix the two TransferControls ctrl blocks in renderPixel - change ctrl-> to ctrl. and pass &ctrl
-# These replacements must be scoped to renderPixel function only to avoid affecting function parameter usage
 # Find the renderPixel function and only replace within it
 render_pixel_start = code.find('inline void renderPixel')
 if render_pixel_start != -1:
@@ -309,19 +217,11 @@ if render_pixel_start != -1:
     render_pixel_code = code[render_pixel_start:next_func]
     
     # In renderPixel, TransferControls is a local variable, so use . not ->
-    render_pixel_code = render_pixel_code.replace('ctrl->recordSeparation', 'ctrl.recordSeparation')
-    render_pixel_code = render_pixel_code.replace('ctrl->recordContrast[0]', 'ctrl.recordContrast[0]')
-    render_pixel_code = render_pixel_code.replace('ctrl->recordContrast[1]', 'ctrl.recordContrast[1]')
-    render_pixel_code = render_pixel_code.replace('ctrl->recordContrast[2]', 'ctrl.recordContrast[2]')
-    render_pixel_code = render_pixel_code.replace('ctrl->dyePurity', 'ctrl.dyePurity')
-    render_pixel_code = render_pixel_code.replace('ctrl->densitySaturation', 'ctrl.densitySaturation')
-    render_pixel_code = render_pixel_code.replace('ctrl->shadowSeparation', 'ctrl.shadowSeparation')
-    render_pixel_code = render_pixel_code.replace('ctrl->highlightCompression', 'ctrl.highlightCompression')
-    render_pixel_code = render_pixel_code.replace('ctrl->neutralLock', 'ctrl.neutralLock')
-    render_pixel_code = render_pixel_code.replace('ctrl->printDensityTrim[0]', 'ctrl.printDensityTrim[0]')
-    render_pixel_code = render_pixel_code.replace('ctrl->printDensityTrim[1]', 'ctrl.printDensityTrim[1]')
-    render_pixel_code = render_pixel_code.replace('ctrl->printDensityTrim[2]', 'ctrl.printDensityTrim[2]')
-    render_pixel_code = render_pixel_code.replace('ctrl->gamutContain', 'ctrl.gamutContain')
+    for member in ['recordSeparation', 'recordContrast[0]', 'recordContrast[1]', 'recordContrast[2]', 
+                   'dyePurity', 'densitySaturation', 'shadowSeparation', 'highlightCompression', 
+                   'neutralLock', 'printDensityTrim[0]', 'printDensityTrim[1]', 'printDensityTrim[2]', 
+                   'gamutContain']:
+        render_pixel_code = render_pixel_code.replace(f'ctrl->{member}', f'ctrl.{member}')
     
     # Also fix the function calls to pass &ctrl
     render_pixel_code = re.sub(
@@ -352,7 +252,6 @@ code = re.sub(
 )
 
 # Fix two-strip block: DyeTransferParams tp; ... float c = buildDyeTransferConstants(tp);
-# The function now takes a pointer and returns DyeTransferConstants
 code = re.sub(
     r'float c = buildDyeTransferConstants\(tp\);',
     'DyeTransferConstants dtc = buildDyeTransferConstants(&tp);',
@@ -375,12 +274,18 @@ code = re.sub(
 code = code.replace('fmax(', 'max(')
 code = code.replace('fmin(', 'min(')
 
+# Fix program scope constants to use constant address space
+code = re.sub(r'^const float (k[A-Za-z0-9_]+) =', r'constant float \1 =', code, flags=re.MULTILINE)
+code = re.sub(r'^const int (k[A-Za-z0-9_]+) =', r'constant int \1 =', code, flags=re.MULTILINE)
+code = re.sub(r'^const float (k[A-Za-z0-9_]+)\[', r'constant float \1[', code, flags=re.MULTILINE)
+
 # Process element_math.h
 elements = (src / 'element_math.h').read_text().split('// BEGIN ELEMENT MATH')[1]
 elements = elements.replace('const float *src', 'device const float *src').replace('float *out', 'device float *out')
 elements = elements.replace('const ElementFrame &', 'constant ElementFrame &')
 # Fix math functions in element math
-elements = re.sub(r'\b(exp2|sin|cos|sqrt)f\(', r'\1(', elements)
+for fn in ['exp2', 'sin', 'cos', 'sqrt']:
+    elements = re.sub(r'\b' + fn + r'f\(', fn + '(', elements)
 elements = elements.replace('fabsf(', 'fabs(').replace('fmaxf(', 'max(').replace('fminf(', 'min(')
 elements = elements.replace('expf(', 'exp(').replace('logf(', 'log(').replace('powf(', 'pow(')
 elements = elements.replace('sinf(', 'sin(').replace('cosf(', 'cos(').replace('tanf(', 'tan(')
