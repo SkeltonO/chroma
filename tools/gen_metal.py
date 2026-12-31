@@ -40,7 +40,53 @@ dye = dye.replace('std::max', 'max').replace('std::clamp', 'clamp').replace('tra
 dye = dye.replace('developRecords(v, two, float(contrast), float(red), float(green), float(blue), ctrl);', 'developRecords(v, two, float(contrast), float(red), float(green), float(blue), ctrl);')
 dye = dye.replace('printRecords(v, two, &ctrl);', 'printRecords(v, two, ctrl);')
 dye = dye.replace('applyPrintDensityTrim(v, &ctrl);', 'applyPrintDensityTrim(v, ctrl);')
-code = dye + code.replace('chroma::dyeTransfer(', 'dyeTransfer(').replace('chroma::developRecords(', 'developRecords(').replace('chroma::printRecords(', 'printRecords(')
+transfer_controls_struct = '''
+struct TransferControls {
+    float recordSeparation;
+    float recordContrast[3];
+    float dyePurity;
+    float densitySaturation;
+    float shadowSeparation;
+    float highlightCompression;
+    float neutralLock;
+    float printDensityTrim[3];
+    float gamutContain;
+};
+'''
+
+# Define DyeTransferParams and ThreeStripParams structs (minimal for compilation)
+dye_transfer_params_struct = '''
+struct DyeTransferParams {
+    float recordR[3];
+    float recordBG[3];
+    float absorbR[2];
+    float absorbG[2];
+    float absorbB[2];
+    float reliefGain;
+    float reliefComp;
+    float greyAnchor;
+    float amount;
+    int preserveNegatives;
+};
+
+struct DyeTransferConstants {
+    float m[3][3];
+    float reliefGain;
+    float reliefComp;
+    float greyAnchor;
+};
+
+struct ThreeStripParams {
+    float masterExposure;
+    float masterContrast;
+    float amount;
+    int preserveNegatives;
+};
+'''
+
+
+
+code = transfer_controls_struct + dye_transfer_params_struct + dye + code.replace('chroma::dyeTransfer(', 'dyeTransfer(').replace('chroma::developRecords(', 'developRecords(').replace('chroma::printRecords(', 'printRecords(')
 
 # Remove comments
 code = re.sub(r'//.*', '', code)
@@ -119,56 +165,6 @@ code = re.sub(
 )
 
 # Now define the TransferControls struct for MSL
-transfer_controls_struct = '''
-struct TransferControls {
-    float recordSeparation;
-    float recordContrast[3];
-    float dyePurity;
-    float densitySaturation;
-    float shadowSeparation;
-    float highlightCompression;
-    float neutralLock;
-    float printDensityTrim[3];
-    float gamutContain;
-};
-'''
-
-# Define DyeTransferParams and ThreeStripParams structs (minimal for compilation)
-dye_transfer_params_struct = '''
-struct DyeTransferParams {
-    float recordR[3];
-    float recordBG[3];
-    float absorbR[2];
-    float absorbG[2];
-    float absorbB[2];
-    float reliefGain;
-    float reliefComp;
-    float greyAnchor;
-    float amount;
-    int preserveNegatives;
-};
-
-struct DyeTransferConstants {
-    float m[3][3];
-    float reliefGain;
-    float reliefComp;
-    float greyAnchor;
-};
-
-struct ThreeStripParams {
-    float masterExposure;
-    float masterContrast;
-    float amount;
-    int preserveNegatives;
-};
-'''
-
-# Insert structs after Params struct definition
-params_end = code.find('};', code.find('struct Params'))
-if params_end != -1:
-    params_end = code.find('\n', params_end) + 1
-    code = code[:params_end] + transfer_controls_struct + dye_transfer_params_struct + code[params_end:]
-
 # Stub implementations for two-strip/three-strip (not tested but needed for compilation)
 stubs = '''
 // Stubs for two-strip/three-strip dye transfer (not ported to MSL yet)
