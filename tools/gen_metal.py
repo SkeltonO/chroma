@@ -589,49 +589,108 @@ render_pixel = '''inline void renderPixel(constant FilmStock &s, constant Calibr
             d[i] += (gain - 1.0f) * span * 0.3f * (1.0f - t * t);
         }
     }
+    // Saturation-modulated interimage (match CPU lines 1278-1289)
+    const float sat = p.saturation;
     float m[3][3] = {{s.m00,s.m01,s.m02},{s.m10,s.m11,s.m12},{s.m20,s.m21,s.m22}};
     interimage(m, p.developerCompetition);
-    float dMid[3];
-    dMid[0]=d[0]*m[0][0]+d[1]*m[0][1]+d[2]*m[0][2];
-    dMid[1]=d[0]*m[1][0]+d[1]*m[1][1]+d[2]*m[1][2];
-    dMid[2]=d[0]*m[2][0]+d[1]*m[2][1]+d[2]*m[2][2];
-    float dp[3];
-    for (int i=0;i<3;++i) {
-        const float xp=cal.balance[i]; const float dminEff=s.prtDmin+p.screenBase+p.prtDminOffset;
-        dp[i]=curve(xp, p.spectral?0.f:cal.speed, s.prtGamma, dminEff, s.prtDmax, s.prtToe*p.prtToeScale, s.prtShoulder*p.prtShoulderScale);
-        if (p.masterCurves) dp[i]=masterDensity(p,27+9*i,xp,3.f,dp[i]);
+    const float i00 = 1.0f + (m[0][0] - 1.0f) * sat, i01 = m[0][1] * sat, i02 = m[0][2] * sat;
+    const float i10 = m[1][0] * sat, i11 = 1.0f + (m[1][1] - 1.0f) * sat, i12 = m[1][2] * sat;
+    const float i20 = m[2][0] * sat, i21 = m[2][1] * sat, i22 = 1.0f + (m[2][2] - 1.0f) * sat;
+
+    float dm[3];
+    dm[0] = d[0] * i00 + d[1] * i01 + d[2] * i02;
+    dm[1] = d[0] * i10 + d[1] * i11 + d[2] * i12;
+    dm[2] = d[0] * i20 + d[1] * i21 + d[2] * i22;
+    for (int i = 0; i < 3; ++i) dm[i] += p.negInteraction[i] * (dm[i] - d[i]);
+
+    // Exposure-dependent saturation modulation (match CPU lines 1291-1309)
+    float satModulation = 1.0f;
+    if (p.expDepSaturation > 0.0f) {
+        const float spanG = max(ndx[1] * dmaxScale - (ndn[1] + dminLift), 1e-6f);
+        float t = (dm[1] - (ndn[1] + dminLift)) / spanG;
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        const float expWeight = 4.0f * t * (1.0f - t);
+        satModulation = 1.0f - p.expDepSaturation * (1.0f - expWeight);
     }
-    for (int i=0;i<3;++i) if (p.prtResponse[i]!=1.0f) {
-        const float span=max(s.prtDmax-(s.prtDmin+p.screenBase+p.prtDminOffset),1e-6f);
-        const float t=(dp[i]-(s.prtDmin+p.screenBase+p.prtDminOffset))/span; const float gain=p.prtResponse[i];
-        dp[i]+=(gain-1.0f)*span*0.3f*(1.0f-t*t);
+    if (p.expDepSaturation > 0.0f) {
+        const float meanDm = (dm[0] + dm[1] + dm[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            dm[i] = meanDm + (dm[i] - meanDm) * satModulation;
+        }
     }
-    if (p.shadowResponse>0.0f) for(int i=0;i<3;++i){ const float span=max(s.prtDmax-(s.prtDmin+p.screenBase+p.prtDminOffset),1e-6f); float t=(dp[i]-(s.prtDmin+p.screenBase+p.prtDminOffset))/span; t=t<0?0:(t>1?1:t); dp[i]+=p.shadowResponse*0.15f*(1-t)*(1-t); }
-    if (p.highlightResponse>0.0f) for(int i=0;i<3;++i){ const float span=max(s.prtDmax-(s.prtDmin+p.screenBase+p.prtDminOffset),1e-6f); float t=(dp[i]-(s.prtDmin+p.screenBase+p.prtDminOffset))/span; t=t<0?0:(t>1?1:t); dp[i]+=p.highlightResponse*0.15f*t*t; }
-    if (p.colourCompression>0.0f) { const float meanP=(dp[0]+dp[1]+dp[2])/3.0f; for(int i=0;i<3;++i){ const float span=max(s.prtDmax-(s.prtDmin+p.screenBase+p.prtDminOffset),1e-6f); float t=(dp[i]-(s.prtDmin+p.screenBase+p.prtDminOffset))/span; t=t<0?0:(t>1?1:t); dp[i]=meanP+(dp[i]-meanP)*(1.0f-p.colourCompression*t*t*t); } }
-    if (p.responseMask & 8) stockResponse(p,3,dp);
-    const float meanPrint=(dp[0]+dp[1]+dp[2])/3.f;
-    for(int i=0;i<3;++i){ dp[i]+=p.printInteraction[i]*(dp[i]-meanPrint); dp[i]+=p.printPush*(.15f*(dp[i]-s.printDensity)+.03f); }
-    if (p.prtBleach>0.0f) { const float lumaP=(dp[0]+dp[1]+dp[2])/3.0f; for(int i=0;i<3;++i){ float per=p.prtBleach; per=per<0?0:(per>1?1:per); dp[i]=lumaP+(dp[i]-lumaP)*(1.0f-per); } }
-    if (!p.textureSync && p.prtGrain>0.0f) {
-        const float pc=p.prtGrainColour<0?0:(p.prtGrainColour>1?1:p.prtGrainColour);
-        const float pNorm=1.0f/sqrt((1-pc)*(1-pc)+pc*pc);
-        const float m0=grainSample(px,py,p.prtSeed,p.prtGrainSize,104729,7919)*3.4641016f;
-        const float m1=grainSample(px,py,p.prtSeed,p.prtGrainSize,32452843,15485863)*3.4641016f;
-        const float m2=grainSample(px,py,p.prtSeed,p.prtGrainSize,67867967,49979687)*3.4641016f;
-        const float mc=grainSample(px,py,p.prtSeed,p.prtGrainSize,-1323752223,433494437u)*3.4641016f;
-        const float mm2[3]={m0,m1,m2};
-        const float dminP=s.prtDmin+p.screenBase; const float spanP=max(s.prtDmax-dminP,1e-6f);
-        for(int i=0;i<3;++i){ float tp=(dp[i]-dminP)/spanP; tp=tp<0?0:(tp>1?1:tp); const float env=(1-p.prtGrainDensity)+p.prtGrainDensity*4*tp*(1-tp); dp[i]+=p.prtGrain*(0.06f*env)*((1-pc)*mc+pc*mm2[i])*pNorm*(1.f+p.printMix[i]); } }
+
+    // Highlight crossover (match CPU lines 1311-1319)
+    for (int i = 0; i < 3; ++i) {
+        if (p.highlightCrossover[i] != 0.0f) {
+            const float span = max(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            const float t = (dm[i] - (ndn[i] + dminLift)) / span;
+            const float weight = t * t;
+            dm[i] += p.highlightCrossover[i] * weight;
+        }
+    }
+
+    // Bleach (match CPU lines 1321-1332)
+    if (p.bleach > 0.0f) {
+        const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            float per = p.bleach * p.bleachBias[i];
+            per = per < 0.0f ? 0.0f : (per > 1.0f ? 1.0f : per);
+            dm[i] = luma + (dm[i] - luma) * (1.0f - per);
+        }
+        if (p.silverTone != 0.0f) {
+            const float tone[3] = {0.05f, 0.0f, -0.05f};
+            for (int i = 0; i < 3; ++i) dm[i] += p.silverTone * p.bleach * tone[i];
+        }
+    }
+
+    // Grain (match CPU lines 1341-1354)
+    const float gc = p.grainColour < 0.0f ? 0.0f : (p.grainColour > 1.0f ? 1.0f : p.grainColour);
+    const float grainNorm = 1.0f / sqrt((1.0f - gc) * (1.0f - gc) + gc * gc);
+    if (p.grain > 0.0f) {
+        const float n0 = grainSample(px, py, p.seed, p.grainSize, 0, 0) * kNoiseScale;
+        const float n1 = grainSample(px, py, p.seed, p.grainSize, 7919, 104729) * kNoiseScale;
+        const float n2 = grainSample(px, py, p.seed, p.grainSize, 15485863, 32452843) * kNoiseScale;
+        const float nc = grainSample(px, py, p.seed, p.grainSize, 49979687, 67867967) * kNoiseScale;
+        const float nn[3] = {n0, n1, n2};
+        for (int i = 0; i < 3; ++i) {
+            const float span = max(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            float t = (dm[i] - (ndn[i] + dminLift)) / span;
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            const float envelope = (1.0f - p.grainDensity) + p.grainDensity * 4.0f * t * (1.0f - t);
+            dm[i] += p.grain * (0.06f * envelope) * ((1.0f - gc) * nc + gc * nn[i]) * grainNorm * (1.f + p.negMix[i]);
+        }
+    }
+
+    // Midtone expansion (match CPU lines 1356-1366)
+    if (p.midtoneExpansion != 0.0f) {
+        for (int i = 0; i < 3; ++i) {
+            const float spanM = max(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            float tM = (dm[i] - (ndn[i] + dminLift)) / spanM;
+            tM = tM < 0.0f ? 0.0f : (tM > 1.0f ? 1.0f : tM);
+            dm[i] += p.midtoneExpansion * 0.25f * 4.0f * tM * (1.0f - tM);
+        }
+    }
+
+    // Spectral midDensity subtraction (match CPU line 1377)
     if (p.spectral) {
-        transmitBands(dp, out, 6);
-        if (p.dyeSeparation>0.f && !s.monochrome) {
-            const float r=out[0],g=out[1],b=out[2];
-            for(int i=0;i<3;++i){ const float iso=kSeparation[i][0]*r+kSeparation[i][1]*g+kSeparation[i][2]*b; out[i]+=p.dyeSeparation*(iso-out[i]); } }
-        for(int i=0;i<3;++i) out[i]*=cal.gain;
-    } else {
-        for(int i=0;i<3;++i) out[i]=pow(10.0f,-dp[i])*cal.gain;
+        for (int i = 0; i < 3; ++i) dm[i] -= cal.midDensity[i];
     }
+
+    // kModeDevelopedDensity: return developed negative density (match CPU lines 1380-1383)
+    if (p.processingMode == kModeDevelopedDensity) {
+        for (int i = 0; i < 3; ++i) out[i] = dm[i];
+        return;
+    }
+
+    // Mode 0 (default): full print path via printDevelopedDensity (match CPU line 1385)
+    if (p.processingMode == 0) {
+        printDevelopedDensity(s, cal, p, dm, px, py, out);
+        return;
+    }
+
+    // Other modes (1, 2, 3, etc.) should have returned earlier
+    // Fallback for any unhandled mode
+    for (int i = 0; i < 3; ++i) out[i] = 0.0f;
 }
 '''
 

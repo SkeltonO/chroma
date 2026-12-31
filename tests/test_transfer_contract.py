@@ -139,7 +139,7 @@ class PremiereCounts(unittest.TestCase):
     def test_grade_and_studio_counts(self):
         seq = ctc.enum_sequences(ctc.STAGE_INC.read_text(encoding="utf-8"), {})
         extra = ctc.extra_trims_counts()
-        expected = {"Light": 48, "Lab": 90, "Negative": 20, "Print": 13}
+        expected = {"Light": 49, "Lab": 91, "Negative": 20, "Print": 13}
         for mode, want in expected.items():
             names = seq[mode]
             self.assertEqual(names[-1], "Count", mode)
