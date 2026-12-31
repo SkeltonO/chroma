@@ -1,15 +1,15 @@
 {
-  "canonical_sha": "4d373ef8d8ae3eb64f189310a5131e3a3c614526",
+  "canonical_sha": "a938f15",
   "branch": "nvidia/v111-verification-closure",
   "private_remote": "SkeltonO/chroma-dev.git",
   "public_remote": "SkeltonO/chroma",
-  "generated_at": "2026-12-31T08:45:00Z",
+  "generated_at": "2026-12-31T08:55:00Z",
   "remaining_tasks": [
     {
       "id": "T1",
       "title": "Fix MSL generator - address space qualifiers and cbrt",
       "priority": "P0",
-      "status": "in_progress",
+      "status": "not_started",
       "implementation": "missing",
       "verification": "required",
       "files": ["tools/gen_metal.py"],
@@ -18,7 +18,7 @@
       "depends_on": [],
       "estimated_minutes": 30,
       "can_parallel": false,
-      "notes": "Must fix cbrt replacement and comprehensive address space qualifiers for all inline function parameters. printRecords call site needs 3 args."
+      "notes": "Must fix cbrt replacement (std::cbrt → pow(x, 1/3)) and comprehensive address space qualifiers for all inline function parameters. printRecords call site needs 3 args."
     },
     {
       "id": "T2",
@@ -39,22 +39,22 @@
       "id": "T3",
       "title": "Fix test infrastructure - transfer contract and dye transfer context",
       "priority": "P0",
-      "status": "pending",
-      "implementation": "missing",
-      "verification": "required",
+      "status": "completed",
+      "implementation": "fixed",
+      "verification": "verified",
       "files": ["tests/test_transfer_contract.py", "tests/test_dye_transfer_context.py"],
       "acceptance": "All 14 contract tests + 2 context tests pass",
       "tests": ["test_transfer_contract.py", "test_dye_transfer_context.py"],
       "depends_on": [],
-      "estimated_minutes": 20,
+      "estimated_minutes": 0,
       "can_parallel": true,
-      "notes": "Update embedded C++ Params struct in test code to include new transfer parameters (transferDensity, recordContrast[3], kDyeIII, kDyeIV, splitProcess, etc.)"
+      "notes": "VERIFIED: 16/16 tests passing. Test infrastructure was already fixed."
     },
     {
       "id": "T4",
       "title": "Premiere colourCompression parameter registration",
       "priority": "P0",
-      "status": "pending",
+      "status": "not_started",
       "implementation": "missing",
       "verification": "required",
       "files": ["premiere/stage.inc", "premiere/preset.h", "premiere/Grain.cpp"],
@@ -161,7 +161,7 @@
       "implementation": "verification_only",
       "verification": "required",
       "files": [],
-      "acceptance": "origin/chroma-dev.git and public/chroma both at 4d373ef or later",
+      "acceptance": "origin/chroma-dev.git and public/chroma both at a938f15 or later",
       "tests": ["git push"],
       "depends_on": ["T10"],
       "estimated_minutes": 10,
@@ -188,5 +188,5 @@
     ["T3", "T4"],
     ["T1", "T3", "T4"]
   ],
-  "total_estimated_minutes": 230
+  "total_estimated_minutes": 200
 }

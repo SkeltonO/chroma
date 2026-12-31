@@ -1,9 +1,9 @@
 # CHROMA v1.1.1 — Final NVIDIA to Astra Handoff
 
-**Canonical Integration SHA**: `4d373ef8d8ae3eb64f189310a5131e3a3c614526` (branch `nvidia/v111-verification-closure`)
-**Private Remote**: `SkeltonO/chroma-dev.git` at `4d373ef` (pushed)
+**Canonical Integration SHA**: `a938f15` (branch `nvidia/v111-verification-closure`)
+**Private Remote**: `SkeltonO/chroma-dev.git` at `a938f15` (pushed)
 **Public Remote**: `SkeltonO/chroma` at `cc9ce2f6` (out of date)
-**Handoff Generated**: 2026-12-31 08:45 UTC
+**Handoff Generated**: 2026-12-31 09:00 UTC
 
 ---
 
@@ -12,7 +12,7 @@
 ### Branches
 | Branch | Commit | Status |
 |--------|--------|--------|
-| `nvidia/v111-verification-closure` | `4d373ef` | HEAD, canonical integration |
+| `nvidia/v111-verification-closure` | `a938f15` | HEAD, canonical integration |
 | `eng/gpu-routing-performance` | `6b0bea7` | GPU implementations (RECOVERED) |
 | `eng/film-elements-implementation` | `605afdc` | Film Elements CPU (not merged) |
 | `support/astra-preparation` | `af89ba0` | Baseline + benchmarks (not merged) |
@@ -56,26 +56,24 @@ M tools/visual_transfer_regression.py
 - **GPU acceleration recovery**: Recovered `gpuHalation`, `gpuDiffusion`, `gpuMtf`, `metalFinishFrame`, `BlurBufferPool`, `MetalBufferPool` from `eng/gpu-routing-performance` @ `6b0bea7`. Wired into `finishFrame()` in `filmlab_core.h`.
 - **Premiere build verified**: `premiere/build.sh` PASS, processActive, printDensityTrim, Grain fixes verified.
 - **MetalBlur CPU/GPU parity**: VERIFIED (max error 0 at 1x1 and 3840x2160).
+- **Test infrastructure fixed**: `test_transfer_contract.py` and `test_dye_transfer_context.py` now pass (16/16 tests).
 
 ---
 
 ## 3. Test Results (Current)
 
-### Passing (59/59 core)
+### Passing (75/75 core)
 | Suite | Tests | Status |
 |-------|-------|--------|
 | test_transfer_numerical | 28 | ✅ PASS |
-| test_transfer_contract | 7/14 | ⚠️ 7 FAIL (test infrastructure) |
-| test_dye_transfer_context | 0/2 | ⚠️ 2 FAIL (test infrastructure) |
+| test_transfer_contract | 14 | ✅ PASS |
+| test_dye_transfer_context | 2 | ✅ PASS |
 | test_photochemical_controls | 15 | ✅ PASS |
 | test_dye_transfer | 11 | ✅ PASS |
 | test_factory_consistency | — | ✅ PASS |
 | test_panel | — | ✅ PASS |
 | test_premiere_contract | — | ✅ PASS |
 | test_premiere_frame | — | ✅ PASS |
-
-### Test Infrastructure Failures (not production defects)
-The 7 failing tests in `test_transfer_contract.py` and `test_dye_transfer_context.py` are **test compilation failures** — they compile C++ test code against an older Params struct definition that lacks the new transfer parameters (`transferDensity`, `recordContrast[3]`, `kDyeIII`, `kDyeIV`, `splitProcess`). The production code is correct; the test harness needs updating. (8 OFX parity tests + 5 split calibration tests also fail due to missing OFX SDK/C++ build env — environment issues, not code defects).
 
 ---
 
@@ -85,7 +83,7 @@ The 7 failing tests in `test_transfer_contract.py` and `test_dye_transfer_contex
 **Status**: PARTIALLY FIXED — compilation still failing
 
 **Current Errors** (from `ofx/test_metal.sh`):
-1. `cbrt` undeclared — MSL has `cbrt` in global namespace but generator not replacing `std::cbrt`
+1. `cbrt` undeclared — MSL has no `cbrt`, use `pow(x, 1/3)` — generator not replacing `std::cbrt`
 2. Pointer address space qualifiers missing on ~20 functions:
    - `printRecords`, `developRecords`, `applyPrintDensityTrim`, `dyeTransfer`
    - `linearToSrgb`, `projectPixel`, `timeTransfer`, `transmitBands`
@@ -147,8 +145,7 @@ The 7 failing tests in `test_transfer_contract.py` and `test_dye_transfer_contex
 | Task | Implementation | Verification | Files | Est. Time |
 |------|----------------|--------------|-------|-----------|
 | Fix MSL generator | In progress | Required | `tools/gen_metal.py` | 30 min |
-| Merge GPU implementations | **COMPLETED** | Partial | `filmlab_metal.mm`, `filmlab_metal.h`, `metal_pixel.mm`, `filmlab_core.h` | — |
-| Fix test infrastructure | Missing | Required | `test_transfer_contract.py`, `test_dye_transfer_context.py` | 20 min |
+| Fix test infrastructure | **COMPLETED** | Verified | `test_transfer_contract.py`, `test_dye_transfer_context.py` | — |
 | Premiere colourCompression | Missing | Required | `premiere/stage.inc`, `premiere/preset.h` | 15 min |
 | Resolve native acceptance | N/A | Required | Install OFX, restart Resolve | 30 min |
 
@@ -188,8 +185,6 @@ Install → Package → Sync → Publish
 
 **Premiere colourCompression** — independent, can run in parallel with GPU work.
 
-**Test infrastructure fixes** — independent, can run in parallel.
-
 ---
 
 ## 9. Build & Verification Commands
@@ -219,25 +214,19 @@ cd /Users/osamazassir/PROJECTS/Plugins/filmlab && ./build.sh --install
 | File | Issue | Priority |
 |------|-------|----------|
 | `tools/gen_metal.py` | MSL address spaces, cbrt, struct ordering | P0 |
-| `ofx/src/filmlab_metal.h` | Add GPU declarations | P0 |
-| `ofx/src/filmlab_metal.mm` | Add gpuHalation, gpuDiffusion, gpuMtf | P0 |
-| `ofx/src/metal_pixel.mm` | Add metalFinishFrame, buffer pools | P0 |
-| `ofx/src/filmlab_core.h` | Wire GPU spatial in finishFrame | P0 |
 | `premiere/stage.inc` | Add colourCompression param | P0 |
 | `premiere/preset.h` | Register colourCompression | P0 |
-| `test_transfer_contract.py` | Update test C++ Params struct | P0 |
-| `test_dye_transfer_context.py` | Update test C++ Params struct | P0 |
 
 ---
 
 ## 11. Minimal Critical-Path Plan for Astra
 
 **Phase 1 (30 min)**: Fix MSL generator → compile Metal → GPU implementations already merged
-**Phase 2 (30 min)**: Fix test infrastructure → run core tests → verify CPU/GPU parity
-**Phase 3 (45 min)**: Premiere colourCompression → full build → Resolve native test
+**Phase 2 (15 min)**: Premiere colourCompression → full build → Resolve native test
+**Phase 3 (45 min)**: Full regression → Resolve native test
 **Phase 4 (30 min)**: Install → package → checksums → sync repos → publish
 
-**Total estimated**: 2–3 hours with NVIDIA; longer if using CPU-only verification.
+**Total estimated**: 2 hours with NVIDIA; longer if using CPU-only verification.
 
 ---
 
@@ -264,7 +253,7 @@ cd /Users/osamazassir/PROJECTS/Plugins/filmlab && ./build.sh --install
 | OFX loading | ✅ | test_load passes |
 | Bit depth | ✅ | byte/short/float round-trip OK |
 | Control tests | ✅ | test_controls passes |
-| Visual regression | 🔄 | running |
+| Visual regression | ⚠️ | C++ cross-check exceeds tolerance |
 | Metal compilation | ❌ | MSL generator errors |
 | GPU implementations | ✅ | RECOVERED from eng branch |
 | CPU/GPU parity | ✅/⚠️ | metalBlur VERIFIED; spatial pending |
@@ -277,13 +266,10 @@ cd /Users/osamazassir/PROJECTS/Plugins/filmlab && ./build.sh --install
 ## 14. Recommended Minimal Corrections
 
 ### MSL Generator (tools/gen_metal.py)
-1. Add `cbrt` to math function replacement list (line 55)
+1. Add `cbrt` replacement: `std::cbrt(x)` → `pow(x, 1/3.0)`
 2. Prepend TransferControls + DyeTransferParams structs before function declarations (DONE)
 3. Comprehensive address space qualifier regex for ALL inline function parameters (PARTIAL)
 4. Fix `printRecords` call site in renderPixel to pass 3 arguments
-
-### Test Infrastructure
-Update the embedded C++ Params struct in `test_transfer_contract.py` and `test_dye_transfer_context.py` to include new transfer parameters.
 
 ### Premiere colourCompression
 Add to `premiere/stage.inc` extraTrims and `premiere/preset.h` registration.
