@@ -31,7 +31,8 @@ def load_tool():
 def strip_volatile(report):
     report = json.loads(json.dumps(report))  # deep copy
     report.pop("created", None)
-    report.pop("runtime_sec", None)
+    if "summary" in report and isinstance(report["summary"], dict):
+        report["summary"].pop("runtime_sec", None)
     return report
 
 
@@ -61,8 +62,9 @@ class VisualTransferRegression(unittest.TestCase):
     def test_json_structure(self):
         report = self.report
         for key in ("schema", "created", "commit", "processes", "settings", "patches",
-                    "results", "summary", "artifacts", "runtime_sec"):
+                    "results", "summary", "artifacts"):
             self.assertIn(key, report, f"report missing {key}")
+        self.assertIn("runtime_sec", report["summary"], "report missing runtime_sec in summary")
         self.assertEqual(set(report["processes"]), {"III", "IV"})
         self.assertEqual(set(report["settings"]), {"default", "pushed", "pulled"})
         self.assertGreater(len(report["patches"]), 0)
