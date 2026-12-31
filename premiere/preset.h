@@ -130,7 +130,7 @@ inline bool deserializePreset(std::vector<PresetEntry> &entries,
                 {321, "Halo"}, {322, "Density"},
                 {336, "SceneRange"}, {337, "StockRange"},
                 {338, "RescalePivot"}, {339, "SatAware"},
-                {350, "LookAmount"},
+                {336, "ColourCompression"}, {345, "ColourCompression"}, {350, "LookAmount"},
             };
             bool found = false;
             for (auto [lid, lname] : legacy_map) {

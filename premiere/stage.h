@@ -104,6 +104,7 @@ static constexpr StageTrim extraTrims[]={
     SHARED("Light wrap colour R",0,2,p.lightWrapColour[0]),
     SHARED("Light wrap colour G",0,2,p.lightWrapColour[1]),
     SHARED("Light wrap colour B",0,2,p.lightWrapColour[2]),
+    FIELD("Colour compression",0,1,p.colourCompression),
 #ifdef LIGHT
     SHARED("Halation",0,1,halo),
     FIELD("Print density",-.5,.5,p.printDensityTrim),
