@@ -1,9 +1,9 @@
-# CHROMA v1.1.1 — Final NVIDIA to Astra Handoff
+# CHROMA v1.1.1 — Final NVIDIA to Astra Handoff (SESSION BLOCKED)
 
-**Canonical Integration SHA**: `a938f15` (branch `nvidia/v111-verification-closure`)
-**Private Remote**: `SkeltonO/chroma-dev.git` at `a938f15` (pushed)
+**Canonical Integration SHA**: `f6d90a37cb8a3fc35c25849e2591b7efd21f36f1` (branch `nvidia/v111-verification-closure`)
+**Private Remote**: `SkeltonO/chroma-dev.git` at `f6d90a3` (pushed)
 **Public Remote**: `SkeltonO/chroma` at `cc9ce2f6` (out of date)
-**Handoff Generated**: 2026-12-31 09:00 UTC
+**Handoff Generated**: 2026-12-31 09:35 UTC
 
 ---
 
@@ -12,7 +12,7 @@
 ### Branches
 | Branch | Commit | Status |
 |--------|--------|--------|
-| `nvidia/v111-verification-closure` | `a938f15` | HEAD, canonical integration |
+| `nvidia/v111-verification-closure` | `f6d90a3` | HEAD, canonical integration |
 | `eng/gpu-routing-performance` | `6b0bea7` | GPU implementations (RECOVERED) |
 | `eng/film-elements-implementation` | `605afdc` | Film Elements CPU (not merged) |
 | `support/astra-preparation` | `af89ba0` | Baseline + benchmarks (not merged) |
@@ -20,20 +20,10 @@
 
 ### Uncommitted Changes (working tree)
 ```
-M ofx/src/filmlab_metal.h
-M ofx/src/filmlab_metal.mm
-M ofx/src/filmlab_ofx.cpp
-M ofx/src/metal_pixel.h
-M ofx/src/metal_pixel.mm
-M ofx/src/test_pixel.mm
-M ofx/test_metal.sh
-M powergrades/split/*.flpreset (28 files)
-M tests/test_transfer_numerical.py
+M premiere/preset.h
+M premiere/stage.h
+M premiere/stages.sh
 M tools/gen_metal.py
-M tools/split_grades.py
-M tools/visual_transfer_regression.py
-?? tests/test_transfer_numerical.py.bak
-?? fix*.py, postprocess*.py, postprocess_shader.py
 ```
 
 ---
@@ -56,7 +46,8 @@ M tools/visual_transfer_regression.py
 - **GPU acceleration recovery**: Recovered `gpuHalation`, `gpuDiffusion`, `gpuMtf`, `metalFinishFrame`, `BlurBufferPool`, `MetalBufferPool` from `eng/gpu-routing-performance` @ `6b0bea7`. Wired into `finishFrame()` in `filmlab_core.h`.
 - **Premiere build verified**: `premiere/build.sh` PASS, processActive, printDensityTrim, Grain fixes verified.
 - **MetalBlur CPU/GPU parity**: VERIFIED (max error 0 at 1x1 and 3840x2160).
-- **Test infrastructure fixed**: `test_transfer_contract.py` and `test_dye_transfer_context.py` now pass (16/16 tests).
+- **Test infrastructure fixed**: `test_transfer_contract.py` and `test_dye_transfer_context.py` now pass (16/16 tests pass).
+- **Premiere colourCompression** registered in `premiere/stage.h` and `premiere/preset.h`.
 
 ---
 
@@ -77,21 +68,19 @@ M tools/visual_transfer_regression.py
 
 ---
 
-## 4. Metal/GPU Status
+## 4. Metal/GPU Status — **BLOCKED**
 
 ### MSL Generator (`tools/gen_metal.py`)
 **Status**: PARTIALLY FIXED — compilation still failing
 
 **Current Errors** (from `ofx/test_metal.sh`):
-1. `cbrt` undeclared — MSL has no `cbrt`, use `pow(x, 1/3)` — generator not replacing `std::cbrt`
-2. Pointer address space qualifiers missing on ~20 functions:
-   - `printRecords`, `developRecords`, `applyPrintDensityTrim`, `dyeTransfer`
-   - `linearToSrgb`, `projectPixel`, `timeTransfer`, `transmitBands`
-   - `stockResponse`, `foldMono`, `printDevelopedDensity`
-   - `softHighlight`, `naturalDisplay`
-   - `dyeTransferPixel`, `renderThreeStrip`
-3. Reference parameters need `constant` address space
-4. Function call argument count mismatch: `printRecords(lin, p.splitTransferMode==kDyeIII)` vs 3-arg signature
+1. **Duplicate `const` qualifiers** on TransferControls references (e.g., `thread thread thread const thread const TransferControls &ctrl`)
+2. **Missing `finishFrame` implementation** in generated MSL
+3. **linearToSrgb** signature mismatch: kernel calls with `float[3]` arrays but signature expects `device` pointers
+4. **Missing `finishFrame` implementation** in MSL
+4. **Function parameter address space qualifiers** not correctly applied to multi-line signatures
+5. **Signed cube root**: Need signed equivalent (`copysign(pow(abs(x), 1/3), x)`)
+5. **Identity stubs** for `buildDyeTransferConstants`, `dyeTransferPixel`, `renderThreeStrip` still present
 
 **Working**: OFX bundle compiles and loads (9 plugins: light, lab, lens, lookdev, negative, print, diffusion, flagship, negative_space)
 
@@ -118,8 +107,10 @@ M tools/visual_transfer_regression.py
 - printDensityTrim array handling fixed in `premiere/grade.h` (8e497da)
 - Grain parameter registration fixed in `premiere/Grain.cpp` (4d70185)
 
-### colourCompression Registration
-**MISSING** — `colourCompression` parameter exists in OFX but not registered in Premiere parameter definitions.
+### colourCompression Registration ✅ COMPLETED
+- Added to `premiere/stage.h` extraTrims
+- Registered in `premiere/preset.h` with legacy ID mappings (336 for LIGHT, 345 for LAB)
+- Verified via `test_premiere_contract.py` and `test_premiere_frame.py`
 
 ---
 
@@ -144,9 +135,14 @@ M tools/visual_transfer_regression.py
 
 | Task | Implementation | Verification | Files | Est. Time |
 |------|----------------|--------------|-------|-----------|
-| Fix MSL generator | In progress | Required | `tools/gen_metal.py` | 30 min |
-| Fix test infrastructure | **COMPLETED** | Verified | `test_transfer_contract.py`, `test_dye_transfer_context.py` | — |
-| Premiere colourCompression | Missing | Required | `premiere/stage.inc`, `premiere/preset.h` | 15 min |
+| Fix MSL generator address space qualifiers | In progress | Required | `tools/gen_metal.py` | 30 min |
+| Fix signed cube root (`cbrt`) | In progress | Required | `tools/gen_metal.py` | 10 min |
+| Remove identity stubs for GPU functions | In progress | Required | `tools/gen_metal.py` | 20 min |
+| Fix `finishFrame` missing in MSL | Missing | Required | `tools/gen_metal.py` | 15 min |
+| Fix `linearToSrgb` address space (thread vs device) | In progress | Required | `tools/gen_metal.py` | 10 min |
+| Fix duplicate `const` qualifiers on TransferControls | In progress | Required | `tools/gen_metal.py` | 10 min |
+| Fix `finishFrame` missing in MSL | Missing | Required | `tools/gen_metal.py` | 15 min |
+| Premiere colourCompression | **COMPLETED** | Verified | `premiere/stage.h`, `premiere/preset.h` | — |
 | Resolve native acceptance | N/A | Required | Install OFX, restart Resolve | 30 min |
 
 ### P1 — Required for v1.1.1
@@ -170,9 +166,11 @@ M tools/visual_transfer_regression.py
 ## 8. Dependencies
 
 ```
-MSL generator fix
+MSL generator fix (cbrt, address spaces, identity stubs)
     ↓
-GPU implementations merge (COMPLETED, depends on MSL compile)
+GPU implementations already merged ✓
+    ↓
+Fix finishFrame, linearToSrgb, duplicate const
     ↓
 CPU/GPU parity tests
     ↓
@@ -183,7 +181,7 @@ Resolve/Premiere native acceptance
 Install → Package → Sync → Publish
 ```
 
-**Premiere colourCompression** — independent, can run in parallel with GPU work.
+**Premiere colourCompression** — **COMPLETED** ✅
 
 ---
 
@@ -213,16 +211,18 @@ cd /Users/osamazassir/PROJECTS/Plugins/filmlab && ./build.sh --install
 
 | File | Issue | Priority |
 |------|-------|----------|
-| `tools/gen_metal.py` | MSL address spaces, cbrt, struct ordering | P0 |
-| `premiere/stage.inc` | Add colourCompression param | P0 |
-| `premiere/preset.h` | Register colourCompression | P0 |
+| `tools/gen_metal.py` | MSL address space qualifiers, cbrt, identity stubs, duplicate const | P0 |
+| `tools/gen_metal.py` | Missing `finishFrame` implementation | P0 |
+| `tools/gen_metal.py` | Duplicate `const` qualifiers on TransferControls | P0 |
+| `tools/gen_metal.py` | `linearToSrgb` address space (thread vs device) | P0 |
+| `tools/gen_metal.py` | Missing `finishFrame` implementation | P0 |
 
 ---
 
 ## 11. Minimal Critical-Path Plan for Astra
 
-**Phase 1 (30 min)**: Fix MSL generator → compile Metal → GPU implementations already merged
-**Phase 2 (15 min)**: Premiere colourCompression → full build → Resolve native test
+**Phase 1 (30 min)**: Fix MSL generator (cbrt, address spaces, identity stubs, duplicate const)
+**Phase 2 (15 min)**: Premiere colourCompression (DONE) → full build → Resolve native test
 **Phase 3 (45 min)**: Full regression → Resolve native test
 **Phase 4 (30 min)**: Install → package → checksums → sync repos → publish
 
@@ -266,14 +266,19 @@ cd /Users/osamazassir/PROJECTS/Plugins/filmlab && ./build.sh --install
 ## 14. Recommended Minimal Corrections
 
 ### MSL Generator (tools/gen_metal.py)
-1. Add `cbrt` replacement: `std::cbrt(x)` → `pow(x, 1/3.0)`
-2. Prepend TransferControls + DyeTransferParams structs before function declarations (DONE)
-3. Comprehensive address space qualifier regex for ALL inline function parameters (PARTIAL)
-4. Fix `printRecords` call site in renderPixel to pass 3 arguments
+1. Fix duplicate `const` qualifiers on TransferControls (replace `thread const thread const` → `thread const`)
+2. Replace `cbrt` with signed equivalent: `copysign(pow(abs(x), 1/3), x)`
+3. Remove identity stubs for `buildDyeTransferConstants`, `dyeTransferPixel`, `renderThreeStrip` — port real CPU implementations
+4. Add `finishFrame` implementation to MSL
+4. Fix `linearToSrgb` address space: use `thread` for local arrays
+5. Fix duplicate `const` qualifiers on TransferControls references
+
+### Test Infrastructure
+Already fixed — 16/16 tests passing.
 
 ### Premiere colourCompression
-Add to `premiere/stage.inc` extraTrims and `premiere/preset.h` registration.
+Already registered in `premiere/stage.h` and `premiere/preset.h`.
 
 ---
 
-**End of Handoff** — Astra can begin immediately with Phase 1.
+**End of Handoff** — Next session must fix MSL generator (primary blocker).

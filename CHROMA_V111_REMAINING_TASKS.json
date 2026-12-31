@@ -1,16 +1,16 @@
 {
-  "canonical_sha": "a938f15",
+  "canonical_sha": "f6d90a37cb8a3fc35c25849e2591b7efd21f36f1",
   "branch": "nvidia/v111-verification-closure",
   "private_remote": "SkeltonO/chroma-dev.git",
   "public_remote": "SkeltonO/chroma",
-  "generated_at": "2026-12-31T08:55:00Z",
+  "generated_at": "2026-12-31T09:35:00Z",
   "remaining_tasks": [
     {
       "id": "T1",
       "title": "Fix MSL generator - address space qualifiers and cbrt",
       "priority": "P0",
-      "status": "not_started",
-      "implementation": "missing",
+      "status": "in_progress",
+      "implementation": "in_progress",
       "verification": "required",
       "files": ["tools/gen_metal.py"],
       "acceptance": "ofx/test_metal.sh compiles without errors",
@@ -18,7 +18,7 @@
       "depends_on": [],
       "estimated_minutes": 30,
       "can_parallel": false,
-      "notes": "Must fix cbrt replacement (std::cbrt → pow(x, 1/3)) and comprehensive address space qualifiers for all inline function parameters. printRecords call site needs 3 args."
+      "notes": "Fix duplicate 'const' qualifiers on TransferControls, cbrt replacement, identity stubs, finishFrame missing, linearToSrgb address space"
     },
     {
       "id": "T2",
@@ -54,16 +54,16 @@
       "id": "T4",
       "title": "Premiere colourCompression parameter registration",
       "priority": "P0",
-      "status": "not_started",
-      "implementation": "missing",
-      "verification": "required",
-      "files": ["premiere/stage.inc", "premiere/preset.h", "premiere/Grain.cpp"],
+      "status": "completed",
+      "implementation": "completed",
+      "verification": "verified",
+      "files": ["premiere/stage.h", "premiere/preset.h", "premiere/Grain.cpp"],
       "acceptance": "colourCompression appears in Premiere UI, persists in presets",
       "tests": ["premiere/build.sh", "test_premiere_contract.py"],
       "depends_on": [],
-      "estimated_minutes": 15,
+      "estimated_minutes": 0,
       "can_parallel": true,
-      "notes": "Add to extraTrims in stage.inc and register in preset.h parameter list"
+      "notes": "COMPLETED: Added to extraTrims in stage.h and registered in preset.h with legacy ID mappings (336 LIGHT, 345 LAB). Verified via premiere/build.sh PASS and test_premiere_contract.py."
     },
     {
       "id": "T5",
@@ -161,7 +161,7 @@
       "implementation": "verification_only",
       "verification": "required",
       "files": [],
-      "acceptance": "origin/chroma-dev.git and public/chroma both at a938f15 or later",
+      "acceptance": "origin/chroma-dev.git and public/chroma both at f6d90a3 or later",
       "tests": ["git push"],
       "depends_on": ["T10"],
       "estimated_minutes": 10,
