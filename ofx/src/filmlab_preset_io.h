@@ -7,6 +7,8 @@
 namespace filmlab_presets {
 static constexpr const char *saveID="filmPresetSave", *loadID="filmPresetLoad";
 
+#include "filmlab_preset_state.h"
+
 inline void describe(OfxParamSetHandle set,int index) {
     OfxPropertySetHandle group=nullptr;
     if (gParam->paramDefine(set,kOfxParamTypeGroup,"filmPresetGroup",&group)!=kOfxStatOK || !group) return;
@@ -277,8 +279,11 @@ static OfxStatus entry(const char *action,const void *handle,OfxPropertySetHandl
                 if (gProp->propGetString(in,kOfxPropChangeReason,0,&reason)!=kOfxStatOK ||
                     !reason || strcmp(reason,kOfxChangeUserEdited)) return kOfxStatReplyDefault;
                 OfxParamSetHandle set=nullptr;
-                if (gEffect->getParamSet((OfxImageEffectHandle)handle,&set)!=kOfxStatOK || !set ||
-                    !transfer(path(set),Index,save,set)) return kOfxStatFailed;
+                if (gEffect->getParamSet((OfxImageEffectHandle)handle,&set)!=kOfxStatOK || !set) return kOfxStatFailed;
+                if (!save) setPresetLoading(true);
+                bool result = transfer(path(set),Index,save,set);
+                if (!save) setPresetLoading(false);
+                if (!result) return kOfxStatFailed;
                 if (!save && (Index<3 || Index==5 || Index==6)) refreshControls(set,stageFor(Index));
                 return kOfxStatOK;
             }

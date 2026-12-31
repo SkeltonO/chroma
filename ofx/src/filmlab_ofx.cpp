@@ -46,6 +46,7 @@ static OfxPropertySuiteV1 *gProp = nullptr;
 static OfxImageEffectSuiteV1 *gEffect = nullptr;
 static OfxParameterSuiteV1 *gParam = nullptr;
 static thread_local int gDepth = 1;  // 0 light, 1 studio, 2 lab
+#include "filmlab_preset_state.h"
 
 enum class FilmStage { Combined, Negative, Print, NegativeSpace };
 
@@ -2526,8 +2527,8 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                         !reason || std::strcmp(reason, kOfxChangeUserEdited)) return kOfxStatReplyDefault;
                     const bool grouped = gParam->paramEditBegin && gParam->paramEditEnd &&
                         gParam->paramEditBegin(set, "Reset CHROMA trims") == kOfxStatOK;
-                    if (gDepth>0)
-                        for (auto id:transferIds) if (stageParent(stage,id)) setIfExists(set,id,id==P_TRANSFER_CHROMA ? 1. : 0.);
+                    // P1-5: Reset transfer block uniformly across all depths (not just gDepth>0)
+                    for (auto id:transferIds) if (stageParent(stage,id)) setIfExists(set,id,id==P_TRANSFER_CHROMA ? 1. : 0.);
                     for (const char *id : {P_CHART, P_SEPARATION, P_HALO_GAIN, P_REACH, P_GRAIN_GAIN, P_PRINT_PUSH,
                             P_NEG_MIX_R, P_NEG_MIX_G, P_NEG_MIX_B, P_NEG_SPREAD_R, P_NEG_SPREAD_G, P_NEG_SPREAD_B,
                             P_NEG_INTERACTION_R, P_NEG_INTERACTION_G, P_NEG_INTERACTION_B,
@@ -2599,9 +2600,11 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                 } else if (!strcmp(name,P_GAUGE) || !strcmp(name,P_PRG_GAUGE) ||
                            !strcmp(name,P_HAL_GAUGE) || !strcmp(name,P_TEX_FORMAT)) {
                     // Loading a preset or scrubbing a keyframe must not reseed authored trims.
+                    // P1-4: Also skip gauge reapplication during preset load (gPresetLoading flag).
                     char *reason=nullptr;
                     const int index=intOf(set,name,0);
                     if (index>0 && index<int(std::size(gauges)) &&
+                        !filmlab_presets::isPresetLoading() &&
                         gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
                         reason && !strcmp(reason,kOfxChangeUserEdited)) {
                         const auto &g=gauges[index];

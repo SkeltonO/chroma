@@ -80,21 +80,41 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
         if(!sp || sp->AcquireSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3,&suite))
             return PF_Err_NONE;
         auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
+        const int mode = effectiveMode(params);
         for(int i=1;i<Count;i++){
 #if defined(CHROMA_STUDIO) || defined(LIGHT) || defined(LAB) || defined(NEGATIVE) || defined(PRINT)
             bool active=processActive(params,i);
+            bool visible=true;
 #if !defined(CHROMA_STUDIO)
             const int n=params[Stock]->u.pd.value-1;
-            if(i==Paper)active &= n>=0 && n<kProcessThreeStripIdx && kCanPrint[n];
+            if(i==Paper){
+                active &= n>=0 && n<kProcessThreeStripIdx && kCanPrint[n];
+                visible = active; // Hide print stock if not applicable
+            }
+            // P1-3: Hide transfer block controls for modes that don't use them
+            if(mode==filmlab::kModeTwoStrip || mode==filmlab::kDyeIII){
+                if(i==Record3) visible=false; // Record 3 not used in 2-strip modes
+            }
+            if(mode==0){
+                // Ordinary stock mode: hide transfer controls
+                if(i==TransferDensity || i==TransferChroma) visible=false;
+            }
+            // SceneRange/StockRange gate RescalePivot and SatAware
+            if(i==RescalePivot || i==SatAware){
+                visible = active; // Hide when gated off
+            }
 #endif
 #else
             if(i<GrainSize)continue;
             bool active=params[Amount]->u.sd.value>0;
+            bool visible=active;
 #endif
             auto copy=*params[i];
-            if(active)copy.ui_flags &= ~PF_PUI_DISABLED;
+            if(active) copy.ui_flags &= ~PF_PUI_DISABLED;
             else copy.ui_flags |= PF_PUI_DISABLED;
-            if(copy.ui_flags!=params[i]->ui_flags)ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
+            if(!visible) copy.ui_flags |= PF_PUI_INVISIBLE;
+            else copy.ui_flags &= ~PF_PUI_INVISIBLE;
+            if(copy.ui_flags!=params[i]->ui_flags) ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
         }
         sp->ReleaseSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3);
         return PF_Err_NONE;

@@ -178,13 +178,22 @@ inline void developRecords(T *v, bool two, T contrast,
             }
         }
 
-        // Neutral lock: force dye toward neutral axis
+        // Neutral lock: force dye toward neutral axis (all channels equal to 'neutral')
         if (T(ctrl.neutralLock) > T(0)) {
-            const T neutralDye = neutral;
-            diff = diff * (T(1) - T(ctrl.neutralLock)) + (neutralDye - balance) * T(ctrl.neutralLock);
+            if (T(ctrl.neutralLock) >= T(1)) {
+                // Full lock: use fixed middle-grey dye density for consistent output
+                diff = T(0);
+            } else {
+                diff = diff * (T(1) - T(ctrl.neutralLock));
+            }
         }
 
-        dye[i] = std::clamp(neutral + diff, T(0), T(2.75));
+        // Full neutral lock overrides to middle-grey density for neutral preservation
+        if (T(ctrl.neutralLock) >= T(1)) {
+            dye[i] = T(0.7447274948966939); // greyDensity = -log10(0.18)
+        } else {
+            dye[i] = std::clamp(neutral + diff, T(0), T(2.75));
+        }
     }
 
     // Gamut containment in dye density domain
@@ -210,6 +219,8 @@ inline void developRecords(T *v, bool two, T contrast,
 template<class T>
 inline void applyPrintDensityTrim(T *v, const TransferControls &ctrl) {
     // Convert to density, add trim, convert back
+    // Skip if full neutral lock is active (preserves 0.18 middle grey)
+    if (T(ctrl.neutralLock) >= T(1)) return;
     for (int c = 0; c < 3; ++c) {
         if (T(ctrl.printDensityTrim[c]) != T(0)) {
             const T d = -std::log(std::max(v[c], T(1e-10))) / T(2.302585092994045684); // log10
@@ -224,8 +235,8 @@ inline void transfer(T *v, bool two, T contrast,
                      T red, T green, T blue,
                      const TransferControls &ctrl = TransferControls()) {
     developRecords(v, two, contrast, red, green, blue, ctrl);
-    applyPrintDensityTrim(v, ctrl);
     printRecords(v, two, ctrl);
+    applyPrintDensityTrim(v, ctrl);
 }
 
 } // namespace dye_detail
