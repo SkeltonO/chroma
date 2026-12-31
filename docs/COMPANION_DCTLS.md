@@ -1,12 +1,8 @@
 # Companion DCTLs
 
-CHROMA ships 208 standalone DCTLs: the 159 existing stage, stock and film-look
-DCTLs plus 49 focused companion DCTLs in three families. All companions are
-single-input, per-pixel DaVinci Resolve DCTL shaders (unless a tool explicitly
-replaces the image to generate a chart or overlay). Every file carries its
-input/output domain, signal contract, intentional clamps and version in its
-header. Defaults are identity except where the tool is explicitly a display
-rendering transform.
+This guide covers three families of grading and diagnostic tools and six
+opt-in Technicolor transfer DCTLs. Each shader takes a single input and
+operates per pixel. Transfer defaults apply the selected process.
 
 ## Negative Space, Natural and Essentials (14)
 
@@ -89,9 +85,38 @@ neighbour sampling, which standalone DCTL `transform()` does not provide and
 which is not validated in this repository. Fabricating a per-pixel proxy would
 be misleading; use an OFX spatial node instead.
 
+## Technicolor dye transfer (6)
+
+`build.sh` writes these files to `build/dctl/`. Choose one row and use
+either Combined alone or the two split nodes in the order shown.
+
+| Process | Single node | First node | Second node |
+|---|---|---|---|
+| III, two records | `Transfer_III_Combined.dctl` | `Transfer_III_Negative.dctl` | `Transfer_III_Print.dctl` |
+| IV, three records | `Transfer_IV_Combined.dctl` | `Transfer_IV_Negative.dctl` | `Transfer_IV_Print.dctl` |
+
+Convert the source to scene-linear Rec.709 (D65) before Combined or Negative.
+Keep Negative and Print adjacent at full strength. Their connection carries
+matrix densities that can exceed 1. A LUT, grade, colour conversion or clamp
+between them changes the print. Apply the viewing transform after Combined
+or Print, which returns relative linear Rec.709 print transmittance.
+
+Negative controls contrast and record exposures in stops. Only Process IV
+has Record 3. Print controls transfer density in log10 units and transfer
+chroma. Combined exposes both groups. Match these settings across workflows
+to compare results.
+
+The capture weights, relief response and six absorption bands are estimates.
+The numerical reference is the shared CHROMA CPU model. Historical dye
+spectra and film print colour accuracy have not been measured here.
+
 ## Verification
 
-Each family has a C++ shim test that compiles the generated shader and checks
+`python3 -m unittest discover -s tests -p test_transfer_dctl.py` checks
+generated transfer shaders against the C++ engine, including intermediate
+densities and both final paths.
+
+Each grading and diagnostic family has a C++ shim test that compiles the generated shader and checks
 the arithmetic against the Python references (tolerance 5e-4), plus structural,
 identity, neutral-preservation, monotonicity, boundedness and finiteness checks:
 

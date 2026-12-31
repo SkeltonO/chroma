@@ -19,6 +19,23 @@ This contract governs where clamping is permitted and where it is not.
 | 7 | Print transmittance | Print-referred | Linear transmittance (0..1+) | No | Yes | `pow(10, -d_print) * gain`. Negative print density is unphysical. Clamp at transmittance boundary. |
 | 8 | Display encode | Display-referred | Encoded (sRGB/Rec.709/DI/ACEScct) | No | Yes | Final clamp to [0,1] for sRGB/Rec.709 output. This is display-referred clipping and is expected. |
 
+## Opt-in Technicolor transfer DCTLs
+
+The [transfer DCTLs](COMPANION_DCTLS.md#technicolor-dye-transfer-6) replace
+stages 4–7 with an estimated dye model. Combined and Negative accept
+scene-linear Rec.709 D65 with middle grey at 0.18. The model floors record
+and reference exposures at `1e-10` for logarithms after separation.
+
+Negative writes log10 matrix densities bounded internally to [0, 2.75].
+Process III uses R and G for its two records and writes zero to B. Process IV
+uses all three channels. Feed these values directly to Print of the same
+process in floating point. Preserve values above 1 and bypass all intervening
+colour management, clipping and blending.
+
+Print and Combined return relative linear Rec.709 print transmittance in
+[0, 1]. Transfer timing floors adjusted optical density at zero. Display
+encoding belongs downstream.
+
 ## Where clamping IS permitted
 
 1. **Before the negative H&D curve** (stage 4 input): `lin = max(lin, 1e-8)`. Required because `log2(0)` is undefined. This is a mathematical necessity, not a creative choice.
