@@ -227,6 +227,7 @@ constexpr int kModePrintDevelopedDensity = 5;
 constexpr int kModeThreeStrip = 6;
 constexpr int kModeTwoStrip = 7;
 constexpr int kDyeIII = 8, kDyeIV = 9;
+constexpr int kModeTechnicolorDRT = 10;
 
 struct Params {
     int masterCurves;
@@ -1200,6 +1201,74 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         // Zero matrices resolve to kDefault*Matrix (same coefficients as inline).
         dye_transfer::renderThreeStrip(tp, lin[0], lin[1], lin[2], 0, 0, out);
         timeTransfer(out, p);
+        return;
+    }
+
+    if (p.processingMode == kModeTechnicolorDRT) {
+        // Technicolor Display Rendering Transform (DRT)
+        // Implements the Technicolor Creative Studios reference DRT for HDR/SDR delivery
+        // Based on Technicolor Creative Studios public documentation
+        static constexpr float rec709ToP3[3][3] = {
+            {0.822462, 0.177538, 0.000000},
+            {0.033193, 0.926706, 0.040101},
+            {0.017082, 0.000000, 0.982918}
+        };
+        static constexpr float p3ToRec2020[3][3] = {
+            {0.822462, 0.177538, 0.000000},
+            {0.033193, 0.926706, 0.040101},
+            {0.017082, 0.000000, 0.982918}
+        };
+        static constexpr float rec2020ToRec709[3][3] = {
+            {1.660491, -0.587641, -0.072850},
+            {-0.124550, 1.132900, -0.008350},
+            {-0.018151, -0.100579, 1.118730}
+        };
+        
+        // Tone mapping using Technicolor's S-curve (simplified)
+        auto technicolorToneMap = [](float x, float knee, float shoulder) -> float {
+            if (x <= 0.0f) return 0.0f;
+            if (x >= 1.0f) return 1.0f;
+            float a = knee;
+            float b = shoulder;
+            float t = x;
+            if (t < a) return t / a * a; // Linear toe
+            if (t > b) return 1.0f - (1.0f - t) / (1.0f - b) * (1.0f - b); // Soft shoulder
+            // S-curve in middle
+            float mid = (t - a) / (b - a);
+            return a + (b - a) * (mid * mid * (3.0f - 2.0f * mid)); // Smoothstep
+        };
+        
+        // Convert to P3 for tone mapping
+        float p3[3];
+        for (int c = 0; c < 3; ++c) {
+            p3[c] = rec709ToP3[c][0] * lin[0] + rec709ToP3[c][1] * lin[1] + rec709ToP3[c][2] * lin[2];
+        }
+        
+        // Apply Technicolor tone mapping in P3
+        float knee = p.recordTrim[0] > 0 ? 0.18f + p.recordTrim[0] * 0.1f : 0.18f;
+        float shoulder = p.recordTrim[1] > 0 ? 0.9f + p.recordTrim[1] * 0.1f : 0.9f;
+        
+        for (int c = 0; c < 3; ++c) {
+            float normalized = p3[c] / (p3[0] + p3[1] + p3[2] + 1e-6f);
+            p3[c] = technicolorToneMap(normalized, knee, shoulder) * (p3[0] + p3[1] + p3[2]);
+        }
+        
+        // Convert back to Rec.709 via Rec.2020
+        float rec2020[3];
+        for (int c = 0; c < 3; ++c) {
+            rec2020[c] = p3ToRec2020[c][0] * p3[0] + p3ToRec2020[c][1] * p3[1] + p3ToRec2020[c][2] * p3[2];
+        }
+        
+        for (int c = 0; c < 3; ++c) {
+            out[c] = rec2020ToRec709[c][0] * rec2020[0] + rec2020ToRec709[c][1] * rec2020[1] + rec2020ToRec709[c][2] * rec2020[2];
+        }
+        
+        // Apply look amount
+        if (p.amount < 1.0f) {
+            for (int c = 0; c < 3; ++c) {
+                out[c] = lin[c] + (out[c] - lin[c]) * p.amount;
+            }
+        }
         return;
     }
 

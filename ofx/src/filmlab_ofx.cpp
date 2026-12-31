@@ -1172,10 +1172,10 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
     defineChoice(set, P_NEG_STOCK, "Film stock", split ? kProcessThreeStripIdx : std::size(kNegativeMenu), kNegativeMenu, split ? 3 : 2);
     if (gDepth>0) {
         defineGauge(set, P_TEX_FORMAT, "Film format");
-        defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 8,
+        defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 9,
                      (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
                                       "Digital Look", "Technicolor 3-strip (estimated)",
-                                      "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)"});
+                                      "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)", "Technicolor DRT (HDR/SDR)"});
     }
     if (split)
         defineChoice(set,P_SPLIT_PROCESS,"Process (match both nodes)",3,
