@@ -286,6 +286,7 @@ static const char *P_PRG_SEED = "prtGrainSeed";
 // Split effects only define their own page controls. Querying absent handles
 // makes Resolve log a warning for every missing control on every frame.
 static const char *stageParent(FilmStage stage, const char *name);
+static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *changed);
 struct RenderParams {
     OfxParamSetHandle set;
     FilmStage stage;
@@ -1792,6 +1793,9 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     OfxParamSetHandle set = nullptr;
     gEffect->getParamSet(instance, &set);
 
+    // Refresh dynamic parameter enabling before reading parameters
+    refreshControls(set, stage, nullptr);
+
     const auto cubeBase = cube ? filmlab_presets::basePath(set) : std::string{};
     struct RestoreParams {
         RenderParams previous;
@@ -2370,9 +2374,55 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
                 gProp->propSetInt(props,kOfxParamPropSecret,0,hidden);
         };
         if (gDepth>0) {
-            const bool two=mode==filmlab::kDyeIII || mode==filmlab::kModeTwoStrip;
-            for (auto id:transferIds)
-                if (stageParent(stage,id)) hide(id,!transfer || (two && id==recordIds[2]));
+            // Dynamic enabling for transfer controls matching Premiere behavior:
+            // Process 1 (Stock chain, mode 0): All disabled
+            // Process 2 (TwoStrip, mode 7): Record1, Record2, TransferDensity, TransferChroma enabled; Record3 disabled
+            // Process 3 (ThreeStrip, mode 6): All 5 enabled
+            // Process 4 (Process III, mode 8): Record1, Record2, TransferDensity, TransferChroma enabled; Record3 disabled
+            // Process 5 (Process IV, mode 9): All 5 enabled
+            const bool isTransferMode = transfer;
+            const bool isTwoStrip = (mode == filmlab::kModeTwoStrip);
+            const bool isThreeStrip = (mode == filmlab::kModeThreeStrip);
+            const bool isProcessIII = (mode == filmlab::kDyeIII);
+            const bool isProcessIV = (mode == filmlab::kDyeIV);
+            
+            for (auto id : transferIds) {
+                if (!stageParent(stage, id)) continue;
+                
+                bool enabled = false;
+                bool hidden = false;
+                if (isTransferMode) {
+                    // Process 3 (ThreeStrip): all enabled, visible
+                    // Process 4 (Process III): Record3 disabled, hidden
+                    // Process 5 (Process IV): all enabled, visible
+                    if (id == recordIds[2]) { // Record3
+                        enabled = isThreeStrip || isProcessIV;
+                        hidden = !(isThreeStrip || isProcessIV); // Hidden for Process III
+                    } else {
+                        // Record1, Record2, TransferDensity, TransferChroma
+                        enabled = true;
+                        hidden = false;
+                    }
+                } else {
+                    // Stock chain (Process 1): all disabled and hidden
+                    // TwoStrip (Process 2): Record3 disabled/hidden, others enabled/visible
+                    if (isTwoStrip) {
+                        if (id == recordIds[2]) { // Record3
+                            enabled = false;
+                            hidden = true;
+                        } else {
+                            enabled = true;
+                            hidden = false;
+                        }
+                    } else {
+                        // Stock chain: all disabled and hidden
+                        enabled = false;
+                        hidden = true;
+                    }
+                }
+                enable(enabled, {id});
+                hide(id, hidden);
+            }
         }
         if (stage==FilmStage::Negative || stage==FilmStage::Print) {
             const char *group=stage==FilmStage::Negative ? "negativeDevelopment" : "printStockGroup";

@@ -382,6 +382,7 @@ static void roundTrip() {
                             assert(button(P_MODE)==kOfxStatOK);
                             for (auto id:transferIds) {
                                 assert(fields.at(id).parent=="filmCamera");
+                                // Record 3 hidden for TwoStrip (choice 5) and Process III (choice 6), matching Premiere
                                 assert(fields.at(id).secret==(id==recordIds[2] && (mode==5 || mode==6)));
                             }
                         }
