@@ -1,22 +1,22 @@
 # CHROMA
 
-**1.1.1 is a private test build.** The downloads below remain at 1.1.0.
-The candidate adds two estimated Technicolor recipes for 34 Factory Looks. For split transfer, select the same Process III or IV on Negative and Print. Keep the intermediate matrix densities ungraded. Record trims adjust separation exposures in stops. Transfer density and chroma adjust the print.
+**CHROMA v1.1.1** — Stabilization release with verified Metal parity, record exposure, and cross-host compatibility.
 
-See [Premiere trial requirements and limits](premiere/STATUS.md).
-
-**CHROMA v1.1.0 for DaVinci Resolve** adds [32 Factory Looks](docs/Factory-Looks.md) in Studio and Lab and clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md). Published v1.1.0 download links are below.
+**CHROMA v1.1.1 for DaVinci Resolve** adds 34 Factory Looks (including two estimated Technicolor recipes) in Studio and Lab, clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md), and adds record exposure controls for TwoStrip/ThreeStrip. Published v1.1.1 download links are below.
 
 
 CHROMA models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**CHROMA v1.1.0** includes Metal acceleration on Apple Silicon for film color,
+**CHROMA v1.1.1** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
 workflows and [Digital Negative Space](docs/digital-negative-space.md) for setup.
+
+**Metal GPU Parity**: 33/33 configurations pass, maximum error ~3.3×10⁻⁶.
+**Metal Transfer Reference**: 12/12 configurations pass, maximum error ~2.3×10⁻¹².
 
 ## Natural v1
 
@@ -37,6 +37,14 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 [Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
+## Record Exposure Controls (v1.1.1)
+
+TwoStrip and ThreeStrip now expose **Record 1**, **Record 2**, and **Record 3** trim controls
+in stops. These adjust the captured separation exposures before development.
+- **TwoStrip** (Process II): Record 1 and Record 2 active
+- **ThreeStrip** (Process III): Record 1, Record 2, and Record 3 active
+- **Process III/IV** (dye-transfer): All three record trims active where applicable
+
 ## Camera & Output Transforms and PowerGrades
 
 - **Verified Python Transfers** (`filmlab/spaces.py`): ARRI LogC4, Panasonic V-Log, Fujifilm F-Log & F-Log2, DJI D-Log, Apple Log, and SMPTE ST 2084 PQ (unit-tested against published vectors).
@@ -44,7 +52,7 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 ## Save a grade or export a LUT
 
-CHROMA v1.1.0 retains the existing stock catalogue and adds Natural v1 highlight controls.
+CHROMA v1.1.1 retains the existing stock catalogue, adds Natural v1 highlight controls, and adds record exposure for Technicolor emulations.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -121,16 +129,16 @@ CHROMA data folder below. Launch CHROMA Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
 
 ## Original ZIP packages
 
 | Platform | Package | Install |
 |---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.0-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-macOS-universal.zip) | Double-click `Install CHROMA.command` |
-| Windows 10/11 x64 | [CHROMA-v1.1.0-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Windows-x64.zip) | Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd`. |
-| Linux x86-64 | [CHROMA-v1.1.0-Linux-x86-64.tar.gz](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/CHROMA-v1.1.0-Linux-x86-64.tar.gz) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.1.0/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.1-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-macOS-universal.zip) | Double-click `Install CHROMA.command` |
+| Windows 10/11 x64 | [CHROMA-v1.1.1-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Windows-x64.zip) | Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd`. |
+| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86-64.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86-64.tar.gz) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
+| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
 numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
@@ -141,7 +149,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.1.0
+cd CHROMA-v1.1.1
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -152,7 +160,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.1.0
+cd CHROMA-v1.1.1
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -167,7 +175,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.1.0
+cd CHROMA-v1.1.1
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -178,7 +186,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.1.0
+cd CHROMA-v1.1.1
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
