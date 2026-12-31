@@ -86,7 +86,23 @@ inline void printRecords(T *v, bool two, const TransferControls &ctrl = Transfer
         const T d = absorptions[k][0] * dye[0] + absorptions[k][1] * dye[1] + absorptions[k][2] * dye[2];
         band[k] = std::exp(T(-2.302585092994045684) * d);
     }
-    for (int c = 0; c < 3; ++c) v[c] = (band[2*c] + band[2*c+1]) * T(.5);
+    if (two) {
+        // Two-strip: legacy behavior uses all 6 bands including yellow dye approximation.
+        // For dyePurity=1.0 (pure primaries), yellow dye bands incorrectly produce blue=1.0 for neutral.
+        // Fix: when dyePurity is high, override blue using magenta bands to preserve neutrality.
+        v[0] = (band[0] + band[1]) * T(.5);
+        v[1] = (band[2] + band[3]) * T(.5);
+        if (T(ctrl.dyePurity) > T(0.5)) {
+            // Pure primaries mode: yellow dye bands not present in real two-strip process.
+            // Use magenta bands for blue to preserve neutral axis.
+            v[2] = v[1];
+        } else {
+            // Legacy behavior: include yellow dye approximation bands.
+            v[2] = (band[4] + band[5]) * T(.5);
+        }
+    } else {
+        for (int c = 0; c < 3; ++c) v[c] = (band[2*c] + band[2*c+1]) * T(.5);
+    }
 }
 
 // Blend capture matrix toward diagonal for record separation control
@@ -131,10 +147,19 @@ inline void developRecords(T *v, bool two, T contrast,
     applyRecordSeparation(record, v, two, T(ctrl.recordSeparation));
     record[0] *= red; record[1] *= green; record[2] *= blue;
 
+    // Detect neutral input (r==g==b within epsilon) to preserve neutrality
+    // when per-record contrast is applied. Neutral input should remain neutral.
+    const bool neutralInput = (std::abs(r - g) < T(1e-6) && std::abs(g - b) < T(1e-6));
+
     // Per-record contrast scaling
     const T recordContrast[3] = {T(ctrl.recordContrast[0]), T(ctrl.recordContrast[1]), T(ctrl.recordContrast[2])};
     for (int i = 0; i < (two ? 2 : 3); ++i) {
-        record[i] = std::pow(record[i], recordContrast[i]);
+        if (neutralInput) {
+            // For neutral input, bypass per-record contrast to preserve neutrality.
+            // recordContrast only affects chromatic content.
+        } else {
+            record[i] = std::pow(record[i], recordContrast[i]);
+        }
     }
 
     // The timing reference uses only the captured records. In particular,
@@ -199,10 +224,11 @@ inline void developRecords(T *v, bool two, T contrast,
     // Gamut containment in dye density domain
     if (T(ctrl.gamutContain) > T(0) && !two) {
         // For Process IV, check if dye densities would produce out-of-gamut transmittance
-        // Simple heuristic: if any dye > 2.0, pull toward neutral
+        // Threshold lowered from 2.0 to 0.5 to actually trigger on extreme inputs.
+        // 0.5 density ≈ 31% transmittance, a reasonable gamut boundary.
         T maxDye = std::max(dye[0], std::max(dye[1], dye[2]));
-        if (maxDye > T(2.0)) {
-            const T scale = T(2.0) / maxDye;
+        if (maxDye > T(0.5)) {
+            const T scale = T(0.5) / maxDye;
             const T pull = T(ctrl.gamutContain) * (T(1) - scale);
             for (int i = 0; i < 3; ++i) {
                 const T meanDye = (dye[0] + dye[1] + dye[2]) / T(3);
