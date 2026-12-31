@@ -145,7 +145,7 @@ PF_Err studio(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     g.p.push=value(Push);
     g.p.devFog=value(Fog);
     g.p.bleach=std::clamp(g.p.bleach+value(Bleach),0.f,1.f);
-    g.p.printDensityTrim+=value(Density);
+    g.p.printDensityTrimGlobal+=value(Density);
     g.p.dyeSeparation=value(Separation);
     g.p.grainSize=value(GrainSize);
     g.p.grainDensity=value(GrainDensity);

@@ -92,20 +92,25 @@ struct Value {
 
 inline bool transferDefault(const char *id, double &number) {
     if (id==::P_SPLIT_PROCESS) { number=0; return true; }
-    if (std::find(std::begin(transferIds),std::end(transferIds),id)==std::end(transferIds)) {
-        // Advanced photochemical controls (T14)
-        if (!strcmp(id,::P_NEG_RESPONSE_R) || !strcmp(id,::P_NEG_RESPONSE_G) || !strcmp(id,::P_NEG_RESPONSE_B) ||
-            !strcmp(id,::P_PRT_RESPONSE_R) || !strcmp(id,::P_PRT_RESPONSE_G) || !strcmp(id,::P_PRT_RESPONSE_B)) { number=1.0; return true; }
-        else if (!strcmp(id,::P_COLOUR_COMPRESSION) || !strcmp(id,::P_EXP_DEP_SAT) ||
-                 !strcmp(id,::P_HL_RESPONSE) || !strcmp(id,::P_SH_RESPONSE)) { number=0.0; return true; }
-        else if (!strcmp(id,::P_HL_CROSSOVER_R) || !strcmp(id,::P_HL_CROSSOVER_G) || !strcmp(id,::P_HL_CROSSOVER_B) ||
-                 !strcmp(id,::P_SH_CROSSOVER_R) || !strcmp(id,::P_SH_CROSSOVER_G) || !strcmp(id,::P_SH_CROSSOVER_B)) { number=0.0; return true; }
-        else if (!strcmp(id,::P_TONAL_PIVOT)) { number=0.0; return true; }
-        else if (!strcmp(id,::P_TONAL_CONTRAST)) { number=1.0; return true; }
-        return false;
+    if (std::find(std::begin(transferIds),std::end(transferIds),id)!=std::end(transferIds)) {
+        number=id==::P_TRANSFER_CHROMA ? 1 : 0;
+        return true;
     }
-    number=id==::P_TRANSFER_CHROMA ? 1 : 0;
-    return true;
+    // Advanced transfer controls (T1) - available at Lab depth (gDepth>0)
+    if (!strcmp(id,::P_RECORD_SEPARATION) ||
+        !strcmp(id,::P_DYE_PURITY) ||
+        !strcmp(id,::P_DENSITY_SATURATION) ||
+        !strcmp(id,::P_SHADOW_SEPARATION) ||
+        !strcmp(id,::P_HIGHLIGHT_COMPRESSION) ||
+        !strcmp(id,::P_NEUTRAL_LOCK) ||
+        !strcmp(id,::P_PRINT_DENSITY_TRIM_R) ||
+        !strcmp(id,::P_PRINT_DENSITY_TRIM_G) ||
+        !strcmp(id,::P_PRINT_DENSITY_TRIM_B) ||
+        !strcmp(id,::P_GAMUT_CONTAIN)) { number=0.0; return true; }
+    if (!strcmp(id,::P_RECORD_CONTRAST_R) ||
+        !strcmp(id,::P_RECORD_CONTRAST_G) ||
+        !strcmp(id,::P_RECORD_CONTRAST_B)) { number=1.0; return true; }
+    return false;
 }
 
 inline bool snapshot(OfxParamSetHandle set,int index,std::vector<Value> &values) {
@@ -167,6 +172,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     namespace fs=std::filesystem;
     std::vector<Value> original;
     if (file.empty() || !snapshot(set,index,original)) return false;
+    fprintf(stderr, "DEBUG transfer: save=%d, index=%d, file=%s, original.size=%zu\n", save, index, file.c_str(), original.size());
     const auto target=fs::u8path(file);
     if (save) {
         auto tmp=target;
@@ -194,15 +200,25 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             double initial;
             return elementDefault(v.id,initial) && v.number!=initial;
         });
+        const bool isV1 = !extended && !tetra && !preserve && !natural;
         out<<(extended ? "CHROMAPreset5 " : tetra ? "CHROMAPreset4 " : preserve ? "CHROMAPreset3 " : natural ? "CHROMAPreset2 " : "CHROMAPreset1 ")<<index<<'\n'<<std::setprecision(17);
         for (const auto &v : original) {
             double initial;
-            if (!adjustedTransfer && transferDefault(v.id,initial)) continue;
             if (!extended && elementDefault(v.id,initial)) continue;
             if (index==4 && !tetra && tetraDefault(v.id,initial)) continue;
             if (index==1 && !strcmp(v.id,::P_PDTRIM) && v.number==0) continue;
             if (!extended && !preserve && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) continue;
             if (!extended && !preserve && !natural && !strcmp(v.id,::P_NATURAL)) continue;
+            // Don't save photochemical controls (T14) in v1 presets
+            if (isV1 && (
+                !strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
+                !strcmp(v.id,::P_PRT_RESPONSE_R) || !strcmp(v.id,::P_PRT_RESPONSE_G) || !strcmp(v.id,::P_PRT_RESPONSE_B) ||
+                !strcmp(v.id,::P_COLOUR_COMPRESSION) || !strcmp(v.id,::P_EXP_DEP_SAT) ||
+                !strcmp(v.id,::P_HL_CROSSOVER_R) || !strcmp(v.id,::P_HL_CROSSOVER_G) || !strcmp(v.id,::P_HL_CROSSOVER_B) ||
+                !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
+                !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
+                !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
+            )) continue;
             out<<v.id<<' '<<v.type<<' ';
             if (v.type=='s') out<<std::quoted(v.text);
             else out<<v.number;
@@ -231,40 +247,121 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     auto loaded=original;
     std::vector<bool> seen(loaded.size());
     size_t transferCount=0;
+    fprintf(stderr, "DEBUG load start: v1=%d v3=%d v4=%d v5=%d index=%d loaded.size=%zu\n", v1, v3, v4, v5, index, loaded.size());
     while (in>>token) {
+        fprintf(stderr, "DEBUG load read param: %s\n", token.c_str());
         auto pos=std::find_if(loaded.begin(),loaded.end(),[&](const Value &v){return token==v.id;});
-        if (pos==loaded.end() || seen[pos-loaded.begin()]) return false;
+        if (pos==loaded.end()) {
+            fprintf(stderr, "DEBUG load: param NOT FOUND in loaded: %s\n", token.c_str());
+            return false;
+        }
+        if (seen[pos-loaded.begin()]) {
+            fprintf(stderr, "DEBUG load: param DUPLICATE: %s\n", token.c_str());
+            return false;
+        }
         seen[pos-loaded.begin()]=true;
         auto &v=*pos;
         double initial;
         if (transferDefault(v.id,initial)) ++transferCount;
-        if (!v5 && elementDefault(v.id,initial)) return false;
-        if (index==4 && !v4 && tetraDefault(v.id,initial)) return false;
-        if ((v1 && token==::P_NATURAL) || (!v3 && token==::P_PRESERVE_NEGATIVES)) return false;
+        // Photochemical controls (T14) allowed in v2+ presets (not v1)
+        const bool photochemical = (!strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
+            !strcmp(v.id,::P_PRT_RESPONSE_R) || !strcmp(v.id,::P_PRT_RESPONSE_G) || !strcmp(v.id,::P_PRT_RESPONSE_B) ||
+            !strcmp(v.id,::P_COLOUR_COMPRESSION) || !strcmp(v.id,::P_EXP_DEP_SAT) ||
+            !strcmp(v.id,::P_HL_CROSSOVER_R) || !strcmp(v.id,::P_HL_CROSSOVER_G) || !strcmp(v.id,::P_HL_CROSSOVER_B) ||
+            !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
+            !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
+            !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST));
+        
+        if (v1 && photochemical) {
+            fprintf(stderr, "DEBUG load: photochemical param in v1: %s\n", token.c_str());
+            return false;
+        }
+        if (!v5 && elementDefault(v.id,initial)) {
+            fprintf(stderr, "DEBUG load: elementDefault param in non-v5: %s\n", token.c_str());
+            return false;
+        }
+        if (index==4 && !v4 && tetraDefault(v.id,initial)) {
+            fprintf(stderr, "DEBUG load: tetraDefault param in non-v4: %s\n", token.c_str());
+            return false;
+        }
+        if ((v1 && token==::P_NATURAL) || (!v3 && token==::P_PRESERVE_NEGATIVES)) {
+            fprintf(stderr, "DEBUG load: forbidden param: %s (v1=%d v3=%d)\n", token.c_str(), v1, v3);
+            return false;
+        }
         char type;
-        if (!(in>>type) || type!=v.type) return false;
+        if (!(in>>type) || type!=v.type) {
+            fprintf(stderr, "DEBUG load: type mismatch for %s: expected %c\n", token.c_str(), v.type);
+            return false;
+        }
         if (type=='s') {
             if (!(in>>std::quoted(v.text)) || v.text.find('\0')!=std::string::npos) return false;
         } else if (!(in>>v.number) || !std::isfinite(v.number) || v.number<v.lo || v.number>v.hi ||
-                   (type=='i' && v.number!=std::trunc(v.number))) return false;
+                   (type=='i' && v.number!=std::trunc(v.number))) {
+            fprintf(stderr, "DEBUG load: value invalid for %s: %f\n", token.c_str(), v.number);
+            return false;
+        }
     }
     // Older files have no transfer block. A partial block indicates a damaged save.
-    const size_t expectedTransfer=index==5 ? 4 : index==6 ? 3 : std::size(transferIds);
-    if (!in.eof() || (transferCount && transferCount!=expectedTransfer)) return false;
+    // Basic transfer controls (5) + advanced transfer controls (13) for Studio/Lab (index 1, 2)
+    size_t expectedTransfer = std::size(transferIds);
+    if (index==1 || index==2) expectedTransfer += 13;  // advanced: recordSeparation, recordContrast[3], dyePurity, densitySaturation, shadowSeparation, highlightCompression, neutralLock, printDensityTrim[3], gamutContain
+    if (index==5) expectedTransfer = 4;  // Negative: no transferChroma
+    if (index==6) expectedTransfer = 3;  // Print: only transferDensity, transferChroma, (splitProcess)
+    fprintf(stderr, "DEBUG load: eof=%d, transferCount=%zu, expectedTransfer=%zu\n", in.eof(), transferCount, expectedTransfer);
+    if (!in.eof() || (transferCount && transferCount!=expectedTransfer)) {
+        fprintf(stderr, "DEBUG load: EOF or transfer count mismatch\n");
+        return false;
+    }
     for (size_t i=0;i<loaded.size();++i) {
         if (seen[i]) continue;
         auto &v=loaded[i];
-        if (transferDefault(v.id,v.number)) continue;
-        if (!strcmp(v.id,::P_FREEZE_GRAIN)) { v.number=0; continue; }
-        if (!v5 && elementDefault(v.id,v.number)) continue;
-        if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;
-        if ((v1 && !strcmp(v.id,::P_NATURAL)) || (!v3 && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) ||
-            !strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) v.number=0;
-        else if (index==1 && !strcmp(v.id,::P_PDTRIM)) v.number=0;
-        else if (index==0 && !strcmp(v.id,::P_MIDEXP)) v.number=.18;
-        else if (index==0 && !strcmp(v.id,::P_CHREXP)) v.number=.08;
-        else if (index==0 && !strcmp(v.id,::P_NAT_SHOULDER)) v.number=0;
-        else return false;
+        fprintf(stderr, "DEBUG load unseen: %s = %f\n", v.id, v.number);
+        if (transferDefault(v.id,v.number)) {
+            fprintf(stderr, "  -> transferDefault\n");
+            continue;
+        }
+        if (!strcmp(v.id,::P_FREEZE_GRAIN)) { v.number=0; fprintf(stderr, "  -> FREEZE_GRAIN\n"); continue; }
+        if (!v5 && elementDefault(v.id,v.number)) {
+            fprintf(stderr, "  -> elementDefault\n");
+            continue;
+        }
+        if (index==4 && v1 && tetraDefault(v.id,v.number)) {
+            fprintf(stderr, "  -> tetraDefault\n");
+            continue;
+        }
+        // v2+ presets can have naturalV1; v1 presets zero it
+        if (v1 && !strcmp(v.id,::P_NATURAL)) { v.number=0; fprintf(stderr, "  -> v1 NATURAL zero\n"); }
+        else if (!v3 && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) { v.number=0; fprintf(stderr, "  -> PRESERVE_NEGATIVES zero\n"); }
+        else if (!strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) { v.number=0; fprintf(stderr, "  -> factory lock zero\n"); }
+        else if (index==1 && !strcmp(v.id,::P_PDTRIM)) { v.number=0; fprintf(stderr, "  -> PDTRIM zero\n"); }
+        else if (index==0 && !strcmp(v.id,::P_MIDEXP)) { v.number=.18; fprintf(stderr, "  -> MIDEXP\n"); }
+        else if (index==0 && !strcmp(v.id,::P_CHREXP)) { v.number=.08; fprintf(stderr, "  -> CHREXP\n"); }
+        else if (index==0 && !strcmp(v.id,::P_NAT_SHOULDER)) { v.number=0; fprintf(stderr, "  -> NAT_SHOULDER zero\n"); }
+        else if (!v1 && !strcmp(v.id,::P_NATURAL)) { fprintf(stderr, "  -> v2+ NATURAL keep\n"); }
+        // Photochemical controls (T14) - allowed in v2+ presets (not v1)
+        else if (!v1 && (
+            !strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
+            !strcmp(v.id,::P_PRT_RESPONSE_R) || !strcmp(v.id,::P_PRT_RESPONSE_G) || !strcmp(v.id,::P_PRT_RESPONSE_B) ||
+            !strcmp(v.id,::P_COLOUR_COMPRESSION) || !strcmp(v.id,::P_EXP_DEP_SAT) ||
+            !strcmp(v.id,::P_HL_CROSSOVER_R) || !strcmp(v.id,::P_HL_CROSSOVER_G) || !strcmp(v.id,::P_HL_CROSSOVER_B) ||
+            !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
+            !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
+            !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
+        )) { fprintf(stderr, "  -> photochemical (v2+)\n"); }
+        // v1 presets: photochemical controls not saved, silently use defaults
+        else if (v1 && (
+            !strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
+            !strcmp(v.id,::P_PRT_RESPONSE_R) || !strcmp(v.id,::P_PRT_RESPONSE_G) || !strcmp(v.id,::P_PRT_RESPONSE_B) ||
+            !strcmp(v.id,::P_COLOUR_COMPRESSION) || !strcmp(v.id,::P_EXP_DEP_SAT) ||
+            !strcmp(v.id,::P_HL_CROSSOVER_R) || !strcmp(v.id,::P_HL_CROSSOVER_G) || !strcmp(v.id,::P_HL_CROSSOVER_B) ||
+            !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
+            !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
+            !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
+        )) { fprintf(stderr, "  -> photochemical (v1 default)\n"); }
+        else {
+            fprintf(stderr, "  -> FAIL: no handler for %s\n", v.id);
+            return false;
+        }
     }
     const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&
         gParam->paramEditBegin(set,"Load CHROMA preset")==kOfxStatOK;

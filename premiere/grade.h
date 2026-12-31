@@ -33,7 +33,7 @@ struct Grade {
         p.contrast=l.contrast;p.printSaturation=l.saturation;p.grain=l.grain;
         halo=l.halation;p.diffusionAmount=l.diffusion;p.bleach=l.bleach;
         p.printer[0]=l.warmth;p.printer[2]=-l.warmth;
-        p.naturalShoulder=l.shoulder;p.shadowDetail=l.shadows;p.printDensityTrim=l.density;
+        p.naturalShoulder=l.shoulder;p.shadowDetail=l.shadows;p.printDensityTrimGlobal=l.density;
     }
     void recipe(const chroma_recipes::Recipe &r,int w){
         auto &s=elements;
@@ -57,7 +57,7 @@ struct Grade {
         auto params=p;
         if(!freeze)animateGrain(params,frame);
         const auto &film=kStocks[stock];
-        const auto cal=calibrate(film,p.contrast,p.push,p.devFog,p.printDensityTrim,
+        const auto cal=calibrate(film,p.contrast,p.push,p.devFog,p.printDensityTrimGlobal,
                                  p.layerGamma,p.layerDmax,p.layerSpeed,p.developerCompetition,
                                  p.negToeScale,p.negShoulderScale,p.negDminOffset,
                                  p.prtToeScale,p.prtShoulderScale,p.prtDminOffset);

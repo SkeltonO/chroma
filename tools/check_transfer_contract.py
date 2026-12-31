@@ -546,6 +546,7 @@ def check_workflows():
     # known control names from OFX registration + a few literals
     ofx_src = ofx_source()
     p_names = set(re.findall(r'static\s+(?:constexpr\s+)?const\s+char\s+\*+\s*(P_\w+)\s*=\s*"([^"]*)"\s*;', ofx_src))
+    p_names |= set(re.findall(r'extern\s+const\s+char\s+\*+\s*(P_\w+)\s*=\s*"([^"]*)"\s*;', ofx_src))
     p_names = {sid for _, sid in p_names}
     p_names |= {"lightResponseV2", "stock", "factoryLook", "factoryMode", "factoryIntensity",
                 "factoryStockLock", "factoryPrintLock", "factoryTrimLock", "factoryTextureLock",
