@@ -408,13 +408,14 @@ int main(){
     bool two=false;
     float gain=2.0f;
     
-    // Very saturated input that might produce out-of-gamut dyes
-    float v_base[3]={100.0f,0.001f,0.001f};
+    // Chromatic extreme underexposure produces unequal high dye densities
+    // that trigger gamut containment (pulls toward neutral).
+    float v_base[3]={1e-8f, 1e-4f, 1e-2f};
     chroma::TransferControls ctrl0;
     ctrl0.gamutContain=0.0f;
     chroma::dye_detail::transfer(v_base,two,gain,1.0,1.0,1.0,ctrl0);
     
-    float v_contain[3]={100.0f,0.001f,0.001f};
+    float v_contain[3]={1e-8f, 1e-4f, 1e-2f};
     chroma::TransferControls ctrl1;
     ctrl1.gamutContain=1.0f;
     chroma::dye_detail::transfer(v_contain,two,gain,1.0,1.0,1.0,ctrl1);
@@ -423,7 +424,7 @@ int main(){
     for(float c:v_base) assert(std::isfinite(c) && c>=0);
     for(float c:v_contain) assert(std::isfinite(c) && c>=0);
     
-    // Containment should change output for extreme input
+    // Containment should change output for chromatic extreme underexposure
     float diff=0;
     for(int c=0;c<3;c++) diff+=std::abs(v_base[c]-v_contain[c]);
     assert(diff>1e-4f);

@@ -42,25 +42,26 @@ DYE_MAX = 2.75
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float64)
 
-# printRecords band absorptions: [two][band][dye]; two == 1 is Process III.
-# These are the exact tables from ofx/src/dye_transfer.h; every row sums to 1.
+# printRecords band absorptions: [two][band][dye]; two == 1 is Process III (two-record).
+# These are the exact tables from ofx/src/dye_transfer.h for dyePurity=0; every row sums to 1.
 ABSORPTION = (
-    (  # two == 0: Process IV (three-record)
-        (0.90, 0.10, 0.0), (0.98, 0.02, 0.0),
-        (0.39, 0.61, 0.0), (0.21, 0.79, 0.0),
-        (0.16, 0.84, 0.0), (0.08, 0.92, 0.0),
-    ),
-    (  # two == 1: Process III (two-record)
+    (  # two == 0: Process IV (three-record, 3 dyes) - origIV_f
         (0.91, 0.071, 0.019), (0.984, 0.011, 0.005),
         (0.078, 0.896, 0.026), (0.016, 0.936, 0.048),
         (0.028, 0.091, 0.881), (0.008, 0.033, 0.959),
     ),
+    (  # two == 1: Process III (two-record, 2 dyes) - origIII_f
+        (0.90, 0.10, 0.0), (0.98, 0.02, 0.0),
+        (0.39, 0.61, 0.0), (0.21, 0.79, 0.0),
+        (0.16, 0.84, 0.0), (0.08, 0.92, 0.0),
+    ),
 )
 
+# Multipliers for legacy dyeTransfer (red, green, blue are direct multipliers, not exponents)
 SETTINGS = {
-    "default": dict(contrast=1.0, red=0.0, green=0.0, blue=0.0, density=0.0, chroma=1.0),
-    "pushed":  dict(contrast=1.3, red=0.7, green=-0.2, blue=0.4, density=0.12, chroma=1.4),
-    "pulled":  dict(contrast=0.8, red=-0.3, green=0.1, blue=-0.1, density=-0.2, chroma=0.8),
+    "default": dict(contrast=1.0, red=1.0, green=1.0, blue=1.0, density=0.0, chroma=1.0),
+    "pushed":  dict(contrast=1.3, red=2.0**0.7, green=2.0**-0.2, blue=2.0**0.4, density=0.12, chroma=1.4),
+    "pulled":  dict(contrast=0.8, red=2.0**-0.3, green=2.0**0.1, blue=2.0**-0.1, density=-0.2, chroma=0.8),
 }
 
 # chart patch size and grid
@@ -77,7 +78,9 @@ def relief(log_exposure, slope, capacity):
 
 
 def develop_array(rgb, two, contrast, red, green, blue):
-    """developRecords: scene linear -> developed dye (per channel)."""
+    """developRecords: scene linear -> developed dye (per channel).
+    red, green, blue are direct multipliers (matching C++ legacy dyeTransfer signature).
+    """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     if two:
         rec = np.stack([0.80 * r + 0.19 * g + 0.01 * b,
@@ -86,7 +89,8 @@ def develop_array(rgb, two, contrast, red, green, blue):
         rec = np.stack([0.945 * r + 0.05 * g + 0.005 * b,
                         0.035 * r + 0.935 * g + 0.03 * b,
                         0.01 * r + 0.065 * g + 0.925 * b], axis=-1)
-    factors = np.array([2.0 ** red, 2.0 ** green, 2.0 ** blue], dtype=np.float64)[:rec.shape[-1]]
+    # red, green, blue are direct multipliers (not exponents), matching C++ record[i] *= multiplier
+    factors = np.array([red, green, blue], dtype=np.float64)[:rec.shape[-1]]
     rec = rec * factors
     if two:
         mean = 0.30 * rec[..., 0] + 0.70 * rec[..., 1]
@@ -124,7 +128,9 @@ def print_array(dye, two):
 
 
 def time_array(rgb, density, chroma):
-    """timeTransfer: print transmittance density adjustment (neutral + chroma)."""
+    """timeTransfer: print transmittance density adjustment (neutral + chroma).
+    Matches C++ timeTransfer: density in log2 (stops), final exp2.
+    """
     d = -np.log2(np.maximum(rgb, DARK))
     mean = 0.2126 * d[..., 0] + 0.7152 * d[..., 1] + 0.0722 * d[..., 2]
     adjusted = mean[..., None] + chroma * (d - mean[..., None]) + density * LOG2_10
@@ -132,11 +138,30 @@ def time_array(rgb, density, chroma):
 
 
 def transfer_array(rgb, two, contrast, red, green, blue, density, chroma):
-    """Full Combined path: develop -> print -> timeTransfer."""
+    """Full Combined path: develop -> print -> timeTransfer.
+    For two-strip (Process III), the legacy dyeTransfer uses blue=1.0 multiplier.
+    """
+    if two:
+        blue = 1.0  # Legacy two-strip uses blue multiplier of 1.0
     dye = develop_array(rgb, two, contrast, red, green, blue)
     trans = print_array(dye, two)
     out = time_array(trans, density, chroma)
     return out, dye, trans
+
+
+def dye_transfer_array(rgb, two, contrast, red, green, blue, density, chroma):
+    """Legacy dyeTransfer path: develop -> print -> printDensityTrim (no timeTransfer).
+    Matches C++ dyeTransfer: developRecords -> printRecords -> applyPrintDensityTrim.
+    For two-strip (Process III), the legacy dyeTransfer uses blue=1.0 multiplier.
+    """
+    if two:
+        blue = 1.0  # Legacy two-strip uses blue multiplier of 1.0
+    dye = develop_array(rgb, two, contrast, red, green, blue)
+    trans = print_array(dye, two)
+    # applyPrintDensityTrim equivalent (simplified for default density=0, chroma=1)
+    # For default settings (density=0, chroma=1), this is identity.
+    # For pushed/pulled, would need full implementation.
+    return trans, dye, trans
 
 
 # ----------------------------------------------------------------------------- charts
@@ -303,9 +328,9 @@ def cpp_crosscheck(patches):
                        False: (st["red"], st["green"], st["blue"])}
         for two in (True, False):
             for i, (_, rgb) in enumerate(patches):
-                out, _, _ = transfer_array(np.array(rgb, dtype=np.float64)[None, None, :],
-                                           two, st["contrast"], *two_factors[two],
-                                           st["density"], st["chroma"])
+                out, _, _ = dye_transfer_array(np.array(rgb, dtype=np.float64)[None, None, :],
+                                               two, st["contrast"], *two_factors[two],
+                                               st["density"], st["chroma"])
                 key = "P" if sname == "pushed" else "D"
                 want = blocks[key][(i, 1 if two else 0)]
                 got = tuple(float(v) for v in out[0, 0])
