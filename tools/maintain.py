@@ -58,6 +58,10 @@ def main():
         names = list(CONFIG["profiles"][profile])
         if profile == "quick" and (ROOT / "tests/test_dye_transfer.py").exists():
             names.append("dye_transfer")
+        if profile == "quick" and (ROOT / "tests/test_dye_colour_context.py").exists():
+            names.append("dye_colour_context")
+        if profile == "quick" and (ROOT / "tests/test_transfer_dctl.py").exists():
+            names.append("transfer_dctl")
         commands.append([py, "-m", "unittest", *("tests.test_" + n for n in names)])
     if args.package:
         commands.append([py, "tools/audit_candidate.py", *(str(f.resolve()) for f in args.package), "."])

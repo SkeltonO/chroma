@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "quick": ["colour_science", "two_strip", "premiere_frame", "factory_consistency", "preset_order", "dctl_inventory"],
+    "quick": ["colour_science", "two_strip", "premiere_frame", "factory_consistency", "preset_order", "dctl_inventory", "dye_colour_context", "transfer_dctl"],
     "controls": ["ofx_inventory", "controls", "chain_state", "factory_menu"],
     "assets": ["provenance", "photo_catalogue", "powergrade_collections", "powergrade_workflows", "installer"],
     "performance": ["performance_regression"]

@@ -21,18 +21,18 @@ const int two=0;
     float band[6];
     for(int k=0;k<6;++k){
         const float d=absorptions[two][k][0]*dye[0]+absorptions[two][k][1]*dye[1]+absorptions[two][k][2]*dye[2];
-        band[k]=_expf((-2.302585092994045684f)*d);
+        band[k]=expf((-2.302585092994045684f)*d);
     }
     for(int c=0;c<3;++c)v[c]=(band[2*c]+band[2*c+1])*(.5f);
 }
 {
     if (FL_DENSITY!=0.f || FL_CHROMA!=1.f) {
     float d[3];
-    for(int c=0;c<3;++c)d[c]=-_log2f(_fmaxf(v[c],1.e-30f));
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c],1.e-30f));
     const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
     for(int c=0;c<3;++c){
         const float adjusted=mean+FL_CHROMA*(d[c]-mean)+FL_DENSITY*3.321928094887362f;
-        v[c]=_exp2f(-_fmaxf(0.f,adjusted));
+        v[c]=exp2f(-fmaxf(0.f,adjusted));
     }
 }
 }

@@ -63,6 +63,9 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
 bool processActive(PF_ParamDef **p,int i){
     const int mode=effectiveMode(p);
 #ifndef PRINT
+    #if defined(LIGHT) || defined(LAB)
+    if(i==LookAmount)return true; // Look amount is always active
+    #endif
     if(i>=RescalePivot)return p[SceneRange]->u.fs_d.value>0 && p[StockRange]->u.fs_d.value>0;
     if(i>=SceneRange)return true;
     if(i>=Record1)return mode>0 && (i!=Record3 || (mode!=filmlab::kModeTwoStrip && mode!=filmlab::kDyeIII));

@@ -91,8 +91,8 @@ int main(int argc,char **argv){
         auto baseline=fx.render(src);
         if(i==1 || i==2){
             const int first=i==1?14:23;
-            assert(fx.count==first+(i==1?15:23)+10);
-            const int process=fx.count-10;
+            assert(fx.count==first+(i==1?15:23)+11);
+            const int process=fx.count-11; // Process + 5 transfer + 4 range + LookAmount
             checkProcess(fx.entry,fx.in,fx.out,fx.p,process,process+1,4);
             for(int mode=2;mode<=5;mode++){
                 fx.fields[process].u.pd.value=mode;
@@ -121,8 +121,23 @@ int main(int argc,char **argv){
                 }
             }
         }
+        if(i==1 || i==2){
+            fx.fields[2].u.bd.value=1; // Associated alpha: decode/encode cancel on straight source
+            auto baseAssoc=fx.render(src);
+            auto &amount=fx.fields[fx.count-1].u.fs_d.value; // Look Amount
+            const auto initial=amount;
+            amount=0.f;
+            assert(exact(fx.render(src),src)); // zero amount passes source straight through
+            amount=.5f;
+            assert(!exact(fx.render(src),src));
+            assert(!exact(fx.render(src),baseAssoc));
+            amount=initial;
+            assert(exact(fx.render(src),baseAssoc));
+            amount=0.f; // reset Look Amount
+            fx.fields[2].u.bd.value=0; // reset Associated
+        }
         if(i<=3){
-            const int range=fx.count-4;
+            const int range=fx.count-5; // SceneRange: four range trims + LookAmount follow
             auto trim=[&](int offset)->auto&{return fx.fields[range+offset].u.fs_d.value;};
             auto enabled=[&]{
                 uiFields=fx.fields;

@@ -24,7 +24,7 @@ In build/FlagshipTest.prproj, CHROMA_QA_1.mxf and CHROMA_QA_2.mxf matched every 
 | Colour reference | Six encoding grey sweep, maximum absolute error 2.575e-5. Seven rates × 120 frames against shared CPU | Matched camera exports, full dependent-domain audit |
 | Record separation | Opt-in two and three record approximations alongside existing modes | Measured filter sensitivities and reference comparisons |
 | Dye absorption and interaction | Six-band transmission model. CPU versus Metal maxima 1.20e-7 and 1.79e-7 on 127×81 fixture | Independent print measurements, reference control and rendering parity |
-| Interface | Partial adaptive controls, Studio factory and element recipe callback trials | Remaining presets, keyframes, remaining effects, full UI coverage |
+| Interface | Partial adaptive controls, Studio factory and element recipe callback trials, Light/Lab Look Amount, preset serialization layer (host integration pending) | Remaining presets (host wiring), keyframes, remaining effects, full UI coverage |
 | Delivery | python3 tools/maintain.py quick, paid maintenance disabled | Native Adobe GPU validation, performance, full CI, supporting assets and installer |
 
 [Reference capabilities](https://dec18studios.com/color-grading-tools/technicolordrt) informed the comparison. The demo failed strict signature verification and licence clearance was unavailable. It was never run. [FilmColors](https://filmcolors.org/timeline-entry/1300/), [historical process records](https://filmcolors.org/timeline-entry/1301/) and [patent literature](https://patents.google.com/patent/US2387914A/en) provide historical context. Record weights, curves and dye coefficients are estimates. Numerical agreement tests implementation consistency only. No historical calibration or commercial equivalence is established.
@@ -56,6 +56,11 @@ SDK tests cover parameter changes, float frames, alpha and bypass. Negative
 followed by Print matched Light exactly on a synthetic 32×16 frame for
 167 film selections × 27 print selections × six spaces. Stocks that do
 not take a print use their fixed pairing. This tests internal consistency.
+
+`python3 -m unittest tests.test_premiere_frame tests.test_premiere_contract`
+runs offline: the CPU frame boundary test and the preset serialization
+contract test. Neither requires an Adobe installation.
+
 
 Rebuilt Grain and Studio differ from the installed trial. The camera check
 again measured peak 2.683e-7 or less over 45 comparisons. During concurrent
@@ -151,15 +156,45 @@ default 0.5; `splitSatPivot`) and Split sat lo vs hi (0–1, default 0.5;
 `splitSatLoHi`).
 
 The SDK callback harness now expects these parameter counts including the input
-layer: Light 39, Lab 56, Negative 20, Print 13 (unchanged), Look Development 61
-and Studio 77 (76 controls). The regressions in test_stages.cpp and
-test_bundle.cpp are SDK verification only: they dlopen the compiled bundles,
-drive EffectMain with synthetic frames and a simulated parameter-UI suite, and
-check range gating, baseline restoration, pivot/strength response, Look
-Development's three split saturation controls across six buffer spaces, and
-Studio's 77-parameter layout. They do not involve an Adobe Premiere host. Live
-host UI refresh, keyframing, frame rendering and saved-project compatibility
-for these appended controls remain unverified in Premiere.
+layer: Light 40, Lab 57, Negative 20, Print 13 (unchanged), Look Development 61
+and Studio 77 (76 controls). Light and Lab each gained one appended control
+after the existing range trims:
+
+- Look amount (0–1, default 1; `lookAmount`): blends the processed result
+  back over the source. Always active, never greyed by process mode.
+
+The regressions in test_stages.cpp and test_bundle.cpp are SDK verification
+only: they dlopen the compiled bundles, drive EffectMain with synthetic frames
+and a simulated parameter-UI suite, and check range gating, baseline
+restoration, pivot/strength response, Look Development's three split
+saturation controls across six buffer spaces, Studio's 77-parameter layout,
+and Light/Lab Look Amount blending. They do not involve an Adobe Premiere
+host. Live host UI refresh, keyframing, frame rendering and saved-project
+compatibility for these appended controls remain unverified in Premiere.
+
+## Preset / persistence serialization
+
+`premiere/preset.h` implements a host-independent, testable serialization
+layer for saved preset / load / save parameter round-trip:
+
+- every parameter is serialized by position ID and value, regardless of
+  whether it is currently adaptive/greyed, so saved values are never dropped
+- a version header (kPresetVersion=1) lets older projects load with defaults
+  for newly appended controls; unknown-version buffers are rejected
+- little-endian binary layout: [version u32][count u32][entries...],
+  each entry [id i32][type i32][value f64]
+- `tests/test_premiere_contract.py` compiles and runs
+  `premiere/test_preset.cpp`, covering round-trip equality, empty presets,
+  version-mismatch rejection, truncation rejection, non-finite rejection,
+  greyed-control value preservation, and saved-project compatibility (an
+  older buffer without the Look Amount entry loads cleanly)
+
+The Adobe host's own project-file persistence (reading/writing PF_ParamDef
+values through the host's parameter suite) cannot be exercised without an
+installed Premiere and remains host-only. The serialization layer mirrors
+that contract so it is ready to wire into the host when the integration is
+done.
+
 
 ## Private archive packaging
 

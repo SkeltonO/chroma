@@ -29,7 +29,7 @@ enum Index {
 #if defined(LIGHT) || defined(LAB)
     Extra, Process=Extra+std::size(extraTrims),
     Record1,Record2,Record3,TransferDensity,TransferChroma,
-    SceneRange,StockRange,RescalePivot,SatAware,Count
+    SceneRange,StockRange,RescalePivot,SatAware,LookAmount,Count
 #elif defined(NEGATIVE)
     Process,Record1,Record2,Record3,SceneRange,StockRange,RescalePivot,SatAware,Count
 #elif defined(PRINT)
@@ -132,6 +132,9 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data){
 #if defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
     def={}; PF_ADD_POPUP("Process",std::size(processModes),1,processLabels,300+Process);
     if(auto err=transferControls(in_data,300))return err;
+#endif
+#if defined(LIGHT) || defined(LAB)
+    def={}; PF_ADD_FLOAT_SLIDERX("Look amount",0,1,0,1,1,2,0,0,300+LookAmount);
 #endif
 #undef TRIM
     out_data->num_params=Count;
@@ -263,11 +266,24 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     const auto scene=context;
     context.space=chroma::BufferSpace::Linear709;
 #endif
+#if defined(LIGHT) || defined(LAB)
+    float lookAmount=value(LookAmount);
+#endif
     auto apply=[&](auto &rgb,double f,double fps){
 #ifdef NEGATIVE
         for(size_t i=0;i<rgb.size();i+=3)scene.decode(rgb.data()+i);
 #endif
         g.render(rgb,w,h,f,fps);
+#if defined(LIGHT) || defined(LAB)
+        if(lookAmount<1.f){
+            std::vector<float> source(rgb);
+            for(size_t i=0;i<rgb.size();i+=3){
+                rgb[i]=source[i]+(rgb[i]-source[i])*lookAmount;
+                rgb[i+1]=source[i+1]+(rgb[i+1]-source[i+1])*lookAmount;
+                rgb[i+2]=source[i+2]+(rgb[i+2]-source[i+2])*lookAmount;
+            }
+        }
+#endif
 #ifdef PRINT
         for(size_t i=0;i<rgb.size();i+=3)scene.encode(rgb.data()+i);
 #endif

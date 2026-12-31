@@ -158,7 +158,27 @@ static int splitProcess(int choice) {
 }
 static constexpr const char *recordIds[]={"recordTrimR","recordTrimG","recordTrimB"};
 static constexpr const char *P_TRANSFER_DENSITY="transferDensity", *P_TRANSFER_CHROMA="transferChroma";
+// Advanced dye transfer controls (Process III/IV only)
+static constexpr const char *P_RECORD_SEPARATION = "recordSeparation";
+static constexpr const char *P_RECORD_CONTRAST_R = "recordContrastR";
+static constexpr const char *P_RECORD_CONTRAST_G = "recordContrastG";
+static constexpr const char *P_RECORD_CONTRAST_B = "recordContrastB";
+static constexpr const char *P_DYE_PURITY = "dyePurity";
+static constexpr const char *P_DENSITY_SATURATION = "densitySaturation";
+static constexpr const char *P_SHADOW_SEPARATION = "shadowSeparation";
+static constexpr const char *P_HIGHLIGHT_COMPRESSION = "highlightCompression";
+static constexpr const char *P_NEUTRAL_LOCK = "neutralLock";
+static constexpr const char *P_PRINT_DENSITY_TRIM_R = "printDensityTrimR";
+static constexpr const char *P_PRINT_DENSITY_TRIM_G = "printDensityTrimG";
+static constexpr const char *P_PRINT_DENSITY_TRIM_B = "printDensityTrimB";
+static constexpr const char *P_GAMUT_CONTAIN = "gamutContain";
 static constexpr const char *transferIds[]={recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA};
+static constexpr const char *advancedTransferIds[]={
+    P_RECORD_SEPARATION, P_RECORD_CONTRAST_R, P_RECORD_CONTRAST_G, P_RECORD_CONTRAST_B,
+    P_DYE_PURITY, P_DENSITY_SATURATION, P_SHADOW_SEPARATION, P_HIGHLIGHT_COMPRESSION,
+    P_NEUTRAL_LOCK, P_PRINT_DENSITY_TRIM_R, P_PRINT_DENSITY_TRIM_G, P_PRINT_DENSITY_TRIM_B,
+    P_GAMUT_CONTAIN
+};
 
 static int combinedMode(int mode, int stock) {
     if (mode==6 || mode==7) return mode==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
@@ -645,6 +665,20 @@ static const Hint kHints[] = {
     {P_PMTF_A, "The print's adjacency overshoot. A print is a second emulsion, so it sharpens once more."},
     {P_PMTF_S, "The print's resolving-power roll-off: a contact print loses the finest detail twice."},
     {P_PMTF_R, "Radius of the print MTF kernel in pixels."},
+    // Advanced dye transfer (Process III/IV)
+    {P_RECORD_SEPARATION, "Blend the capture matrix toward pure diagonal. 0 keeps the original crosstalk; 1 isolates each record completely. Process III/IV only."},
+    {P_RECORD_CONTRAST_R, "Contrast/gamma of the red/cyan record. 1.0 is neutral; above 1 increases separation. Process III/IV only."},
+    {P_RECORD_CONTRAST_G, "Contrast/gamma of the green/magenta record. 1.0 is neutral; above 1 increases separation. Process III/IV only."},
+    {P_RECORD_CONTRAST_B, "Contrast/gamma of the blue/yellow record. 1.0 is neutral; above 1 increases separation. Process III/IV only."},
+    {P_DYE_PURITY, "Reduce crossover in the print absorption matrix. 0 keeps the original dye overlap; 1 makes each dye absorb only its target band. Process III/IV only."},
+    {P_DENSITY_SATURATION, "Modulate dye density by local luminance. Compresses saturation in shadows and highlights where film naturally desaturates. Process III/IV only."},
+    {P_SHADOW_SEPARATION, "Expand colour separation in the toe (shadows). Recovers subtle hue differences in dark tones. Process III/IV only."},
+    {P_HIGHLIGHT_COMPRESSION, "Compress colour separation in the shoulder (highlights). Prevents hue shifts in bright saturated areas. Process III/IV only."},
+    {P_NEUTRAL_LOCK, "Force the neutral axis through development. 1 locks grey balance completely; 0 lets records diverge naturally. Process III/IV only."},
+    {P_PRINT_DENSITY_TRIM_R, "Per-channel print density trim in stops. Adds to the global transfer density. Process III/IV only."},
+    {P_PRINT_DENSITY_TRIM_G, "Per-channel print density trim in stops, green. Process III/IV only."},
+    {P_PRINT_DENSITY_TRIM_B, "Per-channel print density trim in stops, blue. Process III/IV only."},
+    {P_GAMUT_CONTAIN, "Soft-clip out-of-gamut dye densities toward neutral. Prevents impossible colours in the print. Process III/IV only."},
 };
 
 static void applyHints(OfxParamSetHandle set) {
@@ -766,7 +800,11 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
     static const std::vector<StagePage> combined = {
         {"filmQuick", "Quick Grade", {P_REFERENCE,P_EXPOSURE,P_COMP,P_CONTRAST,P_PRINT_SAT,P_AMOUNT}},
         {"filmCamera", "Film and Print", {P_LINEAR,P_NEG_STOCK,P_TEX_FORMAT,P_MODE,P_PRINT_STOCK,P_PRESET,
-            recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA}},
+            recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA,
+            P_RECORD_SEPARATION,P_RECORD_CONTRAST_R,P_RECORD_CONTRAST_G,P_RECORD_CONTRAST_B,
+            P_DYE_PURITY,P_DENSITY_SATURATION,P_SHADOW_SEPARATION,P_HIGHLIGHT_COMPRESSION,
+            P_NEUTRAL_LOCK,P_PRINT_DENSITY_TRIM_R,P_PRINT_DENSITY_TRIM_G,P_PRINT_DENSITY_TRIM_B,
+            P_GAMUT_CONTAIN}},
         {"filmPrint", "Output", {P_OUTPUT,P_CHREXP,P_NAT_SHOULDER}},
         {"filmDevelop", "Development", {P_PUSH,P_DEVCOMP,P_SATURATION,P_BLEACH,P_DEVFOG,P_SILVERTONE,
             P_BBR,P_BBG,P_BBB,P_MIDEXP,P_NEG_INTERACTION_R,P_NEG_INTERACTION_G,P_NEG_INTERACTION_B,
@@ -1118,6 +1156,20 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set,recordIds[2],"Blue record (stops)",0,-2,2,.01);
         defineDouble(set,P_TRANSFER_DENSITY,"Transfer density (log10)",0,-.5,.5,.01);
         defineDouble(set,P_TRANSFER_CHROMA,"Transfer chroma",1,0,2,.01);
+        // Advanced dye transfer controls (Process III/IV only, Lab depth)
+        defineDouble(set, P_RECORD_SEPARATION, "Record separation", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_RECORD_CONTRAST_R, "Record contrast R", 1.0, 0.2, 3.0, 0.01);
+        defineDouble(set, P_RECORD_CONTRAST_G, "Record contrast G", 1.0, 0.2, 3.0, 0.01);
+        defineDouble(set, P_RECORD_CONTRAST_B, "Record contrast B", 1.0, 0.2, 3.0, 0.01);
+        defineDouble(set, P_DYE_PURITY, "Dye purity", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_DENSITY_SATURATION, "Density saturation", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_SHADOW_SEPARATION, "Shadow separation", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_HIGHLIGHT_COMPRESSION, "Highlight compression", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_NEUTRAL_LOCK, "Neutral lock", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_PRINT_DENSITY_TRIM_R, "Print density trim R (stops)", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_PRINT_DENSITY_TRIM_G, "Print density trim G (stops)", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_PRINT_DENSITY_TRIM_B, "Print density trim B (stops)", 0.0, -1.0, 1.0, 0.01);
+        defineDouble(set, P_GAMUT_CONTAIN, "Gamut containment", 0.0, 0.0, 1.0, 0.01);
     }
     defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
@@ -1765,7 +1817,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.contrast = valueOf(set, P_CONTRAST, 1.0f);
     p.push = valueOf(set, P_PUSH, 0.0f);
     p.devFog = labValueOf(set, P_DEVFOG, 0.0f);
-    p.printDensityTrim = valueOf(set, P_PDTRIM, 0.0f);
+    p.printDensityTrimGlobal = valueOf(set, P_PDTRIM, 0.0f);
     p.bleach = valueOf(set, P_BLEACH, 0.0f);
     p.silverTone = labValueOf(set, P_SILVERTONE, 0.0f);
     p.amount = valueOf(set, P_AMOUNT, 1.0f);
@@ -1831,6 +1883,20 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
             p.transferDensity=valueOf(set,P_TRANSFER_DENSITY,0.f);
             p.transferChroma=valueOf(set,P_TRANSFER_CHROMA,1.f);
         }
+        // Advanced dye transfer controls (Process III/IV only)
+        p.recordSeparation = valueOf(set, P_RECORD_SEPARATION, 0.0f);
+        p.recordContrast[0] = valueOf(set, P_RECORD_CONTRAST_R, 1.0f);
+        p.recordContrast[1] = valueOf(set, P_RECORD_CONTRAST_G, 1.0f);
+        p.recordContrast[2] = valueOf(set, P_RECORD_CONTRAST_B, 1.0f);
+        p.dyePurity = valueOf(set, P_DYE_PURITY, 0.0f);
+        p.densitySaturation = valueOf(set, P_DENSITY_SATURATION, 0.0f);
+        p.shadowSeparation = valueOf(set, P_SHADOW_SEPARATION, 0.0f);
+        p.highlightCompression = valueOf(set, P_HIGHLIGHT_COMPRESSION, 0.0f);
+        p.neutralLock = valueOf(set, P_NEUTRAL_LOCK, 0.0f);
+        p.printDensityTrim[0] = valueOf(set, P_PRINT_DENSITY_TRIM_R, 0.0f);
+        p.printDensityTrim[1] = valueOf(set, P_PRINT_DENSITY_TRIM_G, 0.0f);
+        p.printDensityTrim[2] = valueOf(set, P_PRINT_DENSITY_TRIM_B, 0.0f);
+        p.gamutContain = valueOf(set, P_GAMUT_CONTAIN, 0.0f);
     }
     p.antiHalation = valueOf(set, P_ANTIHAL, 0.0f);
     p.grainColour = valueOf(set, P_GRAINCOL, 0.35f);
@@ -1914,7 +1980,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     const float halationThreshold = valueOf(set, P_HAL_THR, 0.55f);
 
     const filmlab::Calibration cal = filmlab::calibrate(
-        stock, p.contrast, p.push, p.devFog, p.printDensityTrim,
+        stock, p.contrast, p.push, p.devFog, p.printDensityTrimGlobal,
         p.layerGamma, p.layerDmax, p.layerSpeed, p.developerCompetition,
         p.negToeScale, p.negShoulderScale, p.negDminOffset,
         p.prtToeScale, p.prtShoulderScale, p.prtDminOffset);

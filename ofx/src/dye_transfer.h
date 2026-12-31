@@ -4,88 +4,247 @@
 
 namespace chroma {
 namespace dye_detail {
-// Opt-in model. Input is decoded linear Rec.709, output is relative linear
-// print transmittance. Process III: two separations and two transfer matrices.
-// Process IV: green separation plus red / blue bipack and three matrices.
-// Documented architecture: filmcolors.org/timeline-entry/1300/ and /1301/.
-// US2387914A describes matrix-to-blank transfer. No measured historical dye
-// spectra or filter curves are implied. RGB inputs cannot recover metamerism.
-//
-// Capture weights are the existing CHROMA estimates. Record slopes, capacity,
-// uptake and band absorptions below are creative approximations. Derived:
-// each row sums to unity, process white divides out uniform film support/fog,
-// and middle grey fixes the offset of the bounded log-exposure curve.
+
+// Advanced dye transfer controls packed for CPU/Metal parity.
+// All defaults are identity/no-op so existing output is bit-identical.
+struct TransferControls {
+    // Spectral separation / record crosstalk (0 = original matrix, 1 = full diagonal)
+    float recordSeparation = 0.0f;      // 0..1: blend original capture matrix toward pure diagonal
+    // Independent record contrast/gamma per channel (1.0 = neutral)
+    float recordContrast[3] = {1.0f, 1.0f, 1.0f};  // 0.2..3.0 typical
+    // Dye absorption purity/contamination (0 = original, 1 = pure primaries)
+    float dyePurity = 0.0f;             // 0..1: reduce crossover in print absorption matrix
+    // Density-dependent saturation (0 = off, >0 compresses saturation in shadows/highlights)
+    float densitySaturation = 0.0f;     // 0..1: modulates dye density by local luminance
+    // Shadow colour separation / highlight compression (0 = off)
+    float shadowSeparation = 0.0f;      // 0..1: expands colour separation in toe
+    float highlightCompression = 0.0f;  // 0..1: compresses colour separation in shoulder
+    // Neutral preservation strength (0 = off, 1 = full neutral lock through curve)
+    float neutralLock = 0.0f;           // 0..1: forces neutral axis through development
+    // Print density/colour balance trim (additive to existing transferDensity/transferChroma)
+    float printDensityTrim[3] = {0.0f, 0.0f, 0.0f};  // stops per channel
+    // Gamut containment (0 = off, 1 = soft clip to Rec.709 gamut in density domain)
+    float gamutContain = 0.0f;          // 0..1: rolls out-of-gamut densities toward neutral
+
+    // Default constructor ensures identity initialization for all fields
+    constexpr TransferControls() : recordSeparation(0.0f), recordContrast{1.0f, 1.0f, 1.0f},
+        dyePurity(0.0f), densitySaturation(0.0f), shadowSeparation(0.0f),
+        highlightCompression(0.0f), neutralLock(0.0f),
+        printDensityTrim{0.0f, 0.0f, 0.0f}, gamutContain(0.0f) {}
+};
+
 template<class T>
 inline T relief(T logExposure,T slope,T capacity) {
     constexpr T greyDensity=T(0.7447274948966939); // -log10(.18)
     return capacity/(T(1)+(capacity/greyDensity-T(1))*std::exp(slope*logExposure));
 }
 
+// Build absorption matrix with purity control.
+// two=true -> Process III (2 records, 6 bands), false -> Process IV (3 records, 6 bands)
 template<class T>
-inline void printRecords(T *v,bool two) {
-    const T dye[]={v[0],v[1],two?T(0):v[2]};
-    // Two effective bands per output channel, equal white-normalised weights.
-    // Sum optical densities first, then integrate transmitted light. This is
-    // a six-band surrogate, not a CIE observer or recovered spectral negative.
-    constexpr T absorptions[2][6][3]={
-        {{T(.91),T(.071),T(.019)},{T(.984),T(.011),T(.005)},
-         {T(.078),T(.896),T(.026)},{T(.016),T(.936),T(.048)},
-         {T(.028),T(.091),T(.881)},{T(.008),T(.033),T(.959)}},
-        {{T(.90),T(.10),0},{T(.98),T(.02),0},
-         {T(.39),T(.61),0},{T(.21),T(.79),0},
-         {T(.16),T(.84),0},{T(.08),T(.92),0}}
+inline void buildAbsorptions(T absorptions[6][3], bool two, T purity) {
+    // Original matrices from the creative approximation
+    // Process III (two=true): two dyes (cyan, magenta), rows sum to 1 in first two columns
+    constexpr float origIII_f[6][3] = {
+        {.90f,.10f,0.0f},{.98f,.02f,0.0f},
+        {.39f,.61f,0.0f},{.21f,.79f,0.0f},
+        {.16f,.84f,0.0f},{.08f,.92f,0.0f}
     };
-    T band[6];
-    for(int k=0;k<6;++k){
-        const T d=absorptions[two][k][0]*dye[0]+absorptions[two][k][1]*dye[1]+absorptions[two][k][2]*dye[2];
-        band[k]=std::exp(T(-2.302585092994045684)*d);
+    // Process IV (two=false): three dyes (cyan, magenta, yellow), each row sums to 1
+    constexpr float origIV_f[6][3] = {
+        {.91f,.071f,.019f},{.984f,.011f,.005f},
+        {.078f,.896f,.026f},{.016f,.936f,.048f},
+        {.028f,.091f,.881f},{.008f,.033f,.959f}
+    };
+    // Pure primaries: each band absorbs only its target dye
+    constexpr float pureIII_f[6][3] = {
+        {1,0,0},{1,0,0},
+        {0,1,0},{0,1,0},
+        {0,0,1},{0,0,1}
+    };
+    constexpr float pureIV_f[6][3] = {
+        {1,0,0},{1,0,0},
+        {0,1,0},{0,1,0},
+        {0,0,1},{0,0,1}
+    };
+    const float (*orig_f)[3] = two ? origIII_f : origIV_f;
+    const float (*pure_f)[3] = two ? pureIII_f : pureIV_f;
+    for (int k = 0; k < 6; ++k) {
+        for (int c = 0; c < 3; ++c) {
+            absorptions[k][c] = T(orig_f[k][c] + purity * (pure_f[k][c] - orig_f[k][c]));
+        }
     }
-    for(int c=0;c<3;++c)v[c]=(band[2*c]+band[2*c+1])*T(.5);
-}
-template<class T>
-inline void developRecords(T *v,bool two,T contrast,T red=T(1),T green=T(1),T blue=T(1)) {
-    const T r=v[0], g=v[1], b=v[2];
-    T record[3]{};
-    if(two){
-        record[0]=T(.80)*r+T(.19)*g+T(.01)*b;
-        record[1]=T(.02)*r+T(.62)*g+T(.36)*b;
-    }else{
-        record[0]=T(.945)*r+T(.05)*g+T(.005)*b;
-        record[1]=T(.035)*r+T(.935)*g+T(.03)*b;
-        record[2]=T(.01)*r+T(.065)*g+T(.925)*b;
-    }
-    record[0]*=red; record[1]*=green; record[2]*=blue;
-    // The timing reference uses only the captured records. In particular,
-    // the two-record process must not leak a third colour through luminance.
-    const T mean=two ? T(.30)*record[0]+T(.70)*record[1] :
-                       T(.21)*record[0]+T(.72)*record[1]+T(.07)*record[2];
-    const T gain=std::clamp(contrast,T(.05),T(8));
-    const T reference=gain*(std::log(std::max(mean,T(1e-10)))-T(-1.7147984280919266));
-    const T neutral=relief(reference,T(.91),T(2.65));
-    T dye[3]{};
-    // Match each record to the neutral aim at the same exposure. Subtract
-    // before adding the aim to retain neutral tracking through toe/shoulder.
-    const T slopes[]={T(.89),two?T(.95):T(.93),T(.86)};
-    const T caps[]={T(2.62),T(2.72),T(2.52)};
-    for(int i=0;i<(two?2:3);++i){
-        const T capacity=caps[i];
-        const T d=relief(gain*(std::log(std::max(record[i],T(1e-10)))-T(-1.7147984280919266)),slopes[i],capacity);
-        const T balance=relief(reference,slopes[i],capacity);
-        dye[i]=std::clamp(neutral+(d-balance),T(0),T(2.75));
-    }
-    for(int c=0;c<3;++c)v[c]=dye[c];
 }
 
 template<class T>
-inline void transfer(T *v,bool two,T contrast,T red=T(1),T green=T(1),T blue=T(1)) {
-    developRecords(v,two,contrast,red,green,blue);
-    printRecords(v,two);
+inline void printRecords(T *v, bool two, const TransferControls &ctrl = TransferControls()) {
+    const T dye[] = {v[0], v[1], two ? T(0) : v[2]};
+    T absorptions[6][3];
+    buildAbsorptions(absorptions, two, T(ctrl.dyePurity));
+    T band[6];
+    for (int k = 0; k < 6; ++k) {
+        const T d = absorptions[k][0] * dye[0] + absorptions[k][1] * dye[1] + absorptions[k][2] * dye[2];
+        band[k] = std::exp(T(-2.302585092994045684) * d);
+    }
+    for (int c = 0; c < 3; ++c) v[c] = (band[2*c] + band[2*c+1]) * T(.5);
 }
+
+// Blend capture matrix toward diagonal for record separation control
+template<class T>
+inline void applyRecordSeparation(T record[3], const T v[3], bool two, T separation) {
+    // Original matrices (stored as float, cast to T)
+    constexpr float orig2_f[2][3] = {
+        {.80f, .19f, .01f},
+        {.02f, .62f, .36f}
+    };
+    constexpr float orig3_f[3][3] = {
+        {.945f, .05f, .005f},
+        {.035f, .935f, .03f},
+        {.01f, .065f, .925f}
+    };
+    if (two) {
+        for (int i = 0; i < 2; ++i) {
+            for (int c = 0; c < 3; ++c) {
+                const T diag = (i == c) ? T(1) : T(0);
+                const T m = T(orig2_f[i][c]) + separation * (diag - T(orig2_f[i][c]));
+                record[i] += m * v[c];
+            }
+        }
+        record[2] = T(0);
+    } else {
+        for (int i = 0; i < 3; ++i) {
+            for (int c = 0; c < 3; ++c) {
+                const T diag = (i == c) ? T(1) : T(0);
+                const T m = T(orig3_f[i][c]) + separation * (diag - T(orig3_f[i][c]));
+                record[i] += m * v[c];
+            }
+        }
+    }
+}
+
+template<class T>
+inline void developRecords(T *v, bool two, T contrast,
+                           T red, T green, T blue,
+                           const TransferControls &ctrl = TransferControls()) {
+    const T r = v[0], g = v[1], b = v[2];
+    T record[3]{};
+    applyRecordSeparation(record, v, two, T(ctrl.recordSeparation));
+    record[0] *= red; record[1] *= green; record[2] *= blue;
+
+    // Per-record contrast scaling
+    const T recordContrast[3] = {T(ctrl.recordContrast[0]), T(ctrl.recordContrast[1]), T(ctrl.recordContrast[2])};
+    for (int i = 0; i < (two ? 2 : 3); ++i) {
+        record[i] = std::pow(record[i], recordContrast[i]);
+    }
+
+    // The timing reference uses only the captured records. In particular,
+    // the two-record process must not leak a third colour through luminance.
+    const T mean = two ? T(.30)*record[0]+T(.70)*record[1] :
+                       T(.21)*record[0]+T(.72)*record[1]+T(.07)*record[2];
+    const T gain = std::clamp(contrast, T(.05), T(8));
+    const T reference = gain * (std::log(std::max(mean, T(1e-10))) - T(-1.7147984280919266));
+    const T neutral = relief(reference, T(.91), T(2.65));
+    T dye[3]{};
+
+    // Match each record to the neutral aim at the same exposure.
+    const T slopes[] = {T(.89), two ? T(.95) : T(.93), T(.86)};
+    const T caps[] = {T(2.62), T(2.72), T(2.52)};
+    for (int i = 0; i < (two ? 2 : 3); ++i) {
+        const T capacity = caps[i];
+        const T logExp = gain * (std::log(std::max(record[i], T(1e-10))) - T(-1.7147984280919266));
+        const T d = relief(logExp, slopes[i], capacity);
+        const T balance = relief(reference, slopes[i], capacity);
+        T diff = d - balance;
+
+        // Density-dependent saturation: modulate dye difference by local density
+        if (T(ctrl.densitySaturation) > T(0)) {
+            const T localDensity = d / capacity; // 0..1 approx
+            const T mod = T(1) - T(ctrl.densitySaturation) * (T(1) - localDensity) * localDensity * T(4); // peaks at mid
+            diff *= mod;
+        }
+
+        // Shadow separation / highlight compression
+        if (T(ctrl.shadowSeparation) > T(0) || T(ctrl.highlightCompression) > T(0)) {
+            const T logE = logExp;
+            // Shadow: expand separation below grey
+            if (T(ctrl.shadowSeparation) > T(0) && logE < reference) {
+                const T shadowFactor = (reference - logE) / (reference + T(1));
+                diff *= T(1) + T(ctrl.shadowSeparation) * shadowFactor;
+            }
+            // Highlight: compress separation above grey
+            if (T(ctrl.highlightCompression) > T(0) && logE > reference) {
+                const T highlightFactor = (logE - reference) / (T(3) + logE - reference);
+                diff *= T(1) - T(ctrl.highlightCompression) * highlightFactor;
+            }
+        }
+
+        // Neutral lock: force dye toward neutral axis
+        if (T(ctrl.neutralLock) > T(0)) {
+            const T neutralDye = neutral;
+            diff = diff * (T(1) - T(ctrl.neutralLock)) + (neutralDye - balance) * T(ctrl.neutralLock);
+        }
+
+        dye[i] = std::clamp(neutral + diff, T(0), T(2.75));
+    }
+
+    // Gamut containment in dye density domain
+    if (T(ctrl.gamutContain) > T(0) && !two) {
+        // For Process IV, check if dye densities would produce out-of-gamut transmittance
+        // Simple heuristic: if any dye > 2.0, pull toward neutral
+        T maxDye = std::max(dye[0], std::max(dye[1], dye[2]));
+        if (maxDye > T(2.0)) {
+            const T scale = T(2.0) / maxDye;
+            const T pull = T(ctrl.gamutContain) * (T(1) - scale);
+            for (int i = 0; i < 3; ++i) {
+                const T meanDye = (dye[0] + dye[1] + dye[2]) / T(3);
+                dye[i] = dye[i] * (T(1) - pull) + meanDye * pull;
+            }
+        }
+    }
+
+    // Print density trim per channel (applied as density offset before printRecords)
+    // This is handled in the transfer() function after developRecords
+    for (int c = 0; c < 3; ++c) v[c] = dye[c];
+}
+
+template<class T>
+inline void applyPrintDensityTrim(T *v, const TransferControls &ctrl) {
+    // Convert to density, add trim, convert back
+    for (int c = 0; c < 3; ++c) {
+        if (T(ctrl.printDensityTrim[c]) != T(0)) {
+            const T d = -std::log(std::max(v[c], T(1e-10))) / T(2.302585092994045684); // log10
+            const T d2 = d + T(ctrl.printDensityTrim[c]);
+            v[c] = std::exp(-T(2.302585092994045684) * std::max(d2, T(0)));
+        }
+    }
+}
+
+template<class T>
+inline void transfer(T *v, bool two, T contrast,
+                     T red, T green, T blue,
+                     const TransferControls &ctrl = TransferControls()) {
+    developRecords(v, two, contrast, red, green, blue, ctrl);
+    applyPrintDensityTrim(v, ctrl);
+    printRecords(v, two, ctrl);
+}
+
 } // namespace dye_detail
 
 using dye_detail::developRecords;
 using dye_detail::printRecords;
-inline void dyeTransfer(float *rgb,bool two,float contrast,float red=1,float green=1,float blue=1) {
-    dye_detail::transfer(rgb,two,contrast,red,green,blue);
+using dye_detail::TransferControls;
+
+// Legacy entry point (unchanged behavior)
+inline void dyeTransfer(float *rgb, bool two, float contrast, float red=1, float green=1, float blue=1) {
+    TransferControls ctrl;
+    dye_detail::transfer(rgb, two, contrast, red, green, blue, ctrl);
 }
+
+// New entry point with advanced controls
+inline void dyeTransfer(float *rgb, bool two, float contrast,
+                        float red, float green, float blue,
+                        const TransferControls &ctrl) {
+    dye_detail::transfer(rgb, two, contrast, red, green, blue, ctrl);
+}
+
 } // namespace chroma

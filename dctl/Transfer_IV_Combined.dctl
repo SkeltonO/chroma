@@ -10,18 +10,18 @@ DEFINE_UI_PARAMS(FL_GREEN, Record 2 stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.00f, 2.
 DEFINE_UI_PARAMS(FL_BLUE, Record 3 stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.00f, 2.0f, 0.01f)
 DEFINE_UI_PARAMS(FL_DENSITY, Transfer density log10, DCTLUI_SLIDER_FLOAT, 0.0f, -0.50f, 0.5f, 0.01f)
 DEFINE_UI_PARAMS(FL_CHROMA, Transfer chroma, DCTLUI_SLIDER_FLOAT, 1.0f, 0.00f, 2.0f, 0.01f)
-__DEVICE__ float flClamp(float x,float a,float b){return _fminf(_fmaxf(x,a),b);}
+__DEVICE__ float flClamp(float x,float a,float b){return fminf(fmaxf(x,a),b);}
 __DEVICE__ float relief(float logExposure,float slope,float capacity) {
     const float greyDensity=(0.7447274948966939f); // -log10(.18)
-    return capacity/((1.0f)+(capacity/greyDensity-(1.0f))*_expf(slope*logExposure));
+    return capacity/((1.0f)+(capacity/greyDensity-(1.0f))*expf(slope*logExposure));
 }
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B) {
 float v[3]={p_R,p_G,p_B};
 const int two=0;
 const float contrast=FL_CONTRAST;
-const float red=_exp2f(FL_RED);
-const float green=_exp2f(FL_GREEN);
-const float blue=_exp2f(FL_BLUE);
+const float red=exp2f(FL_RED);
+const float green=exp2f(FL_GREEN);
+const float blue=exp2f(FL_BLUE);
 {
     const float r=v[0], g=v[1], b=v[2];
     float record[3]={0,0,0};
@@ -39,7 +39,7 @@ const float blue=_exp2f(FL_BLUE);
     const float mean=two ? (.30f)*record[0]+(.70f)*record[1] :
                        (.21f)*record[0]+(.72f)*record[1]+(.07f)*record[2];
     const float gain=flClamp(contrast,(.05f),(8.0f));
-    const float reference=gain*(_logf(_fmaxf(mean,(1e-10f)))-(-1.7147984280919266f));
+    const float reference=gain*(logf(fmaxf(mean,(1e-10f)))-(-1.7147984280919266f));
     const float neutral=relief(reference,(.91f),(2.65f));
     float dye[3]={0,0,0};
     // Match each record to the neutral aim at the same exposure. Subtract
@@ -48,7 +48,7 @@ const float blue=_exp2f(FL_BLUE);
     const float caps[]={(2.62f),(2.72f),(2.52f)};
     for(int i=0;i<(two?2:3);++i){
         const float capacity=caps[i];
-        const float d=relief(gain*(_logf(_fmaxf(record[i],(1e-10f)))-(-1.7147984280919266f)),slopes[i],capacity);
+        const float d=relief(gain*(logf(fmaxf(record[i],(1e-10f)))-(-1.7147984280919266f)),slopes[i],capacity);
         const float balance=relief(reference,slopes[i],capacity);
         dye[i]=flClamp(neutral+(d-balance),(0.0f),(2.75f));
     }
@@ -70,18 +70,18 @@ const float blue=_exp2f(FL_BLUE);
     float band[6];
     for(int k=0;k<6;++k){
         const float d=absorptions[two][k][0]*dye[0]+absorptions[two][k][1]*dye[1]+absorptions[two][k][2]*dye[2];
-        band[k]=_expf((-2.302585092994045684f)*d);
+        band[k]=expf((-2.302585092994045684f)*d);
     }
     for(int c=0;c<3;++c)v[c]=(band[2*c]+band[2*c+1])*(.5f);
 }
 {
     if (FL_DENSITY!=0.f || FL_CHROMA!=1.f) {
     float d[3];
-    for(int c=0;c<3;++c)d[c]=-_log2f(_fmaxf(v[c],1.e-30f));
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c],1.e-30f));
     const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
     for(int c=0;c<3;++c){
         const float adjusted=mean+FL_CHROMA*(d[c]-mean)+FL_DENSITY*3.321928094887362f;
-        v[c]=_exp2f(-_fmaxf(0.f,adjusted));
+        v[c]=exp2f(-fmaxf(0.f,adjusted));
     }
 }
 }

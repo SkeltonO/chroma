@@ -19,10 +19,12 @@ jobs:
           python-version: '3.12'
       - name: Install Python dependency
         run: python3 -m pip install numpy
-      - name: Build sources
+      - name: Build sources (fast, no tests)
         run: ./build.sh --no-tests
       - name: Validate factory and exchange catalogues
         run: python3 tools/check_factory_catalogue.py
+      - name: Check DCTL generation sync (temp dir)
+        run: python3 tools/check_dctl_sync.py
       - name: Run full test gate
         run: python3 tools/run_tests.py --jobs 4
 
@@ -41,6 +43,8 @@ jobs:
           sudo apt-get install -y g++
       - name: Run full test gate
         run: python3 tools/run_tests.py --jobs 4
+      - name: Additional v1.1.1 structural checks (temp dir)
+        run: python3 tools/check_dctl_sync.py
 
   windows:
     name: Windows Python smoke
@@ -56,3 +60,5 @@ jobs:
         run: |
           python -m compileall -q filmlab tools tests
           python -m unittest tests.test_fnws tests.test_math tests.test_dctl_inventory tests.test_look tests.test_provenance tests.test_preset_order
+      - name: Additional v1.1.1 platform-neutral checks (temp dir, no C++)
+        run: python3 tools/check_dctl_sync.py

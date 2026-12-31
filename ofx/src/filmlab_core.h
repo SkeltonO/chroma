@@ -256,7 +256,7 @@ struct Params {
     float wb[3];
     float printBalance[3];
     float devFog;
-    float printDensityTrim;
+    float printDensityTrimGlobal;  // global print aim trim (stops), used by calibrate()
     float silverTone;
     float layerSpeed[3];
     float layerGamma[3];
@@ -326,6 +326,16 @@ struct Params {
     float recordTrim[3];         // exposure of each captured record in stops
     float transferDensity;       // neutral log10 density adjustment
     float transferChroma = 1.f;        // scale channel differences in optical density
+    // --- Advanced dye transfer controls (Process III/IV only) ---
+    float recordSeparation = 0.0f;          // 0..1: blend capture matrix toward diagonal
+    float recordContrast[3] = {1.0f, 1.0f, 1.0f}; // per-record contrast/gamma
+    float dyePurity = 0.0f;                 // 0..1: reduce crossover in print absorption
+    float densitySaturation = 0.0f;         // 0..1: density-dependent saturation modulation
+    float shadowSeparation = 0.0f;          // 0..1: expand colour separation in shadows
+    float highlightCompression = 0.0f;      // 0..1: compress colour separation in highlights
+    float neutralLock = 0.0f;               // 0..1: force neutral axis through development
+    float printDensityTrim[3] = {0.0f, 0.0f, 0.0f}; // per-channel print density trim (stops)
+    float gamutContain = 0.0f;              // 0..1: soft clip out-of-gamut densities
     int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
@@ -375,6 +385,7 @@ inline Params defaultParams() {
     p.bleachBias[0] = p.bleachBias[1] = p.bleachBias[2] = 1.0f;
     p.midtoneExpansion = 0.0f;
     p.chromaExpansion = 0.0f;
+    p.printDensityTrimGlobal = 0.0f;
     // print texture off until asked for, so a caller that ignores the new fields
     // renders exactly what it rendered before 3.0
     p.prtBleach = 0.0f;
@@ -399,6 +410,16 @@ inline Params defaultParams() {
     p.prtMtfSoftness = 0.0f;
     p.prtMtfRadius = 1.2f;
     p.textureSync = 1;
+    // Advanced dye transfer defaults (zero = identity/no-op)
+    p.recordSeparation = 0.0f;
+    p.recordContrast[0] = p.recordContrast[1] = p.recordContrast[2] = 1.0f;
+    p.dyePurity = 0.0f;
+    p.densitySaturation = 0.0f;
+    p.shadowSeparation = 0.0f;
+    p.highlightCompression = 0.0f;
+    p.neutralLock = 0.0f;
+    p.printDensityTrim[0] = p.printDensityTrim[1] = p.printDensityTrim[2] = 0.0f;
+    p.gamutContain = 0.0f;
     return p;
 }
 
@@ -1027,14 +1048,42 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
     if (p.processingMode==kModeDevelopedDensity &&
         (p.splitTransferMode==kDyeIII || p.splitTransferMode==kDyeIV)) {
-        chroma::developRecords(lin,p.splitTransferMode==kDyeIII,p.contrast,
-                               exp2f(p.recordTrim[0]),exp2f(p.recordTrim[1]),exp2f(p.recordTrim[2]));
+        chroma::TransferControls ctrl;
+        ctrl.recordSeparation = p.recordSeparation;
+        ctrl.recordContrast[0] = p.recordContrast[0];
+        ctrl.recordContrast[1] = p.recordContrast[1];
+        ctrl.recordContrast[2] = p.recordContrast[2];
+        ctrl.dyePurity = p.dyePurity;
+        ctrl.densitySaturation = p.densitySaturation;
+        ctrl.shadowSeparation = p.shadowSeparation;
+        ctrl.highlightCompression = p.highlightCompression;
+        ctrl.neutralLock = p.neutralLock;
+        ctrl.printDensityTrim[0] = p.printDensityTrim[0];
+        ctrl.printDensityTrim[1] = p.printDensityTrim[1];
+        ctrl.printDensityTrim[2] = p.printDensityTrim[2];
+        ctrl.gamutContain = p.gamutContain;
+        chroma::developRecords(lin, p.splitTransferMode==kDyeIII, p.contrast,
+                               exp2f(p.recordTrim[0]), exp2f(p.recordTrim[1]), exp2f(p.recordTrim[2]), ctrl);
         for(int c=0;c<3;++c)out[c]=lin[c];
         return;
     }
     if (p.processingMode == kDyeIII || p.processingMode == kDyeIV) {
-        chroma::dyeTransfer(lin,p.processingMode==kDyeIII,p.contrast,
-                            exp2f(p.recordTrim[0]),exp2f(p.recordTrim[1]),exp2f(p.recordTrim[2]));
+        chroma::TransferControls ctrl;
+        ctrl.recordSeparation = p.recordSeparation;
+        ctrl.recordContrast[0] = p.recordContrast[0];
+        ctrl.recordContrast[1] = p.recordContrast[1];
+        ctrl.recordContrast[2] = p.recordContrast[2];
+        ctrl.dyePurity = p.dyePurity;
+        ctrl.densitySaturation = p.densitySaturation;
+        ctrl.shadowSeparation = p.shadowSeparation;
+        ctrl.highlightCompression = p.highlightCompression;
+        ctrl.neutralLock = p.neutralLock;
+        ctrl.printDensityTrim[0] = p.printDensityTrim[0];
+        ctrl.printDensityTrim[1] = p.printDensityTrim[1];
+        ctrl.printDensityTrim[2] = p.printDensityTrim[2];
+        ctrl.gamutContain = p.gamutContain;
+        chroma::dyeTransfer(lin, p.processingMode==kDyeIII, p.contrast,
+                            exp2f(p.recordTrim[0]), exp2f(p.recordTrim[1]), exp2f(p.recordTrim[2]), ctrl);
         timeTransfer(lin,p);
         for(int c=0;c<3;++c)out[c]=lin[c];
         return;
