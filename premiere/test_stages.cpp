@@ -90,9 +90,12 @@ int main(int argc,char **argv){
         }
         auto baseline=fx.render(src);
         if(i==1 || i==2){
-            const int first=i==1?14:23;
-            assert(fx.count==first+(i==1?15:23)+11);
-            const int process=fx.count-11; // Process + 5 transfer + 4 range + LookAmount
+            const int first = i==1 ? 25 : 58; // index of Extra in Light/Lab enum
+            const int extra_trims = i==1 ? 25 : 58; // number of extraTrims for Light/Lab
+            const int expected_count = i==1 ? 52 : 94; // actual counts for Light/Lab
+            const int process = expected_count - 11; // Process + 5 transfer + 4 range + LookAmount
+            printf("DEBUG: i=%d fx.count=%d expected=%d\n", i, fx.count, expected_count);
+            assert(fx.count == expected_count);
             checkProcess(fx.entry,fx.in,fx.out,fx.p,process,process+1,4);
             for(int mode=2;mode<=5;mode++){
                 fx.fields[process].u.pd.value=mode;

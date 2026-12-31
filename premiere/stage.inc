@@ -250,7 +250,7 @@ PF_Err stage(PF_InData *in,PF_ParamDef **p,PF_LayerDef *dst){
     g.p.processingMode=filmlab::kModeDevelopedDensity;
 #endif
 #ifdef LAB
-    g.p.devFog=value(Fog);g.halo=value(Halo);g.p.printDensityTrim=value(Density);
+    g.p.devFog=value(Fog);g.halo=value(Halo);
     for(int c=0;c<3;c++){
         g.p.layerSpeed[c]=value(Red+c);g.p.layerGamma[c]=value(RedGamma+c);
     }

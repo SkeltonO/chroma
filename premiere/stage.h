@@ -107,7 +107,9 @@ static constexpr StageTrim extraTrims[]={
     FIELD("Colour compression",0,1,p.colourCompression),
 #ifdef LIGHT
     SHARED("Halation",0,1,halo),
-    FIELD("Print density",-.5,.5,p.printDensityTrim),
+    FIELD("Print density R",-.5,.5,p.printDensityTrim[0]),
+    FIELD("Print density G",-.5,.5,p.printDensityTrim[1]),
+    FIELD("Print density B",-.5,.5,p.printDensityTrim[2]),
 #else
     FIELD("Layer dmax R",.6,1.2,p.layerDmax[0]),
     FIELD("Layer dmax G",.6,1.2,p.layerDmax[1]),

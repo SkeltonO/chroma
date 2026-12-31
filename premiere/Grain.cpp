@@ -69,8 +69,8 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
 #endif
 }
 
-// Grain-only functions (not CHROMA_STUDIO)
-#if !defined(CHROMA_STUDIO)
+// Grain-only functions (standalone Grain effect, not CHROMA_STAGE or CHROMA_STUDIO)
+#if !defined(CHROMA_STAGE) && !defined(CHROMA_STUDIO)
 // Grain effect: no Process parameter, mode always 0
 int effectiveMode(PF_ParamDef **p){
     return 0;
@@ -105,7 +105,7 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
     PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
-#if !defined(CHROMA_STUDIO)
+#if !defined(CHROMA_STAGE) && !defined(CHROMA_STUDIO)
     if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
         return updateParamsUI(in, out, params);
     }
