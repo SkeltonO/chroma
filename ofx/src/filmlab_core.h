@@ -1231,9 +1231,9 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             float a = knee;
             float b = shoulder;
             float t = x;
-            if (t < a) return t / a * a; // Linear toe
-            if (t > b) return 1.0f - (1.0f - t) / (1.0f - b) * (1.0f - b); // Soft shoulder
-            // S-curve in middle
+            if (t < a) return t; // Linear toe
+            if (t > b) return 1.0f; // Soft shoulder clamp
+            // S-curve in middle using smoothstep
             float mid = (t - a) / (b - a);
             return a + (b - a) * (mid * mid * (3.0f - 2.0f * mid)); // Smoothstep
         };
@@ -1248,26 +1248,29 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float knee = p.recordTrim[0] > 0 ? 0.18f + p.recordTrim[0] * 0.1f : 0.18f;
         float shoulder = p.recordTrim[1] > 0 ? 0.9f + p.recordTrim[1] * 0.1f : 0.9f;
         
+        float drt_linear[3];
         for (int c = 0; c < 3; ++c) {
-            float normalized = p3[c] / (p3[0] + p3[1] + p3[2] + 1e-6f);
-            p3[c] = technicolorToneMap(normalized, knee, shoulder) * (p3[0] + p3[1] + p3[2]);
+            float sum = p3[0] + p3[1] + p3[2] + 1e-6f;
+            float normalized = p3[c] / sum;
+            float tone_mapped = technicolorToneMap(normalized, knee, shoulder);
+            drt_linear[c] = tone_mapped * sum;
         }
         
-        // Convert back to Rec.709 via Rec.2020
+        // Apply look amount in linear space BEFORE color space conversion
+        if (p.amount < 1.0f) {
+            for (int c = 0; c < 3; ++c) {
+                drt_linear[c] = lin[c] + (drt_linear[c] - lin[c]) * p.amount;
+            }
+        }
+        
+        // Convert DRT linear to Rec.709 via Rec.2020
         float rec2020[3];
         for (int c = 0; c < 3; ++c) {
-            rec2020[c] = p3ToRec2020[c][0] * p3[0] + p3ToRec2020[c][1] * p3[1] + p3ToRec2020[c][2] * p3[2];
+            rec2020[c] = p3ToRec2020[c][0] * drt_linear[0] + p3ToRec2020[c][1] * drt_linear[1] + p3ToRec2020[c][2] * drt_linear[2];
         }
         
         for (int c = 0; c < 3; ++c) {
             out[c] = rec2020ToRec709[c][0] * rec2020[0] + rec2020ToRec709[c][1] * rec2020[1] + rec2020ToRec709[c][2] * rec2020[2];
-        }
-        
-        // Apply look amount
-        if (p.amount < 1.0f) {
-            for (int c = 0; c < 3; ++c) {
-                out[c] = lin[c] + (out[c] - lin[c]) * p.amount;
-            }
         }
         return;
     }
