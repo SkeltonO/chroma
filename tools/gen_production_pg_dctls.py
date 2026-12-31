@@ -1,10 +1,14 @@
-"""Generate single-node scene-linear DCTL reference starting points for the 12 production PowerGrades.
+"""Generate single-node scene-linear DCTL reference starting points for PowerGrades.
 
-Each generated DCTL corresponds 1:1 to a recipe in powergrades/production/*.json.
-These files are genuine scene-linear Rec.709 DCTL shaders suitable for Resolve
-export and verification in the isolated QA chart project. They do NOT replace
-multi-node OFX master node trees (which must be constructed manually in Resolve
-because Resolve's Graph API cannot add/connect nodes or set OFX parameters).
+Each production reference corresponds 1:1 to a recipe in powergrades/production/*.json.
+The Combined Technicolor transfer models from tools/transfer_dctl.py are also
+exported as PowerGrade references because they are single-node scene-linear
+Rec.709 shaders. Their Negative/Print split stages carry floating-point log10
+densities between two adjacent nodes and are therefore not single-node
+PowerGrade references. These files are suitable for Resolve export and
+verification in the isolated QA chart project. They do NOT replace multi-node
+OFX master node trees (which must be constructed manually in Resolve because
+Resolve's Graph API cannot add/connect nodes or set OFX parameters).
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from filmlab import dctl  # noqa: E402
+from tools.transfer_dctl import sources as transfer_sources  # noqa: E402
 
 # (json_file, dctl_stem, stock_key, defaults_dict, natural_v1, preserve_negatives, note)
 RECIPES = [
@@ -59,6 +64,14 @@ RECIPES = [
      True, True, "Technical calibration reference; neutral controls; grain/texture off."),
 ]
 
+# (process, dctl_stem, description)
+# Only Combined is supported: the single-node PowerGrade generator cannot carry
+# the separate Negative -> Print density-referenced pair.
+TRANSFER_REFERENCES = [
+    ("III", "Transfer_III_Combined", "two-record estimated dye transfer"),
+    ("IV", "Transfer_IV_Combined", "three-record estimated dye transfer"),
+]
+
 
 def _set_default(text: str, name: str, value: float) -> str:
     return re.sub(
@@ -69,7 +82,7 @@ def _set_default(text: str, name: str, value: float) -> str:
     )
 
 
-def generate(out_dir: str | Path) -> list[Path]:
+def generate(out_dir: str | Path, include_transfer: bool = True) -> list[Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -92,6 +105,21 @@ def generate(out_dir: str | Path) -> list[Path]:
         target = out / f"{stem}.dctl"
         target.write_text(header + shader, encoding="utf-8")
         written.append(target)
+    if include_transfer:
+        available = dict(transfer_sources())
+        for process, stem, description in TRANSFER_REFERENCES:
+            name = f"Transfer_{process}_Combined.dctl"
+            if name not in available:
+                raise ValueError(f"Missing transfer DCTL source: {name}")
+            header = (
+                f"// PowerGrade Transfer Reference: Technicolor Process {process} — {description}\n"
+                "// Model: tools/transfer_dctl.py Combined shader (estimated dyes; not a production recipe)\n"
+                "// Single-node scene-linear Rec.709 DCTL starting point.\n"
+                f"// Negative/Print is a split density pair; use Transfer_{process}_Negative then Transfer_{process}_Print.\n"
+            )
+            target = out / f"{stem}.dctl"
+            target.write_text(header + available[name], encoding="utf-8")
+            written.append(target)
     return written
 
 

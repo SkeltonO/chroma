@@ -77,7 +77,17 @@ In the separate Controls111 project, Arc Light with Clean 35mm gave 120
 distinct RGB frame hashes, identical in sequence after reopening (QA 6/7).
 Arc Light with 35mm Cinema (QA 8) differed from the earlier QA 4 export
 (38.10 dB average PSNR). The saved source project changed after QA 4.
-Resolve this comparison under identical project state before release.
+With frozen Grain restored before Studio, QA 28 matched all 120 decoded
+RGB frames of QA 4. Grain alone matched QA 2 in all 120 frames (QA 29).
+
+On 31 December, Premiere 2026 exported 120 frames per process with nonzero
+exposure, contrast, record and transfer trims. Lab matched Negative followed
+by Print exactly for Process III (QA 24/30) and Process IV (QA 26/31).
+The XML fixture lists the effects in reverse of their visible execution order.
+Selecting III disabled Record 3 and selecting IV enabled it again. After
+reopening a saved copy, Record 1 animated from +0.24 to +0.75 stops across
+frames 5–38 with 34 distinct exported frames and constant endpoints (QA 32).
+These were grey fixtures. Camera comparisons used the compiled SDK callbacks.
 
 Run `python3 -m tools.premiere_trial --install` only for a private trial with
 Premiere closed. Keep the printed recovery directory. Use

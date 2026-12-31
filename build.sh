@@ -69,6 +69,8 @@ Path("build/dctl/FL_Technicolor_2Strip.dctl").write_text(dctl_two_strip.build(),
 extra += 1
 from tools.transfer_dctl import sources
 for filename, source in sources():
+    if filename.endswith("_Combined.dctl"):
+        continue  # Single-node PowerGrade references below use the same shader.
     (Path("build/dctl") / filename).write_text(source, encoding="utf-8")
     extra += 1
 extra += len(pg_dctls.generate("build/dctl"))
