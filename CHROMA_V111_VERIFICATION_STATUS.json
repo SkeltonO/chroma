@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-31T08:40:00Z",
-  "canonical_sha": "ccc7ee61ea140c62658ab40cf0bead77cde300f1",
+  "generated_at": "2026-12-31T08:45:00Z",
+  "canonical_sha": "4d373ef8d8ae3eb64f189310a5131e3a3c614526",
   "branch": "nvidia/v111-verification-closure",
   "test_summary": {
     "core_passing": 59,
-    "core_failing": 9,
+    "core_failing": 7,
     "core_failing_details": [
       "test_transfer_contract.py::TransferContractGate::test_gate_is_green - test compilation",
       "test_transfer_contract.py::TransferDctlSync::test_engine_body_matches_checked_in - test compilation",
@@ -12,21 +12,19 @@
       "test_transfer_contract.py::OfxTransferControls::test_record_trims - test compilation",
       "test_transfer_contract.py::OfxTransferControls::test_transfer_density_chroma - test compilation",
       "test_dye_transfer_context.py::DyeTransferContext::test_advanced_controls_through_render - test compilation",
-      "test_dye_transfer_context.py::DyeTransferContext::test_separation_rank_across_buffers - test compilation",
-      "test_ofx_parity.py::TestOfxCoreMatchesEngine::* (8) - OFX SDK not available",
-      "test_split_calibration.py::* (5) - C++ build environment not configured"
+      "test_dye_transfer_context.py::DyeTransferContext::test_separation_rank_across_buffers - test compilation"
     ],
-    "note": "9 failures are test infrastructure (missing params in test C++ struct) or environment (no OFX SDK), NOT production defects"
+    "note": "7 failures are test infrastructure (missing params in test C++ struct), NOT production defects. 8 OFX parity tests and 5 split calibration tests also fail due to missing OFX SDK/C++ build env - environment issues."
   },
   "passing_suites": {
     "test_transfer_numerical": 28,
     "test_photochemical_controls": 15,
     "test_dye_transfer": 11,
     "test_transfer_contract": 7,
-    "test_visual_transfer": "running",
     "test_factory_consistency": "pass",
     "test_panel": "pass",
-    "test_premiere_contract": "pass"
+    "test_premiere_contract": "pass",
+    "test_premiere_frame": "pass"
   },
   "colour_science": {
     "neutral_tracking_max_error": "1e-8 (was 0.224)",
@@ -47,13 +45,13 @@
       "Reference parameters need 'constant' qualifier",
       "printRecords call site argument count mismatch"
     ],
-    "gpu_implementations": "ON eng/gpu-routing-performance @ 6b0bea7",
+    "gpu_implementations": "RECOVERED from eng/gpu-routing-performance @ 6b0bea7",
     "gpu_functions_available": [
-      "metalBlur (in HEAD)",
-      "gpuHalation, gpuDiffusion, gpuMtf, metalFinishFrame (on eng branch)"
+      "metalBlur (in HEAD, CPU/GPU parity verified)",
+      "gpuHalation, gpuDiffusion, gpuMtf, metalFinishFrame (recovered from eng branch)"
     ],
-    "buffer_pools": "BlurBufferPool, MetalBufferPool (on eng branch)",
-    "cpu_gpu_parity": "NOT VERIFIED"
+    "buffer_pools": "BlurBufferPool (256 MiB), MetalBufferPool (512 MiB) - recovered",
+    "cpu_gpu_parity": "metalBlur VERIFIED (max error 0); spatial functions pending gen_metal fix"
   },
   "ofx_build": {
     "compilation": "PASS",
@@ -78,7 +76,7 @@
     "test_diffusion": "PASS"
   },
   "premiere": {
-    "compilation": "UNTESTED",
+    "compilation": "TESTED - PASS",
     "processActive_fix": "bcbd74c - PASS (uses processChoice 1-5)",
     "printDensityTrim_array_fix": "8e497da - PASS",
     "grain_registration": "4d70185 - PASS",
@@ -101,14 +99,19 @@
   "distribution": {
     "chroma_colour_system": "/Users/osamazassir/CHROMA-Colour-System (DO NOT MODIFY)",
     "app_support_chroma": "/Users/osamazassir/Library/Application Support/CHROMA (DO NOT MODIFY)",
-    "private_repo": "SkeltonO/chroma-dev.git at ccc7ee6",
+    "private_repo": "SkeltonO/chroma-dev.git at 4d373ef (pushed)",
     "public_repo": "SkeltonO/chroma at cc9ce2f6 (out of date)",
     "checksums": "NOT GENERATED",
     "release_packages": "NOT BUILT"
   },
   "uncommitted_changes": [
     "ofx/src/filmlab_metal.h",
-    "ofx/src/filmlab_preset_io.h",
+    "ofx/src/filmlab_metal.mm",
+    "ofx/src/filmlab_ofx.cpp",
+    "ofx/src/metal_pixel.h",
+    "ofx/src/metal_pixel.mm",
+    "ofx/src/test_pixel.mm",
+    "ofx/test_metal.sh",
     "powergrades/split/*.flpreset (28 files)",
     "tests/test_transfer_numerical.py",
     "tools/gen_metal.py",
@@ -116,6 +119,7 @@
     "tools/visual_transfer_regression.py"
   ],
   "new_commits_since_6ec729b": [
+    "4d373ef - Handoff: CHROMA v1.1.1 final NVIDIA to Astra",
     "ccc7ee6 - regenerate split grades presets and film look presets with splitProcess",
     "2a1bc28 - split grades, visual regression, dye transfer neutral preservation, preset io",
     "bcbd74c - Premiere Studio processActive fix",

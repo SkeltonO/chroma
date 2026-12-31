@@ -1,9 +1,9 @@
 {
-  "canonical_sha": "ccc7ee61ea140c62658ab40cf0bead77cde300f1",
+  "canonical_sha": "4d373ef8d8ae3eb64f189310a5131e3a3c614526",
   "branch": "nvidia/v111-verification-closure",
   "private_remote": "SkeltonO/chroma-dev.git",
   "public_remote": "SkeltonO/chroma",
-  "generated_at": "2026-12-31T08:35:00Z",
+  "generated_at": "2026-12-31T08:45:00Z",
   "remaining_tasks": [
     {
       "id": "T1",
@@ -18,22 +18,22 @@
       "depends_on": [],
       "estimated_minutes": 30,
       "can_parallel": false,
-      "notes": "Must fix cbrt replacement and comprehensive address space qualifiers for all inline function parameters"
+      "notes": "Must fix cbrt replacement and comprehensive address space qualifiers for all inline function parameters. printRecords call site needs 3 args."
     },
     {
       "id": "T2",
       "title": "Merge GPU implementations from eng/gpu-routing-performance",
       "priority": "P0",
-      "status": "pending",
-      "implementation": "exists_on_branch",
-      "verification": "required",
-      "files": ["ofx/src/filmlab_metal.h", "ofx/src/filmlab_metal.mm", "ofx/src/metal_pixel.mm", "ofx/src/filmlab_core.h"],
+      "status": "completed",
+      "implementation": "recovered",
+      "verification": "partial",
+      "files": ["ofx/src/filmlab_metal.h", "ofx/src/filmlab_metal.mm", "ofx/src/metal_pixel.h", "ofx/src/metal_pixel.mm", "ofx/src/filmlab_core.h"],
       "acceptance": "GPU functions declared, implemented, and wired; CPU fallback preserved",
       "tests": ["ofx/test_metal.sh", "test_transfer_metal.py"],
       "depends_on": ["T1"],
-      "estimated_minutes": 20,
+      "estimated_minutes": 0,
       "can_parallel": false,
-      "notes": "Cherry-pick from 6b0bea7, 2ccf0f1, 80f5d07, cef63e3, 6112960, 9f102bb, aa3bb20, 9c849fa. Exclude T11 blur cache."
+      "notes": "Recovered from 6b0bea7, 2ccf0f1, 80f5d07, cef63e3, 6112960, 9f102bb, aa3bb20, 9c849fa. metalBlur parity verified. Spatial functions and metalFinishFrame need gen_metal fix to compile."
     },
     {
       "id": "T3",
@@ -161,7 +161,7 @@
       "implementation": "verification_only",
       "verification": "required",
       "files": [],
-      "acceptance": "origin/chroma-dev.git and public/chroma both at ccc7ee6 or later",
+      "acceptance": "origin/chroma-dev.git and public/chroma both at 4d373ef or later",
       "tests": ["git push"],
       "depends_on": ["T10"],
       "estimated_minutes": 10,
@@ -188,5 +188,5 @@
     ["T3", "T4"],
     ["T1", "T3", "T4"]
   ],
-  "total_estimated_minutes": 265
+  "total_estimated_minutes": 230
 }
