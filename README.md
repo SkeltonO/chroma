@@ -136,8 +136,11 @@ NumPy. Resolve effects and DCTLs work without Python.
 | Platform | Package | Install |
 |---|---|---|
 | macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.1-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-macOS-universal.zip) | Double-click `Install CHROMA.command` |
+| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.1-macOS-universal.pkg](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-macOS-universal.pkg) | Double-click to install (signed, notarized) |
 | Windows 10/11 x64 | [CHROMA-v1.1.1-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Windows-x64.zip) | Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd`. |
-| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86-64.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86-64.tar.gz) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
+| Windows 10/11 x64 | [CHROMA-v1.1.1-Windows-x64-Setup.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Windows-x64-Setup.zip) | Signed installer, double-click `install.exe` |
+| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86_64.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86_64.tar.gz) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
+| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86_64-Setup.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86_64-Setup.tar.gz) | Signed installer, run `./install.sh` |
 | Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
 
 Quit Resolve and back up the existing bundle before installing. Earlier
