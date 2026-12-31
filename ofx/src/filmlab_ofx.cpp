@@ -72,7 +72,7 @@ static const char *P_PR_G = "printerG";
 static const char *P_PR_B = "printerB";
 static const char *P_BLEACH = "bleach";
 static const char *P_SILVERTONE = "silverTone";
-static const char *P_PDTRIM = "printDensityTrim";
+extern const char *P_PDTRIM = "printDensityTrim";
 static const char *P_HAL_ON = "halationOn";
 static const char *P_HAL_AMT = "halationAmount";
 static const char *P_HAL_RAD = "halationRadius";
@@ -80,7 +80,7 @@ static const char *P_HAL_THR = "halationThreshold";
 static const char *P_HAL_WR = "halationWeightR";
 static const char *P_HAL_WG = "halationWeightG";
 static const char *P_HAL_WB = "halationWeightB";
-static const char *P_FREEZE_GRAIN = "freezeGrain";
+extern const char *P_FREEZE_GRAIN = "freezeGrain";
 static const char *P_GR_ON = "grainOn";
 static const char *P_GR_AMT = "grainAmount";
 static const char *P_GR_SIZE = "grainSize";
@@ -112,10 +112,10 @@ static const char *P_MTF_A = "mtfAcutance";
 static const char *P_MTF_S = "mtfSoftness";
 static const char *P_MTF_R = "mtfRadius";
 static const char *P_SEPARATION = "dyeSeparation";
-static constexpr const char *P_REFERENCE = "reference250D";
-static const char *P_RESET_TRIMS = "resetResponseTrims";
-static const char *P_NATURAL = "naturalV1";
-static const char *P_PRESERVE_NEGATIVES = "preserveNegatives";
+extern const char *P_REFERENCE = "reference250D";
+extern const char *P_RESET_TRIMS = "resetResponseTrims";
+extern const char *P_NATURAL = "naturalV1";
+extern const char *P_PRESERVE_NEGATIVES = "preserveNegatives";
 static const char *P_DNS = "digitalNegativeSpace";
 static const char *P_PRINT_PUSH = "printPush";
 static const char *P_HALO_GAIN = "haloTrim";
@@ -153,12 +153,13 @@ static const char *P_DIFF_AMT = "diffusionAmount";
 static const char *P_DIFF_RAD = "diffusionRadius";
 static const char *P_DIG_CONTRAST = "digitalContrast";
 static const char *P_DIG_PIVOT = "digitalPivot";
-static constexpr const char *P_SPLIT_PROCESS="splitTransferMode";
+extern const char *P_SPLIT_PROCESS = "splitProcess";
 static int splitProcess(int choice) {
     return choice==1 ? filmlab::kDyeIII : choice==2 ? filmlab::kDyeIV : 0;
 }
 static constexpr const char *recordIds[]={"recordTrimR","recordTrimG","recordTrimB"};
-static constexpr const char *P_TRANSFER_DENSITY="transferDensity", *P_TRANSFER_CHROMA="transferChroma";
+static constexpr const char *P_TRANSFER_DENSITY="transferDensity";
+static constexpr const char *P_TRANSFER_CHROMA="transferChroma";
 // Advanced dye transfer controls (Process III/IV only)
 static constexpr const char *P_RECORD_SEPARATION = "recordSeparation";
 static constexpr const char *P_RECORD_CONTRAST_R = "recordContrastR";
@@ -181,6 +182,26 @@ static constexpr const char *advancedTransferIds[]={
     P_GAMUT_CONTAIN
 };
 
+// Advanced photochemical controls (T14) - parameter IDs with external linkage for preset I/O
+extern const char *P_NEG_RESPONSE_R = "negResponseR";
+extern const char *P_NEG_RESPONSE_G = "negResponseG";
+extern const char *P_NEG_RESPONSE_B = "negResponseB";
+extern const char *P_PRT_RESPONSE_R = "prtResponseR";
+extern const char *P_PRT_RESPONSE_G = "prtResponseG";
+extern const char *P_PRT_RESPONSE_B = "prtResponseB";
+extern const char *P_COLOUR_COMPRESSION = "colourCompression";
+extern const char *P_EXP_DEP_SAT = "expDepSaturation";
+extern const char *P_HL_RESPONSE = "highlightResponse";
+extern const char *P_SH_RESPONSE = "shadowResponse";
+extern const char *P_HL_CROSSOVER_R = "highlightCrossoverR";
+extern const char *P_HL_CROSSOVER_G = "highlightCrossoverG";
+extern const char *P_HL_CROSSOVER_B = "highlightCrossoverB";
+extern const char *P_SH_CROSSOVER_R = "shadowCrossoverR";
+extern const char *P_SH_CROSSOVER_G = "shadowCrossoverG";
+extern const char *P_SH_CROSSOVER_B = "shadowCrossoverB";
+extern const char *P_TONAL_PIVOT = "tonalPivot";
+extern const char *P_TONAL_CONTRAST = "tonalContrast";
+
 static int combinedMode(int mode, int stock) {
     if (mode==6 || mode==7) return mode==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
     if (stock==kProcessThreeStripIdx || (stock!=kProcessTwoStripIdx && mode==4))
@@ -195,7 +216,7 @@ static const char *P_ANTIHAL = "antiHalation";
 static const char *P_GRAINCOL = "grainColour";
 static const char *P_SKIN_BALANCE = "naturalSkinBalance";
 static const char *P_SHADOW_DETAIL = "naturalShadowDetail";
-static const char *P_NAT_SHOULDER = "naturalShoulder";
+extern const char *P_NAT_SHOULDER = "naturalShoulder";
 static const char *P_HIGHSOFT = "highlightSoftness";
 static const char *P_FILTER = "filmFilter";
 static const char *P_PROJ_POWER = "projectorPower";
@@ -207,8 +228,8 @@ static const char *P_BLUYEL = "blueYellow";
 static const char *P_DEVCOMP = "developerCompetition";
 static const char *P_GAUGE = "grainGauge";
 static const char *P_GANG = "gangPrinter";
-static const char *P_MIDEXP = "midtoneExpansion";
-static const char *P_CHREXP = "chromaExpansion";
+extern const char *P_MIDEXP = "midtoneExpansion";
+extern const char *P_CHREXP = "chromaExpansion";
 static const char *P_BBR = "bleachBiasR";
 static const char *P_BBG = "bleachBiasG";
 static const char *P_BBB = "bleachBiasB";
@@ -913,7 +934,7 @@ static constexpr const char *P_OPEN_TEXTURES = "open_textures_editor";
 
 #include "filmlab_preset_path.h"
 #include "filmlab_cube.h"
-static constexpr const char *P_MASTER_CURVES = "masterCurves";
+extern const char *P_MASTER_CURVES = "masterCurves";
 
 static bool readMasterCurves(const char *text, filmlab::Params &p) {
     p.responseMask = 0;
@@ -1171,6 +1192,26 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_PRINT_DENSITY_TRIM_G, "Print density trim G (stops)", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_PRINT_DENSITY_TRIM_B, "Print density trim B (stops)", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_GAMUT_CONTAIN, "Gamut containment", 0.0, 0.0, 1.0, 0.01);
+
+        // Advanced photochemical controls (T14) - available in Studio and Lab
+        defineDouble(set, P_NEG_RESPONSE_R, "Neg response R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_NEG_RESPONSE_G, "Neg response G", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_NEG_RESPONSE_B, "Neg response B", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRT_RESPONSE_R, "Print response R", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRT_RESPONSE_G, "Print response G", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_PRT_RESPONSE_B, "Print response B", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_COLOUR_COMPRESSION, "Colour compression", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_EXP_DEP_SAT, "Exposure-dependent saturation", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_HL_CROSSOVER_R, "Highlight crossover R", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_HL_CROSSOVER_G, "Highlight crossover G", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_HL_CROSSOVER_B, "Highlight crossover B", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_SH_CROSSOVER_R, "Shadow crossover R", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_SH_CROSSOVER_G, "Shadow crossover G", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_SH_CROSSOVER_B, "Shadow crossover B", 0.0, -0.5, 0.5, 0.01);
+        defineDouble(set, P_HL_RESPONSE, "Highlight response", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_SH_RESPONSE, "Shadow response", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_TONAL_PIVOT, "Tonal pivot", 0.0, -6.0, 6.0, 0.01);
+        defineDouble(set, P_TONAL_CONTRAST, "Tonal contrast", 1.0, 0.0, 3.0, 0.01);
     }
     defineChoice(set, P_PRINT_STOCK, "Print / paper", std::size(kPrintMenu), kPrintMenu);
     defineDouble(set, P_AMOUNT, "Look amount", 1.0, 0.0, 1.0, 0.01);
@@ -2604,7 +2645,7 @@ static OfxStatus commonEntry(const char *action, const void *handle, OfxProperty
                     char *reason=nullptr;
                     const int index=intOf(set,name,0);
                     if (index>0 && index<int(std::size(gauges)) &&
-                        !filmlab_presets::isPresetLoading() &&
+                        !isPresetLoading() &&
                         gProp->propGetString(inArgs,kOfxPropChangeReason,0,&reason)==kOfxStatOK &&
                         reason && !strcmp(reason,kOfxChangeUserEdited)) {
                         const auto &g=gauges[index];

@@ -232,7 +232,7 @@ def _cpp_source(patches):
         "    constexpr float patches[N][3] = {",
     ]
     for name, rgb in patches:
-        lines.append(f"        {{{float(rgb[0])!r}f, {float(rgb[1])!r}f, {float(rgb[2])!r}f}}, // {name}")
+        lines.append(f"        {{{float(rgb[0])}f, {float(rgb[1])}f, {float(rgb[2])}f}}, // {name}")
     lines += [
         "    };",
         "    printf(\"D\\n\");",
@@ -314,7 +314,7 @@ def cpp_crosscheck(patches):
                             (0.5, 0.4, 0.3), (1.0, 1.0, 1.0))):
         got = tuple(float(v) for v in time_array(np.array(tv, dtype=np.float64)[None, None, :],
                                                  0.12, 1.4)[0, 0])
-        want = blocks["T"][i]
+        want = blocks["T"][(i, 0)]
         worst = max(worst, max(abs(a - b) for a, b in zip(got, want)))
     result["max_abs_diff"] = worst
     return result
@@ -585,7 +585,7 @@ def render_markdown(report, patches):
         lines.append(f"  C++ vs Python max abs diff: {s['cpp_crosscheck']['max_abs_diff']:.2e}")
     else:
         lines.append(f"  C++ cross-check skipped: {s['cpp_crosscheck']['note']}")
-    lines.append(f"- Runtime: {report['runtime_sec']}s")
+    lines.append(f"- Runtime: {s['runtime_sec']}s")
     lines += ["", "### Neutral tracking (default setting)", ""]
     lines.append("| patch | III luma | IV luma | max channel err |")
     lines.append("|---|---|---|---|")

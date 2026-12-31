@@ -25,11 +25,13 @@ class TestPanelModel(unittest.TestCase):
         self.assertEqual(pages, {
             "1 · Film and Development", "2 · Input Condition",
             "3 · Film Development", "4 · Print", "5 · Textures", "6 · Diffusion",
-            "7 · Stock Lab", "8 · Digital Look", "9 · Input / Output"})
+            "7 · Stock Lab", "8 · Digital Look", "9 · Input / Output",
+            "10 · Advanced Photochemical"})
         paths = [c["path"] for c in model.controls()]
         self.assertIn("stages.negative.push", paths)
         self.assertIn("textures.print.grain.amount", paths)
         self.assertIn("output", paths)
+        self.assertIn("photochemical.neg_response.0", paths)
         self.assertEqual(len(paths), len(set(paths)), "a control is listed twice")
 
     def test_every_control_can_be_moved_and_reverted(self):
@@ -83,6 +85,8 @@ class TestPanelModel(unittest.TestCase):
                     model.set("mode", 3)
                     model.set("digital.contrast", 1.5)
                     model.set("digital.pivot", 0.18)
+                if path.startswith("photochemical.tonal_pivot") or path.startswith("photochemical.tonal_contrast"):
+                    model.set("photochemical.tonal_contrast", 1.5)
                 if path.startswith("test_pattern"):
                     pass
                 c = next(item for item in model.controls() if item["path"] == path)

@@ -171,7 +171,7 @@ static bool splitMatchesFullChain(const FilmStock &stock, bool syncTextures, boo
     full.diffusionRadius = 2.0f;
 
     const auto cal = filmlab::calibrate(
-        stock, full.contrast, full.push, full.devFog, full.printDensityTrim,
+        stock, full.contrast, full.push, full.devFog, full.printDensityTrimGlobal,
         full.layerGamma, full.layerDmax, full.layerSpeed, full.developerCompetition,
         full.negToeScale, full.negShoulderScale, full.negDminOffset,
         full.prtToeScale, full.prtShoulderScale, full.prtDminOffset);
@@ -493,11 +493,11 @@ int main() {
             p.devFog = kScenarios[si][4];
             p.layerGamma[0] = kScenarios[si][5];
             p.layerDmax[2] = kScenarios[si][6];
-            p.printDensityTrim = kScenarios[si][7];
+            p.printDensityTrimGlobal = kScenarios[si][7];
             applyExtras(p, st, si);
 
             const filmlab::Calibration cal = filmlab::calibrate(
-                st, p.contrast, p.push, p.devFog, p.printDensityTrim,
+                st, p.contrast, p.push, p.devFog, p.printDensityTrimGlobal,
                 p.layerGamma, p.layerDmax, p.layerSpeed, p.developerCompetition,
                 p.negToeScale, p.negShoulderScale, p.negDminOffset,
                 p.prtToeScale, p.prtShoulderScale, p.prtDminOffset);

@@ -92,6 +92,18 @@ static constexpr StageTrim extraTrims[]={
     SHARED("Blue vs yellow",-1,1,p.blueYellow),
     SHARED("Diffusion amount",0,1,p.diffusionAmount),
     SHARED("Diffusion radius (px)",1,200,p.diffusionRadius),
+    // P1-1: Midtone/Chroma expansion (both Light and Lab)
+    FIELD("Midtone expansion",0,1,p.midtoneExpansion),
+    FIELD("Chroma expansion",0,1,p.chromaExpansion),
+    // P1-1: MTF master strength (both Light and Lab)
+    FIELD("MTF pressure",0,3,p.mtfPressure),
+    // P1-1: Light wrap (both Light and Lab)
+    SHARED("Light wrap amount",0,1.5,p.lightWrapAmount),
+    SHARED("Light wrap radius (px)",0,120,p.lightWrapRadius),
+    SHARED("Light wrap threshold",0,2,p.lightWrapThreshold),
+    SHARED("Light wrap colour R",0,2,p.lightWrapColour[0]),
+    SHARED("Light wrap colour G",0,2,p.lightWrapColour[1]),
+    SHARED("Light wrap colour B",0,2,p.lightWrapColour[2]),
 #ifdef LIGHT
     SHARED("Halation",0,1,halo),
     FIELD("Print density",-.5,.5,p.printDensityTrim),
@@ -99,6 +111,13 @@ static constexpr StageTrim extraTrims[]={
     FIELD("Layer dmax R",.6,1.2,p.layerDmax[0]),
     FIELD("Layer dmax G",.6,1.2,p.layerDmax[1]),
     FIELD("Layer dmax B",.6,1.2,p.layerDmax[2]),
+    // P1-1: Layer speed/gamma (Lab only)
+    FIELD("Layer speed R",-1,1,p.layerSpeed[0]),
+    FIELD("Layer speed G",-1,1,p.layerSpeed[1]),
+    FIELD("Layer speed B",-1,1,p.layerSpeed[2]),
+    FIELD("Layer gamma R",.5,1.6,p.layerGamma[0]),
+    FIELD("Layer gamma G",.5,1.6,p.layerGamma[1]),
+    FIELD("Layer gamma B",.5,1.6,p.layerGamma[2]),
     FIELD("Negative toe softness",.2,3,p.negToeScale),
     FIELD("Negative shoulder softness",.2,3,p.negShoulderScale),
     FIELD("Negative base density",-.1,.2,p.negDminOffset),
@@ -106,6 +125,31 @@ static constexpr StageTrim extraTrims[]={
     FIELD("Print shoulder softness",.2,3,p.prtShoulderScale),
     FIELD("Print base density",-.1,.2,p.prtDminOffset),
     FIELD("Print push / pull (stops)",-3,3,p.printPush),
+    // P1-1: Halation weights (Lab only)
+    FIELD("Halation weight R",0,2,p.halationWeights[0]),
+    FIELD("Halation weight G",0,2,p.halationWeights[1]),
+    FIELD("Halation weight B",0,2,p.halationWeights[2]),
+    // P1-1: Print halation weights (Lab only)
+    FIELD("Print halation weight R",0,2,p.prtHalationWeights[0]),
+    FIELD("Print halation weight G",0,2,p.prtHalationWeights[1]),
+    FIELD("Print halation weight B",0,2,p.prtHalationWeights[2]),
+    // P1-1: Print grain density/colour (Lab only)
+    FIELD("Print grain density",0,2,p.prtGrainDensity),
+    FIELD("Print grain colour",0,1,p.prtGrainColour),
+    // P1-1: Anti-halation, highlight softness (Lab only)
+    FIELD("Anti-halation",0,1,p.antiHalation),
+    FIELD("Highlight softness",0,1,p.highlightSoftness),
+    // P1-1: Projector controls (Lab only)
+    FIELD("Projector power",0,2,p.projectorPower),
+    FIELD("Projector R",0,2,p.projectorLight[0]),
+    FIELD("Projector G",0,2,p.projectorLight[1]),
+    FIELD("Projector B",0,2,p.projectorLight[2]),
+    // P1-1: Output black, developer competition, bleach bias (Lab only)
+    FIELD("Output black",-.2,.2,p.outputBlack),
+    FIELD("Developer competition",0,2,p.developerCompetition),
+    FIELD("Bleach bias R",0,2,p.bleachBias[0]),
+    FIELD("Bleach bias G",0,2,p.bleachBias[1]),
+    FIELD("Bleach bias B",0,2,p.bleachBias[2]),
 #endif
 #endif
 };

@@ -156,12 +156,35 @@ default 0.5; `splitSatPivot`) and Split sat lo vs hi (0–1, default 0.5;
 `splitSatLoHi`).
 
 The SDK callback harness now expects these parameter counts including the input
-layer: Light 40, Lab 57, Negative 20, Print 13 (unchanged), Look Development 61
-and Studio 77 (76 controls). Light and Lab each gained one appended control
+layer: Light 49, Lab 91, Negative 20, Print 13 (unchanged), Look Development 61
+and Studio 77 (76 controls). Light and Lab each gained appended controls
 after the existing range trims:
 
 - Look amount (0–1, default 1; `lookAmount`): blends the processed result
   back over the source. Always active, never greyed by process mode.
+- Midtone expansion (0–1, default 0.18; `midtoneExpansion`)
+- Chroma expansion (0–1, default 0.08; `chromaExpansion`)
+- MTF pressure (0–3, default 1.0; `mtfPressure`)
+- Light wrap amount (0–1.5, default 0.25; `lightWrapAmount`)
+- Light wrap radius (0–120, default 28; `lightWrapRadius`)
+- Light wrap threshold (0–2, default 0.55; `lightWrapThreshold`)
+- Light wrap colour R/G/B (0–2, defaults 1.0/0.85/0.65; `lightWrapColour`)
+
+Lab only additionally gained:
+
+- Layer speed R/G/B (-1–1, default 0; `layerSpeed`)
+- Layer gamma R/G/B (0.5–1.6, default 1; `layerGamma`)
+- Halation weights R/G/B (0–2, defaults 1.0/0.55/0.25; `halationWeights`)
+- Print halation weights R/G/B (0–2, defaults 1.0/0.55/0.25; `prtHalationWeights`)
+- Print grain density (0–2, default 1; `prtGrainDensity`)
+- Print grain colour (0–1, default 0.35; `prtGrainColour`)
+- Anti-halation (0–1, default 0; `antiHalation`)
+- Highlight softness (0–1, default 0.35; `highlightSoftness`)
+- Projector power (0–2, default 1; `projectorPower`)
+- Projector R/G/B (0–2, default 1; `projectorLight`)
+- Output black (-0.2–0.2, default 0; `outputBlack`)
+- Developer competition (0–2, default 0; `developerCompetition`)
+- Bleach bias R/G/B (0–2, default 1; `bleachBias`)
 
 The regressions in test_stages.cpp and test_bundle.cpp are SDK verification
 only: they dlopen the compiled bundles, drive EffectMain with synthetic frames

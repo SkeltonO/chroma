@@ -62,7 +62,7 @@ inline std::vector<const char *> names(int index) {
             for (auto &c : m.controls) ids.push_back(c.name);
         }
     } else {
-        ids={P_MASTER_CURVES};
+        ids={::P_MASTER_CURVES};
         if(index==0) ids.push_back("lightResponseV2");
         if(index==1 || index==2) {
             ids.push_back("feEnabled");
@@ -72,7 +72,7 @@ inline std::vector<const char *> names(int index) {
             ids.insert(ids.end(),{"factoryLook","factoryMode","factoryIntensity",
                                   "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified"});
         for (auto &page : stagePages(stageFor(index)))
-            for (auto id : page.controls) if (strcmp(id,P_RESET_TRIMS) && strcmp(id,P_REFERENCE)) ids.push_back(id);
+            for (auto id : page.controls) if (strcmp(id,::P_RESET_TRIMS) && strcmp(id,::P_REFERENCE)) ids.push_back(id);
     }
     return ids;
 }
@@ -91,9 +91,20 @@ struct Value {
 };
 
 inline bool transferDefault(const char *id, double &number) {
-    if (id==P_SPLIT_PROCESS) { number=0; return true; }
-    if (std::find(std::begin(transferIds),std::end(transferIds),id)==std::end(transferIds)) return false;
-    number=id==P_TRANSFER_CHROMA ? 1 : 0;
+    if (id==::P_SPLIT_PROCESS) { number=0; return true; }
+    if (std::find(std::begin(transferIds),std::end(transferIds),id)==std::end(transferIds)) {
+        // Advanced photochemical controls (T14)
+        if (!strcmp(id,::P_NEG_RESPONSE_R) || !strcmp(id,::P_NEG_RESPONSE_G) || !strcmp(id,::P_NEG_RESPONSE_B) ||
+            !strcmp(id,::P_PRT_RESPONSE_R) || !strcmp(id,::P_PRT_RESPONSE_G) || !strcmp(id,::P_PRT_RESPONSE_B)) { number=1.0; return true; }
+        else if (!strcmp(id,::P_COLOUR_COMPRESSION) || !strcmp(id,::P_EXP_DEP_SAT) ||
+                 !strcmp(id,::P_HL_RESPONSE) || !strcmp(id,::P_SH_RESPONSE)) { number=0.0; return true; }
+        else if (!strcmp(id,::P_HL_CROSSOVER_R) || !strcmp(id,::P_HL_CROSSOVER_G) || !strcmp(id,::P_HL_CROSSOVER_B) ||
+                 !strcmp(id,::P_SH_CROSSOVER_R) || !strcmp(id,::P_SH_CROSSOVER_G) || !strcmp(id,::P_SH_CROSSOVER_B)) { number=0.0; return true; }
+        else if (!strcmp(id,::P_TONAL_PIVOT)) { number=0.0; return true; }
+        else if (!strcmp(id,::P_TONAL_CONTRAST)) { number=1.0; return true; }
+        return false;
+    }
+    number=id==::P_TRANSFER_CHROMA ? 1 : 0;
     return true;
 }
 
@@ -166,10 +177,10 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         // Keep legacy saves readable by previous builds. Natural v1 adds one
         // required switch, so older readers must reject enabled looks.
         const bool natural=std::any_of(original.begin(),original.end(),[](const Value &v) {
-            return !strcmp(v.id,P_NATURAL) && v.number!=0;
+            return !strcmp(v.id,::P_NATURAL) && v.number!=0;
         });
         const bool preserve=std::any_of(original.begin(),original.end(),[](const Value &v) {
-            return !strcmp(v.id,P_PRESERVE_NEGATIVES) && v.number!=0;
+            return !strcmp(v.id,::P_PRESERVE_NEGATIVES) && v.number!=0;
         });
         const bool tetra=index==4 && std::any_of(original.begin(),original.end(),[](const Value &v) {
             double initial;
@@ -189,9 +200,9 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             if (!adjustedTransfer && transferDefault(v.id,initial)) continue;
             if (!extended && elementDefault(v.id,initial)) continue;
             if (index==4 && !tetra && tetraDefault(v.id,initial)) continue;
-            if (index==1 && !strcmp(v.id,P_PDTRIM) && v.number==0) continue;
-            if (!extended && !preserve && !strcmp(v.id,P_PRESERVE_NEGATIVES)) continue;
-            if (!extended && !preserve && !natural && !strcmp(v.id,P_NATURAL)) continue;
+            if (index==1 && !strcmp(v.id,::P_PDTRIM) && v.number==0) continue;
+            if (!extended && !preserve && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) continue;
+            if (!extended && !preserve && !natural && !strcmp(v.id,::P_NATURAL)) continue;
             out<<v.id<<' '<<v.type<<' ';
             if (v.type=='s') out<<std::quoted(v.text);
             else out<<v.number;
@@ -229,7 +240,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         if (transferDefault(v.id,initial)) ++transferCount;
         if (!v5 && elementDefault(v.id,initial)) return false;
         if (index==4 && !v4 && tetraDefault(v.id,initial)) return false;
-        if ((v1 && token==P_NATURAL) || (!v3 && token==P_PRESERVE_NEGATIVES)) return false;
+        if ((v1 && token==::P_NATURAL) || (!v3 && token==::P_PRESERVE_NEGATIVES)) return false;
         char type;
         if (!(in>>type) || type!=v.type) return false;
         if (type=='s') {
@@ -244,15 +255,15 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         if (seen[i]) continue;
         auto &v=loaded[i];
         if (transferDefault(v.id,v.number)) continue;
-        if (!strcmp(v.id,P_FREEZE_GRAIN)) { v.number=0; continue; }
+        if (!strcmp(v.id,::P_FREEZE_GRAIN)) { v.number=0; continue; }
         if (!v5 && elementDefault(v.id,v.number)) continue;
         if (index==4 && v1 && tetraDefault(v.id,v.number)) continue;
-        if ((v1 && !strcmp(v.id,P_NATURAL)) || (!v3 && !strcmp(v.id,P_PRESERVE_NEGATIVES)) ||
+        if ((v1 && !strcmp(v.id,::P_NATURAL)) || (!v3 && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) ||
             !strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) v.number=0;
-        else if (index==1 && !strcmp(v.id,P_PDTRIM)) v.number=0;
-        else if (index==0 && !strcmp(v.id,P_MIDEXP)) v.number=.18;
-        else if (index==0 && !strcmp(v.id,P_CHREXP)) v.number=.08;
-        else if (index==0 && !strcmp(v.id,P_NAT_SHOULDER)) v.number=0;
+        else if (index==1 && !strcmp(v.id,::P_PDTRIM)) v.number=0;
+        else if (index==0 && !strcmp(v.id,::P_MIDEXP)) v.number=.18;
+        else if (index==0 && !strcmp(v.id,::P_CHREXP)) v.number=.08;
+        else if (index==0 && !strcmp(v.id,::P_NAT_SHOULDER)) v.number=0;
         else return false;
     }
     const bool grouped=gParam->paramEditBegin && gParam->paramEditEnd &&

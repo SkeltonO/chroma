@@ -882,6 +882,17 @@ def chain(
     diffusion_amount=0.0,
     diffusion_radius=40.0,
     saturation=None,
+    # ---- advanced photochemical controls
+    neg_response=(1.0, 1.0, 1.0),         # per-layer negative sensitivity gain
+    prt_response=(1.0, 1.0, 1.0),         # per-layer print sensitivity gain
+    colour_compression=0.0,               # highlight color compression in print density
+    exp_dep_saturation=0.0,               # exposure-dependent saturation
+    highlight_crossover=(0.0, 0.0, 0.0),  # RGB density offsets in highlights
+    shadow_crossover=(0.0, 0.0, 0.0),     # RGB density offsets in shadows
+    highlight_response=0.0,               # additional highlight roll-off
+    shadow_response=0.0,                  # additional shadow lift
+    tonal_pivot=0.0,                      # log2 exposure pivot for tonal contrast
+    tonal_contrast=1.0,                   # contrast scale around pivot
     # When True, negative RGB values produced by wide-gamut input decoding or
     # exposure/white-balance adjustments are preserved into the film chain
     # instead of being clamped to 1e-8 before the negative curve. Default False
@@ -998,6 +1009,17 @@ def chain(
     output_black   lift (+) or crush (-) the floor
     blue_yellow_amount  one axis, blue against yellow; positive cools
     saturation     1.0 = stock as modelled; <1 pulls dye crosstalk apart
+    # ---- advanced photochemical controls
+    neg_response       per-layer negative sensitivity gain around stock curve (1.0 = stock)
+    prt_response       per-layer print sensitivity gain around print curve (1.0 = stock)
+    colour_compression highlight color compression in print density (0..1)
+    exp_dep_saturation exposure-dependent saturation: reduces saturation in shadows/highlights (0..1)
+    highlight_crossover RGB density offsets in highlights for characteristic hue shifts
+    shadow_crossover   RGB density offsets in shadows for characteristic hue shifts
+    highlight_response additional highlight roll-off beyond natural shoulder (0..1)
+    shadow_response    additional shadow lift in the toe (0..1)
+    tonal_pivot        log2 exposure pivot for tonal contrast (0 = mid-grey)
+    tonal_contrast     contrast scale around pivot (1.0 = neutral)
     preserve_negatives
                    When True, negative RGB values produced by wide-gamut input
                    decoding or exposure/white-balance adjustments are preserved
@@ -1161,13 +1183,63 @@ def chain(
                          + np.asarray(layer_speed, dtype=np.float64))
         lin = C.apply_response(lin, curves, "negative", "sensitivity")
         x = np.log2(np.maximum(lin, 1e-8) / 0.18) + speed_balance
+
+        # Tonal shaping: contrast around a pivot in log exposure
+        if tonal_contrast != 1.0:
+            pivot = tonal_pivot if tonal_pivot != 0.0 else speed_balance
+            x = pivot + (x - pivot) * tonal_contrast
+
         d_neg = C.adjust_density(x, C.curve(x, **neg), curves, "negative")
+
+        # Negative response: per-layer sensitivity gain around the stock curve
+        neg_response = np.asarray(neg_response, dtype=np.float64)
+        if np.any(neg_response != 1.0):
+            span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
+            t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
+            gain = neg_response
+            d_neg = d_neg + (gain - 1.0) * span * 0.3 * (1.0 - t * t)
+
+        # Shadow crossover: characteristic hue shifts in the toe
+        shadow_crossover = np.asarray(shadow_crossover, dtype=np.float64)
+        if np.any(shadow_crossover != 0.0):
+            span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
+            t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
+            weight = (1.0 - t) ** 2
+            d_neg = d_neg + shadow_crossover * weight
     # the dye set is the film's, not the input's: a scanned negative has already
     # been through it, and the C++ core applies it in every mode
+    # Exposure-dependent saturation: saturation varies with exposure level
+    # This is applied as a post-process on the dye-coupled densities
+    exp_dep_sat = float(exp_dep_saturation)
+    if exp_dep_sat > 0.0:
+        # Compute average exposure level from negative density
+        avg_density = np.mean(d_neg, axis=-1)
+        span = np.maximum(neg["dmax"][1] - neg["dmin"][1], 1e-6)
+        t = np.clip((avg_density - neg["dmin"][1]) / span, 0, 1)
+        # Reduce saturation in deep shadows and bright highlights, peak in midtones
+        exp_weight = 4.0 * t * (1.0 - t)
+        # Store for later application after crosstalk
+        sat_modulation = 1.0 - exp_dep_sat * (1.0 - exp_weight)
+    else:
+        sat_modulation = 1.0
+
     _m = crosstalk_matrix(stock, 1.0 if saturation is None else saturation)
     _m = interimage(_m, developer_competition)
     d_neg = C.apply_response(d_neg, curves, "negative", "dye")
     d_neg = d_neg @ _m.T
+
+    # Apply exposure-dependent saturation modulation
+    if exp_dep_sat > 0.0:
+        mean_neg = np.mean(d_neg, axis=-1, keepdims=True)
+        d_neg = mean_neg + (d_neg - mean_neg) * sat_modulation[..., None]
+
+    # Highlight crossover: characteristic hue shifts in the shoulder
+    highlight_crossover = np.asarray(highlight_crossover, dtype=np.float64)
+    if np.any(highlight_crossover != 0.0):
+        span = np.maximum(neg["dmax"] - neg["dmin"], 1e-6)
+        t = np.clip((d_neg - neg["dmin"]) / span, 0, 1)
+        weight = t ** 2
+        d_neg = d_neg + highlight_crossover * weight
     d_neg = bleach_bypass(d_neg, bleach, bleach_bias)
     if bleach and silver_tone:
         d_neg = d_neg + (np.asarray(silver_tone, dtype=np.float64) * bleach
@@ -1232,6 +1304,41 @@ def chain(
     d_print = C.curve(x_print, **{**prt_eff, "speed": speed})
     d_print = C.adjust_density(x_print, d_print, curves, "print")
     d_print = C.apply_response(d_print, curves, "print", "dye")
+
+    # Print response: per-layer sensitivity gain around the print curve
+    prt_response = np.asarray(prt_response, dtype=np.float64)
+    if np.any(prt_response != 1.0):
+        dmin_p = _bcast(prt_eff["dmin"])
+        span_p = np.maximum(_bcast(prt_eff["dmax"]) - dmin_p, 1e-6)
+        t_p = np.clip((d_print - dmin_p) / span_p, 0, 1)
+        gain = prt_response
+        d_print = d_print + (gain - 1.0) * span_p * 0.3 * (1.0 - t_p * t_p)
+
+    # Photochemical shadow response: additional toe lift
+    if shadow_response > 0.0:
+        dmin_p = _bcast(prt_eff["dmin"])
+        span_p = np.maximum(_bcast(prt_eff["dmax"]) - dmin_p, 1e-6)
+        t_p = np.clip((d_print - dmin_p) / span_p, 0, 1)
+        weight = (1.0 - t_p) ** 2
+        d_print = d_print + float(shadow_response) * 0.15 * weight
+
+    # Photochemical highlight response: additional shoulder roll-off
+    if highlight_response > 0.0:
+        dmin_p = _bcast(prt_eff["dmin"])
+        span_p = np.maximum(_bcast(prt_eff["dmax"]) - dmin_p, 1e-6)
+        t_p = np.clip((d_print - dmin_p) / span_p, 0, 1)
+        weight = t_p ** 2
+        d_print = d_print + float(highlight_response) * 0.15 * weight
+
+    # Colour compression: roll saturated highlights toward luminance in print density
+    if colour_compression > 0.0:
+        dmin_p = _bcast(prt_eff["dmin"])
+        span_p = np.maximum(_bcast(prt_eff["dmax"]) - dmin_p, 1e-6)
+        t_p = np.clip((d_print - dmin_p) / span_p, 0, 1)
+        weight = t_p ** 3
+        mean_p = np.mean(d_print, axis=-1, keepdims=True)
+        d_print = mean_p + (d_print - mean_p) * (1.0 - float(colour_compression) * weight)
+
     # retained silver in the print: the same mechanism as the negative's bypass,
     # applied to print density, so the print greys and firms rather than the neg
     d_print = bleach_bypass(d_print, prt_bleach)

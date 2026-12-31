@@ -7,7 +7,7 @@ import unittest
 
 
 @unittest.skipUnless(shutil.which("c++"), "requires C++17")
-class DyeColourContext(unittest.TestCase):
+class DyeTransferContext(unittest.TestCase):
     def test_separation_rank_across_buffers(self):
         program = r"""
 #include "colour_context.h"

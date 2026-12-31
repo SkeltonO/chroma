@@ -66,6 +66,7 @@ _FILTERS = ("None", "85", "85B", "80A", "81EF", "CTO 1/4", "CTB 1/4")
 _P1, _P2, _P3 = "1 · Film and Development", "2 · Input Condition", "3 · Film Development"
 _P4, _P5, _P6 = "4 · Print", "5 · Textures", "6 · Diffusion"
 _P7, _P8, _P9 = "7 · Stock Lab", "8 · Digital Look", "9 · Input / Output"
+_P10 = "10 · Advanced Photochemical"
 
 CONTROLS = (
     [dict(page=_P1, path="stock", label="Negative / print", kind="stock")]
@@ -183,6 +184,25 @@ CONTROLS = (
        _c(_P9, "output", "Output colour space", list(zip(pipeline.OUTPUTS, _OUTPUT_LABELS))),
        _c(_P9, "filter", "Camera filter", list(zip(pipeline.FILTERS, _FILTERS))),
        _b(_P9, "test_pattern", "Mid-grey test pattern")]
+    # ---- 10. Advanced Photochemical
+    + [_f(_P10, "photochemical.neg_response.0", "Neg response R", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.neg_response.1", "Neg response G", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.neg_response.2", "Neg response B", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.prt_response.0", "Print response R", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.prt_response.1", "Print response G", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.prt_response.2", "Print response B", 0.0, 2.0, 0.01),
+       _f(_P10, "photochemical.colour_compression", "Colour compression", 0.0, 1.0, 0.01),
+       _f(_P10, "photochemical.exp_dep_saturation", "Exposure-dependent saturation", 0.0, 1.0, 0.01),
+       _f(_P10, "photochemical.highlight_crossover.0", "Highlight crossover R", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.highlight_crossover.1", "Highlight crossover G", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.highlight_crossover.2", "Highlight crossover B", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.shadow_crossover.0", "Shadow crossover R", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.shadow_crossover.1", "Shadow crossover G", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.shadow_crossover.2", "Shadow crossover B", -0.5, 0.5, 0.01),
+       _f(_P10, "photochemical.highlight_response", "Highlight response", 0.0, 1.0, 0.01),
+       _f(_P10, "photochemical.shadow_response", "Shadow response", 0.0, 1.0, 0.01),
+       _f(_P10, "photochemical.tonal_pivot", "Tonal pivot", -6.0, 6.0, 0.01),
+       _f(_P10, "photochemical.tonal_contrast", "Tonal contrast", 0.0, 3.0, 0.01)]
 )
 
 # Sliders that only matter when another control opens their gate.

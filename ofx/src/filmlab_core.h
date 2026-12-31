@@ -301,6 +301,26 @@ struct Params {
     float midtoneExpansion;
     float chromaExpansion;
 
+    // ---- advanced photochemical controls
+    // Negative response: per-layer sensitivity gain around the stock curve.
+    float negResponse[3];         // 1.0 = stock, >1 increases, <1 decreases
+    // Print response: per-layer sensitivity gain around the print curve.
+    float prtResponse[3];         // 1.0 = stock
+    // Colour compression: rolls saturated highlights toward luminance in print density.
+    float colourCompression;      // 0..1, 0 = off
+    // Exposure-dependent saturation: saturation that varies with exposure level.
+    float expDepSaturation;       // 0..1, 0 = off
+    // Colour crossover: characteristic hue shifts in highlights and shadows.
+    float highlightCrossover[3];  // RGB offsets in highlights (stops of density)
+    float shadowCrossover[3];     // RGB offsets in shadows (stops of density)
+    // Photochemical highlight response: highlight rolloff shape beyond natural shoulder.
+    float highlightResponse;      // 0..1, additional highlight roll-off
+    // Photochemical shadow response: shadow lift shape in the toe.
+    float shadowResponse;         // 0..1, additional shadow lift
+    // Tonal shaping: master contrast pivot for the negative curve.
+    float tonalPivot;             // log2 exposure pivot for tonal contrast
+    float tonalContrast;          // contrast scale around pivot, 1.0 = neutral
+
     // ---- print texture group. The negative's set is the block above, under the
     // names it has always had; the print gets its own, and `textureSync` (the
     // default) means one texture set, applied in the negative.
@@ -389,6 +409,17 @@ inline Params defaultParams() {
     p.midtoneExpansion = 0.0f;
     p.chromaExpansion = 0.0f;
     p.printDensityTrimGlobal = 0.0f;
+    // advanced photochemical controls
+    p.negResponse[0] = p.negResponse[1] = p.negResponse[2] = 1.0f;
+    p.prtResponse[0] = p.prtResponse[1] = p.prtResponse[2] = 1.0f;
+    p.colourCompression = 0.0f;
+    p.expDepSaturation = 0.0f;
+    p.highlightCrossover[0] = p.highlightCrossover[1] = p.highlightCrossover[2] = 0.0f;
+    p.shadowCrossover[0] = p.shadowCrossover[1] = p.shadowCrossover[2] = 0.0f;
+    p.highlightResponse = 0.0f;
+    p.shadowResponse = 0.0f;
+    p.tonalPivot = 0.0f;  // log2(0.18) = -2.47, but 0 means "use mid-grey"
+    p.tonalContrast = 1.0f;
     // print texture off until asked for, so a caller that ignores the new fields
     // renders exactly what it rendered before 3.0
     p.prtBleach = 0.0f;
@@ -911,6 +942,53 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
         if (p.masterCurves) dp[i] = masterDensity(p, 27+9*i, xp, 3.f, dp[i]);
     }
 
+    // Print response: per-layer sensitivity gain around the print curve
+    for (int i = 0; i < 3; ++i) {
+        if (p.prtResponse[i] != 1.0f) {
+            const float span = fmaxf(s.prtDmax - (s.prtDmin + p.screenBase + p.prtDminOffset), 1e-6f);
+            const float t = (dp[i] - (s.prtDmin + p.screenBase + p.prtDminOffset)) / span;
+            const float gain = p.prtResponse[i];
+            dp[i] += (gain - 1.0f) * span * 0.3f * (1.0f - t * t);
+        }
+    }
+
+    // Photochemical shadow response: additional toe lift
+    if (p.shadowResponse > 0.0f) {
+        for (int i = 0; i < 3; ++i) {
+            const float span = fmaxf(s.prtDmax - (s.prtDmin + p.screenBase + p.prtDminOffset), 1e-6f);
+            float t = (dp[i] - (s.prtDmin + p.screenBase + p.prtDminOffset)) / span;
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            // Stronger in shadows (low t)
+            const float weight = (1.0f - t) * (1.0f - t);
+            dp[i] += p.shadowResponse * 0.15f * weight;
+        }
+    }
+
+    // Photochemical highlight response: additional shoulder roll-off
+    if (p.highlightResponse > 0.0f) {
+        for (int i = 0; i < 3; ++i) {
+            const float span = fmaxf(s.prtDmax - (s.prtDmin + p.screenBase + p.prtDminOffset), 1e-6f);
+            float t = (dp[i] - (s.prtDmin + p.screenBase + p.prtDminOffset)) / span;
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            // Stronger in highlights (high t)
+            const float weight = t * t;
+            dp[i] += p.highlightResponse * 0.15f * weight;
+        }
+    }
+
+    // Colour compression: roll saturated highlights toward luminance in print density
+    if (p.colourCompression > 0.0f) {
+        const float meanP = (dp[0] + dp[1] + dp[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            const float span = fmaxf(s.prtDmax - (s.prtDmin + p.screenBase + p.prtDminOffset), 1e-6f);
+            float t = (dp[i] - (s.prtDmin + p.screenBase + p.prtDminOffset)) / span;
+            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+            // Only compress in highlights
+            const float weight = t * t * t;
+            dp[i] = meanP + (dp[i] - meanP) * (1.0f - p.colourCompression * weight);
+        }
+    }
+
     if (p.responseMask & 8) stockResponse(p,3,dp);
     const float meanPrint = (dp[0] + dp[1] + dp[2]) / 3.f;
     for (int i = 0; i < 3; ++i) {
@@ -1158,7 +1236,14 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             d[i] = v * 4.0f;
         } else {
             lin[i] = fmaxf(lin[i], kLogFloor);
-            const float x = log2f(lin[i] / kMiddleGrey) + sb[i] + p.layerSpeed[i];
+            float x = log2f(lin[i] / kMiddleGrey) + sb[i] + p.layerSpeed[i];
+
+            // Tonal shaping: contrast around a pivot in log exposure
+            if (p.tonalContrast != 1.0f) {
+                const float pivot = p.tonalPivot != 0.0f ? p.tonalPivot : (sb[i] + p.layerSpeed[i]);
+                x = pivot + (x - pivot) * p.tonalContrast;
+            }
+
             d[i] = curve(x, s.negSpeed,
                          ng[i] * p.contrast * gammaScale * p.layerGamma[i],
                          ndn[i] + dminLift,
@@ -1169,6 +1254,27 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
 
     if (p.responseMask & 2) stockResponse(p,1,d);
+
+    // Negative response: per-layer sensitivity gain around the stock curve
+    for (int i = 0; i < 3; ++i) {
+        if (p.negResponse[i] != 1.0f) {
+            const float span = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            const float t = (d[i] - (ndn[i] + dminLift)) / span;
+            const float gain = p.negResponse[i];
+            d[i] += (gain - 1.0f) * span * 0.3f * (1.0f - t * t);
+        }
+    }
+
+    // Shadow crossover: characteristic hue shifts in the toe
+    for (int i = 0; i < 3; ++i) {
+        if (p.shadowCrossover[i] != 0.0f) {
+            const float span = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            const float t = (d[i] - (ndn[i] + dminLift)) / span;
+            const float weight = (1.0f - t) * (1.0f - t);
+            d[i] += p.shadowCrossover[i] * weight;
+        }
+    }
+
     const float sat = p.saturation;
     float mm[3][3] = {{s.m00, s.m01, s.m02}, {s.m10, s.m11, s.m12}, {s.m20, s.m21, s.m22}};
     interimage(mm, p.developerCompetition);
@@ -1181,6 +1287,36 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     dm[1] = d[0] * i10 + d[1] * i11 + d[2] * i12;
     dm[2] = d[0] * i20 + d[1] * i21 + d[2] * i22;
     for (int i = 0; i < 3; ++i) dm[i] += p.negInteraction[i] * (dm[i] - d[i]);
+
+    // Exposure-dependent saturation: compute modulation for later application
+    float satModulation = 1.0f;
+    if (p.expDepSaturation > 0.0f) {
+        // Use green channel (index 1) as reference for exposure level
+        const float spanG = fmaxf(ndx[1] * dmaxScale - (ndn[1] + dminLift), 1e-6f);
+        float t = (dm[1] - (ndn[1] + dminLift)) / spanG;
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        // Reduce saturation in deep shadows and bright highlights, peak in midtones
+        const float expWeight = 4.0f * t * (1.0f - t);
+        satModulation = 1.0f - p.expDepSaturation * (1.0f - expWeight);
+    }
+
+    // Apply exposure-dependent saturation modulation
+    if (p.expDepSaturation > 0.0f) {
+        const float meanDm = (dm[0] + dm[1] + dm[2]) / 3.0f;
+        for (int i = 0; i < 3; ++i) {
+            dm[i] = meanDm + (dm[i] - meanDm) * satModulation;
+        }
+    }
+
+    // Highlight crossover: characteristic hue shifts in the shoulder
+    for (int i = 0; i < 3; ++i) {
+        if (p.highlightCrossover[i] != 0.0f) {
+            const float span = fmaxf(ndx[i] * dmaxScale - (ndn[i] + dminLift), 1e-6f);
+            const float t = (dm[i] - (ndn[i] + dminLift)) / span;
+            const float weight = t * t;
+            dm[i] += p.highlightCrossover[i] * weight;
+        }
+    }
 
     if (p.bleach > 0.0f) {
         const float luma = (dm[0] + dm[1] + dm[2]) / 3.0f;

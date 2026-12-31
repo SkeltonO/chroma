@@ -169,6 +169,18 @@ def from_stock(stock_name, name=None):
         "amount": 1.0,
         "input": "srgb",
         "preserve_negatives": False,
+        "photochemical": {
+            "neg_response": [1.0, 1.0, 1.0],
+            "prt_response": [1.0, 1.0, 1.0],
+            "colour_compression": 0.0,
+            "exp_dep_saturation": 0.0,
+            "highlight_crossover": [0.0, 0.0, 0.0],
+            "shadow_crossover": [0.0, 0.0, 0.0],
+            "highlight_response": 0.0,
+            "shadow_response": 0.0,
+            "tonal_pivot": 0.0,
+            "tonal_contrast": 1.0,
+        },
     }
 
 
@@ -380,6 +392,23 @@ def validate(look):
                         ("developer_competition", 0, 2)):
         if key in look and not _num(look[key], lo, hi):
             raise ValueError(f"look.{key} must be between {lo} and {hi}")
+    # Advanced photochemical controls
+    if "photochemical" in look:
+        phot = look["photochemical"]
+        if not isinstance(phot, dict):
+            raise ValueError("look.photochemical must be an object")
+        for key, lo, hi in (("neg_response", 0, 2), ("prt_response", 0, 2),
+                            ("colour_compression", 0, 1), ("exp_dep_saturation", 0, 1),
+                            ("highlight_crossover", -0.5, 0.5), ("shadow_crossover", -0.5, 0.5),
+                            ("highlight_response", 0, 1), ("shadow_response", 0, 1),
+                            ("tonal_pivot", -6, 6), ("tonal_contrast", 0, 3)):
+            if key in phot:
+                val = phot[key]
+                if isinstance(val, (list, tuple)):
+                    if len(val) != 3 or not all(_num(x, lo, hi) for x in val):
+                        raise ValueError(f"look.photochemical.{key} must be 3 numbers between {lo} and {hi}")
+                elif not _num(val, lo, hi):
+                    raise ValueError(f"look.photochemical.{key} must be between {lo} and {hi}")
     for key in ("condition", "digital", "projector", "lamp"):
         if key in look and not isinstance(look[key], dict):
             raise ValueError(f"look.{key} must be an object")
@@ -505,6 +534,17 @@ def chain_kwargs(look):
         "input_transfer": look["input"],
         "output": look.get("output", "srgb"),
         "preserve_negatives": bool(look.get("preserve_negatives", False)),
+        # Advanced photochemical controls
+        "neg_response": tuple(look.get("photochemical", {}).get("neg_response", (1.0, 1.0, 1.0))),
+        "prt_response": tuple(look.get("photochemical", {}).get("prt_response", (1.0, 1.0, 1.0))),
+        "colour_compression": float(look.get("photochemical", {}).get("colour_compression", 0.0)),
+        "exp_dep_saturation": float(look.get("photochemical", {}).get("exp_dep_saturation", 0.0)),
+        "highlight_crossover": tuple(look.get("photochemical", {}).get("highlight_crossover", (0.0, 0.0, 0.0))),
+        "shadow_crossover": tuple(look.get("photochemical", {}).get("shadow_crossover", (0.0, 0.0, 0.0))),
+        "highlight_response": float(look.get("photochemical", {}).get("highlight_response", 0.0)),
+        "shadow_response": float(look.get("photochemical", {}).get("shadow_response", 0.0)),
+        "tonal_pivot": float(look.get("photochemical", {}).get("tonal_pivot", 0.0)),
+        "tonal_contrast": float(look.get("photochemical", {}).get("tonal_contrast", 1.0)),
     }
 
 

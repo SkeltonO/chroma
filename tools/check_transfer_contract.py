@@ -57,7 +57,7 @@ TRANSFER_DCTL_NAMES = [
 
 # Documented Premiere parameter counts (premiere/STATUS.md, verified by the
 # Premiere C++ regression harness). Transfer/response controls shared with OFX.
-PREMIERE_COUNTS = {"Light": 39, "Lab": 56, "Negative": 20, "Print": 13, "Studio": 77}
+PREMIERE_COUNTS = {"Light": 48, "Lab": 90, "Negative": 20, "Print": 13, "Studio": 77}
 TRANSFER_SPECS = {
     # name: (default, lo, hi) — OFX defineDouble and Premiere TRIM/RECORD agree
     "recordTrimR": (0.0, -2.0, 2.0),

@@ -230,11 +230,11 @@ inline void applyPrintDensityTrim(T *v, const TransferControls &ctrl) {
     }
 }
 
-template<class T>
-inline void transfer(T *v, bool two, T contrast,
-                     T red, T green, T blue,
+template<class T, class U1 = T, class U2 = T, class U3 = T, class U4 = T>
+inline void transfer(T *v, bool two, U1 contrast,
+                     U2 red, U3 green, U4 blue,
                      const TransferControls &ctrl = TransferControls()) {
-    developRecords(v, two, contrast, red, green, blue, ctrl);
+    developRecords(v, two, T(contrast), T(red), T(green), T(blue), ctrl);
     printRecords(v, two, ctrl);
     applyPrintDensityTrim(v, ctrl);
 }
