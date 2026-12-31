@@ -28,9 +28,10 @@ enum Index {
 #endif
 #if defined(LIGHT) || defined(LAB)
     Extra, Process=Extra+std::size(extraTrims),
-    Record1,Record2,Record3,TransferDensity,TransferChroma,Count
+    Record1,Record2,Record3,TransferDensity,TransferChroma,
+    SceneRange,StockRange,RescalePivot,SatAware,Count
 #elif defined(NEGATIVE)
-    Process,Record1,Record2,Record3,Count
+    Process,Record1,Record2,Record3,SceneRange,StockRange,RescalePivot,SatAware,Count
 #elif defined(PRINT)
     Process,TransferDensity,TransferChroma,Count
 #endif

@@ -29,10 +29,22 @@ PF_Err transferControls(PF_InData *in_data,int base){
     RECORD(TransferDensity,"Transfer density",-.5,.5,0);
     RECORD(TransferChroma,"Transfer chroma",0,2,1);
 #endif
+#ifndef PRINT
+    RECORD(SceneRange,"Scene range (stops)",0,20,0);
+    RECORD(StockRange,"Stock range (stops)",0,14,0);
+    RECORD(RescalePivot,"Rescale pivot (linear)",.01,1,.18);
+    RECORD(SatAware,"Saturation awareness",0,1,1);
+#endif
 #undef RECORD
     return PF_Err_NONE;
 }
 void applyProcess(PF_ParamDef **p,Grade &g,int mode){
+#ifndef PRINT
+    g.p.inputRange=p[SceneRange]->u.fs_d.value;
+    g.p.targetRange=p[StockRange]->u.fs_d.value;
+    g.p.conditionPivot=p[RescalePivot]->u.fs_d.value;
+    g.p.saturationAware=p[SatAware]->u.fs_d.value;
+#endif
     if(!mode)return;
     g.stock=kStockPairs[2][0];
 #if defined(PRINT) || defined(NEGATIVE)
@@ -51,6 +63,8 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
 bool processActive(PF_ParamDef **p,int i){
     const int mode=effectiveMode(p);
 #ifndef PRINT
+    if(i>=RescalePivot)return p[SceneRange]->u.fs_d.value>0 && p[StockRange]->u.fs_d.value>0;
+    if(i>=SceneRange)return true;
     if(i>=Record1)return mode>0 && (i!=Record3 || (mode!=filmlab::kModeTwoStrip && mode!=filmlab::kDyeIII));
 #else
     if(i>=TransferDensity)return mode>0;

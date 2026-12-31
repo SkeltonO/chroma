@@ -91,8 +91,8 @@ int main(int argc,char **argv){
         auto baseline=fx.render(src);
         if(i==1 || i==2){
             const int first=i==1?14:23;
-            assert(fx.count==first+(i==1?15:23)+6);
-            const int process=fx.count-6;
+            assert(fx.count==first+(i==1?15:23)+10);
+            const int process=fx.count-10;
             checkProcess(fx.entry,fx.in,fx.out,fx.p,process,process+1,4);
             for(int mode=2;mode<=5;mode++){
                 fx.fields[process].u.pd.value=mode;
@@ -121,6 +121,29 @@ int main(int argc,char **argv){
                 }
             }
         }
+        if(i<=3){
+            const int range=fx.count-4;
+            auto trim=[&](int offset)->auto&{return fx.fields[range+offset].u.fs_d.value;};
+            auto enabled=[&]{
+                uiFields=fx.fields;
+                assert(!fx.entry(PF_Cmd_UPDATE_PARAMS_UI,&fx.in,&fx.out,fx.p,nullptr,nullptr));
+                return !(fx.fields[range+2].ui_flags&PF_PUI_DISABLED);
+            };
+            assert(!enabled());
+            trim(0)=15;
+            assert(!enabled() && exact(baseline,fx.render(src)));
+            trim(1)=8;
+            assert(enabled());
+            auto conditioned=fx.render(src);
+            assert(!exact(baseline,conditioned));
+            trim(2)=.3;
+            auto moved=fx.render(src);
+            assert(!exact(moved,conditioned));
+            trim(3)=0;
+            assert(!exact(moved,fx.render(src)));
+            trim(0)=trim(1)=0;
+            assert(!enabled() && exact(baseline,fx.render(src)));
+        }
         if(i==5){
             assert(fx.count==17);
             fx.fields[4].u.fs_d.value=1;
@@ -133,7 +156,26 @@ int main(int argc,char **argv){
             fx.fields[1].u.pd.value=1;
         }
         if(i==6){
-            assert(fx.count==58);
+            assert(fx.count==61);
+            for(int space=1;space<=6;space++){
+                fx.fields[1].u.pd.value=space;
+                auto neutral=fx.render(src);
+                fx.fields[29].u.fs_d.value=.4; // Shadow saturation
+                fx.fields[31].u.fs_d.value=1.3;
+                auto split=fx.render(src);
+                assert(!exact(split,neutral));
+                fx.fields[59].u.fs_d.value=.8;
+                auto shifted=fx.render(src);
+                assert(!exact(split,shifted));
+                fx.fields[60].u.fs_d.value=.7;
+                assert(!exact(shifted,fx.render(src)));
+                fx.fields[58].u.fs_d.value=0;
+                assert(exact(neutral,fx.render(src)));
+                fx.fields[58].u.fs_d.value=1;
+                fx.fields[59].u.fs_d.value=fx.fields[60].u.fs_d.value=.5;
+                fx.fields[29].u.fs_d.value=fx.fields[31].u.fs_d.value=1;
+            }
+            fx.fields[1].u.pd.value=1;
             fx.fields[4].u.fs_d.value=1;
             fx.fields[14].u.fs_d.value=0;
             assert(exact(fx.render(src),src));
@@ -165,7 +207,7 @@ int main(int argc,char **argv){
         assert(exact(print.render(density),light.render(src)));
     }
     printf("%d split and combined renders match across all stocks, prints and six encodings\n",checked);
-    assert(neg.count==16 && print.count==13);
+    assert(neg.count==20 && print.count==13);
     float peak=0;
     for(int mode:{2,3,1}){
         neg.fields[12].u.pd.value=print.fields[10].u.pd.value=mode;

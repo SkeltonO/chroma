@@ -21,7 +21,7 @@ static PF_PixelFormatSuite1 formats{};
 static PrPixelFormat format{};
 static int held=0, count=1;
 #ifdef CHROMA_STUDIO
-constexpr int slots=73,base=200;
+constexpr int slots=77,base=200;
 #else
 constexpr int slots=9,base=100;
 #endif
@@ -163,6 +163,14 @@ int main(int argc,char**argv){
         menu.value=initial;
     }
     checkProcess(entry,in,out,params,4,68,14);
+    fields[73].u.fs_d.value=15;
+    fields[74].u.fs_d.value=9;
+    assert(!render(0,true));
+    auto conditioned=dst;
+    fields[75].u.fs_d.value=.35;
+    assert(!render(0,true)&&memcmp(conditioned.data(),dst.data(),dst.size()*16));
+    fields[73].u.fs_d.value=fields[74].u.fs_d.value=0;
+    fields[75].u.fs_d.value=.18;
     for(int look:{34,35}){
         fields[2].u.pd.value=look;
         assert(!entry(PF_Cmd_UPDATE_PARAMS_UI,&in,&out,params,nullptr,nullptr));

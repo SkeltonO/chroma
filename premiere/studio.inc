@@ -4,7 +4,8 @@ enum Index {Source,Space,LookMenu,Elements,Process,Exposure,Contrast,Saturation,
             Stock, Paper, Push, Fog, Bleach, Density, Separation, GrainSize, GrainDensity,
             GrainColour, Halo, Softness, Radius, Manual, FirstElement,
             Record1=FirstElement+std::size(chroma_recipes::controls),
-            Record2,Record3,TransferDensity,TransferChroma,Count};
+            Record2,Record3,TransferDensity,TransferChroma,
+    SceneRange,StockRange,RescalePivot,SatAware,Count};
 #include "process.inc"
 PF_Err controls(PF_InData *in_data,PF_OutData *out_data){
     static auto factory=menu(looks), elements=menu(chroma_recipes::recipes);

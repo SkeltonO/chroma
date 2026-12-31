@@ -75,6 +75,9 @@ static constexpr StageTrim extraTrims[]={
     RGB("Midtones",midtone),
     RGB("Highlights",highlight),
 #undef RGB
+    FIELD("Split sat strength",0,2,splitSatGain),
+    FIELD("Split sat pivot",0,1,splitSatPivot),
+    FIELD("Split sat lo vs hi",0,1,splitSatLoHi),
 #else
     FIELD("Printer power",-2,2,p.printerPower),
     FIELD("Printer R",-2,2,p.printer[0]),
