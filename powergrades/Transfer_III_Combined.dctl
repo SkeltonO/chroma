@@ -76,7 +76,7 @@ const float blue=1.f;
 {
     if (FL_DENSITY!=0.f || FL_CHROMA!=1.f) {
     float d[3];
-    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c],1.e-30f));
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c], 1e-8f));
     const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
     for(int c=0;c<3;++c){
         const float adjusted=mean+FL_CHROMA*(d[c]-mean)+FL_DENSITY*3.321928094887362f;

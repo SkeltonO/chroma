@@ -111,14 +111,18 @@ def generate(out_dir: str | Path, include_transfer: bool = True) -> list[Path]:
             name = f"Transfer_{process}_Combined.dctl"
             if name not in available:
                 raise ValueError(f"Missing transfer DCTL source: {name}")
+            content = available[name]
+            # Avoid duplicating PowerGrade header if transfer_dctl.py already includes it
             header = (
                 f"// PowerGrade Transfer Reference: Technicolor Process {process} — {description}\n"
                 "// Model: tools/transfer_dctl.py Combined shader (estimated dyes; not a production recipe)\n"
                 "// Single-node scene-linear Rec.709 DCTL starting point.\n"
                 f"// Negative/Print is a split density pair; use Transfer_{process}_Negative then Transfer_{process}_Print.\n"
             )
+            if not content.startswith(header.rstrip()):
+                content = header + content
             target = out / f"{stem}.dctl"
-            target.write_text(header + available[name], encoding="utf-8")
+            target.write_text(content, encoding="utf-8")
             written.append(target)
     return written
 

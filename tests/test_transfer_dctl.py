@@ -17,14 +17,9 @@ class TransferDctl(unittest.TestCase):
 #include "filmlab_core.h"
 #include <cassert>
 #include <cstdio>
+#include <math.h>
 #define __DEVICE__
 #define DEFINE_UI_PARAMS(name,label,type,initial,lo,hi,step) float name=initial;
-#define _expf expf
-#define _logf logf
-#define _exp2f exp2f
-#define _log2f log2f
-#define _fmaxf fmaxf
-#define _fminf fminf
 struct float3 {float x,y,z;};
 float3 make_float3(float x,float y,float z){return {x,y,z};}
 """

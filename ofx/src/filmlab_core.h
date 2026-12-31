@@ -13,6 +13,7 @@
 
 #include "stocks_generated.h"
 #include "dye_transfer.h"
+#include "dye_transfer_filmlab.h"
 #ifdef FILMLAB_METAL
 #include "filmlab_metal.h"
 #include <cstdlib>
@@ -21,6 +22,8 @@
 namespace filmlab {
 
 constexpr float kLog2_10 = 3.321928094887362f;
+constexpr float kLogFloor = 1e-8f;
+constexpr float kMiddleGrey = 0.18f;
 
 // ------------------------------------------------------------------ curve
 
@@ -577,7 +580,7 @@ inline void encodeTimeline(const float *rgb, float *out, int output) {
         const float s = 0.1135972086105891f, t = -0.01805699611991131f;
         for (int i = 0; i < 3; ++i) {
             const float v = rec709ToAwg4[i][0]*rgb[0] + rec709ToAwg4[i][1]*rgb[1] + rec709ToAwg4[i][2]*rgb[2];
-            out[i] = v >= t ? (log2f(std::max(a * v + 64.f, 1e-12f)) - 6.f) / 14.f * b + c : (v - t) / s;
+            out[i] = v >= t ? (log2f(std::max(a * v + 64.f, kLogFloor)) - 6.f) / 14.f * b + c : (v - t) / s;
         }
         return;
     }
@@ -771,7 +774,7 @@ inline void packChan(char *row, int i, int depth, float v) {
 inline void timeTransfer(float *v, const Params &p) {
     if (p.transferDensity==0.f && p.transferChroma==1.f) return;
     float d[3];
-    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c],1.e-30f));
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c], kLogFloor));
     const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
     for(int c=0;c<3;++c){
         const float adjusted=mean+p.transferChroma*(d[c]-mean)+p.transferDensity*kLog2_10;
@@ -825,7 +828,7 @@ inline void stockResponse(const Params &p, int index, float *rgb) {
     const float r=rgb[0], g=rgb[1], b=rgb[2];
     for (int c=0;c<3;++c) {
         const int k=index*9+c*3;
-        rgb[c]=fmaxf(1e-8f,rgb[c]+r*p.response[k]+g*p.response[k+1]+b*p.response[k+2]);
+        rgb[c]=fmaxf(kLogFloor,rgb[c]+r*p.response[k]+g*p.response[k+1]+b*p.response[k+2]);
     }
 }
 
@@ -853,7 +856,7 @@ inline float printerStops(float points) { return (points - 25.0f) / 12.0f; }
 inline float conditionExposure(float v, float inputRange, float targetRange, float pivot) {
     if (inputRange <= 0.0f || targetRange <= 0.0f) return v;
     const float scale = targetRange / inputRange;
-    const float x = log2f(fmaxf(v, 1e-8f) / pivot) * scale;
+    const float x = log2f(fmaxf(v, kLogFloor) / pivot) * scale;
     return pivot * exp2f(x);
 }
 
@@ -892,7 +895,7 @@ inline void printDevelopedDensity(const FilmStock &s, const Calibration &c,
     float dp[3], exposure[3];
     for (int i = 0; i < 3; ++i) {
         const float lights = lights3[i] + spill;
-        exposure[i] = (p.spectral ? log2f(fmaxf(transmitted[i], 1e-12f)) + c.printAnchor + lights
+        exposure[i] = (p.spectral ? log2f(fmaxf(transmitted[i], kLogFloor)) + c.printAnchor + lights
                                      : -kLog2_10 * dm[i] + lights + c.balance[i]) + p.printBalance[i];
     }
     if (p.responseMask & 4) {
@@ -996,10 +999,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float pc[3];
         for (int i = 0; i < 3; ++i) {
             const float v = lin[i];
-            if (signedInput && v <= 0.f)
-                pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
-            else
-                pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+            pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
         }
         const float aware = p.saturationAware < 0.0f ? 0.0f
                           : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
@@ -1009,7 +1009,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             const float y = 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
             const float magnitude = signedInput && y < 0.f ? -y : y;
             const float ys = conditionExposure(magnitude, p.inputRange, p.targetRange, p.conditionPivot);
-            const float ratio = signedInput && magnitude <= 1e-8f ? 1.f : ys / fmaxf(magnitude, 1e-8f);
+            const float ratio = signedInput && magnitude <= 1e-8f ? 1.f : ys / fmaxf(magnitude, kLogFloor);
             for (int i = 0; i < 3; ++i)
                 pc[i] = pc[i] * (1.0f - aware) + lin[i] * ratio * aware;
         }
@@ -1017,7 +1017,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
     for (int i = 0; i < 3; ++i) {
         lin[i] *= p.wb[i] * k;
-        if (!p.spectral && !p.naturalV1 && !p.preserveNegatives) lin[i] = fmaxf(lin[i], 1e-8f);
+        if (!p.spectral && !p.naturalV1 && !p.preserveNegatives) lin[i] = fmaxf(lin[i], kLogFloor);
     }
 
     // the source the look is blended against: after white balance and exposure,
@@ -1089,46 +1089,34 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         return;
     }
     if (p.processingMode == kModeTwoStrip) {
-        // Estimated Technicolor No. II / III two-colour dye transfer.
-        // Two separation records (red-orange and blue-green), rows preserve grey.
-        const float recR = .80f*lin[0] + .19f*lin[1] + .01f*lin[2];
-        const float recBG = .02f*lin[0] + .62f*lin[1] + .36f*lin[2];
-        const float gain = fmaxf(0.05f, 1.38f*p.contrast);
-        float dye[2];
-        const float rec[2] = {recR, recBG};
-        for (int j=0;j<2;++j) {
-            float stops = log2f(fmaxf(rec[j]*exp2f(p.recordTrim[j]),1e-8f)/.18f);
-            float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
-            dye[j] = load/(1.f+load*.015f) * 1.037108968f;
-        }
-        // Cyan and red-orange subtractive dye absorption adds in optical density.
-        out[0]=exp2f(-(.94f*dye[0]+.06f*dye[1]));
-        out[1]=exp2f(-(.30f*dye[0]+.70f*dye[1]));
-        out[2]=exp2f(-(.12f*dye[0]+.88f*dye[1]));
-        timeTransfer(out,p);
+        // Two-strip Technicolor dye transfer via canonical dye_transfer implementation.
+        dye_transfer::DyeTransferParams tp;
+        tp.recordR[0] = 0.80f; tp.recordR[1] = 0.19f; tp.recordR[2] = 0.01f;
+        tp.recordBG[0] = 0.02f; tp.recordBG[1] = 0.62f; tp.recordBG[2] = 0.36f;
+        tp.absorbR[0] = 0.94f; tp.absorbR[1] = 0.06f;
+        tp.absorbG[0] = 0.30f; tp.absorbG[1] = 0.70f;
+        tp.absorbB[0] = 0.12f; tp.absorbB[1] = 0.88f;
+        tp.reliefGain = 1.38f;
+        tp.reliefComp = 0.015f;
+        tp.greyAnchor = kMiddleGrey;
+        tp.amount = p.amount;
+        tp.preserveNegatives = p.preserveNegatives ? 1 : 0;
+        auto c = dye_transfer::buildDyeTransferConstants(tp);
+        dye_transfer::dyeTransferPixel(lin, out, p.exposure, c);
+        timeTransfer(out, p);
         return;
     }
 
     if (p.processingMode == kModeThreeStrip) {
-        // Estimated No. IV capture. Separate green and a red/blue bipack.
-        // Rows preserve achromatic exposure. No measured filter spectra.
-        const float record[3] = {
-            .945f*lin[0]+.050f*lin[1]+.005f*lin[2],
-            .035f*lin[0]+.935f*lin[1]+.030f*lin[2],
-            .010f*lin[0]+.065f*lin[1]+.925f*lin[2]};
-        float dye[3];
-        for (int j=0;j<3;++j) {
-            // Inverse relief loading in log2 optical density, anchored at grey.
-            float stops = log2f(fmaxf(record[j]*exp2f(p.recordTrim[j]),1e-8f)/.18f);
-            float gain = 1.38f*p.contrast;
-            float load = log2f(1.f + (.82f/.18f)*exp2f(-stops*gain));
-            dye[j] = load/(1.f+load*.015f) * 1.037108f;
-        }
-        // Complementary cyan, magenta and yellow absorption adds in density.
-        out[0]=exp2f(-(.947f*dye[0]+.041f*dye[1]+.012f*dye[2]));
-        out[1]=exp2f(-(.047f*dye[0]+.916f*dye[1]+.037f*dye[2]));
-        out[2]=exp2f(-(.018f*dye[0]+.062f*dye[1]+.920f*dye[2]));
-        timeTransfer(out,p);
+        // Three-strip Technicolor dye transfer via canonical dye_transfer implementation.
+        dye_transfer::ThreeStripParams tp;
+        tp.masterExposure = p.exposure;
+        tp.masterContrast = p.contrast;
+        tp.amount = p.amount;
+        tp.preserveNegatives = p.preserveNegatives ? 1 : 0;
+        // Zero matrices resolve to kDefault*Matrix (same coefficients as inline).
+        dye_transfer::renderThreeStrip(tp, lin[0], lin[1], lin[2], 0, 0, out);
+        timeTransfer(out, p);
         return;
     }
 
@@ -1145,7 +1133,7 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         for (int i = 0; i < 3; ++i) {
             const float capture = kCapture[i][0]*source[0] + kCapture[i][1]*source[1]
                                 + kCapture[i][2]*source[2];
-            lin[i] = p.naturalV1 ? capture : fmaxf(1e-8f, capture);
+            lin[i] = p.naturalV1 ? capture : fmaxf(kLogFloor, capture);
         }
     }
     if ((p.responseMask & 1) && p.processingMode!=2) stockResponse(p,0,lin);
@@ -1169,8 +1157,8 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
             v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
             d[i] = v * 4.0f;
         } else {
-            if (p.naturalV1 || p.preserveNegatives) lin[i] = fmaxf(1e-8f, lin[i]);
-            const float x = log2f(lin[i] / 0.18f) + sb[i] + p.layerSpeed[i];
+            lin[i] = fmaxf(lin[i], kLogFloor);
+            const float x = log2f(lin[i] / kMiddleGrey) + sb[i] + p.layerSpeed[i];
             d[i] = curve(x, s.negSpeed,
                          ng[i] * p.contrast * gammaScale * p.layerGamma[i],
                          ndn[i] + dminLift,
@@ -1418,10 +1406,10 @@ inline void projectPixel(float *q, const Params &p) {
     }
 
     if (p.outputBlack != 0.0f) {
-        const float a = p.outputBlack;
+        const float aClamped = p.outputBlack > 0.0f ? fminf(p.outputBlack, 1.0f) : fmaxf(p.outputBlack, -0.99f);
         for (int c = 0; c < 3; ++c)
-            q[c] = a > 0.0f ? q[c] * (1.0f - a) + a
-                            : (q[c] + a) / fmaxf(1.0f + a, 1e-6f);
+            q[c] = aClamped > 0.0f ? q[c] * (1.0f - aClamped) + aClamped
+                                    : (q[c] + aClamped) / fmaxf(1.0f + aClamped, 1e-4f);
     }
 
     if (!p.extendedOutput) {
@@ -1450,7 +1438,7 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
             if (p.naturalV1)
                 v = std::copysign(piv * powf(std::abs(v) / piv, p.digitalContrast), v);
             else
-                v = piv * exp2f(log2f(fmaxf(v, 1e-8f) / piv) * p.digitalContrast);
+                v = piv * exp2f(log2f(fmaxf(v, kLogFloor) / piv) * p.digitalContrast);
         }
     }
 
