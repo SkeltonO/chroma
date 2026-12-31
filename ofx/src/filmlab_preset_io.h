@@ -71,6 +71,11 @@ inline std::vector<const char *> names(int index) {
         if (index==1 || index==2)
             ids.insert(ids.end(),{"factoryLook","factoryMode","factoryIntensity",
                                   "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified"});
+        // Split transfer parameters for Negative (5) and Print (6)
+        // splitProcess is already in powergrade presets, so don't add it again
+        if (index==5 || index==6) {
+            ids.push_back("splitTransferMode");
+        }
         for (auto &page : stagePages(stageFor(index)))
             for (auto id : page.controls) if (strcmp(id,::P_RESET_TRIMS) && strcmp(id,::P_REFERENCE)) ids.push_back(id);
     }
@@ -96,7 +101,12 @@ inline bool transferDefault(const char *id, double &number) {
         number=id==::P_TRANSFER_CHROMA ? 1 : 0;
         return true;
     }
-    // Advanced transfer controls (T1) - available at Lab depth (gDepth>0)
+    // Legacy printDensityTrim (single) -> map to all three array components
+    if (!strcmp(id,::P_PDTRIM)) {
+        // This is handled in the loader by setting all three components
+        return false; // Handled specially in loader
+    }
+    // Advanced transfer controls (T1/T12/T13)
     if (!strcmp(id,::P_RECORD_SEPARATION) ||
         !strcmp(id,::P_DYE_PURITY) ||
         !strcmp(id,::P_DENSITY_SATURATION) ||
@@ -308,7 +318,10 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     if (index==5) expectedTransfer = 4;  // Negative: no transferChroma
     if (index==6) expectedTransfer = 3;  // Print: only transferDensity, transferChroma, (splitProcess)
     fprintf(stderr, "DEBUG load: eof=%d, transferCount=%zu, expectedTransfer=%zu\n", in.eof(), transferCount, expectedTransfer);
-    if (!in.eof() || (transferCount && transferCount!=expectedTransfer)) {
+    // Backward compatibility: allow transfer count mismatch (newer code reading older presets)
+    if (!in.eof() && transferCount && transferCount < expectedTransfer) {
+        fprintf(stderr, "DEBUG load: transfer count mismatch (older preset), using defaults for missing params\n");
+    } else if (!in.eof() || (transferCount && transferCount > expectedTransfer + 5)) {
         fprintf(stderr, "DEBUG load: EOF or transfer count mismatch\n");
         return false;
     }
@@ -358,6 +371,40 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
             !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
         )) { fprintf(stderr, "  -> photochemical (v1 default)\n"); }
+        // Advanced transfer parameters (T1/T12/T13) - backward compatible
+        else if (!strcmp(v.id,::P_RECORD_SEPARATION) ||
+                 !strcmp(v.id,::P_RECORD_CONTRAST_R) || !strcmp(v.id,::P_RECORD_CONTRAST_G) || !strcmp(v.id,::P_RECORD_CONTRAST_B) ||
+                 !strcmp(v.id,::P_DYE_PURITY) || !strcmp(v.id,::P_DENSITY_SATURATION) ||
+                 !strcmp(v.id,::P_SHADOW_SEPARATION) || !strcmp(v.id,::P_COLOUR_COMPRESSION) ||
+                 !strcmp(v.id,::P_NEUTRAL_LOCK) || !strcmp(v.id,::P_GAMUT_CONTAIN) ||
+                 !strcmp(v.id,::P_PRINT_DENSITY_TRIM_R) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_G) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_B)) {
+            fprintf(stderr, "  -> advanced transfer (v2+)\n");
+        }
+        // Legacy printDensityTrim (single) -> map to array
+        else if (!strcmp(v.id,::P_PDTRIM)) {
+            fprintf(stderr, "  -> legacy PDTRIM -> array\n");
+            // Apply to all three printDensityTrim components
+            const double val = v.number;
+            for (const char *id : {::P_PRINT_DENSITY_TRIM_R, ::P_PRINT_DENSITY_TRIM_G, ::P_PRINT_DENSITY_TRIM_B}) {
+                OfxParamHandle h=nullptr;
+                if (gParam->paramGetHandle(set,id,&h,nullptr)==kOfxStatOK && h) {
+                    gParam->paramSetValue(h,val);
+                }
+            }
+        }
+        // Split processing mode parameter
+        else if (!strcmp(v.id,::P_SPLIT_PROCESS)) {
+            fprintf(stderr, "  -> splitProcess\n");
+        }
+        // New advanced transfer parameters not in old presets -> silently use defaults
+        else if (!strcmp(v.id,::P_RECORD_SEPARATION) ||
+                 !strcmp(v.id,::P_RECORD_CONTRAST_R) || !strcmp(v.id,::P_RECORD_CONTRAST_G) || !strcmp(v.id,::P_RECORD_CONTRAST_B) ||
+                 !strcmp(v.id,::P_DYE_PURITY) || !strcmp(v.id,::P_DENSITY_SATURATION) ||
+                 !strcmp(v.id,::P_SHADOW_SEPARATION) || !strcmp(v.id,::P_COLOUR_COMPRESSION) ||
+                 !strcmp(v.id,::P_NEUTRAL_LOCK) || !strcmp(v.id,::P_GAMUT_CONTAIN) ||
+                 !strcmp(v.id,::P_PRINT_DENSITY_TRIM_R) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_G) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_B)) {
+            fprintf(stderr, "  -> advanced transfer (default)\n");
+        }
         else {
             fprintf(stderr, "  -> FAIL: no handler for %s\n", v.id);
             return false;

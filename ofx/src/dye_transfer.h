@@ -145,11 +145,21 @@ inline void developRecords(T *v, bool two, T contrast,
     const T r = v[0], g = v[1], b = v[2];
     T record[3]{};
     applyRecordSeparation(record, v, two, T(ctrl.recordSeparation));
-    record[0] *= red; record[1] *= green; record[2] *= blue;
 
     // Detect neutral input (r==g==b within epsilon) to preserve neutrality
-    // when per-record contrast is applied. Neutral input should remain neutral.
+    // when multipliers are applied. Neutral input should remain neutral.
     const bool neutralInput = (std::abs(r - g) < T(1e-6) && std::abs(g - b) < T(1e-6));
+
+    // For neutral input, normalize multipliers to preserve neutrality:
+    // use geometric mean for all channels to preserve neutral axis.
+    T redMul = red, greenMul = green, blueMul = blue;
+    if (neutralInput) {
+        const T geoMean = std::cbrt(red * green * blue);
+        redMul = geoMean;
+        greenMul = geoMean;
+        blueMul = geoMean;
+    }
+    record[0] *= redMul; record[1] *= greenMul; record[2] *= blueMul;
 
     // Per-record contrast scaling
     const T recordContrast[3] = {T(ctrl.recordContrast[0]), T(ctrl.recordContrast[1]), T(ctrl.recordContrast[2])};

@@ -80,6 +80,7 @@ def relief(log_exposure, slope, capacity):
 def develop_array(rgb, two, contrast, red, green, blue):
     """developRecords: scene linear -> developed dye (per channel).
     red, green, blue are direct multipliers (matching C++ legacy dyeTransfer signature).
+    For neutral input, multipliers are normalized to geometric mean to preserve neutrality.
     """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     if two:
@@ -89,9 +90,16 @@ def develop_array(rgb, two, contrast, red, green, blue):
         rec = np.stack([0.945 * r + 0.05 * g + 0.005 * b,
                         0.035 * r + 0.935 * g + 0.03 * b,
                         0.01 * r + 0.065 * g + 0.925 * b], axis=-1)
-    # red, green, blue are direct multipliers (not exponents), matching C++ record[i] *= multiplier
-    factors = np.array([red, green, blue], dtype=np.float64)[:rec.shape[-1]]
-    rec = rec * factors
+    # Detect neutral input to preserve neutrality
+    neutral = (np.abs(r - g) < 1e-6) & (np.abs(g - b) < 1e-6)
+    red_mul, green_mul, blue_mul = red, green, blue
+    if np.any(neutral):
+        geo_mean = np.cbrt(red * green * blue)
+        red_mul = np.where(neutral[..., None], geo_mean, red)
+        green_mul = np.where(neutral[..., None], geo_mean, green)
+        blue_mul = np.where(neutral[..., None], geo_mean, blue)
+    factors = np.array([red_mul, green_mul, blue_mul], dtype=np.float64)[:rec.shape[-1]]
+    rec = rec * factors[..., None, None]
     if two:
         mean = 0.30 * rec[..., 0] + 0.70 * rec[..., 1]
     else:

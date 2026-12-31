@@ -89,6 +89,8 @@ def read_preset(path, effect):
     types.update(dict.fromkeys(trims, "d"))
     types["splitTransferMode"] = "i"
     trims["splitTransferMode"] = (0, 2)
+    types["splitProcess"] = "i"
+    trims["splitProcess"] = (0, 2)
     rows = {}
     position = header.end()
     while position < len(text):
