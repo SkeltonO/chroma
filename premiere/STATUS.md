@@ -119,3 +119,54 @@ Print. Place Negative first. The connection carries matrix densities.
 Avoid tone curves, colour transforms or clamping between the two effects.
 The ordinary negative and print chain remains the default. Adobe SDK
 tests cover all 27,054 ordinary selections and 24 transfer comparisons.
+
+## Appended range, pivot and split saturation controls, 31 December
+
+Commit 6b5fa8b appends controls after the existing ones so saved parameter
+positions remain fixed. Light, Lab, Negative and Studio add four controls:
+
+- Scene range (stops): 0–20, default 0 (`inputRange`)
+- Stock range (stops): 0–14, default 0 (`targetRange`)
+- Rescale pivot (linear): 0.01–1, default 0.18 (`conditionPivot`)
+- Saturation awareness: 0–1, default 1 (`saturationAware`)
+
+They follow Transfer chroma on Light, Lab and Studio, and Record 3 on Negative.
+Print does not receive them. Both ranges are active only above zero; Rescale
+pivot and Saturation awareness are disabled until both ranges are greater than
+zero. When enabled, the ranges condition exposure before the film chain.
+
+Look Development adds three split saturation controls after Highlights B:
+Split sat strength (0–2, default 1; `splitSatGain`), Split sat pivot (0–1,
+default 0.5; `splitSatPivot`) and Split sat lo vs hi (0–1, default 0.5;
+`splitSatLoHi`).
+
+The SDK callback harness now expects these parameter counts including the input
+layer: Light 39, Lab 56, Negative 20, Print 13 (unchanged), Look Development 61
+and Studio 77 (76 controls). The regressions in test_stages.cpp and
+test_bundle.cpp are SDK verification only: they dlopen the compiled bundles,
+drive EffectMain with synthetic frames and a simulated parameter-UI suite, and
+check range gating, baseline restoration, pivot/strength response, Look
+Development's three split saturation controls across six buffer spaces, and
+Studio's 77-parameter layout. They do not involve an Adobe Premiere host. Live
+host UI refresh, keyframing, frame rendering and saved-project compatibility
+for these appended controls remain unverified in Premiere.
+
+## Private archive packaging
+
+`python3 tools/package_premiere.py [archive]` (or `-o/--output`) packages the ten
+already-staged bundles from `build/premiere` (Grain, Studio) and `build/stages`
+(Light, Lab, Negative, Print, Negative Space, Look Development, Lens,
+Diffusion). The default output is
+`build/private-111/CHROMA-1.1.1-Premiere-arm64.zip`; `--stage` and `--stages`
+override the source directories.
+
+Before writing, it runs verify_premiere's inventory and bundle checks, requires
+exactly the four expected files per bundle, rejects symlinks, unexpected files
+and duplicate executable content, and records staged binary hashes. It writes
+entries in sorted order with fixed timestamps and fixed Unix modes, then extracts
+the temporary archive and re-verifies file set, permissions, path safety, bundle
+metadata, code signatures and binary hashes against the staged digests before
+atomically replacing the output. This
+is local archive integrity verification only: it does not build the bundles,
+install them, run Premiere, or establish publisher identity, notarization or
+host acceptance.
