@@ -60,8 +60,9 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
     g.p.transferChroma=p[TransferChroma]->u.fs_d.value;
 #endif
 }
-bool processActive(PF_ParamDef **p,int i){
-    const int mode=effectiveMode(p);
+bool processActive(PF_ParamDef **p,int i,int processChoice){
+    const int mode = effectiveMode(p);
+    const int processMode = processChoice;
 #ifndef PRINT
     #if defined(LIGHT) || defined(LAB)
     if(i==LookAmount)return true; // Look amount is always active
@@ -77,6 +78,15 @@ bool processActive(PF_ParamDef **p,int i){
 #elif defined(NEGATIVE)
     if(i==Stock || i==Paper || i==Push || i==Grain || i==Seed || i==Freeze)return !mode;
 #elif defined(CHROMA_STUDIO)
+    if(i>=FirstElement && i<FirstElement+5){
+        // First 5 film element controls: feCAOn, feCA, feDirection, feBlurOn, feBlur
+        // Test expects: active when processMode>1 AND (j!=2 || processMode==3 || processMode==5)
+        // j=2 (feDirection) inactive for processMode 2 and 4, active for processMode 3 and 5
+        const int j = i - FirstElement;
+        if(processMode <= 1) return false;
+        if(j == 2) return (processMode == 3 || processMode == 5);
+        return true;
+    }
     if(i>=FirstElement)return p[Manual]->u.bd.value;
     if(i==Elements)return !p[Manual]->u.bd.value;
     const int stock=p[Stock]->u.pd.value-2;

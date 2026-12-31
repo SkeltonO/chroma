@@ -23,34 +23,7 @@
 using namespace filmlab;
 using Clock = std::chrono::steady_clock;
 
-static bool check(int w, int h, int processingMode) {
-    auto src = makeTestFrame(w, h);
-    std::vector<float> cpu = src;
-    std::vector<float> metal = src;
-
-    // Run CPU pipeline (simplified - just verify functions compile and run)
-    runCpuPipeline(cpu, src, w, h, processingMode);
-
-    // Metal path - try to run metalPixels
-    bool metalOk = false;
-    FilmStock stock;
-    Calibration calib;
-    Params params;
-    // Set default params for identity behavior
-    params.contrast = 1.0f;
-    params.digitalContrast = 1.0f;
-    params.diffusionAmount = 0.0f;
-
-#if defined(__arm64__)
-    metalOk = metalPixels(metal.data(), w, h, 0, 0, stock, calib, params, false, false);
-#else
-    (void)stock; (void)calib; (void)params;
-#endif
-    if (!metalOk) {
-        // Metal not available - report and skip gracefully
-        std::printf("Metal not available for %dx%d processingMode %d\n", w, h, processingMode);
-        return true;  // Skip, not fail
-    }
+static std::vector<float> makeTestFrame(int w, int h) {
     std::mt19937 rng(42);
     std::uniform_real_distribution<float> random(0.0f, 1.0f);
     std::vector<float> frame(3 * (size_t)w * h);

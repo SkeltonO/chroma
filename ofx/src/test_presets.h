@@ -234,7 +234,8 @@ static void roundTrip() {
             const auto saved=fields;
             assert(fields.at(P_SPLIT_PROCESS).choices==3);
             const auto path=i==5 ? "powergrades/split/F01-Negative.flpreset" : "powergrades/split/F01-Print.flpreset";
-            assert(filmlab_presets::transfer(path,i,false,nullptr));
+            auto set = (OfxParamSetHandle)&fields;
+            assert(filmlab_presets::transfer(path,i,false,set));
             assert(fields.at(P_SPLIT_PROCESS).value==0);
             for (auto id:transferIds) if (fields.count(id))
                 assert(fields.at(id).value==(id==P_TRANSFER_CHROMA ? 1 : 0));
@@ -478,7 +479,8 @@ static void roundTrip() {
                 const std::string prefix=mode==4 ? "powergrades/three-strip/Three" : "powergrades/two-strip/Two";
                 const auto path=prefix+"-strip-"+(i==1 ? "Studio" : "Lab")+".flpreset";
                 for (auto id:transferIds) fields.at(id).value=.23;
-                assert(filmlab_presets::transfer(path,i,false,nullptr));
+                auto set = (OfxParamSetHandle)&fields;
+                assert(filmlab_presets::transfer(path,i,false,set));
                 for (auto id:transferIds) assert(fields.at(id).value==(id==P_TRANSFER_CHROMA ? 1 : 0));
                 assert(fields.at(P_MODE).value==mode);
                 assert(fields.at(P_NEG_STOCK).value==(mode==4 ? 2 : kProcessTwoStripIdx));
