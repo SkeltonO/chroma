@@ -67,6 +67,10 @@ Path("build/dctl/FL_Tetra.dctl").write_text(dctl_tetra.build())
 extra += 1
 Path("build/dctl/FL_Technicolor_2Strip.dctl").write_text(dctl_two_strip.build(), encoding="utf-8")
 extra += 1
+from tools.transfer_dctl import sources
+for filename, source in sources():
+    (Path("build/dctl") / filename).write_text(source, encoding="utf-8")
+    extra += 1
 extra += len(pg_dctls.generate("build/dctl"))
 print(f"  {count + len(presets) + extra} DCTLs (3 by stage, {count - 3} by stock, {len(presets)} film looks, {extra} companion)")
 PY
