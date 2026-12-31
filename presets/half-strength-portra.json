@@ -179,5 +179,33 @@
   "saturation": 1.0,
   "amount": 0.5,
   "input": "srgb",
-  "preserve_negatives": false
+  "preserve_negatives": false,
+  "photochemical": {
+    "neg_response": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "prt_response": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "colour_compression": 0.0,
+    "exp_dep_saturation": 0.0,
+    "highlight_crossover": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "shadow_crossover": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "highlight_response": 0.0,
+    "shadow_response": 0.0,
+    "tonal_pivot": 0.0,
+    "tonal_contrast": 1.0
+  }
 }

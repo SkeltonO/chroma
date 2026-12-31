@@ -9,6 +9,9 @@ textureUhd i 1
 dyeSeparation d 0
 printPush d 0
 mtfPressure d 1
+splitProcess i 0
+transferDensity d 0
+transferChroma d 1
 preset i 0
 negativeStock i 4
 printStock i 2

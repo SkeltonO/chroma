@@ -7,6 +7,10 @@ haloReach d 0
 grainTrim d 0
 textureUhd i 1
 referenceChart i 0
+splitProcess i 0
+recordTrimR d 0
+recordTrimG d 0
+recordTrimB d 0
 preset i 0
 negativeStock i 4
 printStock i 2
