@@ -54,91 +54,43 @@ void applyProcess(PF_ParamDef **p,Grade &g,int mode){
         g.p.conditionPivot = 0.0f;
         g.p.saturationAware = 1.0f;
     }
-    fprintf(stderr,
-        "applyProcess: SceneRange=%.2f StockRange=%.2f inputRange=%.2f targetRange=%.2f conditionPivot=%.2f saturationAware=%.2f\n",
-        sceneRange, stockRange, g.p.inputRange, g.p.targetRange, g.p.conditionPivot, g.p.saturationAware);
 #endif
-    if(!mode)return;
-    g.stock=kStockPairs[2][0];
+    // Set processingMode FIRST so bypass (mode=0) correctly resets state
 #if defined(PRINT) || defined(NEGATIVE)
     g.p.splitTransferMode=mode;
 #else
     g.p.processingMode=mode;
 #endif
+    if(!mode)return;
+    g.stock=kStockPairs[2][0];
 #ifndef PRINT
     for(int i=0;i<2;++i)g.p.recordTrim[i]=p[Record1+i]->u.fs_d.value;
-    const int processChoice = p[Process]->u.pd.value;
-    const int effective = effectiveMode(p);
-    if(processChoice == 3 || processChoice == 5)
-        g.p.recordTrim[2]=p[Record3]->u.fs_d.value;
-    else
-        g.p.recordTrim[2]=0.0f;
-    fprintf(stderr,
-        "applyProcess: processChoice=%d effective=%d Record1_param=%.6f Record2_param=%.6f Record3_param=%.6f recordTrim[0]=%.6f recordTrim[1]=%.6f recordTrim[2]=%.6f\n",
-        processChoice, effective,
-        p[Record1]->u.fs_d.value, p[Record2]->u.fs_d.value, p[Record3]->u.fs_d.value,
-        g.p.recordTrim[0], g.p.recordTrim[1], g.p.recordTrim[2]);
+    g.p.recordTrim[2]=(mode==filmlab::kModeThreeStrip || mode==filmlab::kDyeIV)
+        ? p[Record3]->u.fs_d.value : 0.f;
 #endif
 #ifndef NEGATIVE
     g.p.transferDensity=p[TransferDensity]->u.fs_d.value;
     g.p.transferChroma=p[TransferChroma]->u.fs_d.value;
 #endif
 }
-bool processActive(PF_ParamDef **p,int i,int processChoice){
-    const int mode = effectiveMode(p);
-    const int processMode = processChoice;
-    // Instrumentation for LIGHT/LAB transfer controls
-#if defined(LIGHT) || defined(LAB)
-    if(i>=Record1 && i<Record1+5){
-        const int j = i - Record1;
-        const bool result = (processMode > 1) && (j != 2 || processMode == 3 || processMode == 5);
-        fprintf(stderr,
-            "processActive: i=%d Record1=%d j=%d processChoice=%d processMode=%d effectiveMode=%d result=%d\n",
-            i, Record1, j, processChoice, processMode, mode, int(result));
-        return result;
-    }
-#endif
+bool processActive(PF_ParamDef **p,int i){
+    const int mode=effectiveMode(p);
 #ifndef PRINT
-    #if defined(LIGHT) || defined(LAB)
-    if(i==LookAmount)return true; // Look amount is always active
-    // RescalePivot and SatAware: active only when BOTH SceneRange > 0 AND StockRange > 0
-    if(i==RescalePivot || i==SatAware) {
-        return p[SceneRange]->u.fs_d.value > 0.0f && p[StockRange]->u.fs_d.value > 0.0f;
-    }
-    // SceneRange and StockRange: active only for stock chain (processMode 1)
-    if(i==SceneRange || i==StockRange) return processMode == 1;
-    // First 5 transfer controls (Record1, Record2, Record3, TransferDensity, TransferChroma)
-    // Test expects: active when processMode>1 AND (j!=2 || processMode==3 || processMode==5)
-    // j=0: Record1, j=1: Record2, j=2: Record3, j=3: TransferDensity, j=4: TransferChroma
-    if(i>=Record1 && i<Record1+5){
-        const int j = i - Record1;
-        if(processMode <= 1) return false;
-        if(j == 2) return (processMode == 3 || processMode == 5);
-        return true;
-    }
-    // Stock, Paper, Contrast, Push: only active for stock chain (processMode 1)
-    if(i==Stock || i==Paper || i==Contrast || i==Push) return processMode == 1;
-#else
-    #ifndef NEGATIVE
-    if(i>=TransferDensity)return mode>0;
-    #endif
+    if(i>=Record1 && i<=Record3)
+        return mode>0 && (i!=Record3 || mode==filmlab::kModeThreeStrip || mode==filmlab::kDyeIV);
+    if(i==RescalePivot || i==SatAware)
+        return p[SceneRange]->u.fs_d.value>0 && p[StockRange]->u.fs_d.value>0;
+    if(i==SceneRange || i==StockRange)return true;
 #endif
+#ifndef NEGATIVE
+    if(i==TransferDensity || i==TransferChroma)return mode>0;
 #endif
 #if defined(PRINT)
     if(i==Stock || i==Paper || i==Push || i==Contrast || i==Bleach)return !mode;
 #elif defined(NEGATIVE)
     if(i==Stock || i==Paper || i==Push || i==Grain || i==Seed || i==Freeze)return !mode;
 #elif defined(CHROMA_STUDIO)
-    if(i>=FirstElement && i<FirstElement+5){
-        // First 5 film element controls: feCAOn, feCA, feDirection, feBlurOn, feBlur
-        // Test expects: active when processMode>1 AND (j!=2 || processMode==3 || processMode==5)
-        // j=2 (feDirection) inactive for processMode 2 and 4, active for processMode 3 and 5
-        const int j = i - FirstElement;
-        if(processMode <= 1) return false;
-        if(j == 2) return (processMode == 3 || processMode == 5);
-        return true;
-    }
-    if(i>=FirstElement)return p[Manual]->u.bd.value;
+    if(i>=FirstElement && i<Record1)return p[Manual]->u.bd.value;
     if(i==Elements)return !p[Manual]->u.bd.value;
     const int stock=p[Stock]->u.pd.value-2;
     if(i==Paper)return !mode && stock>=0 && stock<kProcessThreeStripIdx && kCanPrint[stock];
@@ -160,4 +112,20 @@ bool processActive(PF_ParamDef **p,int i,int processChoice){
 #endif
 #endif
     return true;
+}
+PF_Err updateParamsUI(PF_InData *in,PF_OutData *out,PF_ParamDef **params){
+    auto *sp=in->pica_basicP;
+    const void *suite=nullptr;
+    if(!sp || sp->AcquireSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3,&suite) || !suite)
+        return PF_Err_NONE;
+    auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
+    for(int i=1;i<Count;i++){
+        auto copy=*params[i];
+        if(processActive(params,i)) copy.ui_flags &= ~PF_PUI_DISABLED;
+        else copy.ui_flags |= PF_PUI_DISABLED;
+        if(copy.ui_flags!=params[i]->ui_flags)
+            ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
+    }
+    sp->ReleaseSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3);
+    return PF_Err_NONE;
 }

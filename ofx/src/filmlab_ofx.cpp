@@ -203,6 +203,7 @@ extern const char *P_TONAL_PIVOT = "tonalPivot";
 extern const char *P_TONAL_CONTRAST = "tonalContrast";
 
 static int combinedMode(int mode, int stock) {
+    if (mode==8) return filmlab::kModeTechnicolorDRT;
     if (mode==6 || mode==7) return mode==6 ? filmlab::kDyeIII : filmlab::kDyeIV;
     if (stock==kProcessThreeStripIdx || (stock!=kProcessTwoStripIdx && mode==4))
         return filmlab::kModeThreeStrip;
@@ -750,7 +751,7 @@ static void applyFnwsHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.1.1";
+static const char *kVersion = "1.2.0";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("CHROMA Negative ") + kVersion;
@@ -1175,7 +1176,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineChoice(set, P_MODE, "Rendering mode", split ? 5 : 9,
                      (const char *[]){"Neg to Print", "Scanned Negative", "Print Only",
                                       "Digital Look", "Technicolor 3-strip (estimated)",
-                                      "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)", "Technicolor DRT (HDR/SDR)"});
+                                      "Technicolor 2-strip (estimated)", "Process III / six-band (model)", "Process IV / six-band (model)", "Technicolor DRT (model)"});
     }
     if (split)
         defineChoice(set,P_SPLIT_PROCESS,"Process (match both nodes)",3,
@@ -1485,6 +1486,19 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             {P_NEG_TOE, P_NEG_SHOULDER, P_NEG_BASE,
              P_PRT_TOE, P_PRT_SHOULDER, P_PRT_BASE});
     addPage(set, "pageDigital", "8 · Digital Look", {P_DIG_CONTRAST, P_DIG_PIVOT});
+    addPage(set, "pageTransfer", "Dye Transfer",
+            {P_RECORD_SEPARATION,P_RECORD_CONTRAST_R,P_RECORD_CONTRAST_G,P_RECORD_CONTRAST_B,
+            P_DYE_PURITY,P_DENSITY_SATURATION,P_SHADOW_SEPARATION,P_HIGHLIGHT_COMPRESSION,
+            P_NEUTRAL_LOCK,P_PRINT_DENSITY_TRIM_R,P_PRINT_DENSITY_TRIM_G,P_PRINT_DENSITY_TRIM_B,
+            P_GAMUT_CONTAIN});
+    addPage(set, "pagePhotochemical", "Photochemical Response",
+            {P_NEG_RESPONSE_R,P_NEG_RESPONSE_G,P_NEG_RESPONSE_B,
+            P_PRT_RESPONSE_R,P_PRT_RESPONSE_G,P_PRT_RESPONSE_B,
+            P_COLOUR_COMPRESSION,P_EXP_DEP_SAT,
+            P_HL_CROSSOVER_R,P_HL_CROSSOVER_G,P_HL_CROSSOVER_B,
+            P_SH_CROSSOVER_R,P_SH_CROSSOVER_G,P_SH_CROSSOVER_B,
+            P_HL_RESPONSE,P_SH_RESPONSE,
+            P_TONAL_PIVOT,P_TONAL_CONTRAST});
     addPage(set, "pageIO", "9 · Input / Output", io);
 
     applyHints(set);
@@ -1929,7 +1943,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     p.splitTransferMode=splitMode;
     p.processingMode=stage==FilmStage::Negative ? filmlab::kModeDevelopedDensity :
                      readsDensity ? filmlab::kModePrintDevelopedDensity : combinedMode(modeChoice,negChoice);
-    if (gDepth>0 && (splitMode || p.processingMode>=filmlab::kModeThreeStrip)) {
+    if (gDepth>0 && (splitMode || (p.processingMode>=filmlab::kModeThreeStrip && p.processingMode<=filmlab::kDyeIV))) {
         if (!readsDensity)
             for (int i=0;i<3;++i) p.recordTrim[i]=valueOf(set,recordIds[i],0.f);
         if (stage!=FilmStage::Negative) {
@@ -2272,7 +2286,8 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
     if (gEffect->abort(instance)) return kOfxStatOK;
     // A partial mix also needs a second output containing the blend source.
 #ifdef FILMLAB_METAL
-    if ((!blended || filmlab::canProjectOnMetal(p)) && size_t(width) * height >= 65536 && p.processingMode != 3) {
+    if ((!blended || filmlab::canProjectOnMetal(p)) && size_t(width) * height >= 65536 && p.processingMode != 3 &&
+        p.processingMode != filmlab::kModeTechnicolorDRT) {
         const bool fuse = filmlab::canProjectOnMetal(p);
         processed = filmlab::metalPixels(buf.data(), width, height, rw.x1, rw.y1, stock, cal, p,
                                          fuse, !linearOutput);
@@ -2380,7 +2395,7 @@ static void refreshControls(OfxParamSetHandle set, FilmStage stage, const char *
             // Process 3 (ThreeStrip, mode 6): All 5 enabled
             // Process 4 (Process III, mode 8): Record1, Record2, TransferDensity, TransferChroma enabled; Record3 disabled
             // Process 5 (Process IV, mode 9): All 5 enabled
-            const bool isTransferMode = transfer;
+            const bool isTransferMode = transfer && mode!=filmlab::kModeTechnicolorDRT;
             const bool isTwoStrip = (mode == filmlab::kModeTwoStrip);
             const bool isThreeStrip = (mode == filmlab::kModeThreeStrip);
             const bool isProcessIII = (mode == filmlab::kDyeIII);

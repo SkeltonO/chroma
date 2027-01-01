@@ -3,110 +3,128 @@
 Independent colour-space-aware processing contract verification.
 
 This test:
-- Compiles a C++ harness against ofx/src/colour_context.h.
-- Runs the harness to compare decode/encode round-trips and middle-grey anchors.
-- Verifies Python filmlab/spaces.py ↔ C++ contract consistency.
+- Runs the C++ harness (built by ofx/build.sh) against actual colour_context.h.
+- Verifies decode/encode round-trips and middle-grey anchors for all 6 BufferSpace enums.
 - Reports any mismatches.
 
 Run with:
     python3 -m unittest tests.test_colour_context_independent
+    python3 tests/test_colour_context_independent.py
 """
 
 import subprocess
-import re
-import sys
-import os
+import tempfile
+import unittest
+from pathlib import Path
 
-# Path to the compiled harness
-HARNESS_PATH = "/tmp/test_harness"
 
 def run_harness():
-    """Run the C++ harness and capture its output."""
-    try:
-        result = subprocess.run([HARNESS_PATH], capture_output=True, text=True, check=True)
-        return result.stdout
-    except subprocess.CalledProcessError as e:
-        print("Error running harness:", e)
-        sys.exit(1)
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory() as folder:
+        harness = Path(folder) / "colour"
+        subprocess.run(["c++", "-std=c++17", "-Iofx/src", "ofx/src/test_colour_context.cpp",
+                        "-o", harness], cwd=root, check=True)
+        return subprocess.check_output([harness], text=True)
+
 
 def parse_output(output):
     """Parse the harness output into a structured dict."""
-    # The output is separated by spaces; we can split by lines and then by spaces.
     lines = output.strip().split('\n')
     data = {}
     current_space = None
+
     for line in lines:
-        if line.startswith('==='):
-            # New section header
-            current_space = line.split('===')[1].strip()
+        line = line.strip()
+        if not line:
+            continue
+
+        if line.startswith('===') and line.endswith('==='):
+            # New section header: === Linear709 ===
+            current_space = line[3:-3].strip()
             data[current_space] = []
-        elif line.strip():
-            # Parse a test result line
-            parts = line.split()
-            # Example: "  Encode test_round_trip 0 -> 0.000000 0.000000 0.000000"
-            # We need to extract space name, value, encoded values, decoded values, original.
-            # Simplify: assume the line format is consistent.
-            # Find the space name (after "Encode")
-            if "Encode" in line:
-                # Extract space name (the word after "Encode")
-                tokens = line.split()
-                idx = tokens.index("Encode")
-                space_name = tokens[idx+1]
-                value = float(tokens[idx+2])
-                encoded = [float(tokens[idx+3+i]) for i in range(3)]
-                decode_idx = tokens.index("Decode")
-                decoded = [float(tokens[decode_idx+2+i]) for i in range(3)]
-                orig_idx = tokens.index("orig=")
-                original = float(tokens[orig_idx+1])
-                data.setdefault(space_name, []).append({
+        elif current_space and line.startswith('value='):
+            # Parse test result line:
+            # value=0.180000 encoded=0.180000,0.180000,0.180000 decoded=0.180000,0.180000,0.180000 orig=0.180000,0.180000,0.180000 maxdiff=0.000000
+            try:
+                parts = line.split()
+                value = float(parts[0].split('=')[1])
+
+                encoded_str = parts[1].split('=')[1]
+                encoded = [float(x) for x in encoded_str.split(',')]
+
+                decoded_str = parts[2].split('=')[1]
+                decoded = [float(x) for x in decoded_str.split(',')]
+
+                orig_str = parts[3].split('=')[1]
+                original = [float(x) for x in orig_str.split(',')]
+
+                maxdiff = float(parts[4].split('=')[1])
+
+                data[current_space].append({
                     'value': value,
                     'encoded': encoded,
                     'decoded': decoded,
                     'original': original,
+                    'maxdiff': maxdiff,
                 })
+            except (IndexError, ValueError) as e:
+                # Skip unparseable lines (like encodedGrey lines)
+                continue
+
     return data
 
-def check_round_trip(data, tolerance=1e-5):
-    """Verify that all round-trip diffs are within tolerance."""
-    failures = []
-    for space, tests in data.items():
-        for test in tests:
-            maxdiff = max(abs(test['decoded'][i] - test['original'][i]) for i in range(3))
-            if maxdiff > tolerance:
-                failures.append(f"{space} value {test['value']}: max diff {maxdiff}")
-    return failures
 
-def check_middle_grey(data, tolerance=1e-3):
-    """Verify middle-grey decode values."""
-    failures = []
-    for space, tests in data.items():
-        for test in tests:
-            if abs(test['value'] - 0.18) < 1e-6:
-                decoded_val = test['decoded'][1]  # middle channel
-                if abs(decoded_val - 0.18) > tolerance:
-                    failures.append(f"{space} middle-grey: decoded {decoded_val}, expected 0.18")
-    return failures
+class ColourContextTests(unittest.TestCase):
+    """Test colour context encode/decode round-trips and middle-grey anchors."""
 
-def main():
-    output = run_harness()
-    data = parse_output(output)
-    roundtrip_failures = check_round_trip(data)
-    mg_failures = check_middle_grey(data)
+    @classmethod
+    def setUpClass(cls):
+        cls.output = run_harness()
+        cls.data = parse_output(cls.output)
+        if not cls.data:
+            raise ValueError("No test data parsed from harness output")
 
-    if roundtrip_failures:
-        print("Round-trip failures:")
-        for f in roundtrip_failures:
-            print("  " + f)
-        sys.exit(1)
+    def test_round_trip_all_spaces(self):
+        """Verify that all round-trip diffs are within 1e-5 tolerance."""
+        failures = []
+        for space, tests in self.data.items():
+            for test in tests:
+                if test['maxdiff'] > 1e-5:
+                    failures.append(f"{space} value {test['value']}: max diff {test['maxdiff']} > 1e-5")
+        self.assertEqual(failures, [], "Round-trip failures:\n  " + "\n  ".join(failures))
 
-    if mg_failures:
-        print("Middle-grey failures:")
-        for f in mg_failures:
-            print("  " + f)
-        sys.exit(1)
+    def test_middle_grey_all_spaces(self):
+        """Verify middle-grey decode values are within 1e-3 tolerance."""
+        failures = []
+        for space, tests in self.data.items():
+            for test in tests:
+                if abs(test['value'] - 0.18) < 1e-6:
+                    # For middle grey input, the decoded middle channel should be ~0.18
+                    decoded_val = test['decoded'][1]  # middle channel (G)
+                    if abs(decoded_val - 0.18) > 1e-3:
+                        failures.append(
+                            f"{space} middle-grey: decoded {decoded_val:.6f}, expected 0.18 (tolerance 1e-3)"
+                        )
+        self.assertEqual(failures, [], "Middle-grey failures:\n  " + "\n  ".join(failures))
 
-    print("All tests passed.")
-    return 0
+    def test_all_six_spaces_present(self):
+        """Verify all 6 BufferSpace enums are tested."""
+        expected_spaces = {
+            'Linear709', 'SRGB', 'ACEScctAP1',
+            'IntermediateDWG', 'ACES2065', 'Gamma24'
+        }
+        actual_spaces = set(self.data.keys())
+        self.assertEqual(actual_spaces, expected_spaces,
+                         f"Expected spaces {expected_spaces}, got {actual_spaces}")
+
+    def test_each_space_has_test_values(self):
+        """Verify each space has all 7 test values."""
+        expected_values = {0.0, 0.05, 0.18, 0.46, 0.8, 1.0, 4.0}
+        for space, tests in self.data.items():
+            actual_values = {round(t['value'], 6) for t in tests}
+            self.assertEqual(actual_values, expected_values,
+                             f"Space {space}: expected values {expected_values}, got {actual_values}")
+
 
 if __name__ == "__main__":
-    sys.exit(main())
+    unittest.main()

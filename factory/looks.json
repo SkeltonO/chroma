@@ -1,6 +1,6 @@
 {
   "schema": "chroma.factory/1",
-  "engine": "1.1.1",
+  "engine": "1.2.0",
   "compatibility": "Studio and Lab combined",
   "startingPoint": "Fresh combined node, correct input and output encoding, upstream balance, exposure 0 stops. Fixed mode at full intensity with locks off. Exposure is preserved.",
   "locks": [

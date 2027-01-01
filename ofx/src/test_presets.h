@@ -220,8 +220,6 @@ static void roundTrip() {
                 p.type==kOfxParamTypeInteger || p.type==kOfxParamTypeBoolean) {
                 if (id=="factoryLook" && !deep) continue; // transient selector, legacy choice remains serialized
                 if (id.rfind("stockView",0)==0 || id=="stock" || id=="stockFamily" || id=="stockMaker" || id=="stockScope") continue; // migration and transient filters
-                // splitProcess is loaded from powergrade presets for indices 5/6, not saved via names()
-                if ((i==5 || i==6) && id==P_SPLIT_PROCESS) continue;
                 if (!ids.count(id)) std::fprintf(stderr,"missing %s in effect %d\n",id.c_str(),i);
                 assert(ids.count(id));
                 p.value=p.type==kOfxParamTypeChoice ? p.choices-1 : p.hi;

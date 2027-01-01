@@ -42,7 +42,7 @@ static std::vector<float> makeTestFrame(int w, int h) {
 static void runCpuPipeline(std::vector<float> &out, const std::vector<float> &src,
                            int w, int h, int processingMode) {
     std::memcpy(out.data(), src.data(), out.size() * sizeof(float));
-    FilmStock stock;
+    const auto &stock = kStocks[0];
     Calibration calib;
     Params params = defaultParams();
     params.processingMode = processingMode;
@@ -69,7 +69,7 @@ static bool check(int w, int h, int processingMode) {
 
     // Metal path - try to run metalPixels
     bool metalOk = false;
-    FilmStock stock;
+    const auto &stock = kStocks[0];
     Calibration calib;
     Params params = defaultParams();
     params.processingMode = processingMode;
@@ -84,7 +84,7 @@ static bool check(int w, int h, int processingMode) {
     if (!metalOk) {
         // Metal not available - report and skip
         std::printf("Metal not available for %dx%d processingMode %d\n", w, h, processingMode);
-        return true;  // Skip, not fail
+        return false;
     }
 
     // Compare CPU and Metal outputs
@@ -129,8 +129,7 @@ static bool check(int w, int h, int processingMode) {
         }
     }
 
-    // Identity check: middle gray should remain middle gray with default params
-    size_t midIdx = (size_t)(h / 2 * w + w / 2) * 3;
+    if (worst > 5e-4f) { std::fprintf(stderr, "Mode %d error %.9g\n",processingMode,worst); return false; }
 
     std::printf("%dx%d processingMode %d max error %.8g Metal OK\n",
                 w, h, processingMode, worst);
@@ -144,14 +143,16 @@ int main() {
         if (!check(1, 37, 0)) return 1;
         if (!check(33, 1, 0)) return 1;
 
-        // Test with Process III-like settings (kDyeIII / processingMode 3 = developed density)
+        // Test with mode 3
         if (!check(1280, 720, 3)) return 1;  // kModeDevelopedDensity
         if (!check(1920, 1080, 3)) return 1;
         if (!check(3840, 2160, 3)) return 1;
 
-        // Test with Process IV-like settings
+        // Test with mode 4
         if (!check(1280, 720, 4)) return 1;
         if (!check(1920, 1080, 4)) return 1;
+
+        if (!check(1280, 720, kDyeIII) || !check(1280, 720, kDyeIV)) return 1;
 
         // Time trials
         std::printf("\nTiming trials:\n");

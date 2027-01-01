@@ -90,16 +90,10 @@ def develop_array(rgb, two, contrast, red, green, blue):
         rec = np.stack([0.945 * r + 0.05 * g + 0.005 * b,
                         0.035 * r + 0.935 * g + 0.03 * b,
                         0.01 * r + 0.065 * g + 0.925 * b], axis=-1)
-    # Detect neutral input to preserve neutrality
     neutral = (np.abs(r - g) < 1e-6) & (np.abs(g - b) < 1e-6)
-    red_mul, green_mul, blue_mul = red, green, blue
-    if np.any(neutral):
-        geo_mean = np.cbrt(red * green * blue)
-        red_mul = np.where(neutral[..., None], geo_mean, red)
-        green_mul = np.where(neutral[..., None], geo_mean, green)
-        blue_mul = np.where(neutral[..., None], geo_mean, blue)
-    factors = np.array([red_mul, green_mul, blue_mul], dtype=np.float64)[:rec.shape[-1]]
-    rec = rec * factors[..., None, None]
+    factors = np.array([red, green, blue])[:rec.shape[-1]]
+    mean_gain = np.sqrt(red * green) if two else np.cbrt(red * green * blue)
+    rec *= np.where(neutral[..., None], mean_gain, factors)
     if two:
         mean = 0.30 * rec[..., 0] + 0.70 * rec[..., 1]
     else:
@@ -424,10 +418,13 @@ def summary_metrics(results, patches, cpp):
     iii_iv_max = max(d["ciede2000"] for d in iii_iv)
     iii_iv_mean = sum(d["ciede2000"] for d in iii_iv) / len(iii_iv)
 
+    # Pair by identity, independent of report ordering.
+    split = {(r["process"], r["setting"], r["name"]): r["rgb"]
+             for r in results if r["path"] == "split"}
     split_vs_combined = max(
-        abs(a["rgb"][c] - b["rgb"][c])
-        for a, b in zip(results[0::2], results[1::2]) for c in range(3)
-    ) if results else 0.0
+        abs(value - split[r["process"], r["setting"], r["name"]][c])
+        for r in results if r["path"] == "combined" for c, value in enumerate(r["rgb"])
+    )
 
     anomalies = []
     if any(not math.isfinite(v) for r in results for v in r["rgb"]):

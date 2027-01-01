@@ -70,12 +70,9 @@ inline std::vector<const char *> names(int index) {
         }
         if (index==1 || index==2)
             ids.insert(ids.end(),{"factoryLook","factoryMode","factoryIntensity",
-                                  "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified"});
-        // Split transfer parameters for Negative (5) and Print (6)
-        // splitProcess is already in powergrade presets, so don't add it again
-        if (index==5 || index==6) {
-            ids.push_back("splitTransferMode");
-        }
+                                  "factoryStockLock","factoryPrintLock","factoryTrimLock","factoryTextureLock","factoryModified",
+                                  "drtEnable","drtAmount","drtKnee","drtShoulder","drtContrast","drtSaturation",
+                                  "drtMode","drtGamutContain","drtLookR","drtLookG","drtLookB"});
         for (auto &page : stagePages(stageFor(index)))
             for (auto id : page.controls) if (strcmp(id,::P_RESET_TRIMS) && strcmp(id,::P_REFERENCE)) ids.push_back(id);
     }
@@ -182,7 +179,6 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     namespace fs=std::filesystem;
     std::vector<Value> original;
     if (file.empty() || !snapshot(set,index,original)) return false;
-    fprintf(stderr, "DEBUG transfer: save=%d, index=%d, file=%s, original.size=%zu\n", save, index, file.c_str(), original.size());
     const auto target=fs::u8path(file);
     if (save) {
         auto tmp=target;
@@ -229,7 +225,10 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
                 !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
                 !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
             )) continue;
-            out<<v.id<<' '<<v.type<<' ';
+            // Keep historical neutral grades byte-identical. Active split files
+            // use the portable mode name for the single host Process control.
+            const char *key=v.id==::P_SPLIT_PROCESS && v.number!=0 ? "splitTransferMode" : v.id;
+            out<<key<<' '<<v.type<<' ';
             if (v.type=='s') out<<std::quoted(v.text);
             else out<<v.number;
             out<<'\n';
@@ -257,16 +256,13 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     auto loaded=original;
     std::vector<bool> seen(loaded.size());
     size_t transferCount=0;
-    fprintf(stderr, "DEBUG load start: v1=%d v3=%d v4=%d v5=%d index=%d loaded.size=%zu\n", v1, v3, v4, v5, index, loaded.size());
     while (in>>token) {
-        fprintf(stderr, "DEBUG load read param: %s\n", token.c_str());
+        if ((index==5 || index==6) && token=="splitTransferMode") token=::P_SPLIT_PROCESS;
         auto pos=std::find_if(loaded.begin(),loaded.end(),[&](const Value &v){return token==v.id;});
         if (pos==loaded.end()) {
-            fprintf(stderr, "DEBUG load: param NOT FOUND in loaded: %s\n", token.c_str());
             return false;
         }
         if (seen[pos-loaded.begin()]) {
-            fprintf(stderr, "DEBUG load: param DUPLICATE: %s\n", token.c_str());
             return false;
         }
         seen[pos-loaded.begin()]=true;
@@ -281,33 +277,26 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
             !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
             !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST));
-        
         if (v1 && photochemical) {
-            fprintf(stderr, "DEBUG load: photochemical param in v1: %s\n", token.c_str());
             return false;
         }
         if (!v5 && elementDefault(v.id,initial)) {
-            fprintf(stderr, "DEBUG load: elementDefault param in non-v5: %s\n", token.c_str());
             return false;
         }
         if (index==4 && !v4 && tetraDefault(v.id,initial)) {
-            fprintf(stderr, "DEBUG load: tetraDefault param in non-v4: %s\n", token.c_str());
             return false;
         }
         if ((v1 && token==::P_NATURAL) || (!v3 && token==::P_PRESERVE_NEGATIVES)) {
-            fprintf(stderr, "DEBUG load: forbidden param: %s (v1=%d v3=%d)\n", token.c_str(), v1, v3);
             return false;
         }
         char type;
         if (!(in>>type) || type!=v.type) {
-            fprintf(stderr, "DEBUG load: type mismatch for %s: expected %c\n", token.c_str(), v.type);
             return false;
         }
         if (type=='s') {
             if (!(in>>std::quoted(v.text)) || v.text.find('\0')!=std::string::npos) return false;
         } else if (!(in>>v.number) || !std::isfinite(v.number) || v.number<v.lo || v.number>v.hi ||
                    (type=='i' && v.number!=std::trunc(v.number))) {
-            fprintf(stderr, "DEBUG load: value invalid for %s: %f\n", token.c_str(), v.number);
             return false;
         }
     }
@@ -317,40 +306,31 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
     if (index==1 || index==2) expectedTransfer += 13;  // advanced: recordSeparation, recordContrast[3], dyePurity, densitySaturation, shadowSeparation, highlightCompression, neutralLock, printDensityTrim[3], gamutContain
     if (index==5) expectedTransfer = 4;  // Negative: no transferChroma
     if (index==6) expectedTransfer = 3;  // Print: only transferDensity, transferChroma, (splitProcess)
-    fprintf(stderr, "DEBUG load: eof=%d, transferCount=%zu, expectedTransfer=%zu\n", in.eof(), transferCount, expectedTransfer);
-    // Backward compatibility: allow transfer count mismatch (newer code reading older presets)
-    if (!in.eof() && transferCount && transferCount < expectedTransfer) {
-        fprintf(stderr, "DEBUG load: transfer count mismatch (older preset), using defaults for missing params\n");
-    } else if (!in.eof() || (transferCount && transferCount > expectedTransfer + 5)) {
-        fprintf(stderr, "DEBUG load: EOF or transfer count mismatch\n");
+    if (!in.eof() || (transferCount && transferCount > expectedTransfer + 5)) {
         return false;
     }
     for (size_t i=0;i<loaded.size();++i) {
         if (seen[i]) continue;
         auto &v=loaded[i];
-        fprintf(stderr, "DEBUG load unseen: %s = %f\n", v.id, v.number);
         if (transferDefault(v.id,v.number)) {
-            fprintf(stderr, "  -> transferDefault\n");
             continue;
         }
-        if (!strcmp(v.id,::P_FREEZE_GRAIN)) { v.number=0; fprintf(stderr, "  -> FREEZE_GRAIN\n"); continue; }
+        if (!strcmp(v.id,::P_FREEZE_GRAIN)) { v.number=0;  continue; }
         if (!v5 && elementDefault(v.id,v.number)) {
-            fprintf(stderr, "  -> elementDefault\n");
             continue;
         }
         if (index==4 && v1 && tetraDefault(v.id,v.number)) {
-            fprintf(stderr, "  -> tetraDefault\n");
             continue;
         }
         // v2+ presets can have naturalV1; v1 presets zero it
-        if (v1 && !strcmp(v.id,::P_NATURAL)) { v.number=0; fprintf(stderr, "  -> v1 NATURAL zero\n"); }
-        else if (!v3 && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) { v.number=0; fprintf(stderr, "  -> PRESERVE_NEGATIVES zero\n"); }
-        else if (!strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) { v.number=0; fprintf(stderr, "  -> factory lock zero\n"); }
-        else if (index==1 && !strcmp(v.id,::P_PDTRIM)) { v.number=0; fprintf(stderr, "  -> PDTRIM zero\n"); }
-        else if (index==0 && !strcmp(v.id,::P_MIDEXP)) { v.number=.18; fprintf(stderr, "  -> MIDEXP\n"); }
-        else if (index==0 && !strcmp(v.id,::P_CHREXP)) { v.number=.08; fprintf(stderr, "  -> CHREXP\n"); }
-        else if (index==0 && !strcmp(v.id,::P_NAT_SHOULDER)) { v.number=0; fprintf(stderr, "  -> NAT_SHOULDER zero\n"); }
-        else if (!v1 && !strcmp(v.id,::P_NATURAL)) { fprintf(stderr, "  -> v2+ NATURAL keep\n"); }
+        if (v1 && !strcmp(v.id,::P_NATURAL)) { v.number=0;  }
+        else if (!v3 && !strcmp(v.id,::P_PRESERVE_NEGATIVES)) { v.number=0;  }
+        else if (!strcmp(v.id,"factoryPrintLock") || !strcmp(v.id,"factoryTrimLock")) { v.number=0;  }
+        else if (index==1 && !strcmp(v.id,::P_PDTRIM)) { v.number=0;  }
+        else if (index==0 && !strcmp(v.id,::P_MIDEXP)) { v.number=.18;  }
+        else if (index==0 && !strcmp(v.id,::P_CHREXP)) { v.number=.08;  }
+        else if (index==0 && !strcmp(v.id,::P_NAT_SHOULDER)) { v.number=0;  }
+        else if (!v1 && !strcmp(v.id,::P_NATURAL)) {  }
         // Photochemical controls (T14) - allowed in v2+ presets (not v1)
         else if (!v1 && (
             !strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
@@ -360,7 +340,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
             !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
             !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
-        )) { fprintf(stderr, "  -> photochemical (v2+)\n"); }
+        )) {  }
         // v1 presets: photochemical controls not saved, silently use defaults
         else if (v1 && (
             !strcmp(v.id,::P_NEG_RESPONSE_R) || !strcmp(v.id,::P_NEG_RESPONSE_G) || !strcmp(v.id,::P_NEG_RESPONSE_B) ||
@@ -370,7 +350,7 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
             !strcmp(v.id,::P_SH_CROSSOVER_R) || !strcmp(v.id,::P_SH_CROSSOVER_G) || !strcmp(v.id,::P_SH_CROSSOVER_B) ||
             !strcmp(v.id,::P_HL_RESPONSE) || !strcmp(v.id,::P_SH_RESPONSE) ||
             !strcmp(v.id,::P_TONAL_PIVOT) || !strcmp(v.id,::P_TONAL_CONTRAST)
-        )) { fprintf(stderr, "  -> photochemical (v1 default)\n"); }
+        )) {  }
         // Advanced transfer parameters (T1/T12/T13) - backward compatible
         else if (!strcmp(v.id,::P_RECORD_SEPARATION) ||
                  !strcmp(v.id,::P_RECORD_CONTRAST_R) || !strcmp(v.id,::P_RECORD_CONTRAST_G) || !strcmp(v.id,::P_RECORD_CONTRAST_B) ||
@@ -378,11 +358,9 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
                  !strcmp(v.id,::P_SHADOW_SEPARATION) || !strcmp(v.id,::P_COLOUR_COMPRESSION) ||
                  !strcmp(v.id,::P_NEUTRAL_LOCK) || !strcmp(v.id,::P_GAMUT_CONTAIN) ||
                  !strcmp(v.id,::P_PRINT_DENSITY_TRIM_R) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_G) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_B)) {
-            fprintf(stderr, "  -> advanced transfer (v2+)\n");
         }
         // Legacy printDensityTrim (single) -> map to array
         else if (!strcmp(v.id,::P_PDTRIM)) {
-            fprintf(stderr, "  -> legacy PDTRIM -> array\n");
             // Apply to all three printDensityTrim components
             const double val = v.number;
             for (const char *id : {::P_PRINT_DENSITY_TRIM_R, ::P_PRINT_DENSITY_TRIM_G, ::P_PRINT_DENSITY_TRIM_B}) {
@@ -394,7 +372,6 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
         }
         // Split processing mode parameter
         else if (!strcmp(v.id,::P_SPLIT_PROCESS)) {
-            fprintf(stderr, "  -> splitProcess\n");
         }
         // New advanced transfer parameters not in old presets -> silently use defaults
         else if (!strcmp(v.id,::P_RECORD_SEPARATION) ||
@@ -403,10 +380,8 @@ inline bool transfer(const std::string &file,int index,bool save,OfxParamSetHand
                  !strcmp(v.id,::P_SHADOW_SEPARATION) || !strcmp(v.id,::P_COLOUR_COMPRESSION) ||
                  !strcmp(v.id,::P_NEUTRAL_LOCK) || !strcmp(v.id,::P_GAMUT_CONTAIN) ||
                  !strcmp(v.id,::P_PRINT_DENSITY_TRIM_R) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_G) || !strcmp(v.id,::P_PRINT_DENSITY_TRIM_B)) {
-            fprintf(stderr, "  -> advanced transfer (default)\n");
         }
         else {
-            fprintf(stderr, "  -> FAIL: no handler for %s\n", v.id);
             return false;
         }
     }

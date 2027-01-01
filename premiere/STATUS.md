@@ -1,4 +1,8 @@
-# Flagship 1.1.1 private development checkpoint
+# CHROMA 1.2.0 Premiere
+
+Light and Lab include the process context, range controls and Look Amount. Counts include the source layer.
+
+## Historical 1.1.1 checkpoint
 
 The production baseline remains macos-1.1.0-r2. Resolve 21.1 mapped the accepted OFX executable (SHA-256 719dbbd655192fbcc87d77ee971a27613acc75e8ff2babf639a77dc36b1a27c9). Owner acceptance applies only to that build.
 
@@ -156,7 +160,7 @@ default 0.5; `splitSatPivot`) and Split sat lo vs hi (0–1, default 0.5;
 `splitSatLoHi`).
 
 The SDK callback harness now expects these parameter counts including the input
-layer: Light 49, Lab 91, Negative 20, Print 13 (unchanged), Look Development 61
+layer: Light 52, Lab 92, Negative 20, Print 13 (unchanged), Look Development 61
 and Studio 77 (76 controls). Light and Lab each gained appended controls
 after the existing range trims:
 

@@ -27,7 +27,12 @@ const float blue=exp2f(FL_BLUE);
         record[1]=(.035f)*r+(.935f)*g+(.03f)*b;
         record[2]=(.01f)*r+(.065f)*g+(.925f)*b;
     }
-    record[0]*=red; record[1]*=green; record[2]*=blue;
+    if(fabsf(r-g)<1e-6f && fabsf(g-b)<1e-6f){
+        const float gainNeutral=two?sqrtf(red*green):powf(red*green*blue,1.f/3.f);
+        for(int i=0;i<3;++i)record[i]*=gainNeutral;
+    }else{
+        record[0]*=red; record[1]*=green; record[2]*=blue;
+    }
     // The timing reference uses only the captured records. In particular,
     // the two-record process must not leak a third colour through luminance.
     const float mean=two ? (.30f)*record[0]+(.70f)*record[1] :

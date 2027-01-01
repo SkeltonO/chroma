@@ -1078,7 +1078,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float pc[3];
         for (int i = 0; i < 3; ++i) {
             const float v = lin[i];
-            pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+            if (signedInput && v <= 0.f)
+                pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
+            else
+                pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
         }
         const float aware = p.saturationAware < 0.0f ? 0.0f
                           : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
@@ -1205,73 +1208,21 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
     }
 
     if (p.processingMode == kModeTechnicolorDRT) {
-        // Technicolor Display Rendering Transform (DRT)
-        // Implements the Technicolor Creative Studios reference DRT for HDR/SDR delivery
-        // Based on Technicolor Creative Studios public documentation
-        static constexpr float rec709ToP3[3][3] = {
-            {0.822462, 0.177538, 0.000000},
-            {0.033193, 0.926706, 0.040101},
-            {0.017082, 0.000000, 0.982918}
-        };
-        static constexpr float p3ToRec2020[3][3] = {
-            {0.822462, 0.177538, 0.000000},
-            {0.033193, 0.926706, 0.040101},
-            {0.017082, 0.000000, 0.982918}
-        };
-        static constexpr float rec2020ToRec709[3][3] = {
-            {1.660491, -0.587641, -0.072850},
-            {-0.124550, 1.132900, -0.008350},
-            {-0.018151, -0.100579, 1.118730}
-        };
-        
-        // Tone mapping using Technicolor's S-curve (simplified)
-        auto technicolorToneMap = [](float x, float knee, float shoulder) -> float {
-            if (x <= 0.0f) return 0.0f;
-            if (x >= 1.0f) return 1.0f;
-            float a = knee;
-            float b = shoulder;
-            float t = x;
-            if (t < a) return t; // Linear toe
-            if (t > b) return 1.0f; // Soft shoulder clamp
-            // S-curve in middle using smoothstep
-            float mid = (t - a) / (b - a);
-            return a + (b - a) * (mid * mid * (3.0f - 2.0f * mid)); // Smoothstep
-        };
-        
-        // Convert to P3 for tone mapping
-        float p3[3];
-        for (int c = 0; c < 3; ++c) {
-            p3[c] = rec709ToP3[c][0] * lin[0] + rec709ToP3[c][1] * lin[1] + rec709ToP3[c][2] * lin[2];
+        // Estimated display response. Map linear P3 components, then return
+        // to Rec.709 for the shared projector and single amount blend.
+        constexpr float toP3[3][3] = {
+            {.822462f,.177538f,0.f},{.033194f,.966806f,0.f},{.017083f,.072397f,.910520f}};
+        constexpr float to709[3][3] = {
+            {1.224940f,-.224940f,0.f},{-.042057f,1.042057f,0.f},{-.019638f,-.078636f,1.098274f}};
+        float mapped[3];
+        for (int c=0;c<3;++c) {
+            const float x=toP3[c][0]*lin[0]+toP3[c][1]*lin[1]+toP3[c][2]*lin[2];
+            constexpr float knee=.18f, shoulder=.9f;
+            const float t=std::clamp((x-knee)/(shoulder-knee),0.f,1.f);
+            mapped[c]=x<=knee ? x : knee+(1.f-knee)*t*t*(3.f-2.f*t);
         }
-        
-        // Apply Technicolor tone mapping in P3
-        float knee = p.recordTrim[0] > 0 ? 0.18f + p.recordTrim[0] * 0.1f : 0.18f;
-        float shoulder = p.recordTrim[1] > 0 ? 0.9f + p.recordTrim[1] * 0.1f : 0.9f;
-        
-        float drt_linear[3];
-        for (int c = 0; c < 3; ++c) {
-            float sum = p3[0] + p3[1] + p3[2] + 1e-6f;
-            float normalized = p3[c] / sum;
-            float tone_mapped = technicolorToneMap(normalized, knee, shoulder);
-            drt_linear[c] = tone_mapped * sum;
-        }
-        
-        // Apply look amount in linear space BEFORE color space conversion
-        if (p.amount < 1.0f) {
-            for (int c = 0; c < 3; ++c) {
-                drt_linear[c] = lin[c] + (drt_linear[c] - lin[c]) * p.amount;
-            }
-        }
-        
-        // Convert DRT linear to Rec.709 via Rec.2020
-        float rec2020[3];
-        for (int c = 0; c < 3; ++c) {
-            rec2020[c] = p3ToRec2020[c][0] * drt_linear[0] + p3ToRec2020[c][1] * drt_linear[1] + p3ToRec2020[c][2] * drt_linear[2];
-        }
-        
-        for (int c = 0; c < 3; ++c) {
-            out[c] = rec2020ToRec709[c][0] * rec2020[0] + rec2020ToRec709[c][1] * rec2020[1] + rec2020ToRec709[c][2] * rec2020[2];
-        }
+        for (int c=0;c<3;++c)
+            out[c]=to709[c][0]*mapped[0]+to709[c][1]*mapped[1]+to709[c][2]*mapped[2];
         return;
     }
 

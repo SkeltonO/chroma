@@ -127,6 +127,23 @@ static void testGrainRouting() {
 }
 
 int main() {
+    {
+        using namespace filmlab;
+        auto p=defaultParams();
+        p.processingMode=combinedMode(8,2);
+        assert(p.processingMode==kModeTechnicolorDRT && combinedMode(6,2)==kDyeIII);
+        const auto &stock=kStocks[0];
+        auto cal=calibrate(stock,p.contrast,p.push);
+        float previous=-1;
+        for(float level:{0.f,.18f,.45f,.7f,.9f,2.f}){
+            float out[3];
+            renderPixel(stock,cal,p,level,level,level,0,0,out);
+            assert(std::isfinite(out[0]) && out[0]>=previous && out[0]<=1.00001f);
+            assert(fabsf(out[0]-out[1])<1e-5f && fabsf(out[1]-out[2])<1e-5f);
+            if(level==.18f)assert(fabsf(out[0]-level)<1e-5f);
+            previous=out[0];
+        }
+    }
     for (int depth : {0, 1, 2}) {
         gDepth = depth;
         assert(!strcmp(stageParent(FilmStage::Combined, P_PRESET),

@@ -123,6 +123,15 @@ def read_preset(path, effect):
     if rows.keys().isdisjoint(trims):
         for key in trims:
             types.pop(key)
+    elif "splitTransferMode" in rows:
+        if "splitProcess" in rows:
+            raise ValueError(f"{path}: duplicate split process")
+        types.pop("splitProcess")
+    elif "splitProcess" in rows:
+        # The host ID and portable mode name refer to the same choice.
+        types.pop("splitTransferMode")
+        if float(rows["splitProcess"][1]):
+            rows["splitTransferMode"] = rows.pop("splitProcess")
     if types:
         raise ValueError(f"{path}: missing {', '.join(types)}")
     return rows
@@ -141,6 +150,7 @@ def sync(negative, print_preset, output):
         prt[key] = neg[key]
     mode = neg.get("splitTransferMode", ("i", "0"))
     if float(mode[1]) or "splitTransferMode" in prt:
+        prt.pop("splitProcess", None)
         prt["splitTransferMode"] = mode
         prt.setdefault("transferDensity", ("d", "0"))
         prt.setdefault("transferChroma", ("d", "1"))

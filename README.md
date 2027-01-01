@@ -1,15 +1,12 @@
 # CHROMA
 
-**CHROMA v1.1.1** — Stabilization release with verified Metal parity, record exposure, and cross-host compatibility.
-
-**CHROMA v1.1.1 for DaVinci Resolve** adds 34 Factory Looks (including two estimated Technicolor recipes) in Studio and Lab, clarifies [Negative Space placement](docs/Resolve-Stage-Setup.md), and adds record exposure controls for TwoStrip/ThreeStrip. Published v1.1.1 download links are below.
-
+**CHROMA 1.2.0** brings Resolve and Premiere Pro into a single macOS installer. Choose either host or both.
 
 CHROMA models negative development, print exposure, projection and texture.
 The stock curves combine published fits, family models and creative variants.
 The optional spectral path uses shared response models.
 
-**CHROMA v1.1.1** includes Metal acceleration on Apple Silicon for film color,
+**CHROMA v1.2.0** includes Metal acceleration on Apple Silicon for film color,
 grain and larger spatial blurs. The plugin falls back to CPU processing when
 Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the CPU.
 See the [colour science notes](docs/colour-science.md) for the reference
@@ -37,7 +34,7 @@ See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 
 [Signal and installation notes](docs/NATURAL_EXTRAS.md)
 
-## Record Exposure Controls (v1.1.1)
+## Record Exposure Controls (v1.2.0)
 
 TwoStrip and ThreeStrip now expose **Record 1**, **Record 2**, and **Record 3** trim controls
 in stops. These adjust the captured separation exposures before development.
@@ -52,7 +49,7 @@ in stops. These adjust the captured separation exposures before development.
 
 ## Save a grade or export a LUT
 
-CHROMA v1.1.1 retains the existing stock catalogue, adds Natural v1 highlight controls, and adds record exposure for Technicolor emulations.
+CHROMA v1.2.0 retains the existing stock catalogue, adds Natural v1 highlight controls, and adds record exposure for Technicolor emulations.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -129,30 +126,40 @@ CHROMA data folder below. Launch CHROMA Panel there, or run
 NumPy. Resolve effects and DCTLs work without Python.
 
 
-[Download the photographic grading guide (PDF)](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/FilmLab-Guide.pdf) · [Photograph credits](docs/plates/README.md)
+### 1.2.0 downloads
 
-## Original ZIP packages
+- [Unified macOS installer](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-Installer-macOS.zip)
+- [Resolve for macOS](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-macOS-universal.zip)
+- [Premiere Pro for Apple Silicon](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-1.2.0-Premiere-arm64.zip)
+- [Windows x64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-Windows-x64.zip)
+- [Windows setup](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-Windows-x64-Setup.zip)
+- [Linux x86-64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-Linux-x86_64.zip)
+- [Linux setup](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/CHROMA-v1.2.0-Linux-x86_64-Setup.tar.gz)
+- [Photographic grading guide](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/FilmLab-Guide.pdf)
+- [Checksums](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.0/SHA256SUMS.txt)
 
-| Platform | Package | Install |
-|---|---|---|
-| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.1-macOS-universal.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-macOS-universal.zip) | Double-click `Install CHROMA.command` |
-| macOS 12+ (Apple Silicon or Intel) | [CHROMA-v1.1.1-macOS-universal.pkg](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-macOS-universal.pkg) | Double-click to install (signed, notarized) |
-| Windows 10/11 x64 | [CHROMA-v1.1.1-Windows-x64.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Windows-x64.zip) | Cross-built, **not native host-tested**. Unzip, then double-click `install.cmd`. |
-| Windows 10/11 x64 | [CHROMA-v1.1.1-Windows-x64-Setup.zip](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Windows-x64-Setup.zip) | Signed installer, double-click `install.exe` |
-| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86_64.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86_64.tar.gz) | Cross-built, **not native host-tested**. Unzip, then run `./install.sh`. |
-| Linux x86-64 | [CHROMA-v1.1.1-Linux-x86_64-Setup.tar.gz](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/CHROMA-v1.1.1-Linux-x86_64-Setup.tar.gz) | Signed installer, run `./install.sh` |
-| Checksums | [SHA256SUMS.txt](https://github.com/SkeltonO/chroma/releases/download/v1.1.1/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+Quit both editors before running **CHROMA Installer**. Choose the detected host,
+then Install, Update, Repair or Uninstall. Updates back up replaced files under
+`~/Library/Application Support/CHROMA/Backups`. Keep your own project backups.
+Premiere requires Apple Silicon. For manual installation, copy the eleven
+.plugin bundles to `~/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore`.
+Avoid duplicates in the system MediaCore folder. Open a copy of your project
+and check the grade before overwriting the original.
 
-Quit Resolve and back up the existing bundle before installing. Earlier
-numbered builds were betas; see the [changelog](CHANGELOG.md) before opening
-beta projects.
+The macOS builds use ad hoc signatures. Windows and Linux are cross-builds.
+Verify the archives with `shasum -a 256 -c SHA256SUMS.txt` in the download folder
+with all listed files present.
+
+[Previous release 1.1.1](https://github.com/SkeltonO/chroma/releases/tag/v1.1.1) ·
+[All releases](https://github.com/SkeltonO/chroma/releases) ·
+[Photograph credits](docs/plates/README.md)
 
 The original ZIP installer copies the OpenFX bundle, the DCTLs and the guide to the
 folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.1.1
+cd CHROMA-v1.2.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -163,7 +170,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.1.1
+cd CHROMA-v1.2.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -178,7 +185,7 @@ folders Resolve reads, backs up a bundle it replaces, and verifies the copies
 afterwards.
 
 ```bash
-cd CHROMA-v1.1.1
+cd CHROMA-v1.2.0
 ./install.sh              # OpenFX bundle (asks for your password), DCTLs and guide
 ./install.sh --user       # DCTLs and guide only, no password
 ./install.sh --dry-run    # show what would be copied, change nothing
@@ -189,7 +196,7 @@ On Windows, double-click `install.cmd` after unzipping, or run from an
 administrator PowerShell:
 
 ```powershell
-cd CHROMA-v1.1.1
+cd CHROMA-v1.2.0
 powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1 -User     # DCTLs only, no admin
 powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall

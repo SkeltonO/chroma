@@ -1,4 +1,4 @@
-"""Contract verification for v1.1.1 (P0/P3/P5).
+"""Contract verification for v1.2.0 (P0/P3/P5).
 
 Independent unittest mirror of ``tools/check_transfer_contract.py``. Every
 check here is exercised offline with the standard library (+numpy via filmlab)
@@ -139,12 +139,12 @@ class PremiereCounts(unittest.TestCase):
     def test_grade_and_studio_counts(self):
         seq = ctc.enum_sequences(ctc.STAGE_INC.read_text(encoding="utf-8"), {})
         extra = ctc.extra_trims_counts()
-        expected = {"Light": 49, "Lab": 91, "Negative": 20, "Print": 13}
+        expected = {"Light": 52, "Lab": 92, "Negative": 20, "Print": 13}
         for mode, want in expected.items():
             names = seq[mode]
             self.assertEqual(names[-1], "Count", mode)
             if mode in ("Light", "Lab"):
-                value = names.index("Extra") + 1 + extra[mode] + 9
+                value = names.index("Extra") + extra[mode] + 11
             else:
                 ix = names.index("Process")
                 value = ix + 1 + (3 + 4 if mode == "Negative" else 2)

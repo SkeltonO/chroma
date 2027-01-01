@@ -1,6 +1,14 @@
 # CHROMA releases
 
-## 1.1.1 · Unreleased
+## 1.2.0
+
+- Choose Resolve, Premiere Pro or both in the macOS installer. Update and repair preserve backups of replaced files.
+- Convert float BGRA footage with CHROMA CST in Premiere. Choose from 15 inputs and six output spaces. Zero amount and bypass preserve every pixel.
+- Restore signed exposure conditioning, correct two-strip Metal rendering and keep split Process settings when exchanging grades.
+- Expose transfer and photochemical pages in Resolve and update Premiere controls for the selected process.
+- The Technicolor processes are estimates. Preview projects on a copy before migrating.
+
+## 1.1.1
 
 - Added Apple Silicon Premiere trials for ten native effects, including split negative and print processing.
 - Added optional two-record and three-record dye models. Both use estimated coefficients.

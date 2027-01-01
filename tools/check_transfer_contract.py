@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract verification for CHROMA v1.1.1 (P0/P3/P5).
+"""Contract verification for CHROMA v1.2.0 (P0/P3/P5).
 
 Read-only, offline, stdlib only (numpy optional). Verifies the integration
 contracts between:
@@ -57,7 +57,7 @@ TRANSFER_DCTL_NAMES = [
 
 # Documented Premiere parameter counts (premiere/STATUS.md, verified by the
 # Premiere C++ regression harness). Transfer/response controls shared with OFX.
-PREMIERE_COUNTS = {"Light": 49, "Lab": 91, "Negative": 20, "Print": 13, "Studio": 77}
+PREMIERE_COUNTS = {"Light": 52, "Lab": 92, "Negative": 20, "Print": 13, "Studio": 77}
 TRANSFER_SPECS = {
     # name: (default, lo, hi) — OFX defineDouble and Premiere TRIM/RECORD agree
     "recordTrimR": (0.0, -2.0, 2.0),
@@ -290,7 +290,7 @@ def check_premiere_enums():
         # Count value: Extra-based (Light/Lab) or Process-based (Negative/Print)
         if mode in ("Light", "Lab"):
             ix = names.index("Extra")
-            value = ix + 1 + extra_trims[mode] + 9
+            value = ix + extra_trims[mode] + 11  # Process and ten trailing controls
         else:
             ix = names.index("Process")
             tails = {"Negative": 3 + 4, "Print": 2}  # transfer/condition tails after Process
@@ -740,7 +740,7 @@ def run_all():
 
 
 def print_concise(report):
-    print("CHROMA v1.1.1 parameter/preset contract check")
+    print("CHROMA v1.2.0 parameter/preset contract check")
     print("=" * 58)
     checks = report["checks"]
     n_pass = n_fail = 0

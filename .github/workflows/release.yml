@@ -6,11 +6,11 @@ on:
       - 'chroma-v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package:
-    name: Build and publish CHROMA release
+    name: Check CHROMA packages
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,13 +33,4 @@ jobs:
         run: |
           (cd build/releases/CHROMA-* && shasum -a 256 -c SHA256SUMS.txt)
           (cd build/gui-* && shasum -a 256 -c GUI-SHA256SUMS.txt)
-      - name: Publish or refresh GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="${GITHUB_REF_NAME}"
-          title="CHROMA ${tag#chroma-}"
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --latest --title "$title" --generate-notes
-          fi
-          gh release upload "$tag" build/releases/CHROMA-*/* build/gui-*/* docs/FilmLab-Guide.pdf --clobber
+      # Publication is manual after host QA, including the SDK-only Premiere build.

@@ -12,7 +12,7 @@ import subprocess
 import sys
 from xml.parsers.expat import ExpatError
 
-CORE = ("Grain", "Studio")
+CORE = ("Grain", "Studio", "CST")
 STAGES = ("Light", "Lab", "Negative", "Print", "Negative Space",
           "Look Development", "Lens", "Diffusion")
 
@@ -58,8 +58,8 @@ def verify(stage, name):
     resource = contents / "Resources" / f"{executable}.rsrc"
     identifier = f"com.chroma.premiere.{name.lower().replace(" ", "")}"
     expected = dict(CFBundleName=f"CHROMA {name}", CFBundleExecutable=executable,
-                    CFBundleIdentifier=identifier, CFBundleVersion="1.1.1",
-                    CFBundleShortVersionString="1.1.1", CFBundlePackageType="eFKT",
+                    CFBundleIdentifier=identifier, CFBundleVersion="1.2.0",
+                    CFBundleShortVersionString="1.2.0", CFBundlePackageType="eFKT",
                     CFBundleSignature="FXTC")
     with (contents / "Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
