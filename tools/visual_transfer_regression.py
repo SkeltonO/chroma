@@ -541,7 +541,9 @@ def build():
         results=[{k: (float(v) if isinstance(v, (int, float, np.floating, np.integer)) else v)
                   for k, v in r.items()} for r in results],
         summary=summary,
-        artifacts=sorted(str(p.relative_to(ROOT)) for p in OUT.iterdir()),
+        # Include both reports even on the first run in a clean checkout.
+        artifacts=sorted(str(p.relative_to(ROOT)) for p in
+                         {*OUT.glob("*.png"), OUT / "report.json", OUT / "report.md"}),
     )
     (OUT / "report.json").write_text(json.dumps(clean(report), indent=2))
     (OUT / "report.md").write_text(render_markdown(report, patches))
