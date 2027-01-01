@@ -352,7 +352,7 @@ struct Params {
     float transferChroma = 1.f;        // scale channel differences in optical density
     // --- Advanced dye transfer controls (Process III/IV only) ---
     float recordSeparation = 0.0f;          // 0..1: blend capture matrix toward diagonal
-    float recordContrast[3] = {1.0f, 1.0f, 1.0f}; // per-record contrast/gamma
+    float recordContrast[3] = {1.0f, 1.0f, 1.0f}; // per-record contrast/gamma (3-strip: R,G,B)
     float dyePurity = 0.0f;                 // 0..1: reduce crossover in print absorption
     float densitySaturation = 0.0f;         // 0..1: density-dependent saturation modulation
     float shadowSeparation = 0.0f;          // 0..1: expand colour separation in shadows
@@ -360,6 +360,11 @@ struct Params {
     float neutralLock = 0.0f;               // 0..1: force neutral axis through development
     float printDensityTrim[3] = {0.0f, 0.0f, 0.0f}; // per-channel print density trim (stops)
     float gamutContain = 0.0f;              // 0..1: soft clip out-of-gamut densities
+    // Two-strip advanced controls
+    float dyeStrength = 1.0f;               // 0..2: overall dye separation strength (two-strip)
+    float crossBleed = 0.0f;                // 0..1: inter-dye contamination (two-strip)
+    float recordBalance = 0.0f;             // stops: red-orange vs blue-green balance (two-strip)
+    float recordContrastBG = 1.0f;          // two-strip: blue-green record contrast
     int textureSync;              // 1 = mirror the negative, i.e. one stage
 };
 
@@ -455,6 +460,11 @@ inline Params defaultParams() {
     p.neutralLock = 0.0f;
     p.printDensityTrim[0] = p.printDensityTrim[1] = p.printDensityTrim[2] = 0.0f;
     p.gamutContain = 0.0f;
+    // Two-strip advanced controls
+    p.dyeStrength = 1.0f;
+    p.crossBleed = 0.0f;
+    p.recordBalance = 0.0f;
+    p.recordContrastBG = 1.0f;
     return p;
 }
 
@@ -1178,17 +1188,24 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         tp.absorbR[0] = 0.94f; tp.absorbR[1] = 0.06f;
         tp.absorbG[0] = 0.30f; tp.absorbG[1] = 0.70f;
         tp.absorbB[0] = 0.12f; tp.absorbB[1] = 0.88f;
-        // Capture already applied exposure. When a blend source is requested,
-        // finishFrame owns the single look mix after projection.
-        tp.reliefGain = 1.38f * p.contrast;
+        tp.reliefGain = 1.38f;
         tp.reliefComp = 0.015f;
         tp.greyAnchor = kMiddleGrey;
-        tp.amount = sourceOut ? 1.f : p.amount;
+        tp.amount = p.amount;
         tp.preserveNegatives = p.preserveNegatives ? 1 : 0;
         tp.exposureR = p.recordTrim[0];
         tp.exposureBG = p.recordTrim[1];
+        // OFX parameter mapping for two-strip advanced controls
+        // OFX params default to 0; DyeTransferParams defaults to 1.0 for separationDensity/dyePurity
+        tp.recordContrastR = p.recordContrast[0];
+        tp.recordContrastBG = p.recordContrast[1];
+        tp.separationDensity = (p.dyeSeparation > 0.0f) ? p.dyeSeparation : 1.0f;
+        tp.dyePurity = (p.dyePurity > 0.0f) ? p.dyePurity : 1.0f;
+        tp.dyeStrength = p.dyeStrength;
+        tp.crossBleed = p.crossBleed;
+        tp.recordBalance = p.recordBalance;
         auto c = dye_transfer::buildDyeTransferConstants(tp);
-        dye_transfer::dyeTransferPixel(lin, out, 0.f, c);
+        dye_transfer::dyeTransferPixel(lin, out, p.exposure, c);
         timeTransfer(out, p);
         return;
     }
@@ -1594,6 +1611,36 @@ inline void finishFrame(std::vector<float> &rgb, int h, int w, const Params &p,
         // encode is missing, and the engine returns before this pass too
         if (display)
             for (size_t i = 0; i + 2 < rgb.size(); i += 3) linearToSrgb(&rgb[i], &rgb[i], 3);
+        return;
+    }
+    if (p.processingMode == kModeTechnicolorDRT) {
+        // Technicolor DRT per-pixel path already produced Rec.709 with display curve.
+        // Only handle blend (transform source to match), skip projector/display transforms.
+        const bool blend = p.amount < 1.0f && source && source->size() == rgb.size();
+        if (blend) {
+            // Transform blend source through same Technicolor DRT pipeline
+            constexpr float toP3[3][3] = {
+                {.822462f,.177538f,0.f},{.033194f,.966806f,0.f},{.017083f,.072397f,.910520f}};
+            constexpr float to709[3][3] = {
+                {1.224940f,-.224940f,0.f},{-.042057f,1.042057f,0.f},{-.019638f,-.078636f,1.098274f}};
+            constexpr float knee = .18f, shoulder = .9f;
+            for (size_t i = 0; i + 2 < rgb.size(); i += 3) {
+                float mapped[3];
+                for (int c = 0; c < 3; ++c) {
+                    const float x = toP3[c][0]*(*source)[i] + toP3[c][1]*(*source)[i+1] + toP3[c][2]*(*source)[i+2];
+                    const float t = std::clamp((x - knee) / (shoulder - knee), 0.f, 1.f);
+                    mapped[c] = x <= knee ? x : knee + (1.f - knee) * t * t * (3.f - 2.f * t);
+                }
+                for (int c = 0; c < 3; ++c) {
+                    const float tc = to709[c][0]*mapped[0] + to709[c][1]*mapped[1] + to709[c][2]*mapped[2];
+                    rgb[i+c] = (*source)[i+c] * (1.0f - p.amount) + tc * p.amount;
+                }
+            }
+        }
+        if (display) {
+            // Output is already Rec.709 with display curve; apply sRGB OETF for timeline
+            for (size_t i = 0; i + 2 < rgb.size(); i += 3) linearToSrgb(&rgb[i], &rgb[i], 3);
+        }
         return;
     }
 

@@ -174,12 +174,20 @@ static constexpr const char *P_PRINT_DENSITY_TRIM_R = "printDensityTrimR";
 static constexpr const char *P_PRINT_DENSITY_TRIM_G = "printDensityTrimG";
 static constexpr const char *P_PRINT_DENSITY_TRIM_B = "printDensityTrimB";
 static constexpr const char *P_GAMUT_CONTAIN = "gamutContain";
+// Two-strip advanced controls
+static constexpr const char *P_DYE_STRENGTH = "dyeStrength";
+static constexpr const char *P_CROSS_BLEED = "crossBleed";
+static constexpr const char *P_RECORD_BALANCE = "recordBalance";
+static constexpr const char *P_RECORD_CONTRAST_BG = "recordContrastBG";
 static constexpr const char *transferIds[]={recordIds[0],recordIds[1],recordIds[2],P_TRANSFER_DENSITY,P_TRANSFER_CHROMA};
 static constexpr const char *advancedTransferIds[]={
     P_RECORD_SEPARATION, P_RECORD_CONTRAST_R, P_RECORD_CONTRAST_G, P_RECORD_CONTRAST_B,
     P_DYE_PURITY, P_DENSITY_SATURATION, P_SHADOW_SEPARATION, P_HIGHLIGHT_COMPRESSION,
     P_NEUTRAL_LOCK, P_PRINT_DENSITY_TRIM_R, P_PRINT_DENSITY_TRIM_G, P_PRINT_DENSITY_TRIM_B,
     P_GAMUT_CONTAIN
+};
+static constexpr const char *twoStripAdvancedIds[]={
+    P_DYE_STRENGTH, P_CROSS_BLEED, P_RECORD_BALANCE, P_RECORD_CONTRAST_BG
 };
 
 // Advanced photochemical controls (T14) - parameter IDs with external linkage for preset I/O
@@ -342,6 +350,11 @@ static filmlab::Params initialFilmParams(OfxParamSetHandle set) {
     p.shadowResponse = valueOf(set, P_SH_RESPONSE, p.shadowResponse);
     p.tonalPivot = valueOf(set, P_TONAL_PIVOT, p.tonalPivot);
     p.tonalContrast = valueOf(set, P_TONAL_CONTRAST, p.tonalContrast);
+    // Two-strip advanced controls
+    p.dyeStrength = valueOf(set, P_DYE_STRENGTH, p.dyeStrength);
+    p.crossBleed = valueOf(set, P_CROSS_BLEED, p.crossBleed);
+    p.recordBalance = valueOf(set, P_RECORD_BALANCE, p.recordBalance);
+    p.recordContrastBG = valueOf(set, P_RECORD_CONTRAST_BG, p.recordContrastBG);
     return p;
 }
 
@@ -852,7 +865,8 @@ static const std::vector<StagePage> &stagePages(FilmStage stage) {
             P_RECORD_SEPARATION,P_RECORD_CONTRAST_R,P_RECORD_CONTRAST_G,P_RECORD_CONTRAST_B,
             P_DYE_PURITY,P_DENSITY_SATURATION,P_SHADOW_SEPARATION,P_HIGHLIGHT_COMPRESSION,
             P_NEUTRAL_LOCK,P_PRINT_DENSITY_TRIM_R,P_PRINT_DENSITY_TRIM_G,P_PRINT_DENSITY_TRIM_B,
-            P_GAMUT_CONTAIN}},
+            P_GAMUT_CONTAIN,
+            P_DYE_STRENGTH,P_CROSS_BLEED,P_RECORD_BALANCE,P_RECORD_CONTRAST_BG}},
         {"filmPrint", "Output", {P_OUTPUT,P_CHREXP,P_NAT_SHOULDER}},
         {"filmDevelop", "Development", {P_PUSH,P_DEVCOMP,P_SATURATION,P_BLEACH,P_DEVFOG,P_SILVERTONE,
             P_BBR,P_BBG,P_BBB,P_MIDEXP,P_NEG_INTERACTION_R,P_NEG_INTERACTION_G,P_NEG_INTERACTION_B,
@@ -1081,7 +1095,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                      (const char *[]){"sRGB", "Linear Rec.709", "Rec.709 Gamma 2.4"});
         defineChoice(set, P_FNWS_CHAIN_POSITION, "Chain position", 7,
                      (const char *[]){"Auto", "Scene input", "After input decode", "FNWS working",
-                                     "Between negative and print", "After print", "Display referred"}, 3);
+                                     "Between negative and print", "After print", "Display referred"});
         defineBool(set, P_FNWS_AUTO_CONTEXT, "Auto context", 1);
         defineString(set, P_FNWS_CONTEXT_STATUS, "Context status", "resolving...");
         applyFnwsHints(set);
@@ -1225,6 +1239,12 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
         defineDouble(set, P_PRINT_DENSITY_TRIM_G, "Print density trim G (stops)", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_PRINT_DENSITY_TRIM_B, "Print density trim B (stops)", 0.0, -1.0, 1.0, 0.01);
         defineDouble(set, P_GAMUT_CONTAIN, "Gamut containment", 0.0, 0.0, 1.0, 0.01);
+
+        // Two-strip advanced controls (Technicolor 2-strip mode)
+        defineDouble(set, P_DYE_STRENGTH, "Dye strength", 1.0, 0.0, 2.0, 0.01);
+        defineDouble(set, P_CROSS_BLEED, "Cross bleed", 0.0, 0.0, 1.0, 0.01);
+        defineDouble(set, P_RECORD_BALANCE, "Record balance (stops)", 0.0, -2.0, 2.0, 0.01);
+        defineDouble(set, P_RECORD_CONTRAST_BG, "Record contrast BG", 1.0, 0.2, 3.0, 0.01);
 
         // Advanced photochemical controls (T14) - available in Studio and Lab
         defineDouble(set, P_NEG_RESPONSE_R, "Neg response R", 1.0, 0.0, 2.0, 0.01);
@@ -1514,7 +1534,8 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
             {P_RECORD_SEPARATION,P_RECORD_CONTRAST_R,P_RECORD_CONTRAST_G,P_RECORD_CONTRAST_B,
             P_DYE_PURITY,P_DENSITY_SATURATION,P_SHADOW_SEPARATION,P_HIGHLIGHT_COMPRESSION,
             P_NEUTRAL_LOCK,P_PRINT_DENSITY_TRIM_R,P_PRINT_DENSITY_TRIM_G,P_PRINT_DENSITY_TRIM_B,
-            P_GAMUT_CONTAIN});
+            P_GAMUT_CONTAIN,
+            P_DYE_STRENGTH,P_CROSS_BLEED,P_RECORD_BALANCE,P_RECORD_CONTRAST_BG});
     addPage(set, "pagePhotochemical", "Photochemical Response",
             {P_NEG_RESPONSE_R,P_NEG_RESPONSE_G,P_NEG_RESPONSE_B,
             P_PRT_RESPONSE_R,P_PRT_RESPONSE_G,P_PRT_RESPONSE_B,

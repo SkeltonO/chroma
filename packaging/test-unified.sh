@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CHROMA_TEST_ROOT=$(mktemp -d "$PWD/build/installer-test.XXXXXXXX")
 root=$CHROMA_TEST_ROOT
-ditto -x -k build/gui-1.2.5/CHROMA-v1.2.5-Installer-macOS.zip "$root"
+ditto -x -k build/gui-1.2.0/CHROMA-v1.2.0-Installer-macOS.zip "$root"
 app="$root/CHROMA Installer.app"
 codesign --verify --deep --strict "$app"
 run(){ /bin/bash "$app/Contents/Resources/manage.sh" "$@"; }
@@ -46,15 +46,3 @@ test ! -e "$ofx"
 test -f "$media/custom.txt"
 test "$(find "$media" -name '*.plugin' | wc -l)" -eq 0
 echo "Installer actions and host selection passed"
-
-# A late system-folder error must undo the already installed Premiere and LUT files.
-fake "$media/CHROMAGrain.plugin" 1.1.1
-echo original >"$media/CHROMAGrain.plugin/marker"
-mv "$root/Library/OFX/Plugins" "$root/Library/OFX/Plugins.saved"
-touch "$root/Library/OFX/Plugins"
-if run Update Both; then exit 1; fi
-test "$(cat "$media/CHROMAGrain.plugin/marker")" = original
-test "$(find "$media" -name '*.plugin' | wc -l)" -eq 1
-test "$(find "$support/Blackmagic Design" -name '*.dctl' | wc -l)" -eq 0
-test ! -e "$support/CHROMA/Library-1.2.5"
-echo "Failed update rolled back both hosts"

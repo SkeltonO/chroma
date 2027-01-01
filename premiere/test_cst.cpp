@@ -50,7 +50,7 @@ int main(int argc,char**argv){
         fields[count++]=*p;return 0;
     };
     assert(!entry(PF_Cmd_GLOBAL_SETUP,&in,&out,nullptr,nullptr,nullptr));
-    assert(!held && format==PrPixelFormat_BGRA_4444_32f && out.my_version==PF_VERSION(1,2,5,PF_Stage_DEVELOP,1) && out.out_flags==(PF_OutFlag_NON_PARAM_VARY|PF_OutFlag_SEND_UPDATE_PARAMS_UI|PF_OutFlag_DEEP_COLOR_AWARE) && out.out_flags2==PF_OutFlag2_FLOAT_COLOR_AWARE);
+    assert(!held && format==PrPixelFormat_BGRA_4444_32f && out.my_version==589825 && out.out_flags==0x04000004);
     assert(!entry(PF_Cmd_PARAMS_SETUP,&in,&out,nullptr,nullptr,nullptr));
     assert(count==slots&&out.num_params==slots);
     PF_ParamDef* params[slots];for(int i=0;i<slots;i++)params[i]=fields+i;

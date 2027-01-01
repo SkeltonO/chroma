@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract verification for CHROMA v1.2.5 (P0/P3/P5).
+"""Contract verification for CHROMA v1.2.0 (P0/P3/P5).
 
 Read-only, offline, stdlib only (numpy optional). Verifies the integration
 contracts between:
@@ -740,7 +740,7 @@ def run_all():
 
 
 def print_concise(report):
-    print("CHROMA v1.2.5 parameter/preset contract check")
+    print("CHROMA v1.2.0 parameter/preset contract check")
     print("=" * 58)
     checks = report["checks"]
     n_pass = n_fail = 0

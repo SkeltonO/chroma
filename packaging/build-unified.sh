@@ -13,7 +13,7 @@ payload=$res/Payload
 mkdir -p "$payload"
 cp packaging/manage.sh "$res/"
 unzip -q "build/releases/$name/$name-macOS-universal.zip" -d "$tmp"
-unzip -q "build/private-125/CHROMA-$version-Premiere-arm64.zip" -d "$payload/Premiere"
+unzip -q "build/private-120/CHROMA-$version-Premiere-arm64.zip" -d "$payload/Premiere"
 test "$(find "$payload/Premiere" -name '*.plugin' | wc -l)" -eq 11
 lib="$payload/Resolve/Library"
 mkdir -p "$lib"

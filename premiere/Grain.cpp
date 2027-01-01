@@ -38,7 +38,7 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data) {
 PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
                 PF_LayerDef* dst,const PF_PixelFormatSuite1* suite) {
     if(cmd==PF_Cmd_GLOBAL_SETUP){
-        out->my_version=PF_VERSION(1,2,5,PF_Stage_DEVELOP,1);
+        out->my_version=PF_VERSION(1,2,0,PF_Stage_DEVELOP,1);
         out->out_flags=PF_OutFlag_NON_PARAM_VARY|PF_OutFlag_SEND_UPDATE_PARAMS_UI;
         if(auto err=suite->ClearSupportedPixelFormats(in->effect_ref))return err;
         return suite->AddSupportedPixelFormat(in->effect_ref,PrPixelFormat_BGRA_4444_32f);

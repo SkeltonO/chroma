@@ -14,8 +14,8 @@ python3 - "$dir/Info.plist" <<'PY'
 import plistlib,sys
 with open(sys.argv[1],'wb') as f:
     plistlib.dump(dict(CFBundleName='CHROMA Grain',CFBundleExecutable='CHROMAGrain',
-        CFBundleIdentifier='com.chroma.premiere.grain',CFBundleVersion='1.2.5',
-        CFBundleShortVersionString='1.2.5',CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
+        CFBundleIdentifier='com.chroma.premiere.grain',CFBundleVersion='1.2.0',
+        CFBundleShortVersionString='1.2.0',CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
 PY
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
@@ -34,8 +34,8 @@ python3 - "$dir/Info.plist" <<'PY'
 import plistlib,sys
 with open(sys.argv[1],'wb') as f:
     plistlib.dump(dict(CFBundleName='CHROMA CST',CFBundleExecutable='CHROMACST',
-        CFBundleIdentifier='com.chroma.premiere.cst',CFBundleVersion='1.2.5',
-        CFBundleShortVersionString='1.2.5',CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
+        CFBundleIdentifier='com.chroma.premiere.cst',CFBundleVersion='1.2.0',
+        CFBundleShortVersionString='1.2.0',CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
 PY
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"

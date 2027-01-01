@@ -8,7 +8,7 @@ on run
         set suggested to "Premiere"
         if inventory does not contain "Resolve missing" then set suggested to "Both"
     end if
-    set hosts to choose from list choices with title "CHROMA 1.2.5" with prompt inventory & return & return & "Choose the editors to manage." default items {suggested}
+    set hosts to choose from list choices with title "CHROMA 1.2.0" with prompt inventory & return & return & "Choose the editors to manage." default items {suggested}
     if hosts is false then return
     set targetHost to item 1 of hosts
     set detected to paragraphs of (do shell script cmd & "versions")
@@ -24,10 +24,10 @@ on run
             end if
         end if
     end repeat
-    set actionList to choose from list {"Install", "Update", "Repair", "Uninstall"} with title "CHROMA 1.2.5" with prompt "Close the selected editors. Replaced files will be backed up. Your projects and presets are kept."
+    set actionList to choose from list {"Install", "Update", "Repair", "Uninstall"} with title "CHROMA 1.2.0" with prompt "Close the selected editors. Replaced files will be backed up. Your projects and presets are kept."
     if actionList is false then return
     set operation to item 1 of actionList
-    display dialog operation & " CHROMA for " & targetHost & "?" buttons {"Cancel", operation} default button 1 with title "CHROMA 1.2.5"
+    display dialog operation & " CHROMA for " & targetHost & "?" buttons {"Cancel", operation} default button 1 with title "CHROMA 1.2.0"
     set progress total steps to 2
     set progress completed steps to 1
     set progress description to operation & " for " & targetHost
@@ -39,5 +39,5 @@ on run
         return
     end try
     set progress completed steps to 2
-    display dialog resultText buttons {"Done"} default button 1 with title "CHROMA 1.2.5"
+    display dialog resultText buttons {"Done"} default button 1 with title "CHROMA 1.2.0"
 end run

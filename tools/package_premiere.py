@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from tools.verify_premiere import CORE, STAGES, inventory, verify
 
 EFFECTS = CORE + STAGES
-DEFAULT_OUTPUT = ROOT / "build/private-125/CHROMA-1.2.5-Premiere-arm64.zip"
+DEFAULT_OUTPUT = ROOT / "build/private-120/CHROMA-1.2.0-Premiere-arm64.zip"
 
 
 def expected_files():

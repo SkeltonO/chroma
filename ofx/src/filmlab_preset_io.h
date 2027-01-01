@@ -117,6 +117,11 @@ inline bool transferDefault(const char *id, double &number) {
     if (!strcmp(id,::P_RECORD_CONTRAST_R) ||
         !strcmp(id,::P_RECORD_CONTRAST_G) ||
         !strcmp(id,::P_RECORD_CONTRAST_B)) { number=1.0; return true; }
+    // Two-strip advanced controls
+    if (!strcmp(id,::P_DYE_STRENGTH)) { number=1.0; return true; }
+    if (!strcmp(id,::P_CROSS_BLEED)) { number=0.0; return true; }
+    if (!strcmp(id,::P_RECORD_BALANCE)) { number=0.0; return true; }
+    if (!strcmp(id,::P_RECORD_CONTRAST_BG)) { number=1.0; return true; }
     return false;
 }
 
