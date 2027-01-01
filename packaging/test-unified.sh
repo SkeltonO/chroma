@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CHROMA_TEST_ROOT=$(mktemp -d "$PWD/build/installer-test.XXXXXXXX")
 root=$CHROMA_TEST_ROOT
-ditto -x -k build/gui-1.2.0/CHROMA-v1.2.0-Installer-macOS.zip "$root"
+ditto -x -k build/gui-1.2.1/CHROMA-v1.2.1-Installer-macOS.zip "$root"
 app="$root/CHROMA Installer.app"
 codesign --verify --deep --strict "$app"
 run(){ /bin/bash "$app/Contents/Resources/manage.sh" "$@"; }
@@ -56,5 +56,5 @@ if run Update Both; then exit 1; fi
 test "$(cat "$media/CHROMAGrain.plugin/marker")" = original
 test "$(find "$media" -name '*.plugin' | wc -l)" -eq 1
 test "$(find "$support/Blackmagic Design" -name '*.dctl' | wc -l)" -eq 0
-test ! -e "$support/CHROMA/Library-1.2.0"
+test ! -e "$support/CHROMA/Library-1.2.1"
 echo "Failed update rolled back both hosts"

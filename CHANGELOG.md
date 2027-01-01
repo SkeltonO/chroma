@@ -1,5 +1,13 @@
 # CHROMA releases
 
+## 1.2.1
+
+- Remove incomplete Smart Render implementation from Premiere CST effect (no host dispatch verified, multiple correctness defects).
+- Standard render path preserved with deep color and float color awareness.
+- Installer hardened with transactional rollback guards, sudo password checks, ownership verification.
+- Repository hygiene: deterministic public export via allowlist, preflight CI gate, private material removed from tracking.
+- Version identifiers updated to 1.2.1 across all plugins and packaging.
+
 ## 1.2.0
 
 - Choose Resolve, Premiere Pro or both in the macOS installer. Update and repair preserve backups of replaced files.
