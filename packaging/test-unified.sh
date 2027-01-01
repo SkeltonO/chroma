@@ -46,3 +46,15 @@ test ! -e "$ofx"
 test -f "$media/custom.txt"
 test "$(find "$media" -name '*.plugin' | wc -l)" -eq 0
 echo "Installer actions and host selection passed"
+
+# A late system-folder error must undo the already installed Premiere and LUT files.
+fake "$media/CHROMAGrain.plugin" 1.1.1
+echo original >"$media/CHROMAGrain.plugin/marker"
+mv "$root/Library/OFX/Plugins" "$root/Library/OFX/Plugins.saved"
+touch "$root/Library/OFX/Plugins"
+if run Update Both; then exit 1; fi
+test "$(cat "$media/CHROMAGrain.plugin/marker")" = original
+test "$(find "$media" -name '*.plugin' | wc -l)" -eq 1
+test "$(find "$support/Blackmagic Design" -name '*.dctl' | wc -l)" -eq 0
+test ! -e "$support/CHROMA/Library-1.2.0"
+echo "Failed update rolled back both hosts"

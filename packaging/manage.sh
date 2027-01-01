@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run as the current user. Only the system OFX folder may require elevation.
-set -euo pipefail
+set -Eeuo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 cd "$(dirname "$0")"
 payload=$PWD/Payload
