@@ -9,9 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  preflight:
+    name: Public Repository Preflight
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run preflight check
+        run: |
+          chmod +x preflight-public.sh
+          ./preflight-public.sh
+
   package:
     name: Check CHROMA packages
     runs-on: macos-latest
+    needs: preflight
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

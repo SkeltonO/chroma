@@ -19,3 +19,25 @@ handoff.md
 
 # history, so the live handoff stays small
 handoff-archive.md
+
+# Release staging and build artifacts
+release-staging/
+*.log
+*.tmp
+*_TASKS.json
+*_STATUS.json
+CHROMA_V*.md
+
+# Private material
+research/
+personal-looks/
+premiere-archive/
+
+# Disposable scripts
+debug_*
+test_*
+fix_*
+extract_*
+replace_*
+check_*
+apply_*
