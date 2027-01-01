@@ -775,7 +775,7 @@ static void applyFnwsHints(OfxParamSetHandle set) {
 
 // The label carries the version, so the panel itself says which build the host
 // loaded. Without it, "I reinstalled and nothing changed" is unfalsifiable.
-static const char *kVersion = "1.2.0";
+static const char *kVersion = "1.2.1";
 
 static const char *depthLabel(FilmStage stage) {
     static const std::string negative = std::string("CHROMA Negative ") + kVersion;

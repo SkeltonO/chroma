@@ -1,4 +1,4 @@
-// CHROMA 1.2.0 Tetra | scene-linear Rec.709 in and out.
+// CHROMA 1.2.1 Tetra | scene-linear Rec.709 in and out.
 // Fixed black. Additive vertex offsets, then a row-major RGB matrix.
 // Reset all controls to defaults for identity. No clipping or display transform.
 DEFINE_UI_PARAMS(AMOUNT, Amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.0f, 0.001f)

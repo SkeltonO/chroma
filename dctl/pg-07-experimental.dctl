@@ -3,7 +3,7 @@
 // Single-node scene-linear Rec.709 DCTL starting point. Experimental lab starting point; Eterna 250D / Fuji 3513DI + bleach.
 // Spatial texture (halation/diffusion) and multi-node OFX routing require Resolve manual setup.
 // CHROMA — Fuji Eterna 250D / Fuji Eterna-CP 3513DI
-// CHROMA 1.2.0 · generated from stocks.py. Do not hand-edit; regenerate instead.
+// CHROMA 1.2.1 · generated from stocks.py. Do not hand-edit; regenerate instead.
 //
 // Input: scene-linear RGB (0..1, 0.18 = mid grey). Output: scene-linear.
 // This node replaces your display transform, so turn off the usual output
