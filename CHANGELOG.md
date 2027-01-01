@@ -1,21 +1,17 @@
 # CHROMA releases
 
-## 1.2.5 · 2027-01-01 — Two-Strip Technicolor Corrective
+## 1.2.5 · 2027-01-01 — Two-strip dye transfer
 
-- **Fixed two-strip Technicolor dye transfer rendering defect** in v1.2.4 — restored `initialFilmParams()` OFX parameter loading (removed in v1.2.4, breaking all parameter loading)
-- Fixed duplicate parameter assignments in two-strip mapping (`filmlab_core.h`)
-- Added four new advanced two-strip controls in **Dye Transfer** page with identity defaults: **Dye Strength** (1.0), **Cross Bleed** (0.0), **Record Balance** (0.0), **Record Contrast BG** (1.0)
-- Three-strip Process IV remains bit-identical to v1.2.4
-- CPU/Metal numerical parity preserved (max Δ ≈ 2×10⁻¹⁶)
-- Version corrected to 1.2.5 in Python package, OFX bundle (CFBundleShortVersionString), and kVersion
-- All existing projects load automatically — no grade changes required
+- Applied exposure once at capture and the OFX look mix once after projection in the standalone TwoStrip process (mode 7). Master contrast now controls dye relief gain.
+- Left Technicolor DRT (mode 10) unchanged. Review existing grades on a copy, especially when using partial mix or nonzero exposure.
+- Checked single-frame exports in Resolve 21.1 Fusion on macOS. Premiere Pro loaded all eleven candidate plug-ins and SDK tests passed. The original reported shot, Resolve Color page and playback, and Premiere live rendering remain unverified.
 
 ## 1.2.4
 
 - Added Technicolor DRT (display rendering transform) model with two-stock and three-stock menus
 - Exposed Record Trim (stops) for TwoStrip and ThreeStrip modes
 - Metal dye transfer kernel added for two-strip and three-strip
-- Known issue: two-strip rendering breaks when stock selected last due to missing parameter loading
+- Choosing a stock last can change the active process. Check the process selection before comparing renders.
 
 ## 1.2.0
 

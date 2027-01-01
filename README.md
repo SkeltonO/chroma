@@ -12,20 +12,17 @@ Metal is unavailable. Run `./ofx/test_metal.sh` to check GPU output against the 
 See the [colour science notes](docs/colour-science.md) for the reference
 workflows and [Digital Negative Space](docs/digital-negative-space.md) for setup.
 
-**Metal GPU Parity**: 33/33 configurations pass, maximum error ~3.3×10⁻⁶.
-**Metal Transfer Reference**: 12/12 configurations pass, maximum error ~2.3×10⁻¹².
+## Two-strip changes in v1.2.5
 
-## v1.2.5 Corrective Release — Two-Strip Technicolor Fix
+In the public [v1.2.5 source](https://github.com/SkeltonO/chroma/tree/7a9ca813b3e6e0e34279b93ac86efc11cf53924c), the standalone TwoStrip process (mode 7)
+applies exposure once at capture and the OFX look mix once after projection.
+Master contrast now affects the dye transfer. The separate Technicolor DRT
+(mode 10) is unchanged.
 
-**v1.2.5** corrects the Technicolor two-strip dye transfer rendering defect reported in v1.2.4.
-
-- Restored OFX parameter loading (`initialFilmParams`) — the root cause of the two-strip image break
-- Fixed duplicate parameter assignments in two-strip mapping
-- Added four new advanced two-strip controls with identity defaults: **Dye Strength**, **Cross Bleed**, **Record Balance**, **Record Contrast BG**
-- Three-strip Process IV remains bit-identical to v1.2.4
-- All CPU/Metal numerical parity preserved (max Δ ≈ 2×10⁻¹⁶)
-
-If you encountered broken two-strip rendering in v1.2.4, update to v1.2.5. No project changes required — the correction is automatic.
+Existing grades can look different, especially with exposure adjustments or
+a partial mix. Compare a copy against a reference frame before saving. Check
+the active process after choosing a stock and match the input colour space
+to the signal entering the effect.
 
 ## Natural v1
 
@@ -40,7 +37,7 @@ and AP0 outputs bypass this shoulder. The film curves remain active in film mode
 The Python panel exposes **Rendering**. Portable looks use `"rendering": "natural-v1"`.
 Native preset files saved with Natural enabled load in this release.
 Loading an earlier native preset selects legacy rendering. Keep an original copy of
-your grade. Verified in Resolve on macOS.
+your grade.
 See the [signal contract](docs/COLOUR_MANAGEMENT_CONTRACT.md) and
 [processing order](docs/IMAGE_FORMATION_ARCHITECTURE.md) before comparing images.
 
@@ -54,27 +51,12 @@ in stops. These adjust the captured separation exposures before development.
 - **ThreeStrip** (Process III): Record 1, Record 2, and Record 3 active
 - **Process III/IV** (dye-transfer): All three record trims active where applicable
 
-## Two-Strip Advanced Controls (New in v1.2.5)
-
-Technicolor two-strip mode (Process II) now exposes four additional creative controls in the **Dye Transfer** page:
-
-| Control | Range | Default | Effect |
-|---------|-------|---------|--------|
-| **Dye Strength** | 0–2 | 1.0 | Overall dye separation strength |
-| **Cross Bleed** | 0–1 | 0.0 | Inter-dye contamination |
-| **Record Balance** | −2 to +2 stops | 0.0 | Red-orange vs blue-green balance |
-| **Record Contrast BG** | 0.2–3.0 | 1.0 | Blue-green record contrast |
-
-All defaults preserve the v1.2.4 look. Zero `Dye Strength` collapses to monochrome density; zero `Cross Bleed` removes inter-dye contamination.
-
 ## Camera & Output Transforms and PowerGrades
 
 - **Verified Python Transfers** (`filmlab/spaces.py`): ARRI LogC4, Panasonic V-Log, Fujifilm F-Log & F-Log2, DJI D-Log, Apple Log, and SMPTE ST 2084 PQ (unit-tested against published vectors).
 - **PowerGrade System** (`powergrades/`): 6 node architectures and 12 production PowerGrades with [manifest](powergrades/manifests/manifest.json), [pipeline profiles](powergrades/pipeline-profiles/profiles.json), and [PowerGrade docs](powergrades/docs/README.md).
 
 ## Save a grade or export a LUT
-
-CHROMA v1.2.5 retains the existing stock catalogue, adds Natural v1 highlight controls, corrects two-strip Technicolor, and adds record exposure for Technicolor emulations.
 
 - **Look Development** adds contrast markers, Preserve Color, chroma ranges, colour strips, hue focus and mask previews. Turn off charts, curve previews and Highlight mode before rendering.
 - **Stock editor** sends stocks, curves, exposure and printer power directly to the launching CHROMA node on macOS. Open **Film Stock Editor** from the active Clip or Timeline graph and keep **Live stock** checked. Pause on the Color page with local scripting enabled for automatic viewer refresh. The standalone panel shows **Preview only**. The editor uses RGB approximations and a still image. It does not follow playback.
@@ -157,10 +139,8 @@ NumPy. Resolve effects and DCTLs work without Python.
 - [Resolve for macOS](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-macOS-universal.zip)
 - [Premiere Pro for Apple Silicon](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-1.2.5-Premiere-arm64.zip)
 - [Windows x64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-Windows-x64.zip)
-- [Windows setup](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-Windows-x64-Setup.zip)
 - [Linux x86-64](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-Linux-x86_64.zip)
-- [Linux setup](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-Linux-x86_64-Setup.tar.gz)
-- [Photographic grading guide](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/FilmLab-Guide.pdf)
+- [Natural extras](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/CHROMA-v1.2.5-Natural-extras.zip)
 - [Checksums](https://github.com/SkeltonO/chroma/releases/download/chroma-v1.2.5/SHA256SUMS.txt)
 
 Quit both editors before running **CHROMA Installer**. Choose the detected host,
@@ -175,7 +155,6 @@ The macOS builds use ad hoc signatures. Windows and Linux are cross-builds.
 Verify the archives with `shasum -a 256 -c SHA256SUMS.txt` in the download folder
 with all listed files present.
 
-[Previous release 1.2.4](https://github.com/SkeltonO/chroma/releases/tag/v1.2.4) ·
 [All releases](https://github.com/SkeltonO/chroma/releases) ·
 [Photograph credits](docs/plates/README.md)
 
@@ -581,15 +560,14 @@ See [security notes](SECURITY.md) for the native plugin, local panel,
 installer permissions and file handling. The release includes Apache-2.0
 terms and the OpenFX BSD-3-Clause notice.
 
-## Resolve-Exclusive Strategy
+## Host checks for v1.2.5
 
-**CHROMA is a DaVinci Resolve-exclusive colour science ecosystem.** Active development and distribution for Adobe Premiere Pro, Adobe Lightroom Classic, Capture One, Final Cut Pro, and other non-Resolve hosts has been discontinued. The Premiere Pro source code is preserved in `premiere-archive/` for reference but is not built, tested, or distributed.
-
-This focus enables:
-- Deeper OFX integration with Resolve's native pipeline
-- Full Metal acceleration on Apple Silicon
-- Consistent signal contracts across DCTL and OFX
-- Faster iteration on the flagship image-formation chain
+- Resolve 21.1 on macOS loaded the candidate OFX bundle in Fusion. A TwoStrip
+  single-frame export matched after reopening the project. The original
+  reported shot, Color page workflow and playback remain unverified.
+- Premiere Pro 26.5.4 on Apple Silicon loaded all eleven candidate plug-ins.
+  SDK tests passed. Live rendering in Premiere remains unverified.
+- Windows and Linux packages were cross-built. Native host testing remains open.
 
 ## Tests
 

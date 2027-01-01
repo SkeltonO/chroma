@@ -19,23 +19,10 @@ if str(ROOT) not in sys.path:
 
 from filmlab import __version__, stocks  # noqa: E402
 from tools import factory_consistency as factory_check  # noqa: E402
-try:
-    from tools import photo_private as photo  # noqa: E402
-except ImportError:
-    photo = None  # Private photography module not distributed publicly
 from tools import powergrade_collections as collections  # noqa: E402
 from tools import powergrade_workflows as workflows  # noqa: E402
 
 PHOTO_METADATA = Path("docs/final-evaluation/photography.json")
-if photo is not None:
-    PHOTO_KINDS = (
-        ("Lightroom Presets", "xmp", photo.adobe, False),
-        ("Lightroom Profiles", "xmp", photo.adobe, True),
-        ("Capture One Styles", "costyle", photo.capture, False),
-        ("Capture One Grain Presets", "copreset", photo.capture, True),
-    )
-else:
-    PHOTO_KINDS = ()
 GRAIN_KIND = "Capture One Grain Presets"
 
 
@@ -135,6 +122,13 @@ def check_powergrades(root, findings):
 
 
 def check_photo(root, factory_data, factory_raw, findings):
+    from tools import photo_private as photo
+    PHOTO_KINDS = (
+        ("Lightroom Presets", "xmp", photo.adobe, False),
+        ("Lightroom Profiles", "xmp", photo.adobe, True),
+        ("Capture One Styles", "costyle", photo.capture, False),
+        ("Capture One Grain Presets", "copreset", photo.capture, True),
+    )
     path = root / PHOTO_METADATA
     if not path.is_file():
         findings.append(f"photo: missing {PHOTO_METADATA}")
@@ -244,7 +238,8 @@ def check_photo(root, factory_data, factory_raw, findings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument("--public", action="store_true", help="Validate the public factory and PowerGrade catalogues only")
+    args = parser.parse_args()
     findings = []
     factory_raw = (ROOT / "factory/looks.json").read_bytes()
     factory_data = json.loads(factory_raw)
@@ -252,8 +247,10 @@ def main():
     for name, run in (
         ("factory", lambda: check_factory(ROOT, findings)),
         ("powergrades", lambda: check_powergrades(ROOT, findings)),
-        ("photo", lambda: check_photo(ROOT, factory_data, factory_raw, findings) if photo is not None else None),
+        ("photo", lambda: check_photo(ROOT, factory_data, factory_raw, findings)),
     ):
+        if args.public and name == "photo":
+            continue
         try:
             checks[name] = run()
         except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, experimental/v111-features, release/chroma-1.2.0]
   pull_request:
 
 permissions:
@@ -13,18 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify distribution contents
+      - name: Validate the complete public distribution
         run: |
-          if [ -f sync-public-allowlist.sh ]; then
-            bash sync-public-allowlist.sh HEAD "$RUNNER_TEMP/export"
-          else
-            bash preflight-public.sh
-          fi
+          if [ "${{ github.event.repository.private }}" = false ]; then bash preflight-public.sh; fi
+          bash sync-public-allowlist.sh HEAD "$RUNNER_TEMP/export"
   macos:
     name: macOS full gate
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -34,19 +33,13 @@ jobs:
         run: ./build.sh --no-tests
       - name: Validate factory and exchange catalogues
         run: |
-          if [ -f tools/check_factory_catalogue.py ]; then
+          if [ "${{ github.event.repository.private }}" = true ]; then
             python3 tools/check_factory_catalogue.py
           else
-            python3 -m tools.factory_consistency
+            python3 tools/check_factory_catalogue.py --public
           fi
       - name: Check DCTL generation sync (temp dir)
         run: python3 tools/check_dctl_sync.py
-      - name: Restore private test inputs from the baseline
-        if: github.event.repository.private
-        run: |
-          git fetch --no-tags origin refs/tags/v1.2.0
-          git archive FETCH_HEAD research | tar -xf -
-          python3 tools/make_personal_looks.py
       - name: Run full test gate
         run: python3 tools/run_tests.py --jobs 4
 
@@ -55,6 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -62,12 +57,6 @@ jobs:
         run: |
           python3 -m pip install numpy
           g++ --version
-      - name: Restore private test inputs from the baseline
-        if: github.event.repository.private
-        run: |
-          git fetch --no-tags origin refs/tags/v1.2.0
-          git archive FETCH_HEAD research | tar -xf -
-          python3 tools/make_personal_looks.py
       - name: Run full test gate
         run: python3 tools/run_tests.py --jobs 4
       - name: Additional 1.2.0 structural checks (temp dir)
@@ -78,6 +67,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
