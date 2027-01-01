@@ -1,0 +1,146 @@
+{
+  "PG01": {
+    "name": "Naturalism",
+    "negative": "vision3_250d",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.01,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.02,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "PG02": {
+    "name": "Dimensional",
+    "negative": "vision3_200t",
+    "print": "kodak_2393",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.07,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "PG03": {
+    "name": "Photochemical",
+    "negative": "vision3_500t",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.02,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.04,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "PG04": {
+    "name": "Architectural",
+    "negative": "vision3_50d",
+    "print": "fuji_3513di",
+    "optional_FL_Separation": {
+      "WARM_COOL": -0.03,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.06,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "PG05": {
+    "name": "Intimacy",
+    "negative": "eterna_250d",
+    "print": "fuji_3510",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.03,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.01,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "PG06": {
+    "name": "Silver",
+    "negative": "kodak_5231",
+    "print": "kodak_2302",
+    "optional_FL_Separation": null
+  },
+  "F01": {
+    "name": "50D",
+    "negative": "vision3_50d",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.03,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F02": {
+    "name": "250D",
+    "negative": "vision3_250d",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.01,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.05,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F03": {
+    "name": "200T",
+    "negative": "vision3_200t",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.02,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.03,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F04": {
+    "name": "500T",
+    "negative": "vision3_500t",
+    "print": "kodak_2393",
+    "optional_FL_Separation": {
+      "WARM_COOL": -0.02,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.04,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F05": {
+    "name": "Eterna",
+    "negative": "eterna_500t",
+    "print": "fuji_3510",
+    "optional_FL_Separation": {
+      "WARM_COOL": -0.01,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.02,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F06": {
+    "name": "Technicolor",
+    "negative": "vision3_50d",
+    "print": "kodak_5385_1962",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0.02,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.09,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F07": {
+    "name": "Reversal",
+    "negative": "ektachrome_ecn2",
+    "print": "kodak_2383",
+    "optional_FL_Separation": {
+      "WARM_COOL": 0,
+      "GREEN_MAGENTA": 0,
+      "SEPARATION": 0.08,
+      "NEUTRAL_GUARD": 1
+    }
+  },
+  "F08": {
+    "name": "Silver",
+    "negative": "kodak_5222",
+    "print": "kodak_2302",
+    "optional_FL_Separation": null
+  }
+}

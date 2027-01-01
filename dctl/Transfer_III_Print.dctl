@@ -1,0 +1,40 @@
+// Estimated Process III model. Linear Rec.709 in and out.
+// Use Combined or matching Negative then Print. Preserve unclipped densities between nodes.
+DEFINE_UI_PARAMS(FL_DENSITY, Transfer density log10, DCTLUI_SLIDER_FLOAT, 0.0f, -0.50f, 0.5f, 0.01f)
+DEFINE_UI_PARAMS(FL_CHROMA, Transfer chroma, DCTLUI_SLIDER_FLOAT, 1.0f, 0.00f, 2.0f, 0.01f)
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B) {
+float v[3]={p_R,p_G,p_B};
+const int two=1;
+{
+    const float dye[]={v[0],v[1],two?(0.0f):v[2]};
+    // Two effective bands per output channel, equal white-normalised weights.
+    // Sum optical densities first, then integrate transmitted light. This is
+    // a six-band surrogate, not a CIE observer or recovered spectral negative.
+    const float absorptions[2][6][3]={
+        {{(.91f),(.071f),(.019f)},{(.984f),(.011f),(.005f)},
+         {(.078f),(.896f),(.026f)},{(.016f),(.936f),(.048f)},
+         {(.028f),(.091f),(.881f)},{(.008f),(.033f),(.959f)}},
+        {{(.90f),(.10f),0},{(.98f),(.02f),0},
+         {(.39f),(.61f),0},{(.21f),(.79f),0},
+         {(.16f),(.84f),0},{(.08f),(.92f),0}}
+    };
+    float band[6];
+    for(int k=0;k<6;++k){
+        const float d=absorptions[two][k][0]*dye[0]+absorptions[two][k][1]*dye[1]+absorptions[two][k][2]*dye[2];
+        band[k]=expf((-2.302585092994045684f)*d);
+    }
+    for(int c=0;c<3;++c)v[c]=(band[2*c]+band[2*c+1])*(.5f);
+}
+{
+    if (FL_DENSITY!=0.f || FL_CHROMA!=1.f) {
+    float d[3];
+    for(int c=0;c<3;++c)d[c]=-log2f(fmaxf(v[c], 1e-8f));
+    const float mean=.2126f*d[0]+.7152f*d[1]+.0722f*d[2];
+    for(int c=0;c<3;++c){
+        const float adjusted=mean+FL_CHROMA*(d[c]-mean)+FL_DENSITY*3.321928094887362f;
+        v[c]=exp2f(-fmaxf(0.f,adjusted));
+    }
+}
+}
+return make_float3(v[0],v[1],v[2]);
+}

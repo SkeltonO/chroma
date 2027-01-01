@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  public-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify distribution contents
+        run: |
+          if [ -f sync-public-allowlist.sh ]; then
+            bash sync-public-allowlist.sh HEAD "$RUNNER_TEMP/export"
+          else
+            bash preflight-public.sh
+          fi
+  macos:
+    name: macOS full gate
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependency
+        run: python3 -m pip install numpy
+      - name: Build sources (fast, no tests)
+        run: ./build.sh --no-tests
+      - name: Validate factory and exchange catalogues
+        run: |
+          if [ -f tools/check_factory_catalogue.py ]; then
+            python3 tools/check_factory_catalogue.py
+          else
+            python3 -m tools.factory_consistency
+          fi
+      - name: Check DCTL generation sync (temp dir)
+        run: python3 tools/check_dctl_sync.py
+      - name: Restore private test inputs from the baseline
+        if: github.event.repository.private
+        run: |
+          git fetch --no-tags origin refs/tags/v1.2.0
+          git archive FETCH_HEAD research | tar -xf -
+          python3 tools/make_personal_looks.py
+      - name: Run full test gate
+        run: python3 tools/run_tests.py --jobs 4
+
+  linux:
+    name: Linux Python and C++ tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python3 -m pip install numpy
+          g++ --version
+      - name: Restore private test inputs from the baseline
+        if: github.event.repository.private
+        run: |
+          git fetch --no-tags origin refs/tags/v1.2.0
+          git archive FETCH_HEAD research | tar -xf -
+          python3 tools/make_personal_looks.py
+      - name: Run full test gate
+        run: python3 tools/run_tests.py --jobs 4
+      - name: Additional 1.2.0 structural checks (temp dir)
+        run: python3 tools/check_dctl_sync.py
+
+  windows:
+    name: Windows Python smoke
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependency
+        run: python -m pip install numpy
+      - name: Compile and run platform-neutral tests
+        run: |
+          python -m compileall -q filmlab tools tests
+          python -m unittest tests.test_fnws tests.test_math tests.test_dctl_inventory tests.test_look tests.test_provenance tests.test_preset_order
+      - name: Additional 1.2.0 platform-neutral checks (temp dir, no C++)
+        run: python3 tools/check_dctl_sync.py

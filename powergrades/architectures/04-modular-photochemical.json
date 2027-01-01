@@ -1,0 +1,36 @@
+{
+  "architecture_id": "modular-photochemical",
+  "name": "MODULAR PHOTOCHEMICAL",
+  "purpose": "Detailed negative and print workflows, advanced film-oriented grading, independent stage control.",
+  "conceptual_node_order": [
+    "Balance",
+    "Structure",
+    "Film Negative Space",
+    "Optical processing",
+    "Negative",
+    "Dye or density refinement",
+    "Printer lights",
+    "Print",
+    "Selective refinement",
+    "Texture",
+    "Final trim",
+    "Conditional output"
+  ],
+  "description": "Set Negative Space to Scene input with Scene-linear Rec.709 input and Linear Rec.709 output. Set Negative to Scene-linear. Keep the density path between Negative and Print intact.",
+  "plugins": ["com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "scene-linear Rec.709",
+    "working": "FNWS / density-referred / print-referred",
+    "output": "print-transmittance / display-referred"
+  },
+  "intervention_levels": {
+    "apply": "Authored Negative/Print starting point",
+    "refine": "Printer lights + stock selection",
+    "develop": "Independent negative/print stage control"
+  },
+  "fnws_required": true,
+  "compatible_with": ["legacy", "fnws", "dns"],
+  "created": "2026-12-24",
+  "validated": false
+}
