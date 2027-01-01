@@ -38,7 +38,7 @@ PF_Err controls(PF_InData *in_data, PF_OutData *out_data) {
 PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
                 PF_LayerDef* dst,const PF_PixelFormatSuite1* suite) {
     if(cmd==PF_Cmd_GLOBAL_SETUP){
-        out->my_version=PF_VERSION(1,1,1,PF_Stage_DEVELOP,1);
+        out->my_version=PF_VERSION(1,2,0,PF_Stage_DEVELOP,1);
         out->out_flags=PF_OutFlag_NON_PARAM_VARY|PF_OutFlag_SEND_UPDATE_PARAMS_UI;
         if(auto err=suite->ClearSupportedPixelFormats(in->effect_ref))return err;
         return suite->AddSupportedPixelFormat(in->effect_ref,PrPixelFormat_BGRA_4444_32f);
@@ -71,15 +71,6 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
 
 // Grain-only functions (standalone Grain effect, not CHROMA_STAGE or CHROMA_STUDIO)
 #if !defined(CHROMA_STAGE) && !defined(CHROMA_STUDIO)
-// Grain effect: no Process parameter, mode always 0
-int effectiveMode(PF_ParamDef **p){
-    return 0;
-}
-
-bool processActive(PF_ParamDef **p,int i){
-    return p[Amount]->u.sd.value>0;
-}
-
 PF_Err updateParamsUI(PF_InData* in, PF_OutData* out, PF_ParamDef** params) {
     auto *sp=in->pica_basicP;
     const void *suite=nullptr;
@@ -87,13 +78,10 @@ PF_Err updateParamsUI(PF_InData* in, PF_OutData* out, PF_ParamDef** params) {
         return PF_Err_NONE;
     auto *ui=static_cast<const PF_ParamUtilsSuite3*>(suite);
     for(int i=1;i<Count;i++){
-        bool active=params[Amount]->u.sd.value>0;
-        bool visible=true;
+        bool active=i==Amount || params[Amount]->u.sd.value>0;
         auto copy=*params[i];
         if(active) copy.ui_flags &= ~PF_PUI_DISABLED;
         else copy.ui_flags |= PF_PUI_DISABLED;
-        if(!visible) copy.ui_flags |= PF_PUI_INVISIBLE;
-        else copy.ui_flags &= ~PF_PUI_INVISIBLE;
         if(copy.ui_flags!=params[i]->ui_flags) ui->PF_UpdateParamUI(in->effect_ref,i,&copy);
     }
     sp->ReleaseSuite(kPFParamUtilsSuite,kPFParamUtilsSuiteVersion3);
@@ -105,12 +93,12 @@ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
     PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
-#if !defined(CHROMA_STAGE) && !defined(CHROMA_STUDIO)
+#if !defined(CHROMA_STAGE) || defined(LIGHT) || defined(LAB) || defined(PRINT) || defined(NEGATIVE)
     if(cmd==PF_Cmd_UPDATE_PARAMS_UI){
         return updateParamsUI(in, out, params);
     }
 #endif
-    if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER && cmd!=PF_Cmd_UPDATE_PARAMS_UI)return PF_Err_NONE;
+    if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER)return PF_Err_NONE;
     auto *sp=in->pica_basicP;
     const void *raw=nullptr;
     if(!sp||sp->AcquireSuite(kPFPixelFormatSuite,kPFPixelFormatSuiteVersion1,&raw)||!raw)

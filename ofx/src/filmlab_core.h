@@ -227,6 +227,7 @@ constexpr int kModePrintDevelopedDensity = 5;
 constexpr int kModeThreeStrip = 6;
 constexpr int kModeTwoStrip = 7;
 constexpr int kDyeIII = 8, kDyeIV = 9;
+constexpr int kModeTechnicolorDRT = 10;
 
 struct Params {
     int masterCurves;
@@ -1077,7 +1078,10 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         float pc[3];
         for (int i = 0; i < 3; ++i) {
             const float v = lin[i];
-            pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+            if (signedInput && v <= 0.f)
+                pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
+            else
+                pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
         }
         const float aware = p.saturationAware < 0.0f ? 0.0f
                           : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
@@ -1200,6 +1204,25 @@ inline void renderPixel(const FilmStock &s, const Calibration &c, const Params &
         // Zero matrices resolve to kDefault*Matrix (same coefficients as inline).
         dye_transfer::renderThreeStrip(tp, lin[0], lin[1], lin[2], 0, 0, out);
         timeTransfer(out, p);
+        return;
+    }
+
+    if (p.processingMode == kModeTechnicolorDRT) {
+        // Estimated display response. Map linear P3 components, then return
+        // to Rec.709 for the shared projector and single amount blend.
+        constexpr float toP3[3][3] = {
+            {.822462f,.177538f,0.f},{.033194f,.966806f,0.f},{.017083f,.072397f,.910520f}};
+        constexpr float to709[3][3] = {
+            {1.224940f,-.224940f,0.f},{-.042057f,1.042057f,0.f},{-.019638f,-.078636f,1.098274f}};
+        float mapped[3];
+        for (int c=0;c<3;++c) {
+            const float x=toP3[c][0]*lin[0]+toP3[c][1]*lin[1]+toP3[c][2]*lin[2];
+            constexpr float knee=.18f, shoulder=.9f;
+            const float t=std::clamp((x-knee)/(shoulder-knee),0.f,1.f);
+            mapped[c]=x<=knee ? x : knee+(1.f-knee)*t*t*(3.f-2.f*t);
+        }
+        for (int c=0;c<3;++c)
+            out[c]=to709[c][0]*mapped[0]+to709[c][1]*mapped[1]+to709[c][2]*mapped[2];
         return;
     }
 

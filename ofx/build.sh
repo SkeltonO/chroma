@@ -41,8 +41,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleInfoDictionaryVersion</key> <string>6.0</string>
     <key>CFBundleName</key>                  <string>CHROMA</string>
     <key>CFBundlePackageType</key>           <string>BNDL</string>
-    <key>CFBundleShortVersionString</key>    <string>1.1.1</string>
-    <key>CFBundleVersion</key>               <string>1.1.1</string>
+    <key>CFBundleShortVersionString</key>    <string>1.2.0</string>
+    <key>CFBundleVersion</key>               <string>1.2.0</string>
     <key>CFBundleSignature</key>             <string>????</string>
     <key>NSPrincipalClass</key>              <string></string>
 </dict>
@@ -76,6 +76,10 @@ $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_lens" ofx/src/test_le
 # Diffusion: preset validity, emphasis, falloff, veil, tint and saturation.
 $CC -std=c++17 -O2 -I ofx/include -I ofx/src -o "$OUT/test_diffusion" ofx/src/test_diffusion.cpp
 "$OUT/test_diffusion"
+
+# Colour Context: encode/decode roundtrip and middle-grey for all 6 BufferSpace enums.
+$CC -std=c++17 -O2 -I ofx/src -o "$OUT/test_colour_context" ofx/src/test_colour_context.cpp
+"$OUT/test_colour_context"
 
 echo
 echo "built $BUNDLE"

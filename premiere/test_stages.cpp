@@ -36,7 +36,7 @@ struct Effect {
             return 0;
         };
         assert(!entry(PF_Cmd_GLOBAL_SETUP,&in,&out,nullptr,nullptr,nullptr));
-        assert(!held && out.my_version==559105 && out.out_flags==0x04000004);
+        assert(!held && out.my_version==589825 && out.out_flags==0x04000004);
         assert(!entry(PF_Cmd_PARAMS_SETUP,&in,&out,nullptr,nullptr,nullptr));
         assert(out.num_params==count);
         for(int i=0;i<count;i++)p[i]=fields+i;
@@ -90,10 +90,9 @@ int main(int argc,char **argv){
         }
         auto baseline=fx.render(src);
         if(i==1 || i==2){
-            const int first = i==1 ? 25 : 58; // index of Extra in Light/Lab enum
+            const int first = i==1 ? 25 : 58;
             const int expected_count = i==1 ? 52 : 92; // actual counts for Light/Lab
             const int process = expected_count - 11; // Process + 5 transfer + 4 range + LookAmount
-            printf("DEBUG: i=%d fx.count=%d expected=%d\n", i, fx.count, expected_count);
             assert(fx.count == expected_count);
             // Test each process mode renders differently
             for(int mode=2;mode<=5;mode++){
@@ -146,19 +145,14 @@ int main(int argc,char **argv){
         if(i<=3){
             // Re-establish clean baseline for range test
             auto rangeBaseline = fx.render(src);
-            const int range=fx.count-5; // SceneRange: four range trims + LookAmount follow
-            auto trim=[&](int offset)->auto&{return fx.fields[range+offset].u.fs_d.value;};
-            fprintf(stderr, "Range test: range index=%d, fx.count=%d\n", range, fx.count);
-            fprintf(stderr, "Range test: SceneRange idx=%d, StockRange idx=%d\n", range, range+1);
+            // LIGHT/LAB have LookAmount after SatAware; NEGATIVE does not.
+            const int sceneIdx=fx.count-(i==3?4:5);
+            auto trim=[&](int offset)->auto&{return fx.fields[sceneIdx+offset].u.fs_d.value;};
             // Range adaptation: incomplete ranges don't affect output
             trim(0)=15; // SceneRange only
-            fprintf(stderr, "Range test: set SceneRange=15, SceneRange param=%.2f, StockRange param=%.2f\n", 
-                fx.fields[range].u.fs_d.value, fx.fields[range+1].u.fs_d.value);
             auto r1 = fx.render(src);
             assert(exact(rangeBaseline,r1)); // StockRange=0 so no effect
             trim(1)=8; // Both positive
-            fprintf(stderr, "Range test: set StockRange=8, SceneRange param=%.2f, StockRange param=%.2f\n", 
-                fx.fields[range].u.fs_d.value, fx.fields[range+1].u.fs_d.value);
             auto r2 = fx.render(src);
             assert(!exact(rangeBaseline,r2)); // Should differ
             auto conditioned=r2;
@@ -236,6 +230,10 @@ int main(int argc,char **argv){
     }
     printf("%d split and combined renders match across all stocks, prints and six encodings\n",checked);
     assert(neg.count==20 && print.count==13);
+    const int lightProcess=light.count-11;
+    const int lightRecord1=lightProcess+1;
+    const int lightTransferDensity=lightProcess+4;
+    const int lightTransferChroma=lightProcess+5;
     float peak=0;
     for(int mode:{2,3,1}){
         neg.fields[12].u.pd.value=print.fields[10].u.pd.value=mode;
@@ -250,15 +248,15 @@ int main(int argc,char **argv){
             }else assert(active(11)==(mode>1) && active(12)==(mode>1));
         }
         if(mode==1)break;
-        light.fields[29].u.pd.value=mode+2;
+        light.fields[lightProcess].u.pd.value=mode+2;
         for(int space=1;space<=6;space++)for(int trim:{0,1}){
             for(auto fx:{&light,&neg,&print})fx->fields[1].u.pd.value=space;
             neg.fields[6].u.fs_d.value=light.fields[6].u.fs_d.value=1+.17*trim;
             neg.fields[8].u.fs_d.value=light.fields[8].u.fs_d.value=.23*trim;
             for(int i=0;i<3;i++)
-                neg.fields[13+i].u.fs_d.value=light.fields[30+i].u.fs_d.value=(.18-.15*i)*trim;
-            print.fields[11].u.fs_d.value=light.fields[33].u.fs_d.value=.09*trim;
-            print.fields[12].u.fs_d.value=light.fields[34].u.fs_d.value=1-.22*trim;
+                neg.fields[13+i].u.fs_d.value=light.fields[lightRecord1+i].u.fs_d.value=(.18-.15*i)*trim;
+            print.fields[11].u.fs_d.value=light.fields[lightTransferDensity].u.fs_d.value=.09*trim;
+            print.fields[12].u.fs_d.value=light.fields[lightTransferChroma].u.fs_d.value=1-.22*trim;
             print.fields[6].u.fs_d.value=1.6; // Contrast belongs to capture.
             auto records=neg.render(src);
             auto result=print.render(records),reference=light.render(src);

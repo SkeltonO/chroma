@@ -1,0 +1,60 @@
+// CHROMA 1.1.1 Tetra | scene-linear Rec.709 in and out.
+// Fixed black. Additive vertex offsets, then a row-major RGB matrix.
+// Reset all controls to defaults for identity. No clipping or display transform.
+DEFINE_UI_PARAMS(AMOUNT, Amount, DCTLUI_SLIDER_FLOAT, 1.0f, 0.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(PROTECT, Neutral protection, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.001f)
+DEFINE_UI_PARAMS(KEEP_Y, Preserve luminance, DCTLUI_SLIDER_FLOAT, 0.0f, 0.0f, 1.0f, 0.001f)
+DEFINE_UI_PARAMS(RED_R, Red R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(RED_G, Red G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(RED_B, Red B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(GREEN_R, Green R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(GREEN_G, Green G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(GREEN_B, Green B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(BLUE_R, Blue R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(BLUE_G, Blue G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(BLUE_B, Blue B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(CYAN_R, Cyan R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(CYAN_G, Cyan G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(CYAN_B, Cyan B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAGENTA_R, Magenta R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAGENTA_G, Magenta G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAGENTA_B, Magenta B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(YELLOW_R, Yellow R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(YELLOW_G, Yellow G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(YELLOW_B, Yellow B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(WHITE_R, White R, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(WHITE_G, White G, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(WHITE_B, White B, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_RR, Matrix RR, DCTLUI_SLIDER_FLOAT, 1.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_RG, Matrix RG, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_RB, Matrix RB, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_GR, Matrix GR, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_GG, Matrix GG, DCTLUI_SLIDER_FLOAT, 1.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_GB, Matrix GB, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_BR, Matrix BR, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_BG, Matrix BG, DCTLUI_SLIDER_FLOAT, 0.0f, -2.0f, 2.0f, 0.001f)
+DEFINE_UI_PARAMS(MAT_BB, Matrix BB, DCTLUI_SLIDER_FLOAT, 1.0f, -2.0f, 2.0f, 0.001f)
+
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float r = p_R, g = p_G, b = p_B;
+    if (AMOUNT == 0.0f) return make_float3(r,g,b);
+    float w = _fminf(r,_fminf(g,b));
+    float hi = _fmaxf(r,_fmaxf(g,b));
+    float wr = _fmaxf(0.0f,r-_fmaxf(g,b));
+    float wg = _fmaxf(0.0f,g-_fmaxf(r,b));
+    float wb = _fmaxf(0.0f,b-_fmaxf(r,g));
+    float wc = _fminf(g,b)-w;
+    float wm = _fminf(r,b)-w;
+    float wy = _fminf(r,g)-w;
+    float vR = r + wr*RED_R + wg*GREEN_R + wb*BLUE_R + wc*CYAN_R + wm*MAGENTA_R + wy*YELLOW_R + w*WHITE_R;
+    float vG = g + wr*RED_G + wg*GREEN_G + wb*BLUE_G + wc*CYAN_G + wm*MAGENTA_G + wy*YELLOW_G + w*WHITE_G;
+    float vB = b + wr*RED_B + wg*GREEN_B + wb*BLUE_B + wc*CYAN_B + wm*MAGENTA_B + wy*YELLOW_B + w*WHITE_B;
+    float dR = (MAT_RR*vR + MAT_RG*vG + MAT_RB*vB) - r;
+    float dG = (MAT_GR*vR + MAT_GG*vG + MAT_GB*vB) - g;
+    float dB = (MAT_BR*vR + MAT_BG*vG + MAT_BB*vB) - b;
+    float dy = KEEP_Y*(0.2126f*dR + 0.7152f*dG + 0.0722f*dB);
+    float t = _fminf(1.0f, (hi-w)/_fmaxf(0.00001f,0.1f*_fmaxf(hi,-w)));
+    float mixAmount = AMOUNT*(1.0f-PROTECT*(1.0f-t*t*(3.0f-2.0f*t)));
+    return make_float3(r+mixAmount*(dR-dy),g+mixAmount*(dG-dy),b+mixAmount*(dB-dy));
+}

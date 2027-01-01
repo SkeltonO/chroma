@@ -25,7 +25,7 @@ _,path,name,exe=sys.argv
 with open(path,'wb') as f:
     plistlib.dump(dict(CFBundleName='CHROMA '+name,CFBundleExecutable=exe,
         CFBundleIdentifier='com.chroma.premiere.'+name.lower().replace(' ',''),
-        CFBundleVersion='1.1.1',CFBundleShortVersionString='1.1.1',
+        CFBundleVersion='1.2.0',CFBundleShortVersionString='1.2.0',
         CFBundlePackageType='eFKT',CFBundleSignature='FXTC'),f)
 PY
     codesign --force --sign - "$dir/.."

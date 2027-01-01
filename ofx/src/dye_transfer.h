@@ -154,7 +154,7 @@ inline void developRecords(T *v, bool two, T contrast,
     // use geometric mean for all channels to preserve neutral axis.
     T redMul = red, greenMul = green, blueMul = blue;
     if (neutralInput) {
-        const T geoMean = std::cbrt(red * green * blue);
+        const T geoMean = two ? std::sqrt(red * green) : std::cbrt(red * green * blue);
         redMul = geoMean;
         greenMul = geoMean;
         blueMul = geoMean;

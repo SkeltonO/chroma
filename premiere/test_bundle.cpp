@@ -54,7 +54,7 @@ int main(int argc,char**argv){
         fields[count++]=*p;return 0;
     };
     assert(!entry(PF_Cmd_GLOBAL_SETUP,&in,&out,nullptr,nullptr,nullptr));
-    assert(!held && format==PrPixelFormat_BGRA_4444_32f && out.my_version==559105 && out.out_flags==0x04000004);
+    assert(!held && format==PrPixelFormat_BGRA_4444_32f && out.my_version==589825 && out.out_flags==0x04000004);
     assert(!entry(PF_Cmd_PARAMS_SETUP,&in,&out,nullptr,nullptr,nullptr));
     assert(count==slots&&out.num_params==slots);
     PF_ParamDef* params[slots];for(int i=0;i<slots;i++)params[i]=fields+i;
@@ -139,6 +139,7 @@ int main(int argc,char**argv){
         return 0;
     }
     assert(!render(0,false));auto first=dst;
+    for(auto px:first)assert(std::isfinite(px.r+px.g+px.b) && px.r+px.g+px.b>0.f && px.a==.8f);
     assert(memcmp(first.data(),src.data(),src.size()*16));
     for(int i=1;i<120;i++){
         assert(!render(i,false)&&memcmp(first.data(),dst.data(),dst.size()*16));

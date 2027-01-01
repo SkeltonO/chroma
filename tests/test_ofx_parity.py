@@ -319,7 +319,11 @@ class TestPluginPages(unittest.TestCase):
         self.assertIsNotNone(guard)
         film_options = set(re.findall(define, guard.group(1)))
         self.assertEqual(film_options, {"P_TEX_FORMAT", "P_MODE"})
-        base = set(re.findall(define, shared[:guard.start()] + shared[guard.end():]))
+        guarded = r"^    if \(gDepth>0\) \{(.*?)^    \}"
+        blocks = re.findall(guarded, shared, re.S | re.M)
+        self.assertEqual(len(blocks), 2, "audit all depth-specific definitions")
+        film_options.update(re.findall(define, blocks[1]))
+        base = set(re.findall(define, re.sub(guarded, "", shared, flags=re.S | re.M)))
         neg_pages_match = re.search(
             r'static const std::vector<StagePage> negativeSpacePages = \{(.*?)\n\s*\};',
             src, re.S)

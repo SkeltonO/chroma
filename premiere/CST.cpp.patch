@@ -1,0 +1,42 @@
+diff --git a/premiere/CST.cpp b/premiere/CST.cpp
+index 88a7b04..78d3e07 100644
+--- a/premiere/CST.cpp
++++ b/premiere/CST.cpp
+@@ -1,6 +1,7 @@
+ #include "frame.h"
+ #include "AEConfig.h"
+ #include "AE_Effect.h"
++#include "AE_EffectCBSuites.h"
+ #include "AE_EffectCB.h"
+ #include "AE_Macros.h"
+ #include "SPBasic.h"
+@@ -27,7 +28,8 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
+                 PF_LayerDef* dst,const PF_PixelFormatSuite1* suite) {
+     if(cmd==PF_Cmd_GLOBAL_SETUP){
+         out->my_version=PF_VERSION(1,2,0,PF_Stage_DEVELOP,1);
+-        out->out_flags=PF_OutFlag_NON_PARAM_VARY|PF_OutFlag_SEND_UPDATE_PARAMS_UI;
++        out->out_flags=PF_OutFlag_NON_PARAM_VARY|PF_OutFlag_SEND_UPDATE_PARAMS_UI|PF_OutFlag_DEEP_COLOR_AWARE;
++        out->out_flags2=PF_OutFlag2_FLOAT_COLOR_AWARE|PF_OutFlag2_SUPPORTS_SMART_RENDER;
+         if(auto err=suite->ClearSupportedPixelFormats(in->effect_ref))return err;
+         return suite->AddSupportedPixelFormat(in->effect_ref,PrPixelFormat_BGRA_4444_32f);
+     }
+@@ -65,9 +67,18 @@ PF_Err dispatch(PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** p,
+ }
+ 
+ extern "C" __attribute__((visibility("default"))) PF_Err EffectMain(
+-    PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void*) {
++    PF_Cmd cmd,PF_InData* in,PF_OutData* out,PF_ParamDef** params,PF_LayerDef* output,void* extra) {
+     if(in->appl_id!=kAppID_Premiere)return PF_Err_BAD_CALLBACK_PARAM;
+     if(cmd==PF_Cmd_PARAMS_SETUP)return controls(in,out);
++    if(cmd==PF_Cmd_SMART_RENDER){
++        auto *sr=static_cast<PF_SmartRenderExtra*>(extra);
++        const bool bypass=params[Bypass]->u.bd.value;
++        const float amount=params[Amount]->u.fs_d.value;
++        if(bypass || amount==0.f){
++            sr->out_flags|=PF_SmartRenderFlag_DO_NOT_RENDER;
++        }
++        return PF_Err_NONE;
++    }
+     if(cmd!=PF_Cmd_GLOBAL_SETUP && cmd!=PF_Cmd_RENDER)return PF_Err_NONE;
+     auto *sp=in->pica_basicP;
+     const void *raw=nullptr;

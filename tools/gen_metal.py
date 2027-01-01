@@ -56,6 +56,7 @@ code = code.replace('linearToSrgb(const float *in, float *out, int n)', 'linearT
 code = code.replace('linearToSrgb(float *in, float *out, int n)', 'linearToSrgb(thread float *in, thread float *out, int n)')
 
 # --- 6. Define structs and helper functions (MUST come before first use) ---
+dye = (src / 'dye_transfer_filmlab.h').read_text()
 structs = '''
 struct TransferControls {
     float recordSeparation;
@@ -69,35 +70,7 @@ struct TransferControls {
     float gamutContain;
 };
 
-struct DyeTransferParams {
-    float recordR[3];
-    float recordBG[3];
-    float absorbR[2];
-    float absorbG[2];
-    float absorbB[2];
-    float reliefGain;
-    float reliefComp;
-    float greyAnchor;
-    float amount;
-    int preserveNegatives;
-    float purity;
-    float densitySaturation;
-    float shadowSeparation;
-    float highlightCompression;
-    float neutralLock;
-    float printDensityTrim[3];
-    float gamutContain;
-    float recordContrast[3];
-    float recordSeparation;
-};
-
-struct DyeTransferConstants {
-    float m[3][3];
-    float reliefGain;
-    float reliefComp;
-    float greyAnchor;
-};
-
+''' + section('struct DyeTransferParams {', '// Build constants from params', dye) + '''
 struct ThreeStripParams {
     float exposureR;
     float exposureG;
@@ -170,6 +143,11 @@ code = re.sub(
 )
 
 # --- 7. Helper functions (MUST come before first use) ---
+# Keep the two-record matrices, relief and blend identical to the CPU.
+two_strip = section('inline DyeTransferConstants buildDyeTransferConstants', '// =====', dye)
+two_strip = two_strip.replace('std::', '').replace('const DyeTransfer', 'thread const DyeTransfer')
+two_strip = two_strip.replace('const float *inRGB', 'thread const float *inRGB')
+two_strip = two_strip.replace('float *outRGB', 'thread float *outRGB')
 helpers = '''
 // Signed cube root: cbrt(x) = sign(x) * pow(|x|, 1/3)
 inline float chromaCbrt(float x) {
@@ -258,7 +236,7 @@ inline void developRecords(thread float *v, bool two, float contrast,
 
     float redMul = red, greenMul = green, blueMul = blue;
     if (neutralInput) {
-        const float geoMean = chromaCbrt(red * green * blue);
+        const float geoMean = two ? sqrt(red * green) : chromaCbrt(red * green * blue);
         redMul = geoMean; greenMul = geoMean; blueMul = geoMean;
     }
     record[0] *= redMul; record[1] *= greenMul; record[2] *= blueMul;
@@ -348,36 +326,9 @@ inline void dyeTransfer(thread float *v, bool two, float contrast,
     applyPrintDensityTrim(v, ctrl);
 }
 
-// Two-strip/three-strip dye transfer implementations from CPU dye_transfer_filmlab.h
-inline DyeTransferConstants buildDyeTransferConstants(thread DyeTransferParams *tp) {
-    DyeTransferConstants c;
-    const float orig2_f[2][3] = {{0.80f, 0.19f, 0.01f}, {0.02f, 0.62f, 0.36f}};
-    const float pure2_f[2][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}};
-    const float orig3_f[3][3] = {{0.945f, 0.050f, 0.005f}, {0.035f, 0.935f, 0.030f}, {0.010f, 0.065f, 0.925f}};
-    const float pure3_f[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
-    bool two = tp->purity > 0.5f;
-    if (two) {
-        for (int i = 0; i < 2; ++i) for (int j = 0; j < 3; ++j)
-            c.m[i][j] = orig2_f[i][j] + tp->purity * (pure2_f[i][j] - orig2_f[i][j]);
-        c.m[2][0] = c.m[2][1] = c.m[2][2] = 0.0f;
-    } else {
-        for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j)
-            c.m[i][j] = orig3_f[i][j] + tp->purity * (pure3_f[i][j] - orig3_f[i][j]);
-    }
-    c.reliefGain = tp->reliefGain;
-    c.reliefComp = tp->reliefComp;
-    c.greyAnchor = tp->greyAnchor;
-    return c;
-}
-
-inline void dyeTransferPixel(thread float *rgb, thread float *out, float exposure, thread DyeTransferConstants *c) {
-    float r = rgb[0], g = rgb[1], b = rgb[2];
-    out[0] = c->m[0][0]*r + c->m[0][1]*g + c->m[0][2]*b;
-    out[1] = c->m[1][0]*r + c->m[1][1]*g + c->m[1][2]*b;
-    out[2] = c->m[2][0]*r + c->m[2][1]*g + c->m[2][2]*b;
-}
-
+''' + two_strip + '''
 inline void renderThreeStrip(thread ThreeStripParams *tp, float r, float g, float b, int x, int y, thread float *out) {
+    float3 original=float3(r,g,b);
     float masterExpK = exp2(tp->masterExposure);
     r *= masterExpK * exp2(tp->exposureR);
     g *= masterExpK * exp2(tp->exposureG);
@@ -423,7 +374,7 @@ inline void renderThreeStrip(thread ThreeStripParams *tp, float r, float g, floa
     for(int ch=0;ch<3;++ch)for(int di=0;di<3;++di)dens[ch]+=eff[ch][di]*dye[di];
     float trans[3]={exp2(-dens[0]),exp2(-dens[1]),exp2(-dens[2])};
     float a=tp->amount;
-    out[0]=r+a*(trans[0]-r); out[1]=g+a*(trans[1]-g); out[2]=b+a*(trans[2]-b);
+    for(int i=0;i<3;++i)out[i]=original[i]+a*(trans[i]-original[i]);
 }
 '''
 
@@ -471,7 +422,10 @@ render_pixel = '''inline void renderPixel(constant FilmStock &s, constant Calibr
         float pc[3];
         for (int i = 0; i < 3; ++i) {
             const float v = lin[i];
-            pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
+            if (signedInput && v <= 0.f)
+                pc[i] = v == 0.f ? 0.f : -conditionExposure(-v, p.inputRange, p.targetRange, p.conditionPivot);
+            else
+                pc[i] = conditionExposure(v, p.inputRange, p.targetRange, p.conditionPivot);
         }
         const float aware = p.saturationAware < 0.0f ? 0.0f : (p.saturationAware > 1.0f ? 1.0f : p.saturationAware);
         if (aware > 0.0f) {
@@ -519,7 +473,7 @@ render_pixel = '''inline void renderPixel(constant FilmStock &s, constant Calibr
         return;
     }
     if (p.processingMode == kModeTwoStrip) {
-        DyeTransferParams tp;
+        DyeTransferParams tp{};
         tp.recordR[0]=0.80f; tp.recordR[1]=0.19f; tp.recordR[2]=0.01f;
         tp.recordBG[0]=0.02f; tp.recordBG[1]=0.62f; tp.recordBG[2]=0.36f;
         tp.absorbR[0]=0.94f; tp.absorbR[1]=0.06f;
@@ -527,15 +481,16 @@ render_pixel = '''inline void renderPixel(constant FilmStock &s, constant Calibr
         tp.absorbB[0]=0.12f; tp.absorbB[1]=0.88f;
         tp.reliefGain=1.38f; tp.reliefComp=0.015f; tp.greyAnchor=0.18f;
         tp.amount=p.amount; tp.preserveNegatives=p.preserveNegatives?1:0;
-        DyeTransferConstants dtc = buildDyeTransferConstants(&tp);
-        dyeTransferPixel(lin, out, p.exposure, &dtc);
+        tp.exposureR=p.recordTrim[0]; tp.exposureBG=p.recordTrim[1];
+        DyeTransferConstants dtc = buildDyeTransferConstants(tp);
+        dyeTransferPixel(lin, out, p.exposure, dtc);
         timeTransfer(out, p);
         return;
     }
     if (p.processingMode == kModeThreeStrip) {
         ThreeStripParams tp;
         tp.masterExposure=p.exposure; tp.masterContrast=p.contrast; tp.amount=p.amount; tp.preserveNegatives=p.preserveNegatives?1:0;
-        tp.exposureR=0; tp.exposureG=0; tp.exposureB=0;
+        tp.exposureR=p.recordTrim[0]; tp.exposureG=p.recordTrim[1]; tp.exposureB=p.recordTrim[2];
         tp.contrastR=1; tp.contrastG=1; tp.contrastB=1;
         tp.densityR=1; tp.densityG=1; tp.densityB=1;
         tp.dyeStrength=1; tp.contamination=0;
