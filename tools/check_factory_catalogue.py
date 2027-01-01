@@ -19,17 +19,23 @@ if str(ROOT) not in sys.path:
 
 from filmlab import __version__, stocks  # noqa: E402
 from tools import factory_consistency as factory_check  # noqa: E402
-from tools import photo_private as photo  # noqa: E402
+try:
+    from tools import photo_private as photo  # noqa: E402
+except ImportError:
+    photo = None  # Private photography module not distributed publicly
 from tools import powergrade_collections as collections  # noqa: E402
 from tools import powergrade_workflows as workflows  # noqa: E402
 
 PHOTO_METADATA = Path("docs/final-evaluation/photography.json")
-PHOTO_KINDS = (
-    ("Lightroom Presets", "xmp", photo.adobe, False),
-    ("Lightroom Profiles", "xmp", photo.adobe, True),
-    ("Capture One Styles", "costyle", photo.capture, False),
-    ("Capture One Grain Presets", "copreset", photo.capture, True),
-)
+if photo is not None:
+    PHOTO_KINDS = (
+        ("Lightroom Presets", "xmp", photo.adobe, False),
+        ("Lightroom Profiles", "xmp", photo.adobe, True),
+        ("Capture One Styles", "costyle", photo.capture, False),
+        ("Capture One Grain Presets", "copreset", photo.capture, True),
+    )
+else:
+    PHOTO_KINDS = ()
 GRAIN_KIND = "Capture One Grain Presets"
 
 
@@ -246,7 +252,7 @@ def main():
     for name, run in (
         ("factory", lambda: check_factory(ROOT, findings)),
         ("powergrades", lambda: check_powergrades(ROOT, findings)),
-        ("photo", lambda: check_photo(ROOT, factory_data, factory_raw, findings)),
+        ("photo", lambda: check_photo(ROOT, factory_data, factory_raw, findings) if photo is not None else None),
     ):
         try:
             checks[name] = run()
