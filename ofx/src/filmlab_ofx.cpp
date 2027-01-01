@@ -321,6 +321,30 @@ static float valueOf(OfxParamSetHandle set, const char *name, float dflt) {
     return (float)v;
 }
 
+// Light and historical projects lack these handles. Zero is a valid
+// creative setting, but zero response gains collapse the entire image.
+static filmlab::Params initialFilmParams(OfxParamSetHandle set) {
+    auto p = filmlab::defaultParams();
+    if (gDepth == 0) return p;
+    const char *neg[] = {P_NEG_RESPONSE_R, P_NEG_RESPONSE_G, P_NEG_RESPONSE_B};
+    const char *prt[] = {P_PRT_RESPONSE_R, P_PRT_RESPONSE_G, P_PRT_RESPONSE_B};
+    const char *hi[] = {P_HL_CROSSOVER_R, P_HL_CROSSOVER_G, P_HL_CROSSOVER_B};
+    const char *lo[] = {P_SH_CROSSOVER_R, P_SH_CROSSOVER_G, P_SH_CROSSOVER_B};
+    for (int i = 0; i < 3; ++i) {
+        p.negResponse[i] = valueOf(set, neg[i], p.negResponse[i]);
+        p.prtResponse[i] = valueOf(set, prt[i], p.prtResponse[i]);
+        p.highlightCrossover[i] = valueOf(set, hi[i], p.highlightCrossover[i]);
+        p.shadowCrossover[i] = valueOf(set, lo[i], p.shadowCrossover[i]);
+    }
+    p.colourCompression = valueOf(set, P_COLOUR_COMPRESSION, p.colourCompression);
+    p.expDepSaturation = valueOf(set, P_EXP_DEP_SAT, p.expDepSaturation);
+    p.highlightResponse = valueOf(set, P_HL_RESPONSE, p.highlightResponse);
+    p.shadowResponse = valueOf(set, P_SH_RESPONSE, p.shadowResponse);
+    p.tonalPivot = valueOf(set, P_TONAL_PIVOT, p.tonalPivot);
+    p.tonalContrast = valueOf(set, P_TONAL_CONTRAST, p.tonalContrast);
+    return p;
+}
+
 // These process controls are only defined at depth 2 (Lab and split stages).
 // Resolve logs a warning for every query of an undefined handle on every frame.
 static float labValueOf(OfxParamSetHandle set, const char *name, float fallback) {
@@ -1842,7 +1866,7 @@ static OfxStatus render(OfxImageEffectHandle instance, OfxPropertySetHandle inAr
                                                : transfer == filmlab::kTransferLinear));
     const int testPattern = intOf(set, P_TESTPAT, 0);
 
-    filmlab::Params p{};
+    auto p = initialFilmParams(set);
     OfxParamHandle curves = nullptr;
     char *curveText = nullptr;
     if (gParam->paramGetHandle(set, P_MASTER_CURVES, &curves, nullptr) == kOfxStatOK && curves &&

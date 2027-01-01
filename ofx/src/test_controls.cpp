@@ -612,6 +612,39 @@ int main() {
         return kOfxStatOK;
     };
     auto set = (OfxParamSetHandle)&points;
+    {
+        const int savedDepth = gDepth;
+        const auto cal = filmlab::calibrate(kStocks[0], 1.f);
+        for (int depth : {0, 1, 2}) {
+            gDepth = depth;
+            auto film = initialFilmParams(set);
+            assert(film.tonalContrast == 1.f);
+            for (int i = 0; i < 3; ++i)
+                assert(film.negResponse[i] == 1.f && film.prtResponse[i] == 1.f);
+            for (int natural : {0, 1}) {
+                film.naturalV1 = natural;
+                float dark[3], bright[3];
+                filmlab::renderPixel(kStocks[0], cal, film, .01f,.01f,.01f,0,0,dark);
+                filmlab::renderPixel(kStocks[0], cal, film, .9f,.9f,.9f,0,0,bright);
+                for (int i = 0; i < 3; ++i) assert(bright[i] > dark[i] + .1f);
+            }
+        }
+        auto savedHandle = params.paramGetHandle;
+        params.paramGetHandle = [](OfxParamSetHandle, const char *id, OfxParamHandle *h, OfxPropertySetHandle *) {
+            static double zero = 0., response = 1.25;
+            *h = !strcmp(id, P_TONAL_CONTRAST) ? (OfxParamHandle)&zero :
+                 !strcmp(id, P_NEG_RESPONSE_B) ? (OfxParamHandle)&response : nullptr;
+            return *h ? kOfxStatOK : kOfxStatFailed;
+        };
+        for (int depth : {1, 2}) {
+            gDepth = depth;
+            const auto film = initialFilmParams(set);
+            assert(film.tonalContrast == 0.f && film.negResponse[2] == 1.25f);
+            assert(film.negResponse[0] == 1.f && film.prtResponse[2] == 1.f);
+        }
+        params.paramGetHandle = savedHandle;
+        gDepth = savedDepth;
+    }
     activeRender = {set,FilmStage::Combined,12.5};
     assert(valueOf(set,P_PP_R,0) == 12.5f && intOf(set,P_GANG,0) == 12);
     activeRender = {};
