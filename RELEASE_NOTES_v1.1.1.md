@@ -1,0 +1,1 @@
+Release notes for v1.1.1 - see CHANGELOG.md for details

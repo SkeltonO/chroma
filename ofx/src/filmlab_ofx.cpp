@@ -1081,7 +1081,7 @@ static OfxStatus describeInContext(OfxImageEffectHandle instance, FilmStage stag
                      (const char *[]){"sRGB", "Linear Rec.709", "Rec.709 Gamma 2.4"});
         defineChoice(set, P_FNWS_CHAIN_POSITION, "Chain position", 7,
                      (const char *[]){"Auto", "Scene input", "After input decode", "FNWS working",
-                                     "Between negative and print", "After print", "Display referred"});
+                                     "Between negative and print", "After print", "Display referred"}, 3);
         defineBool(set, P_FNWS_AUTO_CONTEXT, "Auto context", 1);
         defineString(set, P_FNWS_CONTEXT_STATUS, "Context status", "resolving...");
         applyFnwsHints(set);

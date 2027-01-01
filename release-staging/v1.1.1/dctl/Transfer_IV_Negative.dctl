@@ -1,0 +1,52 @@
+// Estimated Process IV model. Linear Rec.709 in and out.
+// Use Combined or matching Negative then Print. Preserve unclipped densities between nodes.
+DEFINE_UI_PARAMS(FL_CONTRAST, Contrast, DCTLUI_SLIDER_FLOAT, 1.0f, 0.05f, 8.0f, 0.01f)
+DEFINE_UI_PARAMS(FL_RED, Record 1 stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.00f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(FL_GREEN, Record 2 stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.00f, 2.0f, 0.01f)
+DEFINE_UI_PARAMS(FL_BLUE, Record 3 stops, DCTLUI_SLIDER_FLOAT, 0.0f, -2.00f, 2.0f, 0.01f)
+__DEVICE__ float flClamp(float x,float a,float b){return _fminf(_fmaxf(x,a),b);}
+__DEVICE__ float relief(float logExposure,float slope,float capacity) {
+    const float greyDensity=(0.7447274948966939f); // -log10(.18)
+    return capacity/((1.0f)+(capacity/greyDensity-(1.0f))*_expf(slope*logExposure));
+}
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B) {
+float v[3]={p_R,p_G,p_B};
+const int two=0;
+const float contrast=FL_CONTRAST;
+const float red=_exp2f(FL_RED);
+const float green=_exp2f(FL_GREEN);
+const float blue=_exp2f(FL_BLUE);
+{
+    const float r=v[0], g=v[1], b=v[2];
+    float record[3]={0,0,0};
+    if(two){
+        record[0]=(.80f)*r+(.19f)*g+(.01f)*b;
+        record[1]=(.02f)*r+(.62f)*g+(.36f)*b;
+    }else{
+        record[0]=(.945f)*r+(.05f)*g+(.005f)*b;
+        record[1]=(.035f)*r+(.935f)*g+(.03f)*b;
+        record[2]=(.01f)*r+(.065f)*g+(.925f)*b;
+    }
+    record[0]*=red; record[1]*=green; record[2]*=blue;
+    // The timing reference uses only the captured records. In particular,
+    // the two-record process must not leak a third colour through luminance.
+    const float mean=two ? (.30f)*record[0]+(.70f)*record[1] :
+                       (.21f)*record[0]+(.72f)*record[1]+(.07f)*record[2];
+    const float gain=flClamp(contrast,(.05f),(8.0f));
+    const float reference=gain*(_logf(_fmaxf(mean,(1e-10f)))-(-1.7147984280919266f));
+    const float neutral=relief(reference,(.91f),(2.65f));
+    float dye[3]={0,0,0};
+    // Match each record to the neutral aim at the same exposure. Subtract
+    // before adding the aim to retain neutral tracking through toe/shoulder.
+    const float slopes[]={(.89f),two?(.95f):(.93f),(.86f)};
+    const float caps[]={(2.62f),(2.72f),(2.52f)};
+    for(int i=0;i<(two?2:3);++i){
+        const float capacity=caps[i];
+        const float d=relief(gain*(_logf(_fmaxf(record[i],(1e-10f)))-(-1.7147984280919266f)),slopes[i],capacity);
+        const float balance=relief(reference,slopes[i],capacity);
+        dye[i]=flClamp(neutral+(d-balance),(0.0f),(2.75f));
+    }
+    for(int c=0;c<3;++c)v[c]=dye[c];
+}
+return make_float3(v[0],v[1],v[2]);
+}

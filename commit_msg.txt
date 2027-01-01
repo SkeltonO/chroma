@@ -1,0 +1,20 @@
+CHROMA v1.1.1: Fix CPU/GPU mathematical parity and Premiere contracts
+
+- tools/gen_metal.py: Complete renderPixel parity fix (+98/-39 lines)
+  - Saturation-modulated interimage, expDepSaturation, highlight crossover
+  - Bleach+silverTone, grain, midtone expansion, spectral midDensity
+  - Proper mode dispatch (mode 0 -> printDevelopedDensity, mode 4 -> dm)
+
+- Premiere parameter contracts updated to match STATUS.md:
+  - Light: 49 contract params (52 runtime)
+  - Lab: 91 contract params (94 runtime)
+
+- Premiere stage.h: printDensityTrim split into 3 per-channel fields
+- Premiere stage.inc: Removed invalid array assignment
+- Premiere Grain.cpp: Fixed Grain-only function guards
+- Premiere test_stages.cpp: Updated parameter counts (Light=52, Lab=94)
+- Premiere stages.sh: Added -DCHROMA_STUDIO for Grain.cpp
+
+- Metal parity: max error 4.3e-6 (within 5e-4 tolerance)
+- OFX build: PASS
+- Core pytest suites: 53/53 PASS

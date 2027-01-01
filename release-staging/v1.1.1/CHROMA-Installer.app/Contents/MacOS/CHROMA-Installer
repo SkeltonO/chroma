@@ -1,0 +1,67 @@
+#!/usr/bin/osascript
+-- CHROMA v1.1.1 Installer
+-- GUI installer that lets users choose which host applications to install plugins for
+
+-- Get paths to bundled plugins
+set ofxBundle to (path to resource "FilmLab.ofx.bundle")
+set grainPlugin to (path to resource "CHROMAGrain.plugin")
+
+-- Check which hosts are installed
+tell application "System Events"
+    set resolveInstalled to (exists folder "/Applications/DaVinci Resolve/DaVinci Resolve.app")
+    set premiereInstalled = (exists folder "/Applications/Adobe Premiere Pro 2025/Adobe Premiere Pro.app") or (exists folder "/Applications/Adobe Premiere Pro/Adobe Premiere Pro.app") or (exists folder "/Applications/Adobe Premiere Pro 2024/Adobe Premiere Pro.app")
+end tell
+
+-- Determine what to install
+set installResolve to false
+set installPremiere to false
+
+if resolveInstalled and premiereInstalled then
+    display dialog "CHROMA v1.1.1 Installer" & return & return & _
+        "Detected installations:" & return & _
+        "  DaVinci Resolve: FOUND" & return & _
+        "  Premiere Pro: FOUND" & return & return & _
+        "Which hosts would you like to install CHROMA plugins for?" buttons {"Both", "DaVinci Resolve Only", "Premiere Pro Only", "Cancel"} default button "Both" cancel button "Cancel" with icon 1
+    set installChoice to the button returned of the result
+    if installChoice is "Cancel" then error number -128
+    if installChoice is "DaVinci Resolve Only" then set installPremiere to false
+    if installChoice is "Premiere Pro Only" then set resolveInstalled to false
+else if resolveInstalled then
+    set installResolve to true
+    display dialog "CHROMA v1.1.1 Installer" & return & return & _
+        "Detected DaVinci Resolve installation." & return & return & _
+        "Install CHROMA OFX plugin for DaVinci Resolve?" buttons {"Install", "Cancel"} default button "Install" cancel button "Cancel" with icon 1
+    if button returned of the result is "Cancel" then error number -128
+else if premiereInstalled then
+    set installPremiere = true
+    display dialog "CHROMA v1.1.1 Installer" & return & return & _
+        "Detected Adobe Premiere Pro installation." & return & return & _
+        "Install CHROMA plugins for Premiere Pro?" buttons {"Install", "Cancel"} default button "Install" cancel button "Cancel" with icon 1
+    if button returned of the result is "Cancel" then error number -128
+else
+    display dialog "CHROMA v1.1.1 Installer" & return & return & _
+        "No supported host applications found." & return & return & _
+        "Please install DaVinci Resolve or Adobe Premiere Pro first." buttons {"OK"} default button "OK" with icon 0
+    error number -128
+end if
+
+-- Install to DaVinci Resolve
+if resolveInstalled then
+    display dialog "Installing CHROMA to DaVinci Resolve..." buttons {"OK"} default button "OK" giving up after 2
+    try
+        do shell script "mkdir -p /Library/OFX/Plugins/ 2>/dev/null; cp -R '" & (POSIX path of ofxBundle) & "' /Library/OFX/Plugins/" with administrator privileges
+        display dialog "CHROMA OFX plugin installed to DaVinci Resolve successfully!" buttons {"OK"} default button "OK" with icon 1
+    end try
+end if
+
+-- Install to Premiere Pro
+if installPremiere then
+    display dialog "Installing CHROMA to Premiere Pro..." buttons {"OK"} default button "OK" giving up after 2
+    try
+        do shell script "mkdir -p '/Library/Application Support/Adobe/Common Plug-ins/7.0/MediaCore/' 2>/dev/null; cp -R '" & (POSIX path of grainPlugin) & "' '/Library/Application Support/Adobe/Common Plug-ins/7.0/MediaCore/' 2>/dev/null" with administrator privileges
+        display dialog "CHROMA Premiere plugin installed successfully!" buttons {"OK"} default button "OK" with icon 1
+    end try
+end if
+
+display dialog "CHROMA v1.1.1 installation complete!" & return & return & _
+    "Thank you for installing CHROMA. Please restart your host application(s) to use the plugins." buttons {"OK"} default button "OK" with icon 1
