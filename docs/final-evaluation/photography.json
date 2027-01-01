@@ -4,9 +4,9 @@
     "studio.technicolor-process-iii": 8,
     "studio.technicolor-process-iv": 9
   },
-  "engine": "1.1.1",
+  "engine": "1.2.0",
   "factory_schema": "chroma.factory/1",
-  "factory_sha256": "d9b40933c97ac1bd9ca19a1ef28784e3d77787da5a01293eba3ce8dac45adcad",
+  "factory_sha256": "1abc62227b20d7578d327bb4c202e46ad0d14e4a5fbc1dd689a4a95e97b93c3f",
   "looks": 34,
   "groups": [
     "Cinematic",
