@@ -1,0 +1,209 @@
+{
+  "schema": "chroma.workflows/1",
+  "native_status": "pending",
+  "source": {
+    "collections": "powergrades/manifests/collections.json",
+    "manifest": "powergrades/manifests/manifest.json",
+    "ofx": "ofx/src/filmlab_ofx.cpp",
+    "elements": "ofx/src/element_controls.h"
+  },
+  "collections": {
+    "Foundation": {
+      "families": ["Rapid", "Essential", "Commercial"],
+      "grades": ["chroma-natural-001", "chroma-fidelity-001"],
+      "recipe": "Choose Natural for Light or Fidelity for Studio, match balance before the effect and keep one finishing trim. Calibration is never placed here."
+    },
+    "Film Stock": {
+      "families": [],
+      "source": "production film_stock metadata",
+      "recipe": "Group the creative production recipes by their declared film stock pair or still stock. Stock names describe recipe provenance. They are not camera profiles or LUTs."
+    },
+    "Utility": {
+      "families": ["Restoration", "Monochrome"],
+      "grades": ["chroma-calibration-001"],
+      "includes": ["split Negative and Print pairs (powergrades/split)", "ten Film Elements starting configurations", "four-layer master workflows (powergrades/masters)"],
+      "recipe": "Diagnostics, shared monochrome stages, restoration starting points and Film Elements recipes. Calibration stays on a test timeline. Utility entries never replace a look."
+    }
+  },
+  "workflows": [
+    {
+      "id": "default-resolve",
+      "name": "Default DaVinci Resolve workflow",
+      "scope": "clip",
+      "target": "Clip colour page",
+      "grades": ["chroma-natural-001", "chroma-fidelity-001", "chroma-documentary-001"],
+      "plugins": ["com.filmlab.ofx.light", "com.filmlab.ofx"],
+      "signal": "Match the project colour management first. Natural and Documentary take DWG/Intermediate and output Rec.709 gamma 2.4. Fidelity takes and returns sRGB.",
+      "nodes": ["Balance (white balance, exposure)", "CHROMA Light or Studio", "Optional final trim"],
+      "controls": ["exposure", "naturalSkinBalance", "naturalShadowDetail", "naturalShoulder", "contrast", "lightResponseV2"],
+      "steps": [
+        "Duplicate the timeline and set project format and colour management for the source.",
+        "Create an ungraded clip and add one serial node named Balance for per-shot white balance and exposure.",
+        "Add CHROMA Light for everyday work or CHROMA Studio for a professional finish. Leave the effect at defaults before selecting a stock.",
+        "Apply the remaining nodes from powergrades/manifests/production/<recipe>.json in order. Leave optional texture off for the first comparison.",
+        "Check a grey ramp, skin and highlights, then save a still in a private PowerGrade album."
+      ],
+      "checks": [
+        "One CHROMA effect per combined stage.",
+        "Exactly one output transform downstream.",
+        "Stored effect version and parameter values recorded."
+      ],
+      "status": "prepared-unverified"
+    },
+    {
+      "id": "clip-full-depth",
+      "name": "Full-depth clip-level grading",
+      "scope": "clip",
+      "target": "Clip colour layer",
+      "grades": ["chroma-natural-001", "chroma-documentary-001", "chroma-cinema-001", "chroma-editorial-001", "chroma-flash-001", "chroma-live-001", "chroma-experimental-001", "chroma-silver-001", "chroma-nocturne-001", "chroma-fidelity-001", "chroma-master-lab-001"],
+      "plugins": ["com.filmlab.ofx.light", "com.filmlab.ofx", "com.filmlab.ofx.lab", "com.filmlab.ofx.negative", "com.filmlab.ofx.print", "com.filmlab.ofx.negative_space"],
+      "signal": "Follow the selected production recipe colour_space_requirements and output_management. Never stack a second CHROMA stage on developed density unless the architecture calls for it.",
+      "nodes": ["Use the node_order returned for the selected grade by tools/powergrade_collections.py"],
+      "controls": ["exposure", "printExposureCompensation", "contrast", "printSaturation", "push", "bleach", "printerPower", "printerPointsR", "printerPointsG", "printerPointsB", "projectorPower", "projectorR", "projectorG", "projectorB", "naturalV1", "lightResponseV2", "halationOn", "halationAmount", "halationRadius", "halationThreshold", "lightWrapOn", "lightWrapAmount", "lightWrapRadius", "grainOn", "grainAmount", "grainSize", "diffusionAmount", "diffusionRadius", "fnwsInput", "fnwsOutput", "fnwsChainPosition", "feEnabled"],
+      "steps": [
+        "Run python3 tools/powergrade_collections.py > build/resume/powergrades.json for the local resolved node index. Keep it private.",
+        "On a duplicate clip, select the target clip layer before using Apply Active Layer with the matching still.",
+        "Build Balance as separate white balance and exposure nodes. For Natural keep them before Light.",
+        "Configure the selected stock and signal before enabling optional refinement, added texture or selective operations.",
+        "For Silver follow docs/Resolve-Stage-Setup.md: Negative Space before Negative, Print immediately after Negative, density path uninterrupted.",
+        "Save the still, export it, import into a clean project and compare a rendered frame before treating the recipe as validated."
+      ],
+      "checks": [
+        "Every node label matches the resolved index.",
+        "Effect versions recorded per node.",
+        "Bypass comparison and reopen check completed."
+      ],
+      "status": "prepared-unverified"
+    },
+    {
+      "id": "timeline-look",
+      "name": "Timeline-level shared look",
+      "scope": "timeline",
+      "target": "Timeline node graph",
+      "grades": ["chroma-cinema-001", "chroma-live-001", "chroma-nocturne-001", "chroma-master-lab-001"],
+      "plugins": ["com.filmlab.ofx", "com.filmlab.ofx.lab"],
+      "signal": "Clips carry input conversion and balance. The timeline carries the shared look only, before any downstream output transform.",
+      "nodes": ["Shared CHROMA Studio or Lab look", "Single downstream output transform"],
+      "controls": ["amount", "exposure", "contrast", "printSaturation", "lightResponseV2"],
+      "steps": [
+        "Work in a duplicate project or timeline.",
+        "Apply the matching still to a temporary clip layer first. Do not apply a clip-authored recipe directly to the timeline in Resolve 21.1; the timeline graph can be cleared.",
+        "In an empty timeline graph create one serial node per source node in the same order and copy each source node across individually.",
+        "Disable the temporary source nodes, check labels, effects and scopes, then reopen the project.",
+        "Keep timeline graphs serial. The procedure does not transfer parallel mixers or surrounding layer structure."
+      ],
+      "checks": [
+        "Timeline graph recreated node by node.",
+        "No duplicate input or output transform.",
+        "Reopen check and scopes recorded."
+      ],
+      "status": "prepared-unverified"
+    },
+    {
+      "id": "group-pre-clip-idt",
+      "name": "Group Pre-Clip input transform",
+      "scope": "group-pre-clip",
+      "target": "Group Pre-Clip graph",
+      "grades": ["chroma-natural-001", "chroma-cinema-001", "chroma-silver-001", "chroma-master-lab-001"],
+      "plugins": ["com.filmlab.ofx.negative_space"],
+      "signal": "One input conversion from the camera encoding to the working space for every clip in the group: DWG/Intermediate for managed work or scene-linear Rec.709 for the modular Negative Space chain.",
+      "nodes": ["Single input transform (Resolve CST or validated companion DCTL)", "Optional Film Negative Space with fnwsChainPosition set explicitly"],
+      "controls": ["fnwsInput", "fnwsOutput", "fnwsChainPosition", "fnwsAutoContext"],
+      "steps": [
+        "Select the group, open Pre-Clip and verify no other conversion exists on the clips.",
+        "Add one input transform matching the actual camera encoding. In a managed project let Resolve own the transform and leave the group empty.",
+        "For the modular stack, place Film Negative Space in Pre-Clip, set Chain position explicitly, then set matching input and output spaces.",
+        "Leave balance and creative controls off the group Pre-Clip graph; keep per-shot balance on the clip.",
+        "Verify with a grey ramp and a colour chart that no clip carries a second transform."
+      ],
+      "checks": [
+        "One input conversion in the path.",
+        "Chain position explicitly selected, never relied on Auto.",
+        "Grey ramp neutral after the group transform."
+      ],
+      "status": "prepared-unverified"
+    },
+    {
+      "id": "group-post-clip-look",
+      "name": "Group Post-Clip shared look",
+      "scope": "group-post-clip",
+      "target": "Group Post-Clip graph",
+      "grades": ["chroma-cinema-001", "chroma-nocturne-001", "chroma-documentary-001", "chroma-master-lab-001"],
+      "plugins": ["com.filmlab.ofx", "com.filmlab.ofx.lab", "com.filmlab.ofx.negative", "com.filmlab.ofx.print"],
+      "signal": "The group Post-Clip graph receives balanced clip pixels and returns the shared look in the recipe output domain. Timeline is reserved for delivery.",
+      "nodes": ["Shared CHROMA Studio, Lab or split Negative and Print pair", "Optional shared trim"],
+      "controls": ["amount", "exposure", "contrast", "bleach", "lightResponseV2", "diffusionAmount"],
+      "steps": [
+        "Select the group Post-Clip graph before applying the matching still with Apply Active Layer.",
+        "Keep shot balance and exposure on the clip so the shared look cannot overwrite per-shot corrections.",
+        "Place the look after clip preparation and before finishing. Do not repeat the same transform on clip and group.",
+        "Check that the recipe output matches the downstream delivery transform.",
+        "Save a group still separately from clip stills and verify on a reopened duplicate."
+      ],
+      "checks": [
+        "Group Post-Clip selected as the target graph.",
+        "Clip balance remains on the clip.",
+        "No look applied twice across clip, group or timeline."
+      ],
+      "status": "prepared-unverified"
+    },
+    {
+      "id": "film-elements-starts",
+      "name": "Film Elements starting configurations",
+      "scope": "clip",
+      "target": "CHROMA Studio or Lab inspector, Film Elements page",
+      "grades": ["chroma-natural-001", "chroma-cinema-001", "chroma-editorial-001", "chroma-documentary-001", "chroma-nocturne-001", "chroma-silver-001"],
+      "plugins": ["com.filmlab.ofx"],
+      "signal": "Film Elements are optical, photochemical, mechanical and physical attributes. Apply to the finished signal after the film look; they do not replace stock selection, exposure or print response.",
+      "nodes": ["CHROMA Studio or Lab combined node", "Film Elements controls on the same node"],
+      "controls": ["feEnabled", "feCAOn", "feCA", "feDirection", "feBlurOn", "feBlur", "feRadius", "feLensOn", "feLens", "feVignetteOn", "feVignette", "feBorderOn", "feBorder", "feGrain", "feHalo", "feMTF", "feScale", "feWeaveOn", "feWeave", "feHz", "feFlickerOn", "feFlicker", "feRate", "feDustOn", "feDust", "feHairOn", "feHair", "feSize", "feOpacity", "feHold", "feSeed", "feReframeOn", "feZoom", "feX", "feY", "feRotation"],
+      "elements": {
+        "recipes": [
+          "Film Elements / Clean 35mm",
+          "Film Elements / 35mm Cinema",
+          "Film Elements / 65mm Large Format",
+          "Film Elements / 16mm Documentary",
+          "Film Elements / Super 8",
+          "Film Elements / Vintage Technicolor",
+          "Film Elements / Archival Film",
+          "Film Elements / Anamorphic Cinema",
+          "Film Elements / Contemporary Film Scan",
+          "Film Elements / Optical Only"
+        ],
+        "defaults": {
+          "feEnabled": 0,
+          "feCAOn": 0,
+          "feBlurOn": 0,
+          "feLensOn": 0,
+          "feVignetteOn": 0,
+          "feVignette": 0.6,
+          "feBorderOn": 0,
+          "feGrain": 1,
+          "feHalo": 1,
+          "feMTF": 1,
+          "feScale": 0,
+          "feWeaveOn": 0,
+          "feFlickerOn": 0,
+          "feDustOn": 0,
+          "feHairOn": 0,
+          "feReframeOn": 0
+        }
+      },
+      "steps": [
+        "Use a fresh Studio or Lab combined node. Use the 1.1.1 candidate for the modelled Technicolor Process III and IV factory looks. Vintage Technicolor applies Film Elements separately.",
+        "The ten recipes are listed in the Workflow preset (preset) menu of a combined Studio or Lab node and populate Film Elements plus shared grain, halation, MTF and light response controls when selected.",
+        "Enable Film Elements with feEnabled (default off) and open the Film Elements page. Sections are Optical, Photochemical, Mechanical, Physical and Geometry characteristics with the fe* controls.",
+        "Apply a starting recipe, then adjust only the controls the shot needs. feVignette is linear AMOUNT 0-1 (FL_Vignette semantics) and recipe values are linear amounts. Changing a recipe while you have locked texture (factoryTextureLock) leaves existing texture untouched.",
+        "Film Elements master enable leaves existing negative and print grain alone unless feGrain is on with grainOn; FL_Grain then replaces only the negative density grain stage while print grain remains independent.",
+        "Verify on a fresh node and a duplicate clip; existing nodes and saved grades are unaffected by a new descriptor until the project creates them."
+      ],
+      "checks": [
+        "Fresh Studio or Lab combined node shows the Film Elements group and page.",
+        "Ten Film Elements / recipes appear in the Workflow preset menu.",
+        "Default feEnabled is off and no effect changes until enabled.",
+        "Saved grade reopens with the same element values."
+      ],
+      "status": "prepared-unverified"
+    }
+  ]
+}

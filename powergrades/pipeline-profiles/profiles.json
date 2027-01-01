@@ -1,0 +1,22 @@
+{
+  "davinci_wide_gamut": {
+    "working_space": "davinci_wide",
+    "transfer": "davinci_intermediate",
+    "output": "rec709_gamma24"
+  },
+  "aces_cct": {
+    "working_space": "aces_ap1",
+    "transfer": "acescct",
+    "output": "rec709_gamma24"
+  },
+  "arri_logc4": {
+    "working_space": "arri_wide_gamut_4",
+    "transfer": "logc4",
+    "output": "rec709_gamma24"
+  },
+  "hdr_pq": {
+    "working_space": "rec2020",
+    "transfer": "pq",
+    "output": "rec2100_pq"
+  }
+}

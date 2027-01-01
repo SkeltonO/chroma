@@ -1,0 +1,45 @@
+.DS_Store
+build/
+examples/out/
+__pycache__/
+*.pyc
+
+# Local multi-agent coordination; never commit.
+.filmlab-run/
+
+# Manufacturer datasheets are copyrighted and are not redistributed.
+# Run reference/fetch-datasheets.sh to restore them locally.
+reference/datasheets/*.pdf
+reference/datasheets/curves/
+
+# Fitted looks are generated output, and they embed a reference path that only
+# exists on one machine. Regenerate with `python3 -m filmlab fit`.
+looks/
+handoff.md
+
+# history, so the live handoff stays small
+handoff-archive.md
+
+# Release staging and build artifacts
+release-staging/
+*.log
+*.tmp
+*_TASKS.json
+*_STATUS.json
+CHROMA_V*.md
+
+# Private material
+research/
+personal-looks/
+premiere-archive/
+
+# Disposable scripts
+debug_*
+/test_*
+fix_*
+extract_*
+replace_*
+/check_*
+apply_*
+
+*.bak

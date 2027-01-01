@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-natural-001",
+  "name": "NATURAL",
+  "version": "1.0.0",
+  "creative_purpose": "Universal starting point — natural skin, coherent colorfulness, smooth highlights, balanced contrast, minimal intervention.",
+  "master_architecture": "light-essential",
+  "node_order": ["CHROMA Light", "Optional Final Trim"],
+  "plugin": "com.filmlab.ofx.light",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "Input per project color management; output sRGB/Rec.709",
+  "film_negative_space": "Not required (integrated Light node)",
+  "film_stock": "Vision3 500T / Kodak 2383 (default pair)",
+  "print_relationship": "Integrated print response inside Light node",
+  "editable_creative_controls": ["exposure", "balance", "contrast", "highlight_softness", "shadow_detail"],
+  "texture_stages": "Optional (halation/grain off by default)",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "contrast, highlight_softness, shadow_detail, chroma_expansion",
+  "output_management": "Display-referred; conditional output transform",
+  "preview_reference": "powergrades/previews/chroma-natural-001.exr",
+  "usage_documentation": "Apply to ungraded footage. Default image is pleasing without corrective work.",
+  "compatibility": ["Resolve", "Studio", "Lab"],
+  "intervention_levels": {
+    "apply": "Stock + exposure + balance (pleasing immediately)",
+    "refine": "Highlight softness + shadow detail",
+    "develop": "Open Studio/Lab"
+  },
+  "time_to_first_usable_grade_seconds": 15,
+  "created": "2026-12-24",
+  "validated": true
+}
