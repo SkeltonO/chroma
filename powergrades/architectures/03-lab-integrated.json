@@ -1,0 +1,31 @@
+{
+  "architecture_id": "lab-integrated",
+  "name": "LAB / INTEGRATED",
+  "purpose": "Original look development, detailed creative investigation, advanced finishing.",
+  "conceptual_node_order": [
+    "CHROMA Lab (comprehensive integrated look-development)",
+    "Optional external diagnostic stages"
+  ],
+  "description": "Lab is the comprehensive integrated look-development environment. Preserves legitimate detailed control over image formation, negative response, print response, tonal relationships, chromatic relationships, density, channel behavior, gamut management, technical pipeline configuration. Begins beautifully; investigate only when desired.",
+  "plugin": "com.filmlab.ofx.lab",
+  "plugin_version": "1.0.0",
+  "processing_domains": {
+    "input": "scene-linear / camera-log / DNxHR / EXR",
+    "working": "scene-linear Rec.709 / DaVinci Wide Gamut / FNWS",
+    "output": "display-referred / extended per project"
+  },
+  "default_parameters": {
+    "contrast": 1.15,
+    "midtone_expansion": 0.25,
+    "chroma_expansion": 0.10,
+    "amount": 1.0
+  },
+  "intervention_levels": {
+    "apply": "Lab node with stock-calibrated starting point",
+    "refine": "Stock Lab trims + toe/shoulder/base density",
+    "develop": "Full negative/print/pipeline configuration"
+  },
+  "compatible_with": ["natural_v1", "legacy", "fnws", "dns"],
+  "created": "2026-12-24",
+  "validated": true
+}

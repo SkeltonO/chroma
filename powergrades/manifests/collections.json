@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "source": "manifest.json",
+  "native_status": "pending",
+  "collections": {
+    "Rapid": {
+      "grades": ["chroma-natural-001"],
+      "recipe": "Use one Light node. Leave the final trim bypassed until the shot needs it."
+    },
+    "Essential": {
+      "grades": ["chroma-natural-001", "chroma-fidelity-001"],
+      "recipe": "Choose Natural for Light or Fidelity for Studio. Set the shot balance before the chosen effect. Use one finishing trim."
+    },
+    "Cinematic": {
+      "grades": ["chroma-cinema-001", "chroma-live-001", "chroma-nocturne-001"],
+      "recipe": "Choose Cinema for narrative material, Live for stage light or Nocturne for low light. Bypass selective refinement while matching shots."
+    },
+    "Film Lab": {
+      "grades": ["chroma-master-lab-001", "chroma-silver-001"],
+      "recipe": "Master Laboratory uses Lab for the integrated chain. For separate negative and print nodes use Silver with its monochrome stock pair. Keep both workflows separate."
+    },
+    "Commercial": {
+      "grades": ["chroma-fidelity-001"],
+      "recipe": "Match the neutral reference and product patches first. Compare the material colours with Studio bypassed before adding a trim."
+    },
+    "Editorial": {
+      "grades": ["chroma-editorial-001", "chroma-flash-001"],
+      "recipe": "Choose Editorial for studio portraits or Flash for direct flash. Check skin, fabric and specular separation before enabling the trim."
+    },
+    "Documentary": {
+      "grades": ["chroma-documentary-001"],
+      "recipe": "Normalize each camera once. Match shots with the Balance and Shot trim nodes. Share one Light aesthetic without adding another film effect."
+    },
+    "Monochrome": {
+      "grades": ["chroma-silver-001"],
+      "recipe": "Select the Silver negative and print separately. Confirm a neutral ramp and enable grain at one stage only."
+    },
+    "Restoration": {
+      "grades": ["chroma-nocturne-001", "chroma-fidelity-001"],
+      "recipe": "Use Nocturne for dark sources or Fidelity for colour casts. Begin with Studio bypassed. Correct exposure and balance upstream, then compare shadow detail before enabling a creative finish. Damage repair requires separate tools."
+    },
+    "Experimental": {
+      "grades": ["chroma-experimental-001"],
+      "recipe": "Use one Lab node. Start with Develop and texture bypassed and enable each separately while checking the output gamut."
+    }
+  },
+  "diagnostics": ["chroma-calibration-001"],
+  "additional_plugins": {
+    "chroma-silver-001": ["com.filmlab.ofx.negative_space", "com.filmlab.ofx.print"]
+  }
+}

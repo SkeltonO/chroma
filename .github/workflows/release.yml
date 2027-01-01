@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'chroma-v*'
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Public Repository Preflight
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run preflight check
+        run: |
+          if [ -f sync-public-allowlist.sh ]; then
+            bash sync-public-allowlist.sh HEAD "$RUNNER_TEMP/export"
+          else
+            bash preflight-public.sh
+          fi
+
+  package:
+    name: Check CHROMA packages
+    runs-on: macos-latest
+    needs: preflight
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python3 -m pip install numpy
+          brew install zig
+      - name: Build OFX, DCTLs and guide
+        run: ./build.sh --no-tests
+      - name: Cross-build Windows and Linux bundles
+        run: sh tools/build_cross.sh
+      - name: Package archives and graphical installers
+        run: |
+          python3 -m tools.package_release
+          bash packaging/build-gui.sh
+      - name: Verify checksums
+        run: |
+          (cd build/releases/CHROMA-* && shasum -a 256 -c SHA256SUMS.txt)
+          (cd build/gui-* && shasum -a 256 -c GUI-SHA256SUMS.txt)
+      # Publication is manual after host QA, including the SDK-only Premiere build.

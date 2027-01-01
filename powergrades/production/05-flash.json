@@ -1,0 +1,30 @@
+{
+  "grade_id": "chroma-flash-001",
+  "name": "FLASH",
+  "version": "1.0.0",
+  "creative_purpose": "Direct-flash photography — specular highlight retention, natural complexion, texture, ambient-to-flash relationships, graphic contrast, clean color separation.",
+  "master_architecture": "light-essential",
+  "node_order": ["Balance", "CHROMA Light", "Final trim"],
+  "plugin": "com.filmlab.ofx.light",
+  "plugin_version": "1.0.0",
+  "color_space_requirements": "sRGB / Rec.709",
+  "film_negative_space": "Not required",
+  "film_stock": "Portra 800 / Supra Endura",
+  "print_relationship": "Paper print",
+  "editable_creative_controls": ["exposure", "balance", "highlight_softness", "midtone_expansion", "output_black"],
+  "texture_stages": "Optional grain",
+  "shot_level_adjustments": "exposure, balance",
+  "look_level_adjustments": "highlight_softness, output_black",
+  "output_management": "sRGB",
+  "preview_reference": "powergrades/previews/chroma-flash-001.exr",
+  "usage_documentation": "Direct-flash photography — retains intentional contrast, natural complexion.",
+  "compatibility": ["Resolve", "Studio"],
+  "intervention_levels": {
+    "apply": "Flash starting point",
+    "refine": "Highlight softness + output_black",
+    "develop": "Lab for texture"
+  },
+  "time_to_first_usable_grade_seconds": 15,
+  "created": "2026-12-24",
+  "validated": true
+}
